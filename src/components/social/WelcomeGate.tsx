@@ -28,7 +28,7 @@ export const DEDICATION =
 const errText = (err: unknown) => (err instanceof CloudError ? err.message : 'حدث خطأ غير متوقع، حاول مرة أخرى.');
 
 const inputClass =
-  'w-full h-12 px-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] border-0 text-sm text-right text-[#1A1917] dark:text-[#F3EFE6] placeholder:text-[#A5A29D] dark:placeholder:text-[#7A746B] focus:outline-none focus:ring-2 focus:ring-[#1E5A2A]/40';
+  'w-full h-10 px-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] border-0 text-sm text-right text-[#1A1917] dark:text-[#F3EFE6] placeholder:text-[#A5A29D] dark:placeholder:text-[#7A746B] focus:outline-none focus:ring-2 focus:ring-[#1E5A2A]/40';
 
 type Page = 'library' | 'sahifa' | 'stats';
 
@@ -165,7 +165,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       className="fixed inset-0 z-[80] bg-[#1A1917]/[0.12] dark:bg-black/40 overflow-y-auto text-[#1A1917] dark:text-[#F3EFE6]"
     >
       {/* The sahifa stays visible behind; the welcome lives in a white frame */}
-      <div className="min-h-full flex flex-col items-center justify-center px-3 py-5">
+      <div className="min-h-full flex flex-col items-center justify-center px-3 py-3">
       <div className="w-full max-w-[980px] rounded-[22px] bg-white dark:bg-[#141311] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/10">
       {/* Top: X and the page marks — explore without an account */}
       <div className="flex items-center gap-5 px-5 pt-4 pb-1">
@@ -181,7 +181,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
         <PageMarks onGo={explore} />
       </div>
 
-      <div className="px-6 sm:px-10 pb-7 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-0">
+      <div className="px-6 sm:px-10 pb-5 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-0">
         {/* ─────────────── Right: logo + sign in ─────────────── */}
         <section aria-label="تسجيل الدخول" className="md:pl-12 flex flex-col items-center">
           <RaqimLogo className="w-36 sm:w-44 aspect-[1260/927] mt-1 text-[#111111] dark:text-[#F3EFE6]" />
@@ -281,7 +281,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
               </p>
             </div>
           ) : (
-            <div className="mt-5 space-y-3">
+            <div className="mt-4 space-y-2.5">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -311,7 +311,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
 
               {/* Generate the code — tap the arrows for another one until you like it */}
               {offeredCode ? (
-                <div className="w-full h-12 pl-2 pr-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] flex items-center justify-between text-[#1E5A2A] dark:text-[#8FC79D]">
+                <div className="w-full h-10 pl-2 pr-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] flex items-center justify-between text-[#1E5A2A] dark:text-[#8FC79D]">
                   <span dir="ltr" className="text-xl font-mono font-bold tracking-[0.35em]">
                     {offeredCode}
                   </span>
@@ -350,7 +350,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
             </div>
           )}
 
-          <RaqimPattern className="mt-6 w-full max-w-[300px] aspect-[1056/597] text-[#111111] dark:text-[#D9D4CA]" />
+          <RaqimPattern className="mt-6 w-full max-w-[240px] aspect-[1056/597] text-[#111111] dark:text-[#D9D4CA]" />
 
           <div className="mt-4 space-y-1 text-[12px] leading-relaxed text-[#2A2825] dark:text-[#D9D4CA] font-alexandria">
             <p>
@@ -367,13 +367,13 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           </div>
 
           <p
-            className="mt-5 text-[11px] leading-[1.8] text-[#8A8784] dark:text-[#9A9285]"
+            className="mt-4 text-[11px] leading-[1.75] text-[#8A8784] dark:text-[#9A9285]"
             style={{ textAlign: 'justify', textAlignLast: 'justify' }}
           >
             {DEDICATION}
           </p>
 
-          <p dir="ltr" className="mt-5 text-left text-[11px] font-bold tracking-[0.12em] text-[#1A1917] dark:text-[#F3EFE6]">
+          <p dir="ltr" className="mt-3 text-left text-[11px] font-bold tracking-[0.12em] text-[#1A1917] dark:text-[#F3EFE6]">
             Lama.alkalbi@outlook.sa
           </p>
         </section>
