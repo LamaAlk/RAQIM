@@ -71,9 +71,8 @@ export default function App() {
   const [newUserPreviewState, setNewUserPreviewState] = useState<AppState>(() =>
     createEmptyTemplateState()
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    typeof window !== 'undefined' && window.innerWidth >= 768 ? 'outputs' : 'inputs'
-  );
+  // The app always opens on the sahifa.
+  const [activeTab, setActiveTab] = useState<ActiveTab>('outputs');
   const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('duas');
   const [outputsSubTab, setOutputsSubTab] = useState<OutputsSubTab>('calendar');
   const [statsSection, setStatsSection] = useState<StatsViewSection>('charts');
@@ -452,8 +451,17 @@ export default function App() {
 
   useEffect(() => {
     const open = () => setShowHalls(true);
+    const openQuran = () => {
+      setIsImmersive(false);
+      setActiveTab('inputs');
+      setInputsSubTab('quran');
+    };
     window.addEventListener('raqim:open-halls', open);
-    return () => window.removeEventListener('raqim:open-halls', open);
+    window.addEventListener('raqim:open-quran', openQuran);
+    return () => {
+      window.removeEventListener('raqim:open-halls', open);
+      window.removeEventListener('raqim:open-quran', openQuran);
+    };
   }, []);
 
   const handleAddPublicStickers = useCallback((items: CommunitySticker[]) => {

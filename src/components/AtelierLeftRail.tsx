@@ -42,6 +42,8 @@ import {
   Scan,
   SlidersHorizontal,
   Sticker,
+  BookPlus,
+  Brush,
   StickyNote,
   Trash2,
   Trees,
@@ -684,6 +686,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     }`;
 
   const operationModes: { id: GanttMode; label: string; icon: React.ReactNode }[] = [
+    { id: 'monthly', label: 'الشهر', icon: <CalendarDays className="w-3.5 h-3.5" /> },
     { id: 'weekly', label: 'الأسبوع', icon: <CalendarRange className="w-3.5 h-3.5" /> },
     { id: 'plan', label: 'عرض الخطة', icon: <Layers className="w-3.5 h-3.5" /> },
     { id: 'plans_tool', label: 'أداة الخطط', icon: <ListChecks className="w-3.5 h-3.5" /> },
@@ -703,35 +706,63 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ref={containerRef}
       className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
-      {/* Bare Text Scale Controls (يوم / شهر / سنة) directly outside the calendar icon — unboxed text without a button group */}
-      <div className="flex flex-col items-center gap-1 select-none shrink-0">
+      {/* Core sahifa tools — slightly larger, set apart from the other buttons by a thin line */}
+      <div className="flex flex-col items-center gap-1.5 shrink-0 pb-2 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
         {(
           [
-            { id: 'yearly', label: 'سنة' },
-            { id: 'monthly', label: 'شهر' },
-            { id: 'daily', label: 'يوم' },
+            {
+              id: 'stickers',
+              label: 'قائمة الملصقات',
+              icon: <Sticker className="w-4 h-4" />,
+              active: false,
+              onClick: onOpenCalendarStickerLibrary,
+            },
+            {
+              id: 'book',
+              label: 'إضافة دفتر (مشروع جديد)',
+              icon: <BookPlus className="w-4 h-4" />,
+              active: false,
+              onClick: onOpenNewBookModal,
+            },
+            {
+              id: 'draw',
+              label: 'رسم',
+              icon: <Brush className="w-4 h-4" />,
+              active: activeTool === 'draw' && !isClosedCover,
+              onClick: () => {
+                if (isClosedCover) onToggleClosedCover();
+                onChangeTool(activeTool === 'draw' ? 'type' : 'draw');
+              },
+            },
+            {
+              id: 'text',
+              label: 'إضافة نص',
+              icon: <Type className="w-4 h-4" />,
+              active: activeTool === 'type' && !isClosedCover,
+              onClick: () => {
+                if (isClosedCover) onToggleClosedCover();
+                onChangeTool('type');
+              },
+            },
           ] as const
-        ).map((item) => {
-          const isActive = ganttMode === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onChangeGanttMode(item.id);
-                setActiveFlyout(null);
-              }}
-              aria-pressed={isActive}
-              className={`bg-transparent border-0 p-0.5 text-[11px] font-alexandria leading-none transition-colors cursor-pointer ${
-                isActive
-                  ? 'font-bold text-[#964112] dark:text-[#C5A572] underline underline-offset-4 decoration-[1.5px]'
-                  : 'font-medium text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7]'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={t.onClick}
+            data-tip={t.label}
+            data-tip-pos="right"
+            aria-label={t.label}
+            aria-pressed={t.active}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              t.active
+                ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
+                : 'bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572]'
+            }`}
+          >
+            {t.icon}
+          </button>
+        ))}
       </div>
 
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}

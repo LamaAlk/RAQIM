@@ -48,7 +48,18 @@ import {
   getRecitersForGroup,
 } from '../data/reciterGroups';
 
+/** Drag payload of a verse card dropped onto a flow group. */
+export const VERSE_DRAG_MIME = 'application/x-raqim-verse';
+export interface DraggedVerse {
+  surahNumber: number;
+  ayahNumber: number;
+  surahName: string;
+  text: string;
+}
+
 export interface AyahFlowCanvasHandle {
+  /** Adds a verse to a group (the last group when none is given). */
+  addVerseToNode: (verse: DraggedVerse, nodeId?: string) => void;
   togglePlayFullFlow: () => void;
   stopPlayback: () => void;
   addGroupBranch: (parentId?: string) => void;
@@ -883,9 +894,39 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
       setEditingTitleNodeId(null);
     }, [editingTitleDraft, editingTitleNodeId, onChangeFlowState]);
 
+    const addVerseToNode = (verse: DraggedVerse, nodeId?: string) => {
+      onChangeFlowState((prev) => {
+        const target = nodeId || prev.nodes[prev.nodes.length - 1]?.id;
+        if (!target) return prev;
+        return {
+          ...prev,
+          nodes: prev.nodes.map((n) =>
+            n.id !== target
+              ? n
+              : {
+                  ...n,
+                  items: [
+                    ...n.items,
+                    {
+                      id: makeId('fi'),
+                      surahNumber: verse.surahNumber,
+                      ayahNumber: verse.ayahNumber,
+                      surahName: verse.surahName,
+                      text: verse.text,
+                      repetitions: 7,
+                    },
+                  ],
+                }
+          ),
+        };
+      });
+    };
+    const [dropTargetNodeId, setDropTargetNodeId] = useState<string | null>(null);
+
     useImperativeHandle(
       ref,
       () => ({
+        addVerseToNode,
         togglePlayFullFlow: handleTogglePlayFullFlow,
         stopPlayback,
         addGroupBranch: handleAddGroupBranch,
@@ -1287,9 +1328,29 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                     width: CARD_WIDTH,
                     transform: `translate3d(${node.x}px, ${node.y}px, 0)`,
                   }}
-                  className={`group/col absolute top-0 left-0 flex flex-col items-center ${
+                  onDragOver={(e) => {
+                    if (!e.dataTransfer.types.includes(VERSE_DRAG_MIME)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    if (dropTargetNodeId !== node.id) setDropTargetNodeId(node.id);
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTargetNodeId(null);
+                  }}
+                  onDrop={(e) => {
+                    const raw = e.dataTransfer.getData(VERSE_DRAG_MIME);
+                    setDropTargetNodeId(null);
+                    if (!raw) return;
+                    e.preventDefault();
+                    try {
+                      addVerseToNode(JSON.parse(raw) as DraggedVerse, node.id);
+                    } catch {
+                      // ignore bad payloads
+                    }
+                  }}
+                  className={`group/col absolute top-0 left-0 flex flex-col items-center rounded-2xl transition-shadow ${
                     isDragging ? 'z-30' : 'z-10'
-                  }`}
+                  } ${dropTargetNodeId === node.id ? 'ring-2 ring-[#964112] dark:ring-[#C5A572] ring-offset-4 ring-offset-transparent' : ''}`}
                 >
                   {/* ======================================================= */}
                   {/* 1. TOP FOLDER HEADER CARD (اسم المجموعة)                */}

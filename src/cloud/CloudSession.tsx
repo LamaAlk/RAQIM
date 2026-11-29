@@ -311,6 +311,11 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Guests also receive the public lists and notebook styles.
+  useEffect(() => {
+    if (guest && !user) void receivePublicLibrary();
+  }, [guest, user, receivePublicLibrary]);
+
   const flushNow = useCallback(async () => {
     if (!user || hydratedUidRef.current !== user.uid) return;
     await saveBlob(user.uid, 'state', JSON.stringify(stateForCloud(stateRef.current)));

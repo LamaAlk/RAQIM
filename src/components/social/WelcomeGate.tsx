@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { useCloudSession } from '../../cloud/CloudSession';
+import { X } from 'lucide-react';
 import { SignInPanel } from './AccountModal';
 
 export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasData }) => {
@@ -16,9 +17,20 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       role="dialog"
       aria-modal="true"
       aria-label="الدخول إلى رقيم"
-      className="fixed inset-0 z-[80] bg-[#F6F4EF]/95 dark:bg-[#141311]/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[80] bg-[#F6F4EF]/80 dark:bg-[#141311]/80 backdrop-blur-[3px] overflow-y-auto"
     >
-      <div className="w-full max-w-md space-y-4 text-[#1A1917] dark:text-[#F3EFE6]">
+      <div className="min-h-full flex items-center justify-center p-4">
+      <div className="relative w-full max-w-md space-y-3 text-[#1A1917] dark:text-[#F3EFE6]">
+        {/* X = continue without an account (data stays in this browser) */}
+        <button
+          type="button"
+          onClick={() => session.setGuest(true)}
+          aria-label="إغلاق — المتابعة بدون حساب"
+          title="المتابعة بدون حساب"
+          className="fixed top-3 left-3 z-[81] w-9 h-9 rounded-full shadow-sm bg-[#EFECE5] dark:bg-[#24211D] text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7] flex items-center justify-center cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
         <div className="text-center space-y-1">
           <div className="mx-auto w-12 h-12 rounded-2xl bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center text-xl font-bold font-alexandria">
             ر
@@ -40,11 +52,12 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
         >
           استخدام بدون حساب (يُحفظ على هذا المتصفح فقط)
         </button>
-        <div className="text-center text-[9px] leading-relaxed text-[#A59D90] dark:text-[#6F685E] pt-1">
+        <div className="text-center text-[11px] leading-relaxed text-[#7A7266] dark:text-[#9A9285] pt-1">
           <p>صدقة جارية لي ولوالديّ ووالديهما</p>
           <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
           <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
         </div>
+      </div>
       </div>
     </div>
   );
