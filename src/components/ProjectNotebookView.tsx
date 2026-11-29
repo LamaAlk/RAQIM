@@ -1422,7 +1422,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               key={note.id}
               style={{ left: `${note.x}px`, top: `${note.y}px` }}
               onClick={(e) => e.stopPropagation()}
-              className={`atelier-sticky-note atelier-sticky-${note.color}`}
+              className={`atelier-sticky-note atelier-sticky-${note.color} transition-opacity duration-700 ${
+                flipState ? 'opacity-25' : 'opacity-100'
+              }`}
             >
               <button
                 type="button"
@@ -1459,9 +1461,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             onPointerDown={(e) => handleCanvasPointerDown(side, e)}
             onPointerMove={(e) => handleCanvasPointerMove(side, e)}
             onPointerUp={() => handleCanvasPointerUp(side)}
-            className={`absolute inset-0 w-full h-full z-11 ${
-              activeTool === 'type' ? 'pointer-events-none' : 'cursor-crosshair touch-none'
-            }`}
+            className={`absolute inset-0 w-full h-full z-11 transition-opacity duration-700 ${
+              flipState ? 'opacity-25' : 'opacity-100'
+            } ${activeTool === 'type' ? 'pointer-events-none' : 'cursor-crosshair touch-none'}`}
           />
         </div>
 

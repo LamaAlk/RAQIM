@@ -15,6 +15,7 @@ import {
   FolderOpen,
   GitBranch,
   GitBranchPlus,
+  Volume2,
   Heart,
   ImagePlus,
   Layers,
@@ -76,6 +77,7 @@ import { FramedDuaCard } from './FramedDuaCard';
 import { DeviceFontMenu } from './DeviceFontMenu';
 import { AlphaOverlayControl, SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AyahFlowCanvas, AyahFlowCanvasHandle } from './AyahFlowCanvas';
+import { VerseCardsPanel } from './VerseCardsPanel';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
 import { PageRail } from './PageRail';
 
@@ -1430,11 +1432,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
       icon: <DuaHandsTabIcon className="w-3.5 h-3.5 shrink-0" />,
     },
     { id: 'dhikr', label: 'الأوراد', icon: <MisbahaTabIcon className="w-3.5 h-3.5 shrink-0" /> },
-    {
-      id: 'verses',
-      label: 'آيات',
-      icon: <QuranBookTabIcon className="w-4 h-4 shrink-0" />,
-    },
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
   ];
 
@@ -1468,7 +1465,9 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
       {/* Main Content Area (Zero Top Bar) */}
       {isAyahFlowActive ? (
-        <div className="relative z-10 flex-1 min-w-0 min-h-0 overflow-hidden">
+        <div className="relative z-10 flex-1 min-w-0 min-h-0 overflow-hidden flex flex-row">
+          {/* Half: the flow */}
+          <div className="relative flex-1 min-w-0 min-h-0 overflow-hidden">
           <AyahFlowCanvas
             ref={flowCanvasRef}
             flowState={ayahFlowState}
@@ -1481,6 +1480,19 @@ export const DuasView: React.FC<DuasViewProps> = ({
             onPlaybackChange={setFlowIsPlaying}
             onOpenVerseInQuran={onJumpToPage ? handleOpenSurahAyahInQuran : undefined}
           />
+          </div>
+          {/* Half: verse cards, one under the other, to place on the flow */}
+          <div className="relative flex-1 min-w-0 min-h-0 max-w-[50%]">
+            <VerseCardsPanel
+              verses={allVerseItems}
+              onAdd={(v) => flowCanvasRef.current?.addVerseToNode(v)}
+              onOpenClassicView={() => {
+                stopVerseAudio();
+                setShowFlowReciterSettings(false);
+                setLibrarySection('verses');
+              }}
+            />
+          </div>
         </div>
       ) : (
       <div className="relative z-10 flex-1 min-w-0 min-h-0 overflow-y-auto px-3 sm:px-5 pt-11 pb-8">
@@ -2021,6 +2033,13 @@ export const DuasView: React.FC<DuasViewProps> = ({
           {/* ========================================================= */}
           {librarySection === 'verses' && (
             <div className="space-y-3 pb-16">
+              <button
+                type="button"
+                onClick={() => setLibrarySection('ayah_flow')}
+                className="h-7 px-3 rounded-lg border border-[#C5A572] bg-[#FBF1E6] dark:bg-[#33261A] text-[10.5px] font-alexandria font-bold text-[#964112] dark:text-[#E2B985] flex items-center gap-1 cursor-pointer"
+              >
+                <GitBranch className="w-3 h-3" /> رجوع لشاشة الآيات والفلو
+              </button>
               {/* Group Filter Tabs — Architectural Hairline */}
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
@@ -2446,6 +2465,56 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
       {/* Left Vertical Library Rail (30px width) — tabs, search, view modes, typography & add actions */}
       <PageRail label="أدوات المكتبة" className="py-1.5 px-0.5">
+        {/* Core library tools — slightly larger, set apart by a thin line */}
+        <div className="flex flex-col items-center gap-1.5 w-full px-0.5 pb-1.5 mb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+          {(
+            [
+              {
+                id: 'quran',
+                label: 'القرآن',
+                icon: <BookOpen className="w-4 h-4" />,
+                active: false,
+                onClick: () => window.dispatchEvent(new Event('raqim:open-quran')),
+              },
+              {
+                id: 'flow',
+                label: 'الآيات وآيه فلو',
+                icon: <GitBranch className="w-4 h-4" />,
+                active: librarySection === 'ayah_flow' || librarySection === 'verses',
+                onClick: () => {
+                  setLibrarySection('ayah_flow');
+                  setShowSearchPopover(false);
+                },
+              },
+              {
+                id: 'reciters',
+                label: 'القرّاء والتلاوة',
+                icon: <Volume2 className="w-4 h-4" />,
+                active: showFlowReciterSettings,
+                onClick: () => {
+                  setLibrarySection('ayah_flow');
+                  setShowFlowReciterSettings((v) => (librarySection === 'ayah_flow' ? !v : true));
+                },
+              },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={t.onClick}
+              data-tip={t.label}
+              aria-label={t.label}
+              aria-pressed={t.active}
+              className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                t.active
+                  ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
+                  : 'bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572]'
+              }`}
+            >
+              {t.icon}
+            </button>
+          ))}
+        </div>
         {/* Top: Library Section Tabs */}
         <div className="flex flex-col items-center gap-1 w-full px-0.5">
           {libraryTabs.map((tab) => {
@@ -2520,24 +2589,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
             </button>
           )}
 
-          {/* Ayah Flow (آية فلو) Tab — directly underneath the Heart button */}
-          <button
-            type="button"
-            onClick={() => {
-              stopVerseAudio();
-              setLibrarySection('ayah_flow');
-              setShowSearchPopover(false);
-            }}
-            data-tip="آية فلو (تدفق الآيات)"
-            aria-label="آية فلو"
-            className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-              librarySection === 'ayah_flow'
-                ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
-                : 'text-[#686259] dark:text-[#A69E91] hover:bg-[#EFECE5] dark:hover:bg-[#24211D] hover:text-[#161513] dark:hover:text-[#F3EFE7]'
-            }`}
-          >
-            <GitBranch className="w-3 h-3" />
-          </button>
         </div>
 
         {/* Middle: Contextual View Modes (Duas) */}
@@ -2629,20 +2680,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
               ) : (
                 <Play className="w-3 h-3 fill-current" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowFlowReciterSettings((v) => !v)}
-              data-tip="إعدادات القرّاء والتلاوة"
-              aria-label="إعدادات القرّاء والتلاوة"
-              className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                showFlowReciterSettings
-                  ? 'bg-[#964112]/15 text-[#964112] dark:bg-[#C5A572]/20 dark:text-[#C5A572]'
-                  : 'text-[#686259] dark:text-[#A69E91] hover:bg-[#EFECE5] dark:hover:bg-[#24211D]'
-              }`}
-            >
-              <SlidersHorizontal className="w-3 h-3" />
             </button>
 
             <button

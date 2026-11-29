@@ -42,6 +42,8 @@ import {
   Scan,
   SlidersHorizontal,
   Sticker,
+  BookPlus,
+  Brush,
   StickyNote,
   Trash2,
   Trees,
@@ -704,6 +706,65 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ref={containerRef}
       className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
+      {/* Core sahifa tools — slightly larger, set apart from the other buttons by a thin line */}
+      <div className="flex flex-col items-center gap-1.5 shrink-0 pb-2 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+        {(
+          [
+            {
+              id: 'stickers',
+              label: 'قائمة الملصقات',
+              icon: <Sticker className="w-4 h-4" />,
+              active: false,
+              onClick: onOpenCalendarStickerLibrary,
+            },
+            {
+              id: 'book',
+              label: 'إضافة دفتر (مشروع جديد)',
+              icon: <BookPlus className="w-4 h-4" />,
+              active: false,
+              onClick: onOpenNewBookModal,
+            },
+            {
+              id: 'draw',
+              label: 'رسم',
+              icon: <Brush className="w-4 h-4" />,
+              active: activeTool === 'draw' && !isClosedCover,
+              onClick: () => {
+                if (isClosedCover) onToggleClosedCover();
+                onChangeTool(activeTool === 'draw' ? 'type' : 'draw');
+              },
+            },
+            {
+              id: 'text',
+              label: 'إضافة نص',
+              icon: <Type className="w-4 h-4" />,
+              active: activeTool === 'type' && !isClosedCover,
+              onClick: () => {
+                if (isClosedCover) onToggleClosedCover();
+                onChangeTool('type');
+              },
+            },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={t.onClick}
+            data-tip={t.label}
+            data-tip-pos="right"
+            aria-label={t.label}
+            aria-pressed={t.active}
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              t.active
+                ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
+                : 'bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572]'
+            }`}
+          >
+            {t.icon}
+          </button>
+        ))}
+      </div>
+
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav
         aria-label="مجموعات أدوات الصحيفة"
