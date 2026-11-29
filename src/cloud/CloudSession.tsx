@@ -34,6 +34,7 @@ import {
 } from './cloud';
 import { allows, buildSahifaView, planSharingOf, shrinkStickersForView } from './sahifaViews';
 import { freshStateWithLibrary, parseSharedLibrary } from './library';
+import { backupDeviceData } from '../utils/deviceBackup';
 import { CommunitySticker } from '../types';
 
 export type SyncStatus = 'local' | 'loading' | 'synced' | 'saving' | 'error';
@@ -85,7 +86,6 @@ const CloudSessionContext = createContext<CloudSessionValue>({
 export const useCloudSession = () => useContext(CloudSessionContext);
 
 
-const LOCAL_BACKUP_KEY = 'RAQIM_LOCAL_BACKUP_BEFORE_SIGNIN_V1';
 
 /**
  * Set right before reserving a new code: the new account starts clean (plus the shared
@@ -221,12 +221,11 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
         if (cancelled) return;
         const startFresh = nextAccountStartsFresh && !stateJson;
         nextAccountStartsFresh = false;
+        if (stateJson || startFresh) {
+          // Keep a safety copy of whatever was on this device before replacing it.
+          await backupDeviceData(stateRef.current, stateJson ? 'sign-in' : 'new-account');
+        }
         if (stateJson) {
-          try {
-            localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(stateRef.current));
-          } catch {
-            // ignore quota errors
-          }
           const loaded = JSON.parse(stateJson) as AppState;
           onReplaceState({ ...loaded, userName: profile.name, userCode: profile.code, userPin: null });
         } else if (startFresh) {

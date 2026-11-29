@@ -619,7 +619,7 @@ export default function App() {
 
       <VisitProfile viewerState={displayedState} libraryStickers={mergedLibraryStickers} />
 
-      <WelcomeGate />
+      <WelcomeGate deviceHasData={hasLamaData} />
 
       <ArchiveTableModal
         isOpen={showArchiveModal}

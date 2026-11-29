@@ -6,7 +6,7 @@ import React from 'react';
 import { useCloudSession } from '../../cloud/CloudSession';
 import { SignInPanel } from './AccountModal';
 
-export const WelcomeGate: React.FC = () => {
+export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasData }) => {
   const session = useCloudSession();
   if (!session.configured || !session.authReady || session.user) return null;
 
@@ -26,7 +26,13 @@ export const WelcomeGate: React.FC = () => {
           <h1 className="text-lg font-bold font-alexandria">رقيم</h1>
           <p className="text-xs text-[#5E584F] dark:text-[#A59D90]">صحيفتك وخططك وأورادك، في مكان واحد</p>
         </div>
-        <SignInPanel welcome />
+        {deviceHasData && (
+          <div className="text-[11px] leading-relaxed rounded-xl bg-[#FBF1E6] dark:bg-[#33261A] text-[#7A3A12] dark:text-[#E2B985] p-2.5">
+            على هذا الجهاز بيانات سابقة. إذا كانت لك فادخل بحسابك (أو «دخول المشرفة») لتُحفظ فيه. أما الحساب الجديد فيبدأ
+            صفحة نظيفة، وتبقى نسخة احتياطية من بيانات الجهاز محفوظة عليه.
+          </div>
+        )}
+        <SignInPanel welcome startWithLogin={deviceHasData} />
       </div>
     </div>
   );

@@ -126,10 +126,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
 // ─────────────────────────────────────────────────────────────── sign in / reserve
 
-export const SignInPanel: React.FC<{ welcome?: boolean }> = ({ welcome }) => {
+export const SignInPanel: React.FC<{ welcome?: boolean; startWithLogin?: boolean }> = ({ welcome, startWithLogin }) => {
   const session = useCloudSession();
   const [mode, setMode] = useState<'reserve' | 'login' | 'admin' | 'forgot'>(() =>
-    loadResetTicket() ? 'forgot' : 'reserve'
+    loadResetTicket() ? 'forgot' : startWithLogin ? 'login' : 'reserve'
   );
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
