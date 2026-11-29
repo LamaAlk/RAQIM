@@ -1,5 +1,5 @@
 /**
- * Welcome screen (shown whenever nobody is signed in).
+ * Welcome screen (shown whenever nobody is signed in) — Lama's frame image with live controls on it.
  *   Right: the Raqim logo and sign-in with code + password.
  *   Left:  create an account (name, password, then generate the code), the pattern,
  *          a note about how data is kept, the dedication and the contact e-mail.
@@ -18,74 +18,34 @@ import {
 import { markNextAccountFresh, useCloudSession } from '../../cloud/CloudSession';
 import { generateRandomUserCode, normalizeCode } from '../../utils/userCodeAuth';
 import { ForgotPasswordPanel } from './AccountModal';
-import { RaqimLogo, RaqimMarks, RaqimPattern } from './BrandArt';
+import frameUrl from '../../assets/brand/welcome-frame.webp';
 
 const GREEN = '#1E5A2A';
+const CONTACT_EMAIL = 'Lama.alkalbi@outlook.sa';
 
 export const DEDICATION =
   'هذا المشروع صدقةٌ جارية لي ولوالديّ ووالديهما، ولكم ولوالديكم ولكل من ساهم في نشره واستخدامه بالخير، اللهم اجعله شاهداً لنا خالصاً لوجهك الكريم، وتقبّله منّا، واجعل لنا ولوالدينا ومن نحب نصيباً من كل خيره.';
 
 const errText = (err: unknown) => (err instanceof CloudError ? err.message : 'حدث خطأ غير متوقع، حاول مرة أخرى.');
 
-const inputClass =
-  'w-full h-10 px-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] border-0 text-sm text-right text-[#1A1917] dark:text-[#F3EFE6] placeholder:text-[#A5A29D] dark:placeholder:text-[#7A746B] focus:outline-none focus:ring-2 focus:ring-[#1E5A2A]/40';
-
 type Page = 'library' | 'sahifa' | 'stats';
 
-/** Small page marks (library / stats / sahifa) — tapping one explores that page without an account. */
-const PageMarks: React.FC<{ onGo: (page: Page) => void }> = ({ onGo }) => {
-  const items: Array<{ id: Page; label: string; bars: React.ReactNode }> = [
-    {
-      id: 'library',
-      label: 'المكتبة',
-      bars: (
-        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor" aria-hidden="true">
-          <rect x="15.5" y="4" width="3.2" height="16" rx="1" />
-          <rect x="10.5" y="4" width="3.2" height="16" rx="1" />
-          <rect x="4.2" y="4.3" width="3.2" height="16" rx="1" transform="rotate(14 5.8 12.3)" />
-        </svg>
-      ),
-    },
-    {
-      id: 'stats',
-      label: 'مرقوم',
-      bars: (
-        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor" aria-hidden="true">
-          <rect x="16" y="3" width="3.2" height="17" rx="1" />
-          <rect x="10.5" y="8" width="3.2" height="12" rx="1" />
-          <rect x="5" y="14" width="3.2" height="6" rx="1" />
-        </svg>
-      ),
-    },
-    {
-      id: 'sahifa',
-      label: 'الصحيفة',
-      bars: (
-        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor" aria-hidden="true">
-          <rect x="16.5" y="3" width="3.2" height="11" rx="1" />
-          <rect x="10.5" y="8" width="3.2" height="13" rx="1" />
-          <rect x="4.5" y="5" width="3.2" height="10" rx="1" />
-        </svg>
-      ),
-    },
-  ];
-  return (
-    <div className="flex items-center gap-4 text-[#1E5A2A] dark:text-[#8FC79D]">
-      {items.map((it) => (
-        <button
-          key={it.id}
-          type="button"
-          onClick={() => onGo(it.id)}
-          aria-label={`استكشاف ${it.label} بدون حساب`}
-          title={it.label}
-          className="hover:opacity-75 cursor-pointer"
-        >
-          {it.bars}
-        </button>
-      ))}
-    </div>
-  );
-};
+/** Lama's welcome frame (Raqim_20.png), 2674×2178 = 6.14 : 5. Controls are placed in its pixel coordinates. */
+const FRAME_W = 2674;
+const FRAME_H = 2178;
+const box = (x0: number, y0: number, x1: number, y1: number): React.CSSProperties => ({
+  left: `${(x0 / FRAME_W) * 100}%`,
+  top: `${(y0 / FRAME_H) * 100}%`,
+  width: `${((x1 - x0) / FRAME_W) * 100}%`,
+  height: `${((y1 - y0) / FRAME_H) * 100}%`,
+});
+
+/** The three green marks beside the X: tapping one explores that page without an account. */
+const MARKS: Array<{ id: Page; label: string; box: [number, number, number, number] }> = [
+  { id: 'library', label: 'المكتبة', box: [2455, 45, 2540, 128] },
+  { id: 'stats', label: 'مرقوم', box: [2360, 45, 2440, 128] },
+  { id: 'sahifa', label: 'الصحيفة', box: [2263, 45, 2343, 128] },
+];
 
 export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasData }) => {
   const session = useCloudSession();
@@ -108,6 +68,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [reservedCode, setReservedCode] = useState<string | null>(null);
+  const [emailCopied, setEmailCopied] = useState(false);
 
   if (!session.configured || !session.authReady || session.user || session.guest) return null;
 
@@ -156,244 +117,309 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
     }
   };
 
+  const field =
+    'absolute rounded-full bg-[#F1F1F0] border-0 text-[#1A1917] placeholder:text-[#A5A29D] focus:outline-none focus:ring-2 focus:ring-[#1E5A2A]/40';
+  const fieldText = { fontSize: '1.3cqw', paddingInline: '2.2cqw' } as React.CSSProperties;
+
   return (
     <div
       dir="rtl"
       role="dialog"
       aria-modal="true"
       aria-label="الدخول إلى رقيم"
-      className="fixed inset-0 z-[80] bg-[#1A1917]/[0.12] dark:bg-black/40 overflow-y-auto text-[#1A1917] dark:text-[#F3EFE6]"
+      className="fixed inset-0 z-[80] bg-[#1A1917]/[0.12] dark:bg-black/40 overflow-y-auto"
     >
-      {/* The sahifa stays visible behind; the welcome lives in a white frame */}
-      <div className="min-h-full flex flex-col items-center justify-center px-3 py-3">
-      <div className="w-full max-w-[980px] rounded-[22px] bg-white dark:bg-[#141311] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/10">
-      {/* Top: X and the page marks — explore without an account */}
-      <div className="flex items-center gap-5 px-5 pt-4 pb-1">
-        <button
-          type="button"
-          onClick={() => explore()}
-          aria-label="إغلاق — الاستكشاف بدون حساب"
-          title="الاستكشاف بدون حساب"
-          className="hover:opacity-70 cursor-pointer"
+      {/* The sahifa stays visible behind; the welcome is Lama's frame image with live controls on it */}
+      <div className="min-h-full flex flex-col items-center justify-center px-2 py-3">
+        <div
+          className="relative select-none"
+          style={{
+            width: `min(96vw, calc((100dvh - 48px) * ${FRAME_W / FRAME_H}))`,
+            aspectRatio: `${FRAME_W} / ${FRAME_H}`,
+            containerType: 'inline-size',
+          }}
         >
-          <X className="w-6 h-6" strokeWidth={2.2} />
-        </button>
-        <PageMarks onGo={explore} />
-      </div>
+          <img
+            src={frameUrl}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{ filter: 'drop-shadow(0 18px 40px rgba(0,0,0,0.25))' }}
+          />
 
-      <div className="px-6 sm:px-10 pb-5 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-0">
-        {/* ─────────────── Right: logo + sign in ─────────────── */}
-        <section aria-label="تسجيل الدخول" className="md:pl-12 flex flex-col items-center">
-          <RaqimLogo className="w-36 sm:w-44 aspect-[1260/927] mt-1 text-[#111111] dark:text-[#F3EFE6]" />
-          <RaqimMarks className="w-36 sm:w-44 aspect-[909/234] mt-6 text-[#111111] dark:text-[#F3EFE6]" />
+          {/* X and the page marks — explore without an account */}
+          <button
+            type="button"
+            onClick={() => explore()}
+            aria-label="إغلاق — الاستكشاف بدون حساب"
+            title="الاستكشاف بدون حساب"
+            className="absolute rounded-md hover:bg-black/5 cursor-pointer"
+            style={box(2555, 45, 2625, 130)}
+          />
+          {MARKS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => explore(m.id)}
+              aria-label={`استكشاف ${m.label} بدون حساب`}
+              title={m.label}
+              className="absolute rounded-md hover:bg-[#1E5A2A]/10 cursor-pointer"
+              style={box(...m.box)}
+            />
+          ))}
+          {/* the X inside the note */}
+          <button
+            type="button"
+            onClick={() => explore()}
+            aria-label="الاستكشاف بدون حساب"
+            className="absolute rounded hover:bg-black/5 cursor-pointer"
+            style={box(1088, 1722, 1145, 1772)}
+          />
 
-          <div className="w-full max-w-sm mt-8 space-y-3">
-            {loginMode === 'forgot' ? (
-              <ForgotPasswordPanel initialCode={code} onDone={() => setLoginMode('code')} />
-            ) : (
-              <form onSubmit={submitLogin} className="space-y-3">
-                {loginMode === 'admin' ? (
-                  <input
-                    dir="ltr"
-                    value={adminName}
-                    onChange={(e) => setAdminName(e.target.value)}
-                    placeholder="admin"
-                    autoComplete="username"
-                    aria-label="اسم دخول المشرفة"
-                    className={`${inputClass} !text-center`}
-                  />
-                ) : (
-                  <input
-                    value={code}
-                    onChange={(e) => setCode(normalizeCode(e.target.value).slice(0, 7))}
-                    placeholder="أدخل الكود الخاص بك"
-                    autoComplete="username"
-                    aria-label="الكود"
-                    className={`${inputClass} !text-center tracking-[0.25em] placeholder:tracking-normal`}
-                  />
-                )}
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="ادخل الرقم السري"
-                  autoComplete="current-password"
-                  aria-label="الرقم السري"
-                  className={`${inputClass} !text-center`}
-                />
-                {loginError && <p className="text-xs text-center text-[#8E2F3C] dark:text-[#F2B8C0]">{loginError}</p>}
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="submit"
-                    disabled={loginBusy}
-                    className="h-11 px-10 rounded-full border-[1.5px] border-[#1E5A2A] text-[#1E5A2A] dark:border-[#8FC79D] dark:text-[#8FC79D] bg-transparent text-base font-alexandria font-semibold hover:bg-[#1E5A2A]/5 disabled:opacity-50 cursor-pointer"
-                  >
-                    {loginBusy ? 'لحظة…' : 'تسجيل الدخول'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="flex items-center justify-end text-[11px] text-[#8A8378] dark:text-[#9A9285]">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginMode(loginMode === 'forgot' ? 'code' : 'forgot');
-                  setLoginError(null);
-                }}
-                className="hover:underline cursor-pointer"
+          {/* Lama's e-mail: tap to copy */}
+          <button
+            type="button"
+            onClick={() => {
+              const done = () => {
+                setEmailCopied(true);
+                window.setTimeout(() => setEmailCopied(false), 1800);
+              };
+              navigator.clipboard?.writeText(CONTACT_EMAIL).then(done, () => {
+                const t = document.createElement('textarea');
+                t.value = CONTACT_EMAIL;
+                document.body.appendChild(t);
+                t.select();
+                try {
+                  document.execCommand('copy');
+                  done();
+                } finally {
+                  t.remove();
+                }
+              });
+            }}
+            aria-label={`نسخ البريد ${CONTACT_EMAIL}`}
+            title="انقر للنسخ"
+            className="absolute rounded hover:bg-black/5 cursor-copy"
+            style={box(125, 2078, 470, 2136)}
+          >
+            {emailCopied && (
+              <span
+                className="absolute left-full top-1/2 -translate-y-1/2 ml-2 whitespace-nowrap rounded-full bg-[#1E5A2A] text-white px-2 py-0.5"
+                style={{ fontSize: '0.9cqw' }}
               >
-                {loginMode === 'forgot' ? 'رجوع لتسجيل الدخول' : 'نسيت الرقم السري؟'}
-              </button>
-            </div>
-
-            {deviceHasData && (
-              <p className="text-[11px] leading-relaxed text-center text-[#7A3A12] dark:text-[#E2B985]">
-                على هذا الجهاز بيانات سابقة. إذا كانت لك فادخل بحسابك لتُحفظ فيه.
-              </p>
+                تم النسخ ✓
+              </span>
             )}
-          </div>
-        </section>
+          </button>
 
-        {/* ─────────────── Left: create an account ─────────────── */}
-        <section
-          aria-label="إنشاء حساب"
-          className="md:pr-12 md:border-r border-[#C9C6C0] dark:border-[#3A3630] flex flex-col"
-        >
+          {/* ───────── Create an account (left) ───────── */}
           <span
-            className="self-start inline-flex items-center h-9 px-6 rounded-full text-white text-base font-alexandria font-semibold"
-            style={{ backgroundColor: GREEN }}
+            className="absolute flex items-center justify-center text-white font-alexandria font-semibold pointer-events-none"
+            style={{ ...box(807, 331, 1162, 398), fontSize: '1.35cqw' }}
           >
             أنشئ حساب
           </span>
 
-          {reservedCode ? (
-            <div className="mt-5 space-y-3">
-              <p className="text-sm font-alexandria font-semibold">تم إنشاء حسابك، وهذا كودك:</p>
-              <div
-                dir="ltr"
-                className="h-14 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] flex items-center justify-center text-2xl font-mono font-bold tracking-[0.35em] text-[#1E5A2A] dark:text-[#8FC79D]"
-              >
-                {reservedCode}
-              </div>
-              <p className="text-xs text-[#7A3A12] dark:text-[#E2B985]">
-                احفظ الكود والرقم السري. لا توجد وسيلة استرجاع إلا بإضافة «مرجع استرجاع» من حسابك.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2.5">
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={40}
-                placeholder="الأسم"
-                aria-label="الاسم"
-                className={inputClass}
-              />
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="ادخل الرقم السري"
-                autoComplete="new-password"
-                aria-label="الرقم السري"
-                className={inputClass}
-              />
-              <input
-                type="password"
-                value={newPassword2}
-                onChange={(e) => setNewPassword2(e.target.value)}
-                placeholder="تأكيد الرقم السري"
-                autoComplete="new-password"
-                aria-label="تأكيد الرقم السري"
-                className={inputClass}
-              />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            placeholder="الأسم"
+            aria-label="الاسم"
+            className={`${field} text-right`}
+            style={{ ...box(111, 444, 1152, 547), ...fieldText }}
+          />
+          <input
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="ادخل الرقم السري"
+            autoComplete="new-password"
+            aria-label="الرقم السري"
+            className={`${field} text-right`}
+            style={{ ...box(111, 568, 1152, 671), ...fieldText }}
+          />
+          <input
+            type="password"
+            value={newPassword2}
+            onChange={(e) => setNewPassword2(e.target.value)}
+            placeholder="تأكيد الرقم السري"
+            autoComplete="new-password"
+            aria-label="تأكيد الرقم السري"
+            className={`${field} text-right`}
+            style={{ ...box(111, 703, 1156, 806), ...fieldText }}
+          />
 
-              {/* Generate the code — tap the arrows for another one until you like it */}
-              {offeredCode ? (
-                <div className="w-full h-10 pl-2 pr-6 rounded-full bg-[#F1F1F0] dark:bg-[#24211D] flex items-center justify-between text-[#1E5A2A] dark:text-[#8FC79D]">
-                  <span dir="ltr" className="text-xl font-mono font-bold tracking-[0.35em]">
-                    {offeredCode}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setOfferedCode(generateRandomUserCode())}
-                    aria-label="توليد كود آخر"
-                    title="كود آخر"
-                    className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
+          {offeredCode ? (
+            <div
+              className="absolute rounded-full bg-[#F1F1F0] flex items-center justify-between text-[#1E5A2A]"
+              style={{ ...box(118, 840, 1156, 943), paddingInline: '0.7cqw 2.2cqw' }}
+            >
+              <span dir="ltr" className="font-mono font-bold" style={{ fontSize: '1.8cqw', letterSpacing: '0.35em' }}>
+                {offeredCode}
+              </span>
+              <span className="flex items-center" style={{ gap: '0.6cqw' }}>
                 <button
                   type="button"
                   onClick={() => setOfferedCode(generateRandomUserCode())}
-                  className={`${inputClass} font-alexandria font-semibold !text-[#1E5A2A] dark:!text-[#8FC79D] cursor-pointer`}
+                  aria-label="توليد كود آخر"
+                  title="كود آخر"
+                  className="rounded-full flex items-center justify-center hover:bg-black/5 cursor-pointer"
+                  style={{ width: '3cqw', height: '3cqw' }}
                 >
-                  أنقر لتوليد الكود
+                  <RefreshCw style={{ width: '1.4cqw', height: '1.4cqw' }} />
                 </button>
-              )}
-
-              {offeredCode && (
                 <button
                   type="button"
                   onClick={() => void createAccount()}
                   disabled={createBusy}
-                  className="w-full h-11 rounded-full text-white text-sm font-alexandria font-semibold disabled:opacity-50 cursor-pointer hover:opacity-90"
-                  style={{ backgroundColor: GREEN }}
+                  className="rounded-full text-white font-alexandria font-semibold disabled:opacity-50 cursor-pointer hover:opacity-90"
+                  style={{ backgroundColor: GREEN, fontSize: '1.15cqw', height: '2.8cqw', paddingInline: '1.6cqw' }}
                 >
-                  {createBusy ? 'لحظة…' : 'أنشئ الحساب بهذا الكود'}
+                  {createBusy ? 'لحظة…' : 'أنشئ الحساب'}
                 </button>
-              )}
-              {createError && <p className="text-xs text-[#8E2F3C] dark:text-[#F2B8C0]">{createError}</p>}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setOfferedCode(generateRandomUserCode())}
+              aria-label="أنقر لتوليد الكود"
+              className="absolute rounded-full hover:bg-[#1E5A2A]/[0.04] cursor-pointer"
+              style={box(118, 840, 1156, 943)}
+            />
+          )}
+          {createError && (
+            <p className="absolute text-[#8E2F3C] text-right" style={{ ...box(118, 952, 1156, 1000), fontSize: '1cqw' }}>
+              {createError}
+            </p>
+          )}
+
+          {reservedCode && (
+            <div
+              className="absolute bg-white flex flex-col justify-center text-right"
+              style={{ ...box(95, 320, 1175, 1000), gap: '1.2cqw' }}
+            >
+              <p className="font-alexandria font-semibold text-[#1A1917]" style={{ fontSize: '1.5cqw' }}>
+                تم إنشاء حسابك، وهذا كودك:
+              </p>
+              <div
+                dir="ltr"
+                className="rounded-full bg-[#F1F1F0] flex items-center justify-center font-mono font-bold text-[#1E5A2A]"
+                style={{ height: '4.4cqw', fontSize: '2.4cqw', letterSpacing: '0.35em' }}
+              >
+                {reservedCode}
+              </div>
+              <p className="text-[#7A3A12]" style={{ fontSize: '1.15cqw' }}>
+                احفظ الكود والرقم السري. لا توجد وسيلة استرجاع إلا بإضافة «مرجع استرجاع» من حسابك.
+              </p>
             </div>
           )}
 
-          <RaqimPattern className="mt-6 w-full max-w-[240px] aspect-[1056/597] text-[#111111] dark:text-[#D9D4CA]" />
+          {/* ───────── Sign in (right) ───────── */}
+          {loginMode === 'forgot' ? (
+            <div
+              className="absolute bg-white overflow-y-auto text-[#1A1917]"
+              style={box(1420, 1180, 2560, 2140)}
+            >
+              <ForgotPasswordPanel initialCode={code} onDone={() => setLoginMode('code')} />
+              <button
+                type="button"
+                onClick={() => setLoginMode('code')}
+                className="mt-2 text-[11px] text-[#8A8378] hover:underline cursor-pointer"
+              >
+                رجوع لتسجيل الدخول
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submitLogin}>
+              {loginMode === 'admin' ? (
+                <input
+                  dir="ltr"
+                  value={adminName}
+                  onChange={(e) => setAdminName(e.target.value)}
+                  placeholder="admin"
+                  autoComplete="username"
+                  aria-label="اسم دخول المشرفة"
+                  className={`${field} text-center`}
+                  style={{ ...box(1449, 1644, 2521, 1761), ...fieldText }}
+                />
+              ) : (
+                <input
+                  value={code}
+                  onChange={(e) => setCode(normalizeCode(e.target.value).slice(0, 7))}
+                  placeholder="أدخل الكود الخاص بك"
+                  autoComplete="username"
+                  aria-label="الكود"
+                  className={`${field} text-center tracking-[0.25em] placeholder:tracking-normal`}
+                  style={{ ...box(1449, 1644, 2521, 1761), ...fieldText }}
+                />
+              )}
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="ادخل الرقم السري"
+                autoComplete="current-password"
+                aria-label="الرقم السري"
+                className={`${field} text-center`}
+                style={{ ...box(1449, 1791, 2521, 1921), ...fieldText }}
+              />
+              <button
+                type="submit"
+                disabled={loginBusy}
+                className="absolute rounded-full flex items-center justify-center text-[#1E5A2A] font-alexandria font-semibold hover:bg-[#1E5A2A]/5 disabled:opacity-50 cursor-pointer"
+                style={{ ...box(2161, 1953, 2503, 2069), fontSize: '1.45cqw' }}
+              >
+                {loginBusy ? 'لحظة…' : 'تسجيل الدخول'}
+              </button>
+              <div
+                className="absolute flex flex-col items-start justify-center text-right"
+                style={{ ...box(1449, 1950, 2130, 2120), gap: '0.4cqw' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('forgot');
+                    setLoginError(null);
+                  }}
+                  className="text-[#8A8378] hover:underline cursor-pointer"
+                  style={{ fontSize: '0.95cqw' }}
+                >
+                  نسيت الرقم السري؟
+                </button>
+                {loginError && (
+                  <p className="text-[#8E2F3C]" style={{ fontSize: '0.95cqw' }}>
+                    {loginError}
+                  </p>
+                )}
+              </div>
+            </form>
+          )}
+        </div>
 
-          <div className="mt-4 space-y-1 text-[12px] leading-relaxed text-[#2A2825] dark:text-[#D9D4CA] font-alexandria">
-            <p>
-              المشروع في انطلاقته الأولى: تُحفظ بياناتك وتُسترجع حالياً عبر الكود الخاص بك، أو يدوياً من خلال التحميل
-              والاستدعاء.
-            </p>
-            <p>
-              اضغط{' '}
-              <button type="button" onClick={() => explore()} className="font-bold underline underline-offset-2 cursor-pointer">
-                X
-              </button>{' '}
-              للاستكشاف.
-            </p>
-          </div>
-
-          <p
-            className="mt-4 text-[11px] leading-[1.75] text-[#8A8784] dark:text-[#9A9285]"
-            style={{ textAlign: 'justify', textAlignLast: 'justify' }}
-          >
-            {DEDICATION}
-          </p>
-
-          <p dir="ltr" className="mt-3 text-left text-[11px] font-bold tracking-[0.12em] text-[#1A1917] dark:text-[#F3EFE6]">
-            Lama.alkalbi@outlook.sa
-          </p>
-        </section>
-      </div>
-      </div>
-
-      {/* Small, in English, right under the white frame */}
-      <div className="w-full max-w-[980px] flex justify-start px-4 pt-2" dir="rtl">
-        <button
-          type="button"
-          dir="ltr"
-          onClick={() => {
-            setLoginMode(loginMode === 'admin' ? 'code' : 'admin');
-            setLoginError(null);
-          }}
-          className="text-[11px] text-[#5E584F] dark:text-[#B8B0A3] hover:underline cursor-pointer"
+        {/* Small, in English, right under the white frame */}
+        <div
+          className="flex items-center justify-between pt-1.5"
+          style={{ width: `min(96vw, calc((100dvh - 48px) * ${FRAME_W / FRAME_H}))` }}
         >
-          {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
-        </button>
-      </div>
+          <button
+            type="button"
+            dir="ltr"
+            onClick={() => {
+              setLoginMode(loginMode === 'admin' ? 'code' : 'admin');
+              setLoginError(null);
+            }}
+            className="px-3 text-[11px] text-[#3F3A33] dark:text-[#D9D4CA] hover:underline cursor-pointer"
+          >
+            {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
+          </button>
+          {deviceHasData && (
+            <p className="px-3 text-[11px] text-[#7A3A12] dark:text-[#E2B985]">
+              على هذا الجهاز بيانات سابقة. إذا كانت لك فادخل بحسابك لتُحفظ فيه.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
