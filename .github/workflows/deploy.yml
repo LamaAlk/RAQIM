@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only used to keep dev test builds on the "preview" branch
   pages: write
   id-token: write
 
@@ -33,13 +33,17 @@ jobs:
         run: npx tsc --noEmit
       - name: Build
         run: bun run build
-      - name: Keep the test build (dev only)
-        if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with:
-          name: dev-build
-          path: dist/index.html
-          retention-days: 3
+      - name: Keep the test build on the "preview" branch (dev only, not deployed)
+        if: github.ref == 'refs/heads/dev'
+        run: |
+          mkdir -p /tmp/preview && cp dist/index.html /tmp/preview/index.html
+          cd /tmp/preview
+          git init -q -b preview
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add index.html
+          git commit -q -m "Test build of dev ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@v3
