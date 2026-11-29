@@ -162,10 +162,13 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       role="dialog"
       aria-modal="true"
       aria-label="الدخول إلى رقيم"
-      className="fixed inset-0 z-[80] bg-[#FFFFFF]/[0.97] dark:bg-[#141311]/[0.97] backdrop-blur-[2px] overflow-y-auto text-[#1A1917] dark:text-[#F3EFE6]"
+      className="fixed inset-0 z-[80] bg-[#1A1917]/[0.12] dark:bg-black/40 overflow-y-auto text-[#1A1917] dark:text-[#F3EFE6]"
     >
+      {/* The sahifa stays visible behind; the welcome lives in a white frame */}
+      <div className="min-h-full flex flex-col items-center justify-center px-3 py-5">
+      <div className="w-full max-w-[980px] rounded-[22px] bg-white dark:bg-[#141311] shadow-[0_24px_70px_-20px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/10">
       {/* Top: X and the page marks — explore without an account */}
-      <div className="flex items-center gap-5 px-5 pt-4 pb-2">
+      <div className="flex items-center gap-5 px-5 pt-4 pb-1">
         <button
           type="button"
           onClick={() => explore()}
@@ -173,18 +176,18 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           title="الاستكشاف بدون حساب"
           className="hover:opacity-70 cursor-pointer"
         >
-          <X className="w-7 h-7" strokeWidth={2.2} />
+          <X className="w-6 h-6" strokeWidth={2.2} />
         </button>
         <PageMarks onGo={explore} />
       </div>
 
-      <div className="max-w-5xl mx-auto px-5 sm:px-8 pb-8 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-0">
+      <div className="px-6 sm:px-10 pb-7 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-0">
         {/* ─────────────── Right: logo + sign in ─────────────── */}
         <section aria-label="تسجيل الدخول" className="md:pl-12 flex flex-col items-center">
-          <RaqimLogo className="w-52 sm:w-60 aspect-[1260/927] mt-4 text-[#111111] dark:text-[#F3EFE6]" />
-          <RaqimMarks className="w-48 sm:w-56 aspect-[909/234] mt-10 text-[#111111] dark:text-[#F3EFE6]" />
+          <RaqimLogo className="w-36 sm:w-44 aspect-[1260/927] mt-1 text-[#111111] dark:text-[#F3EFE6]" />
+          <RaqimMarks className="w-36 sm:w-44 aspect-[909/234] mt-6 text-[#111111] dark:text-[#F3EFE6]" />
 
-          <div className="w-full max-w-sm mt-12 space-y-3">
+          <div className="w-full max-w-sm mt-8 space-y-3">
             {loginMode === 'forgot' ? (
               <ForgotPasswordPanel initialCode={code} onDone={() => setLoginMode('code')} />
             ) : (
@@ -231,19 +234,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
               </form>
             )}
 
-            {/* Small links right under the sign-in frame */}
-            <div className="flex items-center justify-between gap-3 text-[11px] text-[#8A8378] dark:text-[#9A9285]">
-              <button
-                type="button"
-                dir="ltr"
-                onClick={() => {
-                  setLoginMode(loginMode === 'admin' ? 'code' : 'admin');
-                  setLoginError(null);
-                }}
-                className="hover:underline cursor-pointer"
-              >
-                {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
-              </button>
+            <div className="flex items-center justify-end text-[11px] text-[#8A8378] dark:text-[#9A9285]">
               <button
                 type="button"
                 onClick={() => {
@@ -359,9 +350,9 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
             </div>
           )}
 
-          <RaqimPattern className="mt-8 w-full aspect-[1056/597] text-[#111111] dark:text-[#D9D4CA]" />
+          <RaqimPattern className="mt-6 w-full max-w-[300px] aspect-[1056/597] text-[#111111] dark:text-[#D9D4CA]" />
 
-          <div className="mt-6 space-y-1 text-[13px] leading-relaxed text-[#2A2825] dark:text-[#D9D4CA] font-alexandria">
+          <div className="mt-4 space-y-1 text-[12px] leading-relaxed text-[#2A2825] dark:text-[#D9D4CA] font-alexandria">
             <p>
               المشروع في انطلاقته الأولى: تُحفظ بياناتك وتُسترجع حالياً عبر الكود الخاص بك، أو يدوياً من خلال التحميل
               والاستدعاء.
@@ -376,16 +367,33 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           </div>
 
           <p
-            className="mt-8 text-[11px] leading-[1.9] text-[#8A8784] dark:text-[#9A9285]"
+            className="mt-5 text-[11px] leading-[1.8] text-[#8A8784] dark:text-[#9A9285]"
             style={{ textAlign: 'justify', textAlignLast: 'justify' }}
           >
             {DEDICATION}
           </p>
 
-          <p dir="ltr" className="mt-8 text-left text-[11px] font-bold tracking-[0.12em] text-[#1A1917] dark:text-[#F3EFE6]">
+          <p dir="ltr" className="mt-5 text-left text-[11px] font-bold tracking-[0.12em] text-[#1A1917] dark:text-[#F3EFE6]">
             Lama.alkalbi@outlook.sa
           </p>
         </section>
+      </div>
+      </div>
+
+      {/* Small, in English, right under the white frame */}
+      <div className="w-full max-w-[980px] flex justify-start px-4 pt-2" dir="rtl">
+        <button
+          type="button"
+          dir="ltr"
+          onClick={() => {
+            setLoginMode(loginMode === 'admin' ? 'code' : 'admin');
+            setLoginError(null);
+          }}
+          className="text-[11px] text-[#5E584F] dark:text-[#B8B0A3] hover:underline cursor-pointer"
+        >
+          {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
+        </button>
+      </div>
       </div>
     </div>
   );
