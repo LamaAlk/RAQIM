@@ -1,9 +1,11 @@
-# Build the Vite app and deploy the built output (dist/) to GitHub Pages
+# Builds the app and deploys it to GitHub Pages.
+#  - main  → https://lamaalk.github.io/RAQIM/          (the live site)
+#  - dev   → https://lamaalk.github.io/RAQIM/preview/  (test copy before going live)
 name: Build & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "dev"]
   workflow_dispatch:
 
 permissions:
@@ -19,30 +21,45 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: oven-sh/setup-bun@v2
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Build
-        run: bun run build
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload built site
-        uses: actions/upload-pages-artifact@v3
+      - name: Checkout main
+        uses: actions/checkout@v4
         with:
-          path: dist
+          ref: main
+          path: main
+      - name: Build main
+        working-directory: main
+        run: bun install && bun run build
+
+      - name: Checkout dev (if it exists)
+        id: devcheck
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" dev >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.devcheck.outputs.exists == 'true'
+        with:
+          ref: dev
+          path: dev
+      - name: Type-check dev (report only)
+        if: steps.devcheck.outputs.exists == 'true'
+        working-directory: dev
+        continue-on-error: true
+        run: bun install && npx tsc --noEmit
+      - name: Build dev into /preview
+        if: steps.devcheck.outputs.exists == 'true'
+        working-directory: dev
+        run: bun run build && mkdir -p ../main/dist/preview && cp -r dist/. ../main/dist/preview/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: main/dist
 
   deploy:
     needs: build
