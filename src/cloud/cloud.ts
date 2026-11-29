@@ -385,8 +385,12 @@ export async function logout(): Promise<void> {
 export async function changePassword(code: string, oldPassword: string, newPassword: string): Promise<void> {
   if (newPassword.length < MIN_PASSWORD_LENGTH)
     throw new CloudError('password', `الرقم السري ${MIN_PASSWORD_LENGTH} خانات على الأقل.`);
-  // Confirm the old password first.
-  check(await sb().auth.signInWithPassword({ email: codeToEmail(code), password: oldPassword }));
+  // Confirm the old password first (the admin signs in with her own account, not her code).
+  const { data } = await sb().auth.getUser();
+  const email = isAdminUser(data.user ? { uid: data.user.id, email: data.user.email || '' } : null)
+    ? ADMIN_EMAIL
+    : codeToEmail(code);
+  check(await sb().auth.signInWithPassword({ email, password: oldPassword }));
   check(await sb().auth.updateUser({ password: newPassword }));
 }
 

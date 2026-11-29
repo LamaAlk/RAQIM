@@ -622,6 +622,8 @@ export interface AppState {
   appFontScale?: number;
   appFontFamily?: string;
   theme?: 'light' | 'dark';
+  /** Ids of public lists / notebook styles (published by the admin) already added to this account. */
+  publicLibrarySeen?: string[];
 }
 
 export type ActiveTab = 'inputs' | 'outputs';

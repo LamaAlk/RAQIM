@@ -450,6 +450,22 @@ export default function App() {
     saveLocalStickerLibrary(items);
   }, []);
 
+  const handleAddPublicStickers = useCallback((items: CommunitySticker[]) => {
+    setLocalLibraryStickers((prev) => {
+      const next = mergeUniqueById(prev, items);
+      saveLocalStickerLibrary(next);
+      return next;
+    });
+  }, []);
+
+  const handlePatchStateFromCloud = useCallback((updater: (prev: AppState) => AppState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      if (next !== prev) saveState(next);
+      return next;
+    });
+  }, []);
+
   const handleSignedOut = useCallback(() => {
     // The data stays in the account; this device's copy is cleared for the next person.
     const fresh = createEmptyTemplateState();
@@ -468,6 +484,9 @@ export default function App() {
       onReplaceState={handleReplaceStateFromCloud}
       onIdentity={handleIdentityFromCloud}
       onReplaceLibraryStickers={handleReplaceLibraryStickers}
+      onAddLibraryStickers={handleAddPublicStickers}
+      libraryStickers={localLibraryStickers}
+      onPatchState={handlePatchStateFromCloud}
     >
     <div
       dir="rtl"

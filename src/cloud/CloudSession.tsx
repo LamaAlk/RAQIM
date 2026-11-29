@@ -33,7 +33,7 @@ import {
   watchAuth,
 } from './cloud';
 import { allows, buildSahifaView, planSharingOf, shrinkStickersForView } from './sahifaViews';
-import { freshStateWithLibrary, parseSharedLibrary } from './library';
+import { freshStateWithLibrary, mergePublicLibrary, newPublicStickers, parseSharedLibrary } from './library';
 import { backupDeviceData } from '../utils/deviceBackup';
 import { CommunitySticker } from '../types';
 
@@ -109,6 +109,12 @@ interface ProviderProps {
   onIdentity: (name: string, code: string) => void;
   /** Replaces the sticker library (a new account gets the shared one). */
   onReplaceLibraryStickers: (items: CommunitySticker[]) => void;
+  /** Adds stickers to the sticker library (new public stickers). */
+  onAddLibraryStickers: (items: CommunitySticker[]) => void;
+  /** Current sticker library (to know which public stickers are new). */
+  libraryStickers: CommunitySticker[];
+  /** Updates the app state (used to add new public lists and notebook styles). */
+  onPatchState: (updater: (prev: AppState) => AppState) => void;
   children: React.ReactNode;
 }
 
@@ -117,6 +123,9 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
   onReplaceState,
   onIdentity,
   onReplaceLibraryStickers,
+  onAddLibraryStickers,
+  libraryStickers,
+  onPatchState,
   children,
 }) => {
   const [user, setUser] = useState<CloudUser | null>(null);
@@ -250,6 +259,7 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
         }
         hydratedUidRef.current = user.uid;
         setSyncStatus('synced');
+        void receivePublicLibrary();
       } catch (err) {
         console.error('Cloud load failed', err);
         if (!cancelled) setSyncStatus('error');
@@ -260,6 +270,22 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, profile?.uid]);
+
+  // ── new public lists / notebook styles / stickers from the admin (every sign-in and app start) ──
+  const libraryStickersRef = useRef(libraryStickers);
+  libraryStickersRef.current = libraryStickers;
+  const receivePublicLibrary = useCallback(async () => {
+    try {
+      const lib = parseSharedLibrary(await loadSharedLibrary());
+      if (!lib) return;
+      onPatchState((prev) => mergePublicLibrary(prev, lib) || prev);
+      const added = newPublicStickers(libraryStickersRef.current, lib);
+      if (added.length) onAddLibraryStickers(added);
+    } catch (err) {
+      console.error('Public library load failed', err);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const flushNow = useCallback(async () => {
     if (!user || hydratedUidRef.current !== user.uid) return;
