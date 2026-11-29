@@ -33,6 +33,10 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           </div>
         )}
         <SignInPanel welcome startWithLogin={deviceHasData} />
+        <div className="text-center text-[9px] leading-relaxed text-[#A59D90] dark:text-[#6F685E] pt-1">
+          <p>صدقة جارية لي ولوالديّ ووالديهما</p>
+          <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
+        </div>
       </div>
     </div>
   );
