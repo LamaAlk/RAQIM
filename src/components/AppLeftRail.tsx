@@ -367,7 +367,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 />
                   </>
                 )}
-                <div className="px-2 pt-1.5 pb-0.5 text-center text-[8.5px] leading-relaxed text-[#A59D90] dark:text-[#6F685E]">
+                <div className="px-2 pt-1.5 pb-0.5 text-center text-[11px] leading-relaxed text-[#7A7266] dark:text-[#9A9285]">
                   <p>صدقة جارية لي ولوالديّ ووالديهما</p>
                   <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
                   <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>

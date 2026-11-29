@@ -71,9 +71,8 @@ export default function App() {
   const [newUserPreviewState, setNewUserPreviewState] = useState<AppState>(() =>
     createEmptyTemplateState()
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    typeof window !== 'undefined' && window.innerWidth >= 768 ? 'outputs' : 'inputs'
-  );
+  // The app always opens on the sahifa.
+  const [activeTab, setActiveTab] = useState<ActiveTab>('outputs');
   const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('duas');
   const [outputsSubTab, setOutputsSubTab] = useState<OutputsSubTab>('calendar');
   const [statsSection, setStatsSection] = useState<StatsViewSection>('charts');

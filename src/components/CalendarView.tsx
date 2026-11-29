@@ -1787,6 +1787,42 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const darkModeTextColor = `rgba(244, 239, 230, ${Math.max(0.32, Math.min(1, calDarkness + 0.18)).toFixed(2)})`;
 
+  // Year / month / day switch, shown on the calendar card itself (same small text as before).
+  const calendarScaleSwitch = (
+    <div
+      role="group"
+      aria-label="سنة / شهر / يوم"
+      onPointerDown={(e) => e.stopPropagation()}
+      className="flex items-center gap-2 select-none"
+    >
+      {(
+        [
+          { id: 'yearly', label: 'سنة' },
+          { id: 'monthly', label: 'شهر' },
+          { id: 'daily', label: 'يوم' },
+        ] as const
+      ).map((item) => {
+        const isActive = ganttMode === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setGanttMode(item.id)}
+            aria-pressed={isActive}
+            style={!isDark && calPrefs.calendarTextHex ? { color: calPrefs.calendarTextHex } : undefined}
+            className={`bg-transparent border-0 p-0.5 text-[11px] font-alexandria leading-none transition-opacity cursor-pointer ${
+              isActive
+                ? 'font-bold text-[#964112] dark:text-[#C5A572] underline underline-offset-4 decoration-[1.5px]'
+                : 'font-medium text-[#7D6A54] dark:text-[#A59D90] opacity-70 hover:opacity-100'
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div
       ref={scrollRootRef}
@@ -2184,6 +2220,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 />
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
+                  {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
+                  {ganttMode === 'daily' && (
+                    <div className="flex justify-end mb-1.5 shrink-0">{calendarScaleSwitch}</div>
+                  )}
                   {/* Calendar Card Title (Hidden in Daily mode so only Year, Month, and Day appear) */}
                   {ganttMode !== 'daily' && (
                     <div
@@ -2226,6 +2266,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           )}
                         </span>
                       </div>
+                      {calendarScaleSwitch}
                     </div>
                   )}
 

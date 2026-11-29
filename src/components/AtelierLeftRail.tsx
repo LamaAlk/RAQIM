@@ -684,6 +684,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     }`;
 
   const operationModes: { id: GanttMode; label: string; icon: React.ReactNode }[] = [
+    { id: 'monthly', label: 'الشهر', icon: <CalendarDays className="w-3.5 h-3.5" /> },
     { id: 'weekly', label: 'الأسبوع', icon: <CalendarRange className="w-3.5 h-3.5" /> },
     { id: 'plan', label: 'عرض الخطة', icon: <Layers className="w-3.5 h-3.5" /> },
     { id: 'plans_tool', label: 'أداة الخطط', icon: <ListChecks className="w-3.5 h-3.5" /> },
@@ -703,37 +704,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ref={containerRef}
       className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
-      {/* Bare Text Scale Controls (يوم / شهر / سنة) directly outside the calendar icon — unboxed text without a button group */}
-      <div className="flex flex-col items-center gap-1 select-none shrink-0">
-        {(
-          [
-            { id: 'yearly', label: 'سنة' },
-            { id: 'monthly', label: 'شهر' },
-            { id: 'daily', label: 'يوم' },
-          ] as const
-        ).map((item) => {
-          const isActive = ganttMode === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onChangeGanttMode(item.id);
-                setActiveFlyout(null);
-              }}
-              aria-pressed={isActive}
-              className={`bg-transparent border-0 p-0.5 text-[11px] font-alexandria leading-none transition-colors cursor-pointer ${
-                isActive
-                  ? 'font-bold text-[#964112] dark:text-[#C5A572] underline underline-offset-4 decoration-[1.5px]'
-                  : 'font-medium text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7]'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav
         aria-label="مجموعات أدوات الصحيفة"
