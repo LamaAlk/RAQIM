@@ -40,7 +40,7 @@ export const VerseCardsPanel: React.FC<Props> = ({ verses, onAdd, onOpenClassicV
       aria-label="بطاقات الآيات"
       className="h-full flex flex-col bg-[#FAF9F6]/90 dark:bg-[#191816]/90 border-r border-[#E5E1D8] dark:border-[#2C2A26]"
     >
-      <header className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+      <header className="shrink-0 px-3 pt-12 pb-2 space-y-2 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-alexandria font-bold text-[#161513] dark:text-[#F3EFE7]">الآيات ({verses.length})</h2>
