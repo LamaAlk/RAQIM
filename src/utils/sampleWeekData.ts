@@ -1,6 +1,7 @@
 import { AppState, TimeScheduleConfig } from '../types';
 import { buildPrayerWindowsForCity } from './cityPrayerTimes';
 import { DEFAULT_DUA_PREFERENCES } from './pdfDuas';
+import { buildBasicPlans } from './basicPlans';
 
 /**
  * Clean, empty RAQIM operational template state.
@@ -35,7 +36,7 @@ export function createEmptyTemplateState(): AppState {
     ribbon: [],
     sessions: [],
     independentTasks: [],
-    projects: [],
+    projects: buildBasicPlans({ timeConfig }),
     timeConfig,
     userName: 'رقيم',
     soundEnabled: true,

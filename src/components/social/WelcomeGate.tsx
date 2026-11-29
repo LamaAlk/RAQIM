@@ -17,16 +17,17 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       role="dialog"
       aria-modal="true"
       aria-label="الدخول إلى رقيم"
-      className="fixed inset-0 z-[80] bg-[#F6F4EF]/80 dark:bg-[#141311]/80 backdrop-blur-[3px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[80] bg-[#F6F4EF]/80 dark:bg-[#141311]/80 backdrop-blur-[3px] overflow-y-auto"
     >
-      <div className="relative w-full max-w-md space-y-4 text-[#1A1917] dark:text-[#F3EFE6]">
+      <div className="min-h-full flex items-center justify-center p-4">
+      <div className="relative w-full max-w-md space-y-3 text-[#1A1917] dark:text-[#F3EFE6]">
         {/* X = continue without an account (data stays in this browser) */}
         <button
           type="button"
           onClick={() => session.setGuest(true)}
           aria-label="إغلاق — المتابعة بدون حساب"
           title="المتابعة بدون حساب"
-          className="absolute -top-1 left-0 w-8 h-8 rounded-full bg-[#EFECE5] dark:bg-[#24211D] text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7] flex items-center justify-center cursor-pointer"
+          className="fixed top-3 left-3 z-[81] w-9 h-9 rounded-full shadow-sm bg-[#EFECE5] dark:bg-[#24211D] text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7] flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -56,6 +57,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
           <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
         </div>
+      </div>
       </div>
     </div>
   );
