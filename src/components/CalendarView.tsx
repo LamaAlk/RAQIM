@@ -1,0 +1,3648 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  GripVertical,
+  Layers,
+  ListChecks,
+  Lock,
+  Menu,
+  Pencil,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Shield,
+  Sticker,
+  Trash2,
+  Unlock,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  AppState,
+  CalendarStylePreferences,
+  CommunitySticker,
+  GanttMode,
+  NotebookCoverType,
+  NotebookPagePhoto,
+  NotebookPageSticker,
+  NotebookPaperStyle,
+  NotebookStickyNote,
+  OutputsSubTab,
+  PlanColorKey,
+  ProjectNotebookData,
+  ProjectPlan,
+  ProjectTask,
+  SavedAtelierPreset,
+  SessionRecord,
+  TaskEntityType,
+} from '../types';
+import {
+  RemoteFriendRecord,
+  RemoteProfileDoc,
+} from '../firebase';
+import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
+import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
+import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
+import {
+  CalendarSticker,
+  getStickerCategoryLabel,
+  loadCalendarStickers,
+  saveCalendarStickers,
+} from '../utils/stickerStorage';
+import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
+import { SvgDigits } from '../utils/radialCalligraphySvg';
+import {
+  buildTactilePbrMapBundle,
+  computeLayeredShadowPhysics,
+  loadCappedLocalTexture,
+  TactilePbrSettings,
+  TactileSurfaceId,
+} from '../utils/tactilePbrEngine';
+import {
+  synthesizeCustomPairPbrTexture,
+  synthesizePbrCoverTexture,
+} from '../utils/leatherFurPbrEngines';
+import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
+import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
+import { DailyCircleView } from './DailyCircleView';
+import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
+import {
+  BUILTIN_ATELIER_STAMPS,
+  createDefaultNotebookForProject,
+  NotebookActiveTool,
+  NotebookPageSide,
+  playPaperRustleSound,
+  ProjectNotebookView,
+} from './ProjectNotebookView';
+import { StickerStudioModal } from './StickerStudioModal';
+import { PlaceLibraryStickerPayload, StickerLibraryModal } from './StickerLibraryModal';
+import { PlansManagementView } from './PlansManagementView';
+
+interface CalendarViewProps {
+  state: AppState;
+  onOpenArchiveModal?: () => void;
+  onJumpToPage?: (page: number) => void;
+  onUpdateState?: (updater: (prev: AppState) => AppState) => void;
+  onNavigateOutputsTab?: (tab: OutputsSubTab) => void;
+  onOpenManualEntry?: (dateStr?: string) => void;
+  onOpenProfileModal?: () => void;
+  remoteFriends?: RemoteFriendRecord[];
+  communityProfiles?: RemoteProfileDoc[];
+  libraryStickers?: CommunitySticker[];
+  onAddLocalLibraryStickers?: (items: CommunitySticker[]) => void;
+  communityCalendarStickers?: CalendarSticker[];
+  onRefreshCommunityStickers?: () => void;
+  isNewUserPreview?: boolean;
+  initialGanttMode?: GanttMode;
+  ganttMode?: GanttMode;
+  onChangeGanttMode?: (mode: GanttMode) => void;
+}
+
+interface GanttBar {
+  id: string;
+  startPct: number;
+  widthPct: number;
+  fillPct?: number;
+  label?: string;
+  tone: 'lavender' | 'mint' | 'blue';
+  page?: number;
+}
+
+interface GanttTrack {
+  id: string;
+  title: string;
+  meta: string;
+  bars: GanttBar[];
+}
+
+interface DraftPlanTask {
+  tempId: string;
+  title: string;
+  taskType: TaskEntityType;
+  dailyTarget: number;
+}
+
+const WEEKDAY_NAMES_AR = [
+  'الأحد',
+  'الإثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
+
+const WEEKDAY_SHORT_AR = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+const WEEKDAY_EN_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function toArDigits(val: number | string): string {
+  return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
+}
+
+const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
+  fontFamily: "'Alexandria', sans-serif",
+  fontSize: 12,
+  textDarkness: 0.7,
+  calendarWidthVw: 46,
+  calendarHeightVh: 83,
+  timelineWidthVw: 19,
+  timelineHeightVh: 85,
+  dayCellWidthPx: 52,
+  dayCellHeightPx: 48,
+  dayCellGapXPx: 4,
+  dayCellGapYPx: 4,
+  dayGroupMarginTopPx: 4,
+  dayGroupMarginBottomPx: 4,
+  dayGroupMarginRightPx: 0,
+  dayGroupMarginLeftPx: 0,
+  calendarNumberStyle: 'radial',
+};
+
+function toIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysToIso(isoStr: string, daysToAdd: number): string {
+  const [y, m, d] = isoStr.split('-').map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+  dt.setDate(dt.getDate() + daysToAdd);
+  return toIsoDate(dt);
+}
+
+export const CalendarView: React.FC<CalendarViewProps> = ({
+  state,
+  onOpenArchiveModal,
+  onJumpToPage,
+  onUpdateState,
+  onNavigateOutputsTab,
+  onOpenManualEntry,
+  onOpenProfileModal,
+  remoteFriends = [],
+  communityProfiles = [],
+  libraryStickers = [],
+  onAddLocalLibraryStickers,
+  communityCalendarStickers = [],
+  isNewUserPreview = false,
+  initialGanttMode,
+  ganttMode: controlledGanttMode,
+  onChangeGanttMode: onChangeControlledGanttMode,
+}) => {
+  const now = new Date();
+  const todayStr = toIsoDate(now);
+  const isDark = state.theme === 'dark';
+
+  const [internalGanttMode, setInternalGanttMode] = useState<GanttMode>(
+    controlledGanttMode || initialGanttMode || 'monthly'
+  );
+  const ganttMode: GanttMode = controlledGanttMode ?? internalGanttMode;
+
+  const setGanttMode = useCallback(
+    (next: GanttMode | ((prev: GanttMode) => GanttMode)) => {
+      const resolved = typeof next === 'function' ? next(ganttMode) : next;
+      setInternalGanttMode(resolved);
+      onChangeControlledGanttMode?.(resolved);
+    },
+    [ganttMode, onChangeControlledGanttMode]
+  );
+
+  useEffect(() => {
+    if (controlledGanttMode) {
+      setInternalGanttMode(controlledGanttMode);
+    } else if (initialGanttMode) {
+      setInternalGanttMode(initialGanttMode);
+    }
+  }, [controlledGanttMode, initialGanttMode]);
+
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr);
+  const [dayModalDateStr, setDayModalDateStr] = useState<string | null>(null);
+  const [viewYear, setViewYear] = useState<number>(now.getFullYear());
+  const [viewMonth, setViewMonth] = useState<number>(now.getMonth());
+
+  // Drag-and-drop state from bottom plan tray to calendar grid
+  const [draggedPlanId, setDraggedPlanId] = useState<string | null>(null);
+  const [dragOverDateStr, setDragOverDateStr] = useState<string | null>(null);
+  const [trayFilter, setTrayFilter] = useState<'waiting' | 'all'>('waiting');
+
+  // Plan / Project Book Entry Gate Modal
+  const [showNewPlanModal, setShowNewPlanModal] = useState<boolean>(false);
+  const [planName, setPlanName] = useState<string>('');
+  const [planDurationDays, setPlanDurationDays] = useState<number>(7);
+  const [planDailyHours, setPlanDailyHours] = useState<number>(3);
+  const [planRecurrence, setPlanRecurrence] = useState<'daily' | 'weekly'>('daily');
+  const [planColorTheme, setPlanColorTheme] = useState<PlanColorKey>('cream');
+  const [planCoverType, setPlanCoverType] = useState<NotebookCoverType>('fawn');
+  const [planPaperStyle, setPlanPaperStyle] = useState<NotebookPaperStyle>('ruled');
+  const [planHashtagsInput, setPlanHashtagsInput] = useState<string>('#توثيق #مشروع');
+  const [planActivateImmediately, setPlanActivateImmediately] = useState<boolean>(true);
+  const [planDraftTasks, setPlanDraftTasks] = useState<DraftPlanTask[]>([
+    { tempId: 't_1', title: 'توثيق وإنجاز يومي', taskType: 'text', dailyTarget: 3 },
+  ]);
+
+  // Calendar Page Stickers State (persisted in IndexedDB so placements remain fixed across reloads & subviews)
+  const scrollRootRef = useRef<HTMLDivElement>(null);
+  const calendarCanvasRef = useRef<HTMLDivElement>(null);
+  const deskStageRef = useRef<HTMLDivElement>(null);
+  const stickersLoadedRef = useRef<boolean>(false);
+  const [stickers, setStickers] = useState<CalendarSticker[]>([]);
+  const [isEditingStickers, setIsEditingStickers] = useState<boolean>(false);
+  const [activeStickerId, setActiveStickerId] = useState<string | null>(null);
+  const [showStickerModal, setShowStickerModal] = useState<boolean>(false);
+  const [showStickerLibraryModal, setShowStickerLibraryModal] = useState<boolean>(false);
+  const [stickerTargetRecipientUid, setStickerTargetRecipientUid] = useState<string | undefined>(
+    undefined
+  );
+  const [editingSticker, setEditingSticker] = useState<CalendarSticker | null>(null);
+  const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
+  const [syncedHourDec, setSyncedHourDec] = useState<number>(() => {
+    const d = new Date();
+    return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  });
+  const [timelinePlaying, setTimelinePlaying] = useState<boolean>(false);
+  const [timelineSpeedMult, setTimelineSpeedMult] = useState<number>(1);
+  const [localCalPrefs, setLocalCalPrefs] = useState<CalendarStylePreferences>(DEFAULT_CAL_PREFS);
+
+  // Live current-time synchronization shared 1:1 between the side timeline board and the notebook
+  useEffect(() => {
+    if (timelinePlaying) {
+      const timer = window.setInterval(() => {
+        setSyncedHourDec((prev) => {
+          const next = prev + 0.03 * timelineSpeedMult;
+          return next >= 24 ? next - 24 : next;
+        });
+      }, 120);
+      return () => window.clearInterval(timer);
+    }
+    const syncRealClock = () => {
+      const d = new Date();
+      setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+    };
+    syncRealClock();
+    const id = window.setInterval(syncRealClock, 10000);
+    return () => window.clearInterval(id);
+  }, [timelinePlaying, timelineSpeedMult]);
+
+  const rawStoredCalPrefs = onUpdateState ? state.calendarPreferences || {} : localCalPrefs;
+  const normalizedStoredCalPrefs: Partial<CalendarStylePreferences> = { ...rawStoredCalPrefs };
+  if (
+    normalizedStoredCalPrefs.calendarWidthVw === 35 &&
+    normalizedStoredCalPrefs.calendarHeightVh === 55
+  ) {
+    normalizedStoredCalPrefs.calendarWidthVw = 46;
+    normalizedStoredCalPrefs.calendarHeightVh = 83;
+  }
+  if (!normalizedStoredCalPrefs.timelineWidthVw || normalizedStoredCalPrefs.timelineWidthVw === 12) {
+    normalizedStoredCalPrefs.timelineWidthVw = 19;
+  }
+  if (!normalizedStoredCalPrefs.timelineHeightVh || normalizedStoredCalPrefs.timelineHeightVh === 82) {
+    normalizedStoredCalPrefs.timelineHeightVh = 85;
+  }
+
+  const calPrefs: CalendarStylePreferences = {
+    ...DEFAULT_CAL_PREFS,
+    ...normalizedStoredCalPrefs,
+  };
+  const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
+  const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
+  const dk = (hex: string) => darkenHex(hex, calDarkness);
+
+  const updateCalPrefs = (patch: Partial<CalendarStylePreferences>) => {
+    const next = { ...calPrefs, ...patch };
+    setLocalCalPrefs(next);
+    if (onUpdateState) {
+      onUpdateState((prev) => ({
+        ...prev,
+        calendarPreferences: {
+          ...DEFAULT_CAL_PREFS,
+          ...(prev.calendarPreferences || {}),
+          ...patch,
+        },
+      }));
+    }
+  };
+
+  useEffect(() => {
+    const dataUrl = calPrefs.customFontDataUrl;
+    const styleId = 'raqim-custom-font-style';
+    let el = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!dataUrl) {
+      if (el) el.textContent = '';
+      return;
+    }
+    const match = (calPrefs.fontFamily || '').match(/^['"]?([^'",]+)['"]?/);
+    const familyName =
+      match?.[1]?.trim() || calPrefs.customFontName || 'RaqimCustomUploaded';
+    if (!el) {
+      el = document.createElement('style');
+      el.id = styleId;
+      document.head.appendChild(el);
+    }
+    el.textContent = `@font-face { font-family: '${familyName.replace(/'/g, '')}'; src: url('${dataUrl}'); font-display: swap; }`;
+  }, [calPrefs.customFontDataUrl, calPrefs.fontFamily, calPrefs.customFontName]);
+
+  const stickerDragRef = useRef<{
+    id: string;
+    mode: 'move' | 'resize';
+    startClientX: number;
+    startClientY: number;
+    origXPct: number;
+    origYPx: number;
+    origWidthPx: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadCalendarStickers().then((loaded) => {
+      if (!active) return;
+      stickersLoadedRef.current = true;
+      setStickers(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!stickersLoadedRef.current || isNewUserPreview) return;
+    saveCalendarStickers(stickers);
+  }, [stickers, isNewUserPreview]);
+
+  const ganttTabLabelMap: Record<GanttMode, string> = {
+    monthly: 'الصحيفة الشهرية',
+    weekly: 'الصحيفة الأسبوعية',
+    daily: 'الصحيفة اليومية',
+    yearly: 'الصحيفة السنوية',
+    plan: 'عرض حسب الخطة',
+    plans_tool: 'أداة إدارة الخطط',
+  };
+
+  const visibleStickers = useMemo(() => {
+    if (isNewUserPreview) return [];
+    const localFree = stickers.filter(
+      (st) => (!st.dateStr || st.dateStr === 'all') && (st.scope === 'all' || st.scope === ganttMode)
+    );
+    const remoteFree = communityCalendarStickers.filter(
+      (cst) =>
+        (!cst.dateStr || cst.dateStr === 'all') &&
+        !stickers.some((l) => l.remoteId && l.remoteId === cst.remoteId)
+    );
+    return [...localFree, ...remoteFree];
+  }, [stickers, communityCalendarStickers, ganttMode, isNewUserPreview]);
+
+  // Combine local day-pinned stickers + community stickers placed on user's calendar
+  const dayStickersMap = useMemo(() => {
+    const map = new Map<string, CalendarSticker[]>();
+    if (isNewUserPreview) return map;
+    const pushSticker = (st: CalendarSticker) => {
+      if (!st.dateStr || st.dateStr === 'all') return;
+      const arr = map.get(st.dateStr) || [];
+      arr.push(st);
+      map.set(st.dateStr, arr);
+    };
+    stickers.forEach(pushSticker);
+    communityCalendarStickers.forEach((cst) => {
+      if (!stickers.some((l) => l.remoteId && l.remoteId === cst.remoteId)) {
+        pushSticker(cst);
+      }
+    });
+    return map;
+  }, [stickers, communityCalendarStickers, isNewUserPreview]);
+
+  const handlePlaceLibrarySticker = async (payload: PlaceLibraryStickerPayload) => {
+    const scrollTop = scrollRootRef.current?.scrollTop || 0;
+    const activeContainer =
+      ganttMode === 'monthly' ? deskStageRef.current : calendarCanvasRef.current;
+    const newId = `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const localPlaced: CalendarSticker = {
+      id: newId,
+      imageDataUrl: payload.imageDataUrl,
+      cutoutDataUrl: payload.imageDataUrl,
+      originalDataUrl: payload.imageDataUrl,
+      hasFrame: false,
+      frameShape: 'contour',
+      frameWidth: 0,
+      frameColor: '#FFFFFF',
+      xPct: 40,
+      yPx: Math.min(
+        Math.max(36, (activeContainer?.scrollHeight || 420) - 96),
+        Math.max(24, Math.round((ganttMode === 'monthly' ? 80 : scrollTop + 120)))
+      ),
+      widthPx: 96,
+      rotationDeg: 0,
+      scope: payload.scope,
+      locked: false,
+      createdAt: Date.now(),
+      dateStr: payload.dateStr,
+      category: payload.category,
+      libraryStickerId: payload.libraryStickerId,
+      authorName: state.userName || 'أنا',
+      isCommunityPlaced: false,
+    };
+    setStickers((prev) => [...prev, localPlaced]);
+    if (payload.dateStr === 'all') {
+      setActiveStickerId(newId);
+      setIsEditingStickers(true);
+    }
+  };
+
+  const handleSaveSticker = (
+    payload: Omit<CalendarSticker, 'id' | 'xPct' | 'yPx' | 'rotationDeg' | 'locked' | 'createdAt'> & {
+      editingId?: string;
+    }
+  ) => {
+    if (payload.editingId) {
+      setStickers((prev) =>
+        prev.map((st) =>
+          st.id === payload.editingId
+            ? {
+                ...st,
+                imageDataUrl: payload.imageDataUrl,
+                cutoutDataUrl: payload.cutoutDataUrl,
+                originalDataUrl: payload.originalDataUrl,
+                hasFrame: payload.hasFrame,
+                frameShape: payload.frameShape,
+                frameWidth: payload.frameWidth,
+                frameColor: payload.frameColor,
+                widthPx: payload.widthPx,
+                scope: payload.scope,
+              }
+            : st
+        )
+      );
+      setActiveStickerId(payload.editingId);
+      return;
+    }
+
+    const scrollTop = scrollRootRef.current?.scrollTop || 0;
+    const maxCanvasY = Math.max(48, (calendarCanvasRef.current?.scrollHeight || 1200) - 96);
+    const newId = `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const newSticker: CalendarSticker = {
+      id: newId,
+      imageDataUrl: payload.imageDataUrl,
+      cutoutDataUrl: payload.cutoutDataUrl,
+      originalDataUrl: payload.originalDataUrl,
+      hasFrame: payload.hasFrame,
+      frameShape: payload.frameShape,
+      frameWidth: payload.frameWidth,
+      frameColor: payload.frameColor,
+      xPct: 42,
+      yPx: Math.min(maxCanvasY, Math.max(24, Math.round(scrollTop + 120))),
+      widthPx: payload.widthPx,
+      rotationDeg: 0,
+      scope: payload.scope,
+      locked: false,
+      createdAt: Date.now(),
+    };
+    setStickers((prev) => [...prev, newSticker]);
+    setActiveStickerId(newId);
+    setIsEditingStickers(true);
+  };
+
+  const handleSaveMultipleStickers = (
+    items: Omit<CalendarSticker, 'id' | 'xPct' | 'yPx' | 'rotationDeg' | 'locked' | 'createdAt'>[]
+  ) => {
+    const scrollTop = scrollRootRef.current?.scrollTop || 0;
+    const maxCanvasY = Math.max(48, (calendarCanvasRef.current?.scrollHeight || 1200) - 96);
+    const baseTime = Date.now();
+    const created: CalendarSticker[] = items.map((item, idx) => ({
+      ...item,
+      id: `stk_${baseTime}_${idx}`,
+      xPct: Math.min(82, 16 + (idx % 4) * 18),
+      yPx: Math.min(maxCanvasY, Math.max(24, Math.round(scrollTop + 90 + Math.floor(idx / 4) * 130))),
+      rotationDeg: 0,
+      locked: false,
+      createdAt: baseTime + idx,
+    }));
+    setStickers((prev) => [...prev, ...created]);
+    if (created[0]) setActiveStickerId(created[0].id);
+    setIsEditingStickers(true);
+  };
+
+  const projects = state.projects || [];
+  const sessions = state.sessions || [];
+
+  const activeProjects = useMemo(
+    () => projects.filter((p) => p.isActivated !== false && !!p.startDate),
+    [projects]
+  );
+  const waitingProjects = useMemo(
+    () => projects.filter((p) => p.isActivated === false || !p.startDate),
+    [projects]
+  );
+  const trayProjects = trayFilter === 'waiting' ? waitingProjects : projects;
+
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    projects[0]?.id || 'proj_khatma_10'
+  );
+  const selectedProject =
+    projects.find((p) => p.id === selectedProjectId) || projects[0];
+
+  const timeConfig = state.timeConfig || {
+    city: 'الرياض',
+    prayerWindows: buildPrayerWindowsForCity('الرياض'),
+    busySlots: [
+      { id: 'busy_1', label: 'العمل الصباحي', from: '08:30', to: '12:00' },
+      { id: 'busy_2', label: 'العمل المسائي', from: '13:00', to: '15:00' },
+      { id: 'busy_3', label: 'النوم', from: '23:00', to: '04:30' },
+    ],
+    availableSlots: [
+      { id: 'avail_1', label: 'الفجر', from: '05:15', to: '06:30' },
+      { id: 'avail_2', label: 'العصر', from: '15:40', to: '16:40' },
+      { id: 'avail_3', label: 'المساء', from: '21:15', to: '22:15' },
+    ],
+  };
+
+  const currentDecimalHour = now.getHours() + now.getMinutes() / 60;
+  const nowPct = (currentDecimalHour / 24) * 100;
+
+  const analytics = useMemo(() => computeKhatmahAnalytics(state), [state]);
+
+  const sessionsByDate = useMemo(() => {
+    const map = new Map<string, SessionRecord[]>();
+    sessions.forEach((s) => {
+      if (!s.date) return;
+      const arr = map.get(s.date) || [];
+      arr.push(s);
+      map.set(s.date, arr);
+    });
+    return map;
+  }, [sessions]);
+
+  const monthLabel = useMemo(() => {
+    const dt = new Date(viewYear, viewMonth, 1);
+    return dt.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+  }, [viewYear, viewMonth]);
+
+  const monthOnlyLabel = useMemo(() => {
+    const dt = new Date(viewYear, viewMonth, 1);
+    return dt.toLocaleDateString('ar-EG', { month: 'long' });
+  }, [viewYear, viewMonth]);
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const activatePlanOnDate = (planId: string, startDateStr: string) => {
+    if (!onUpdateState) return;
+    onUpdateState((prev) => ({
+      ...prev,
+      projects: (prev.projects || []).map((proj) => {
+        if (proj.id !== planId) return proj;
+        const safeDur = Math.max(1, proj.durationDays || 1);
+        const endDateStr = addDaysToIso(startDateStr, safeDur - 1);
+        return {
+          ...proj,
+          isActivated: true,
+          startDate: startDateStr,
+          endDate: endDateStr,
+        };
+      }),
+    }));
+    setSelectedDateStr(startDateStr);
+    setDraggedPlanId(null);
+    setDragOverDateStr(null);
+  };
+
+  const deactivatePlanToTray = (planId: string) => {
+    if (!onUpdateState) return;
+    onUpdateState((prev) => ({
+      ...prev,
+      projects: (prev.projects || []).map((proj) =>
+        proj.id === planId
+          ? {
+              ...proj,
+              isActivated: false,
+              startDate: undefined,
+              endDate: undefined,
+            }
+          : proj
+      ),
+    }));
+  };
+
+  const deletePlan = (planId: string) => {
+    if (!onUpdateState) return;
+    onUpdateState((prev) => ({
+      ...prev,
+      projects: (prev.projects || []).filter((proj) => proj.id !== planId),
+    }));
+  };
+
+  const [notebookActiveTool, setNotebookActiveTool] = useState<NotebookActiveTool>('type');
+  const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
+  const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
+  const [calendarHovered, setCalendarHovered] = useState<boolean>(false);
+  const [notebookSoundOn, setNotebookSoundOn] = useState<boolean>(true);
+  const [notebookTextDir, setNotebookTextDir] = useState<'rtl' | 'ltr'>('rtl');
+  const nbPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const nbStickerInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Studio Desk Interactive Positioning (تحريك التقويم، سحب التقويم يساراً، إنزال الدفتر)
+  const [calendarOffset, setCalendarOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [calendarShiftLeft, setCalendarShiftLeft] = useState<boolean>(false);
+  const [notebookLowered, setNotebookLowered] = useState<boolean>(false);
+  const [dailyDrawerOpen, setDailyDrawerOpen] = useState<boolean>(false);
+  const [dailyOffMin, setDailyOffMin] = useState<number>(0);
+  const [plansToolSubTab, setPlansToolSubTab] = useState<'tasks_projects' | 'time_city'>(
+    'tasks_projects'
+  );
+
+  // Hyper-Realistic Tactile PBR Engine (2048x2048 WebGL Normal/Bump Maps + Z-Index Shadow Physics + 4K Loader)
+  const [uncompressed4kTextures, setUncompressed4kTextures] = useState<
+    Partial<Record<TactileSurfaceId, Loaded4kTextureInfo>>
+  >({});
+  const uncompressed4kRef = useRef(uncompressed4kTextures);
+  uncompressed4kRef.current = uncompressed4kTextures;
+
+  useEffect(() => {
+    return () => {
+      (Object.values(uncompressed4kRef.current) as Array<Loaded4kTextureInfo | undefined>).forEach(
+        (entry) => {
+          if (entry?.url) {
+            try {
+              URL.revokeObjectURL(entry.url);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      );
+    };
+  }, []);
+
+  const pbrTextureResolution: 1500 | 2048 =
+    calPrefs.pbrTextureResolution === 2048 ? 2048 : 1500;
+
+  const handleLoad4kTexture = async (surface: TactileSurfaceId, file: File) => {
+    try {
+      const loaded = await loadCappedLocalTexture(file, pbrTextureResolution);
+      setUncompressed4kTextures((prev) => {
+        const oldUrl = prev[surface]?.url;
+        if (oldUrl && oldUrl !== loaded.url) {
+          try {
+            URL.revokeObjectURL(oldUrl);
+          } catch {
+            // ignore
+          }
+        }
+        return { ...prev, [surface]: loaded };
+      });
+    } catch {
+      // ignore invalid file
+    }
+  };
+
+  const handleClear4kTexture = (surface: TactileSurfaceId) => {
+    setUncompressed4kTextures((prev) => {
+      const oldUrl = prev[surface]?.url;
+      if (oldUrl) {
+        try {
+          URL.revokeObjectURL(oldUrl);
+        } catch {
+          // ignore
+        }
+      }
+      const next = { ...prev };
+      delete next[surface];
+      return next;
+    });
+  };
+
+  const pbrSettings: TactilePbrSettings = useMemo(
+    () => ({
+      grainIntensity: calPrefs.pbrGrainIntensity ?? 100,
+      lightAngleDeg: calPrefs.pbrLightAngleDeg ?? 45,
+      shadowDepth: calPrefs.pbrShadowDepth ?? 100,
+      resolution: pbrTextureResolution,
+    }),
+    [
+      calPrefs.pbrGrainIntensity,
+      calPrefs.pbrLightAngleDeg,
+      calPrefs.pbrShadowDepth,
+      pbrTextureResolution,
+    ]
+  );
+
+  const pbrPhysics = useMemo(
+    () => computeLayeredShadowPhysics(pbrSettings, isDark),
+    [pbrSettings, isDark]
+  );
+
+  // Sync instant 60fps CSS lighting & shadow physics custom properties
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const gFactor = Math.max(0, Math.min(2, pbrSettings.grainIntensity / 100));
+    root.style.setProperty('--pbr-ws-light-grad', pbrPhysics.workspaceLightGradient);
+    root.style.setProperty('--pbr-shadow-rail', pbrPhysics.sideRailShadow);
+    root.style.setProperty('--pbr-page-light-left', `${pbrPhysics.pageLightShiftPctLeft}%`);
+    root.style.setProperty('--pbr-page-light-right', `${pbrPhysics.pageLightShiftPctRight}%`);
+    root.style.setProperty('--pbr-opacity-workspace', String(Math.min(0.95, +(0.68 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-workspace-dark', String(Math.min(0.85, +(0.46 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-calendar', String(Math.min(0.95, +(0.78 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-calendar-dark', String(Math.min(0.85, +(0.52 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-cover', String(Math.min(0.98, +(0.86 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-cover-dark', String(Math.min(0.92, +(0.66 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-notebook', String(Math.min(0.96, +(0.82 * gFactor).toFixed(2))));
+    root.style.setProperty('--pbr-opacity-notebook-dark', String(Math.min(0.88, +(0.56 * gFactor).toFixed(2))));
+  }, [pbrPhysics, pbrSettings.grainIntensity]);
+
+  // Generate / re-shade procedural 2048x2048 WebGL Normal/Bump Light Maps on mount & slider updates
+  const pbrFirstRunRef = useRef(true);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const applyMaps = () => {
+      const bundle = buildTactilePbrMapBundle(pbrSettings);
+      const root = document.documentElement;
+      root.style.setProperty('--pbr-map-workspace', `url("${bundle.workspace}")`);
+      root.style.setProperty('--pbr-map-calendar', `url("${bundle.calendar}")`);
+      root.style.setProperty('--pbr-map-cover', `url("${bundle.cover}")`);
+      root.style.setProperty('--pbr-map-notebook', `url("${bundle.notebook}")`);
+    };
+    if (pbrFirstRunRef.current) {
+      pbrFirstRunRef.current = false;
+      applyMaps();
+      return;
+    }
+    const timer = window.setTimeout(applyMaps, 65);
+    return () => window.clearTimeout(timer);
+  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution]);
+
+  // Dual-Engine (Three.js + Babylon.js) Physically Based Leather, Fuzz & Fur Cover Textures
+  // Supports both procedural presets AND Two-Image PBR pairs (Image 1 = Color, Image 2 = Light/Shadow Normal/Alpha)
+  const [pbrCoverUrls, setPbrCoverUrls] = useState<{
+    active?: string;
+    bg?: string;
+    timelineFrame?: string;
+    customPairActive?: boolean;
+  }>({});
+  const activeProjectRef = projects.find((p) => p.id === selectedProjectId) || projects[0];
+  const activeCoverType: NotebookCoverType = activeProjectRef?.notebook?.cover || 'cowhide';
+  const activeCoverColorImg =
+    uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
+  const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
+  const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;
+  const companionCoverType: NotebookCoverType =
+    projects.find((p) => p.id !== activeProjectRef?.id)?.notebook?.cover || activeCoverType;
+  const pbrFuzzIntensity = calPrefs.pbrFuzzIntensity ?? 100;
+  const pbrCoverEngine = calPrefs.pbrCoverEngine ?? 'hybrid';
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let cancelled = false;
+    const run = async () => {
+      if (cancelled) return;
+
+      // If BOTH Image 1 (Color) AND Image 2 (Light & Shadow / Normal Map) are provided for the cover,
+      // composite them natively inside Three.js / Babylon.js PBRMaterial at 1500px / 2K!
+      let customPairUrl: string | null = null;
+      if (activeCoverColorImg && activeCoverLightMapImg) {
+        customPairUrl = await synthesizeCustomPairPbrTexture({
+          colorImageUrl: activeCoverColorImg,
+          lightShadowImageUrl: activeCoverLightMapImg,
+          coverHint: activeCoverType,
+          lightAngleDeg: pbrSettings.lightAngleDeg,
+          grainIntensity: pbrSettings.grainIntensity,
+          fuzzIntensity: pbrFuzzIntensity,
+          lightShadowIntensity: activeCoverLightMapIntensity,
+          isDark,
+          engineMode: pbrCoverEngine,
+          maxResolution: pbrTextureResolution,
+        });
+      }
+      if (cancelled) return;
+
+      const activeRes = customPairUrl
+        ? { url: customPairUrl }
+        : synthesizePbrCoverTexture({
+            cover: activeCoverType,
+            lightAngleDeg: pbrSettings.lightAngleDeg,
+            grainIntensity: pbrSettings.grainIntensity,
+            fuzzIntensity: pbrFuzzIntensity,
+            isDark,
+            engineMode: pbrCoverEngine,
+          });
+      const bgRes =
+        companionCoverType === activeCoverType
+          ? activeRes
+          : synthesizePbrCoverTexture({
+              cover: companionCoverType,
+              lightAngleDeg: pbrSettings.lightAngleDeg,
+              grainIntensity: pbrSettings.grainIntensity,
+              fuzzIntensity: pbrFuzzIntensity,
+              isDark,
+              engineMode: pbrCoverEngine,
+            });
+      const frameRes =
+        !customPairUrl && activeCoverType === 'dark_leather'
+          ? activeRes
+          : synthesizePbrCoverTexture({
+              cover: 'dark_leather',
+              lightAngleDeg: pbrSettings.lightAngleDeg,
+              grainIntensity: pbrSettings.grainIntensity,
+              fuzzIntensity: pbrFuzzIntensity,
+              isDark,
+              engineMode: pbrCoverEngine,
+            });
+      if (!cancelled) {
+        setPbrCoverUrls({
+          active: activeRes.url || undefined,
+          bg: bgRes.url || undefined,
+          timelineFrame: frameRes.url || undefined,
+          customPairActive: Boolean(customPairUrl),
+        });
+      }
+    };
+    const timer = window.setTimeout(() => {
+      void run();
+    }, 80);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    activeCoverType,
+    activeCoverColorImg,
+    activeCoverLightMapImg,
+    activeCoverLightMapIntensity,
+    companionCoverType,
+    pbrSettings.lightAngleDeg,
+    pbrSettings.grainIntensity,
+    pbrFuzzIntensity,
+    pbrCoverEngine,
+    pbrTextureResolution,
+    isDark,
+  ]);
+
+  const calendarDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  const handleCalendarDragStart = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    calendarDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: calendarOffset.x,
+      origY: calendarOffset.y,
+    };
+  };
+
+  const handleCalendarDragMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const st = calendarDragRef.current;
+    if (!st) return;
+    setCalendarOffset({
+      x: Math.max(-220, Math.min(220, Math.round(st.origX + (e.clientX - st.startX)))),
+      y: Math.max(-70, Math.min(180, Math.round(st.origY + (e.clientY - st.startY)))),
+    });
+  };
+
+  const handleCalendarDragEnd = () => {
+    calendarDragRef.current = null;
+  };
+
+  const studioShowcaseProject: ProjectPlan = useMemo(
+    () => ({
+      id: 'studio_showcase_design',
+      name: 'استوديو التصميم',
+      description: 'من الفكرة إلى الأثر',
+      recurrence: 'daily',
+      durationDays: 7,
+      dailyHours: 3,
+      isComplete: false,
+      isActivated: true,
+      startDate: selectedDateStr,
+      endDate: addDaysToIso(selectedDateStr, 6),
+      colorTheme: 'cream',
+      tasks: [],
+      notebook: {
+        cover: 'cowhide',
+        paperStyle: 'ruled',
+        deskBg: 'taupe',
+        coverTitle: 'استوديو التصميم',
+        coverSubtitle: 'من الفكرة إلى الأثر',
+        activeSpreadIndex: 0,
+        defaultStartHour: 1,
+        patternScalePct: 100,
+        frameWidthPx: 8,
+        sideGlowPct: 35,
+        shadowSoftnessPx: 26,
+        shadowSpreadPx: 6,
+        plateStyle: 'classic_lined',
+        plateOffsetPct: 50,
+        plateCentered: true,
+        paperTintHex: '#FAF7F0',
+        spreads: [
+          {
+            id: 'sp_studio_showcase_1',
+            dateStr: selectedDateStr,
+            title: 'استوديو التصميم — اليوم ١',
+            rightHtml: '',
+            leftHtml: '',
+            leftPhotos: [],
+            rightPhotos: [],
+            leftStickers: [],
+            rightStickers: [],
+            hashtags: ['#توثيق', '#تصميم'],
+            stickies: [],
+            bookmarked: false,
+          },
+        ],
+        timelineEntriesByDate: {},
+      },
+    }),
+    [selectedDateStr]
+  );
+
+  const effectiveProject = selectedProject || studioShowcaseProject;
+
+  const handleUpdateProjectNotebook = (projectId: string, notebook: ProjectNotebookData) => {
+    if (!onUpdateState) return;
+    onUpdateState((prev) => {
+      const exists = (prev.projects || []).some((proj) => proj.id === projectId);
+      if (!exists && projectId === studioShowcaseProject.id) {
+        return {
+          ...prev,
+          projects: [{ ...studioShowcaseProject, notebook }, ...(prev.projects || [])],
+        };
+      }
+      return {
+        ...prev,
+        projects: (prev.projects || []).map((proj) =>
+          proj.id === projectId ? { ...proj, notebook } : proj
+        ),
+      };
+    });
+    if (projectId === studioShowcaseProject.id && !selectedProject) {
+      setSelectedProjectId(studioShowcaseProject.id);
+    }
+  };
+
+  const activeNotebook: ProjectNotebookData = useMemo(() => {
+    if (effectiveProject.notebook && effectiveProject.notebook.spreads?.length > 0) {
+      return effectiveProject.notebook;
+    }
+    return createDefaultNotebookForProject(effectiveProject, selectedDateStr);
+  }, [effectiveProject, selectedDateStr]);
+
+  const handlePatchActiveNotebook = (patch: Partial<ProjectNotebookData>) => {
+    handleUpdateProjectNotebook(effectiveProject.id, { ...activeNotebook, ...patch });
+  };
+
+  const handleApplyAtelierPreset = (preset: SavedAtelierPreset) => {
+    const preservedPresets = calPrefs.savedAtelierPresets || [];
+    updateCalPrefs({
+      ...DEFAULT_CAL_PREFS,
+      ...preset.calPrefs,
+      savedAtelierPresets: preservedPresets,
+    });
+    if (preset.notebookStyle) {
+      handlePatchActiveNotebook(preset.notebookStyle);
+    }
+  };
+
+  const handleApplyCoverToAllBooks = (patch: Partial<ProjectNotebookData>) => {
+    if (!onUpdateState) return;
+    onUpdateState((prev) => ({
+      ...prev,
+      projects: (prev.projects || []).map((proj) => {
+        const baseNb =
+          proj.notebook && proj.notebook.spreads?.length > 0
+            ? proj.notebook
+            : createDefaultNotebookForProject(proj, selectedDateStr);
+        return { ...proj, notebook: { ...baseNb, ...patch } };
+      }),
+    }));
+  };
+
+  const handleAddPhotoToNotebook = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl) return;
+      const spreads = activeNotebook.spreads || [];
+      const idx = Math.max(
+        0,
+        Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+      );
+      const newPhoto: NotebookPagePhoto = {
+        id: `nph_${Date.now()}`,
+        dataUrl,
+        caption: selectedDateFormatted,
+      };
+      const nextSpreads = spreads.map((sp, i) => {
+        if (i !== idx) return sp;
+        return notebookActiveSide === 'right'
+          ? { ...sp, rightPhotos: [...(sp.rightPhotos || []), newPhoto] }
+          : { ...sp, leftPhotos: [...(sp.leftPhotos || []), newPhoto] };
+      });
+      handlePatchActiveNotebook({ spreads: nextSpreads });
+      playPaperRustleSound(notebookSoundOn);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddStickerToNotebook = (imageDataUrl: string, title?: string) => {
+    const spreads = activeNotebook.spreads || [];
+    const idx = Math.max(
+      0,
+      Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+    );
+    const curSp = spreads[idx];
+    const existingCount =
+      notebookActiveSide === 'right'
+        ? curSp?.rightStickers?.length || 0
+        : curSp?.leftStickers?.length || 0;
+    const newStk: NotebookPageSticker = {
+      id: `nstk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      imageDataUrl,
+      title,
+      xPct: Math.min(72, 16 + (existingCount % 3) * 22),
+      yPct: Math.min(72, 14 + Math.floor(existingCount / 3) * 24),
+      widthPx: 66,
+      rotationDeg: existingCount % 2 === 0 ? -4 : 5,
+    };
+    const nextSpreads = spreads.map((sp, i) => {
+      if (i !== idx) return sp;
+      return notebookActiveSide === 'right'
+        ? { ...sp, rightStickers: [...(sp.rightStickers || []), newStk] }
+        : { ...sp, leftStickers: [...(sp.leftStickers || []), newStk] };
+    });
+    handlePatchActiveNotebook({ spreads: nextSpreads });
+    playPaperRustleSound(notebookSoundOn);
+  };
+
+  const handleAddStickyNoteToNotebook = () => {
+    const spreads = activeNotebook.spreads || [];
+    const idx = Math.max(
+      0,
+      Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+    );
+    const curStickies = spreads[idx]?.stickies || [];
+    const colors: NotebookStickyNote['color'][] = ['yellow', 'pink', 'mint', 'blue'];
+    const newNote: NotebookStickyNote = {
+      id: `note_${Date.now()}`,
+      side: notebookActiveSide,
+      text: 'ملاحظة سريعة...',
+      color: colors[curStickies.length % colors.length],
+      x: 18 + (curStickies.length % 3) * 18,
+      y: 22 + (curStickies.length % 2) * 32,
+    };
+    const nextSpreads = spreads.map((sp, i) =>
+      i === idx ? { ...sp, stickies: [...(sp.stickies || []), newNote] } : sp
+    );
+    handlePatchActiveNotebook({ spreads: nextSpreads });
+    playPaperRustleSound(notebookSoundOn);
+  };
+
+  const handleToggleBookmarkInNotebook = () => {
+    const spreads = activeNotebook.spreads || [];
+    const idx = Math.max(
+      0,
+      Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+    );
+    const nextSpreads = spreads.map((sp, i) =>
+      i === idx ? { ...sp, bookmarked: !sp.bookmarked } : sp
+    );
+    handlePatchActiveNotebook({ spreads: nextSpreads });
+  };
+
+  const handleSwitchSpreadInNotebook = (nextIdx: number) => {
+    const spreads = activeNotebook.spreads || [];
+    const safeIdx = Math.max(0, Math.min(Math.max(0, spreads.length - 1), nextIdx));
+    playPaperRustleSound(notebookSoundOn);
+    handlePatchActiveNotebook({ activeSpreadIndex: safeIdx });
+  };
+
+  const handleAddNewSpreadInNotebook = () => {
+    const spreads = activeNotebook.spreads || [];
+    const nextNumber = spreads.length + 1;
+    const newSpread = {
+      id: `sp_${effectiveProject.id}_${Date.now()}`,
+      dateStr: selectedDateStr,
+      title: `${effectiveProject.name} — اليوم ${nextNumber}`,
+      rightHtml: '',
+      leftHtml: '',
+      leftPhotos: [],
+      rightPhotos: [],
+      leftStickers: [],
+      rightStickers: [],
+      hashtags: ['#توثيق'],
+      stickies: [],
+      bookmarked: false,
+    };
+    const nextSpreads = [...spreads, newSpread];
+    playPaperRustleSound(notebookSoundOn);
+    handlePatchActiveNotebook({
+      spreads: nextSpreads,
+      activeSpreadIndex: nextSpreads.length - 1,
+    });
+  };
+
+  const handleAddHashtagInNotebook = (rawTag: string) => {
+    const trimmed = rawTag.trim();
+    if (!trimmed) return;
+    const tag = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+    const spreads = activeNotebook.spreads || [];
+    const idx = Math.max(
+      0,
+      Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+    );
+    const curTags = spreads[idx]?.hashtags || [];
+    if (curTags.includes(tag)) return;
+    const nextSpreads = spreads.map((sp, i) =>
+      i === idx ? { ...sp, hashtags: [...curTags, tag] } : sp
+    );
+    handlePatchActiveNotebook({ spreads: nextSpreads });
+  };
+
+  const handleRemoveHashtagInNotebook = (tag: string) => {
+    const spreads = activeNotebook.spreads || [];
+    const idx = Math.max(
+      0,
+      Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0)
+    );
+    const nextSpreads = spreads.map((sp, i) =>
+      i === idx ? { ...sp, hashtags: (sp.hashtags || []).filter((t) => t !== tag) } : sp
+    );
+    handlePatchActiveNotebook({ spreads: nextSpreads });
+  };
+
+  const handleCreatePlan = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planName.trim() || !onUpdateState) return;
+
+    const projectId = `proj_${Date.now()}`;
+    const safeDuration = Math.max(1, Math.min(365, planDurationDays || 1));
+    const safeDailyHours = Math.max(1, Math.min(16, planDailyHours || 3));
+    const parsedTags: string[] = Array.from(
+      new Set<string>(
+        planHashtagsInput
+          .split(/[\s,،]+/)
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .map((t) => (t.startsWith('#') ? t : `#${t}`))
+      )
+    );
+
+    const tasks: ProjectTask[] = planDraftTasks.map((dt, idx) => {
+      const daily = Math.max(1, dt.dailyTarget || 1);
+      return {
+        id: `${projectId}_t${idx + 1}`,
+        projectId,
+        title: dt.title.trim() || `مهمة ${idx + 1}`,
+        taskType: dt.taskType,
+        dailyTarget: daily,
+        totalProjectTarget: daily * safeDuration,
+        completedCount: 0,
+        isDone: false,
+      };
+    });
+
+    const startDate = planActivateImmediately ? selectedDateStr : undefined;
+    const endDate = startDate ? addDaysToIso(startDate, safeDuration - 1) : undefined;
+
+    const newProject: ProjectPlan = {
+      id: projectId,
+      name: planName.trim(),
+      description: `${safeDailyHours} ساعات يومياً · ${safeDuration} أيام`,
+      recurrence: planRecurrence,
+      durationDays: safeDuration,
+      dailyHours: safeDailyHours,
+      startDate,
+      endDate,
+      isComplete: false,
+      isActivated: planActivateImmediately,
+      colorTheme: planColorTheme,
+      tasks,
+      notebook: {
+        cover: planCoverType,
+        paperStyle: planPaperStyle,
+        deskBg: 'taupe',
+        coverTitle: planName.trim(),
+        coverSubtitle: `${safeDailyHours} ساعات يومياً · ${safeDuration} أيام`,
+        activeSpreadIndex: 0,
+        defaultStartHour: 9,
+        spreads: [
+          {
+            id: `sp_${projectId}_1`,
+            dateStr: selectedDateStr,
+            title: `${planName.trim()} — اليوم 1`,
+            rightHtml: '',
+            leftHtml: '',
+            leftPhotos: [],
+            rightPhotos: [],
+            leftStickers: [],
+            rightStickers: [],
+            hashtags: parsedTags.length > 0 ? parsedTags : ['#توثيق'],
+            stickies: [],
+            bookmarked: true,
+          },
+        ],
+        timelineEntriesByDate: {},
+      },
+    };
+
+    onUpdateState((prev) => ({
+      ...prev,
+      projects: [newProject, ...(prev.projects || [])],
+    }));
+
+    setSelectedProjectId(projectId);
+    setPlanName('');
+    setPlanDurationDays(7);
+    setPlanDailyHours(3);
+    setPlanDraftTasks([
+      { tempId: `t_${Date.now()}`, title: 'توثيق وإنجاز يومي', taskType: 'text', dailyTarget: 3 },
+    ]);
+    setTrayFilter('waiting');
+    setShowNewPlanModal(false);
+  };
+
+  const calendarGridDays = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const prevMonthLastDate = new Date(viewYear, viewMonth, 0).getDate();
+
+    const buildCell = (d: Date, inCurrentMonth: boolean) => {
+      const ds = toIsoDate(d);
+      const daySess = sessionsByDate.get(ds) || [];
+      const plansOnDay = activeProjects.filter((p) => {
+        if (!p.startDate) return false;
+        const end = p.endDate || addDaysToIso(p.startDate, Math.max(1, p.durationDays) - 1);
+        return ds >= p.startDate && ds <= end;
+      });
+      return {
+        dateStr: ds,
+        dayNum: d.getDate(),
+        inCurrentMonth,
+        isToday: ds === todayStr,
+        sessions: daySess,
+        plans: plansOnDay,
+        hasAdhkar: daySess.some((s) => s.type === 'wird'),
+        totalMinutes: Math.round(
+          daySess.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 60
+        ),
+      };
+    };
+
+    const cells: ReturnType<typeof buildCell>[] = [];
+
+    for (let i = startWeekday - 1; i >= 0; i--) {
+      cells.push(buildCell(new Date(viewYear, viewMonth - 1, prevMonthLastDate - i), false));
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push(buildCell(new Date(viewYear, viewMonth, day), true));
+    }
+
+    const targetCells = cells.length <= 35 ? 35 : 42;
+    let nextDay = 1;
+    while (cells.length < targetCells) {
+      cells.push(buildCell(new Date(viewYear, viewMonth + 1, nextDay++), false));
+    }
+
+    return cells;
+  }, [viewYear, viewMonth, sessionsByDate, activeProjects, todayStr]);
+
+  const monthStats = useMemo(() => {
+    const activeCells = calendarGridDays.filter((c) => c.inCurrentMonth && c.sessions.length > 0);
+    const totalMonthMins = activeCells.reduce((acc, c) => acc + c.totalMinutes, 0);
+    return {
+      activeDays: activeCells.length,
+      totalMonthMins,
+    };
+  }, [calendarGridDays]);
+
+  const yearlyMonths = useMemo(() => {
+    return Array.from({ length: 12 }, (_, mIdx) => {
+      const monthStr = `${viewYear}-${String(mIdx + 1).padStart(2, '0')}`;
+      const dt = new Date(viewYear, mIdx, 1);
+      const firstWeekday = dt.getDay();
+      const label = dt.toLocaleDateString('ar-EG', { month: 'long' });
+      const daysInM = new Date(viewYear, mIdx + 1, 0).getDate();
+      const activeDaySet = new Set<string>();
+      let sessionCount = 0;
+      let totalMins = 0;
+      sessions.forEach((s) => {
+        if (s.date && s.date.startsWith(monthStr)) {
+          activeDaySet.add(s.date);
+          sessionCount += 1;
+          totalMins += Math.round((s.durationSeconds || 0) / 60);
+        }
+      });
+      const monthStart = `${monthStr}-01`;
+      const monthEnd = `${monthStr}-${String(daysInM).padStart(2, '0')}`;
+      const monthPlans = activeProjects.filter((p) => {
+        if (!p.startDate) return false;
+        const end = p.endDate || addDaysToIso(p.startDate, Math.max(1, p.durationDays) - 1);
+        return p.startDate <= monthEnd && end >= monthStart;
+      });
+      const days = Array.from({ length: daysInM }, (_, dIdx) => {
+        const dayNum = dIdx + 1;
+        const dateStr = `${monthStr}-${String(dayNum).padStart(2, '0')}`;
+        const hasPlan = monthPlans.some((p) => {
+          if (!p.startDate) return false;
+          const end = p.endDate || addDaysToIso(p.startDate, Math.max(1, p.durationDays) - 1);
+          return dateStr >= p.startDate && dateStr <= end;
+        });
+        return {
+          dayNum,
+          dateStr,
+          isToday: dateStr === todayStr,
+          isSelected: dateStr === selectedDateStr,
+          hasActivity: activeDaySet.has(dateStr),
+          hasPlan,
+        };
+      });
+      return {
+        monthIndex: mIdx,
+        firstWeekday,
+        label,
+        daysInM,
+        days,
+        activeDays: activeDaySet.size,
+        sessionCount,
+        totalMins,
+        plansCount: monthPlans.length,
+        isCurrentMonth: todayStr.startsWith(monthStr),
+      };
+    });
+  }, [viewYear, sessions, activeProjects, todayStr, selectedDateStr]);
+
+  const selectedDaySessions = useMemo(() => {
+    return (sessionsByDate.get(selectedDateStr) || [])
+      .slice()
+      .sort((a, b) => a.startTime - b.startTime);
+  }, [sessionsByDate, selectedDateStr]);
+
+  const selectedDayPlans = useMemo(() => {
+    return activeProjects.filter((p) => {
+      if (!p.startDate) return false;
+      const end = p.endDate || addDaysToIso(p.startDate, Math.max(1, p.durationDays) - 1);
+      return selectedDateStr >= p.startDate && selectedDateStr <= end;
+    });
+  }, [activeProjects, selectedDateStr]);
+
+  const selectedDateFormatted = useMemo(() => {
+    const [y, m, d] = selectedDateStr.split('-').map(Number);
+    const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+    return dt.toLocaleDateString('ar-EG', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+  }, [selectedDateStr]);
+
+  const weeklyData = useMemo(() => {
+    const weekDays = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return {
+        dateStr: toIsoDate(d),
+        label: d.toLocaleDateString('ar-SA', { weekday: 'short' }),
+        dayNum: d.getDate(),
+      };
+    });
+
+    const tracks: GanttTrack[] = [];
+    activeProjects.forEach((p) => {
+      const bars: GanttBar[] = [];
+      let activeDays = 0;
+      weekDays.forEach((wd, idx) => {
+        const daySessions = sessions.filter((s) => s.date === wd.dateStr && s.planRefId === p.id);
+        if (daySessions.length > 0) activeDays += 1;
+        bars.push({
+          id: `${p.id}_${wd.dateStr}`,
+          startPct: (idx / 7) * 100 + 1.2,
+          widthPct: 100 / 7 - 2.4,
+          fillPct: daySessions.length > 0 ? 100 : 25,
+          label: daySessions.length > 0 ? `${daySessions.length}` : undefined,
+          tone: 'mint',
+          page: daySessions[0]?.page,
+        });
+      });
+
+      tracks.push({
+        id: `wk_${p.id}`,
+        title: p.name,
+        meta: `${activeDays}/7 ي`,
+        bars,
+      });
+    });
+
+    const categories: { id: string; title: string; types: string[]; tone: GanttBar['tone'] }[] = [
+      { id: 'cat_quran', title: 'تلاوة القرآن', types: ['quran'], tone: 'mint' },
+      { id: 'cat_wird', title: 'الأوراد والأذكار', types: ['wird'], tone: 'lavender' },
+      { id: 'cat_dhikr', title: 'المسبحة والذكر', types: ['misbaha', 'dhikr'], tone: 'blue' },
+    ];
+
+    categories.forEach((cat) => {
+      const bars: GanttBar[] = [];
+      let totalMins = 0;
+      weekDays.forEach((wd, idx) => {
+        const matched = sessions.filter(
+          (s) => s.date === wd.dateStr && cat.types.includes(s.type)
+        );
+        const mins = Math.round(
+          matched.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60
+        );
+        totalMins += mins;
+        if (mins > 0) {
+          bars.push({
+            id: `${cat.id}_${wd.dateStr}`,
+            startPct: (idx / 7) * 100 + 1.2,
+            widthPct: 100 / 7 - 2.4,
+            fillPct: Math.min(100, Math.max(30, Math.round((mins / 30) * 100))),
+            label: `${mins}د`,
+            tone: cat.tone,
+            page: matched[0]?.page,
+          });
+        }
+      });
+
+      tracks.push({
+        id: cat.id,
+        title: cat.title,
+        meta: `${totalMins} د`,
+        bars,
+      });
+    });
+
+    return { weekDays, tracks };
+  }, [activeProjects, sessions]);
+
+  const dailyData = useMemo(() => {
+    const daySessions = sessions.filter((s) => s.date === selectedDateStr);
+
+    const buildTimeBars = (
+      slots: { id: string; label: string; from: string; to: string }[],
+      tone: GanttBar['tone']
+    ): GanttBar[] => {
+      const bars: GanttBar[] = [];
+      slots.forEach((s) => {
+        const startH = timeStrToDecimalHour(s.from);
+        const endH = timeStrToDecimalHour(s.to);
+        if (endH >= startH) {
+          bars.push({
+            id: s.id,
+            startPct: (startH / 24) * 100,
+            widthPct: Math.max(2, ((endH - startH) / 24) * 100),
+            fillPct: 100,
+            label: s.label,
+            tone,
+          });
+        } else {
+          bars.push({
+            id: `${s.id}_a`,
+            startPct: (startH / 24) * 100,
+            widthPct: ((24 - startH) / 24) * 100,
+            fillPct: 100,
+            label: s.label,
+            tone,
+          });
+          bars.push({
+            id: `${s.id}_b`,
+            startPct: 0,
+            widthPct: (endH / 24) * 100,
+            fillPct: 100,
+            label: s.label,
+            tone,
+          });
+        }
+      });
+      return bars;
+    };
+
+    const tracks: GanttTrack[] = [
+      {
+        id: 'daily_prayers',
+        title: `الصلوات (${timeConfig.city})`,
+        meta: '5 × 30 د',
+        bars: timeConfig.prayerWindows.map((p) => ({
+          id: p.name,
+          startPct: (p.startHour / 24) * 100,
+          widthPct: Math.max(2.2, ((p.endHour - p.startHour) / 24) * 100),
+          fillPct: 100,
+          label: p.label.replace(' (30 د)', ''),
+          tone: 'lavender',
+        })),
+      },
+      {
+        id: 'daily_avail',
+        title: 'فترات متاحة',
+        meta: '3 فترات',
+        bars: buildTimeBars(timeConfig.availableSlots, 'mint'),
+      },
+      {
+        id: 'daily_busy',
+        title: 'فترات مشغول',
+        meta: '3 فترات',
+        bars: buildTimeBars(timeConfig.busySlots, 'blue'),
+      },
+      {
+        id: 'daily_sessions',
+        title: 'الإنجاز الفعلي',
+        meta: `${daySessions.length} جلسة`,
+        bars: daySessions.map((s) => {
+          const dt = new Date(s.startTime);
+          const startH = dt.getHours() + dt.getMinutes() / 60;
+          const durH = Math.max(0.4, (s.durationSeconds || 600) / 3600);
+          return {
+            id: s.id,
+            startPct: (startH / 24) * 100,
+            widthPct: Math.max(2.5, (durH / 24) * 100),
+            fillPct: 100,
+            label: s.title,
+            tone: s.type === 'quran' ? 'mint' : s.type === 'wird' ? 'lavender' : 'blue',
+            page: s.page,
+          };
+        }),
+      },
+    ];
+
+    return { tracks };
+  }, [timeConfig, sessions, selectedDateStr]);
+
+  const planData = useMemo(() => {
+    if (!selectedProject) return { days: [], tracks: [] };
+    const n = Math.max(1, selectedProject.durationDays);
+    const startDt = new Date(selectedProject.startDate || todayStr);
+    const days = Array.from({ length: n }, (_, i) => {
+      const d = new Date(startDt);
+      d.setDate(startDt.getDate() + i);
+      const ds = toIsoDate(d);
+      return {
+        index: i + 1,
+        dateStr: ds,
+        isToday: ds === todayStr,
+      };
+    });
+
+    const tracks: GanttTrack[] = selectedProject.tasks.map((task) => {
+      const totalTarget = Math.max(1, task.totalProjectTarget || task.dailyTarget * n);
+      const achievedRatio = Math.min(1, task.completedCount / totalTarget);
+      const achievedDays = Math.round(achievedRatio * n);
+      const pct = Math.round(achievedRatio * 100);
+
+      return {
+        id: task.id,
+        title: task.title,
+        meta: `${pct}%`,
+        bars: [
+          {
+            id: `${task.id}_span`,
+            startPct: 0,
+            widthPct: 100,
+            fillPct: Math.max(0, (achievedDays / n) * 100),
+            label: `${task.completedCount} / ${totalTarget}`,
+            tone: 'lavender',
+          },
+        ],
+      };
+    });
+
+    return { days, tracks };
+  }, [selectedProject, todayStr]);
+
+  const getBarColors = (tone: GanttBar['tone']) => {
+    if (tone === 'lavender') {
+      return { track: '#EFE8DC', fill: '#D6C9B8', text: dk('#D6C9B8') };
+    }
+    if (tone === 'mint') {
+      return { track: '#EAEFE4', fill: '#CBD7BE', text: dk('#CBD7BE') };
+    }
+    return { track: '#E8ECEE', fill: '#C9D2D8', text: dk('#C9D2D8') };
+  };
+
+  const renderGanttGrid = (
+    columns: { key: string; label: string; highlight?: boolean }[],
+    tracks: GanttTrack[],
+    showNowLine = false
+  ) => {
+    const minColsWidthPx = columns.length > 12 ? columns.length * 28 : 0;
+    return (
+    <div dir="rtl" className="bg-transparent rounded-xl py-1 overflow-x-auto w-full">
+      <div className="w-full" style={minColsWidthPx ? { minWidth: `${minColsWidthPx + 130}px` } : undefined}>
+        <div className="w-full min-w-0">
+          <div className="flex bg-[#EFE8D8]/70 dark:bg-[#302821]/75 rounded-xl mb-1.5 min-w-0">
+            <div
+              style={{ color: dk('#EFE8D8') }}
+              className="w-28 sm:w-36 shrink-0 px-2 py-1.5 text-[11px] font-alexandria font-semibold dark:text-[#C9BDAD] truncate"
+            >
+              المسار
+            </div>
+            <div className="flex-1 min-w-0 flex">
+              {columns.map((col) => (
+                <div
+                  key={col.key}
+                  style={
+                    col.highlight
+                      ? { backgroundColor: '#EADEC9', color: dk('#EADEC9') }
+                      : { color: dk('#EFE8D8') }
+                  }
+                  className={`flex-1 min-w-0 py-1.5 text-center text-[10px] sm:text-xs font-mono tabular-nums rounded-lg truncate ${
+                    col.highlight ? 'font-bold' : 'dark:text-[#C9BDAD]'
+                  }`}
+                >
+                  {col.label}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 relative">
+            {tracks.length === 0 ? (
+              <div className="py-8 text-center text-xs opacity-70">لا توجد بيانات</div>
+            ) : (
+              tracks.map((track) => (
+                <div
+                  key={track.id}
+                  style={!isDark ? { backgroundColor: '#F3EEE4', color: dk('#F3EEE4') } : undefined}
+                  className="flex items-center min-h-[38px] rounded-xl dark:bg-[#2A231D] px-1 min-w-0"
+                >
+                  <div className="w-28 sm:w-36 shrink-0 px-1.5 py-1 flex items-center justify-between gap-1 min-w-0">
+                    <span className="text-[11px] font-medium truncate">{track.title}</span>
+                    <span className="text-[9.5px] font-mono tabular-nums opacity-80 shrink-0">
+                      {track.meta}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 relative h-7 flex items-center">
+                    {showNowLine && (
+                      <div
+                        style={{ right: `${nowPct}%`, backgroundColor: '#872818' }}
+                        className="absolute top-0 bottom-0 w-0.5 z-20 pointer-events-none"
+                      />
+                    )}
+
+                    {track.bars.map((bar) => {
+                      const c = getBarColors(bar.tone);
+                      return (
+                        <div
+                          key={bar.id}
+                          onClick={() => {
+                            if (bar.page && onJumpToPage) onJumpToPage(bar.page);
+                          }}
+                          style={{
+                            right: `${Math.max(0, Math.min(99, bar.startPct))}%`,
+                            width: `${Math.max(1.5, Math.min(100 - bar.startPct, bar.widthPct))}%`,
+                            backgroundColor: c.track,
+                          }}
+                          title={bar.label}
+                          className={`absolute h-5 rounded-md overflow-hidden flex items-center z-10 ${
+                            bar.page ? 'cursor-pointer hover:opacity-85' : ''
+                          }`}
+                        >
+                          <div
+                            style={{ width: `${bar.fillPct ?? 100}%`, backgroundColor: c.fill }}
+                            className="h-full transition-all"
+                          />
+                          {bar.label && (
+                            <span
+                              style={{ color: c.text }}
+                              className="absolute inset-0 px-1.5 flex items-center justify-center text-[10px] font-alexandria font-bold truncate"
+                            >
+                              {bar.label}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+    );
+  };
+
+  const ringRadius = 30;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringPct = Math.max(0, Math.min(100, Math.round(analytics.donePagesPct)));
+  const ringOffset = ringCircumference * (1 - ringPct / 100);
+
+  // Every event square uses warm Atelier tones + adjustable text darkness relative to background
+  const getSessionEventColors = (s: SessionRecord, idx: number): { bg: string; color: string } => {
+    if (s.type === 'quran') return { bg: '#DFE7D6', color: dk('#DFE7D6') };
+    if (s.type === 'wird') return { bg: '#E6DDD0', color: dk('#E6DDD0') };
+    if (s.type === 'misbaha' || s.type === 'dhikr') {
+      return idx % 2 === 0
+        ? { bg: '#DCE2E6', color: dk('#DCE2E6') }
+        : { bg: '#EADEC9', color: dk('#EADEC9') };
+    }
+    return { bg: '#EAD7CF', color: dk('#EAD7CF') };
+  };
+
+  const darkModeTextColor = `rgba(244, 239, 230, ${Math.max(0.32, Math.min(1, calDarkness + 0.18)).toFixed(2)})`;
+
+  return (
+    <div
+      ref={scrollRootRef}
+      style={
+        {
+          color: isDark ? darkModeTextColor : calPrefs.calendarTextHex || dk('#F4EFE6'),
+          '--cal-font-family': calPrefs.fontFamily,
+          '--cal-font-scale': String(calScale),
+        } as React.CSSProperties
+      }
+      className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-0 py-[20px] w-full flex flex-col"
+    >
+      <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
+        {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
+        <input
+          ref={nbPhotoInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) handleAddPhotoToNotebook(f);
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={nbStickerInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              if (r.result) handleAddStickerToNotebook(String(r.result), f.name);
+            };
+            r.readAsDataURL(f);
+            e.target.value = '';
+          }}
+        />
+
+      {/* Main 3-Part Workspace (dir="rtl") — exact viewport height minus 20px top & 20px bottom margins, zero page scroll */}
+      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
+        {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
+        <div
+          style={
+            {
+              '--tl-w': `clamp(205px, ${calPrefs.timelineWidthVw ?? 18}vw, 310px)`,
+              transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
+            } as React.CSSProperties
+          }
+          className="w-full sm:w-[var(--tl-w,235px)] shrink-0 transition-transform duration-150"
+        >
+          <DailyGanttTimelineRail
+            project={effectiveProject}
+            projects={projects}
+            selectedDateStr={selectedDateStr}
+            selectedDateFormatted={selectedDateFormatted}
+            daySessions={selectedDaySessions}
+            timeConfig={timeConfig}
+            isDark={isDark}
+            calPrefs={calPrefs}
+            pbrPhysics={pbrPhysics}
+            raw4kTextureUrl={uncompressed4kTextures.timeline?.url}
+            pbrFrameCoverUrl={pbrCoverUrls.timelineFrame}
+            lightAngleDeg={pbrSettings.lightAngleDeg}
+            syncedHourDec={syncedHourDec}
+            isPlaying={timelinePlaying}
+            speedMult={timelineSpeedMult}
+            onTogglePlay={() => setTimelinePlaying((v) => !v)}
+            onToggleSpeed={() => setTimelineSpeedMult((s) => (s === 1 ? 8 : 1))}
+            onSnapToNow={() => {
+              setTimelinePlaying(false);
+              const d = new Date();
+              setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+            }}
+            onSelectProject={(pid) => setSelectedProjectId(pid)}
+            onUpdateProjectNotebook={handleUpdateProjectNotebook}
+            onOpenManualEntry={onOpenManualEntry}
+          />
+        </div>
+
+        {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
+        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
+          <div
+            style={
+              !isDark && calPrefs.workspaceBgHex
+                ? { background: calPrefs.workspaceBgHex }
+                : undefined
+            }
+            className={`w-full rounded-xl sm:rounded-r-xl sm:rounded-l-none p-2.5 sm:p-4 sm:pl-12 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
+              ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
+            } ${
+              isDark
+                ? 'bg-[#141311] border border-[#2C2A26] sm:border-l-0'
+                : 'studio-desk-surface sm:border-l-0'
+            }`}
+          >
+          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
+          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
+            <div
+              aria-hidden="true"
+              style={
+                uncompressed4kTextures.workspace?.url
+                  ? {
+                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center center',
+                      opacity: isDark ? 0.45 : 0.78,
+                    }
+                  : {
+                      ...getCustomBackgroundImageStyle(
+                        calPrefs.workspaceBgImageUrl,
+                        calPrefs.workspaceBgImageScalePct ?? 100,
+                        calPrefs.workspaceBgImageFit || 'cover'
+                      ),
+                      opacity: calPrefs.workspaceBgImageOpacity ?? 0.65,
+                    }
+              }
+              className="pointer-events-none absolute inset-0 z-0"
+            />
+          )}
+          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
+          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
+            <div
+              aria-hidden="true"
+              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
+            />
+          )}
+          <SeamlessAlphaPbrLayer
+            config={calPrefs.alphaOverlays?.workspace}
+            lightAngleDeg={pbrSettings.lightAngleDeg}
+            roughnessIntensity={pbrSettings.grainIntensity}
+            isDark={isDark}
+            maxResolution={pbrTextureResolution}
+            zIndexClass="z-[1]"
+          />
+          <div
+            aria-hidden="true"
+            className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
+          />
+
+          {ganttMode !== 'plans_tool' && (
+            <>
+              {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
+              <div
+                ref={deskStageRef}
+                dir="ltr"
+                onMouseEnter={() => setCalendarHovered(true)}
+                onMouseLeave={() => setCalendarHovered(false)}
+                style={
+                  {
+                    '--cal-w': `${calPrefs.calendarWidthVw ?? 46}vw`,
+                    '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
+                    '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
+                    '--cal-y': `${calendarOffset.y}px`,
+                    boxShadow: pbrPhysics.calendarShadow,
+                    ...(!isDark && calPrefs.calendarBgHex
+                      ? { background: calPrefs.calendarBgHex }
+                      : undefined),
+                  } as React.CSSProperties
+                }
+                className={`${
+                  ganttMode === 'plan'
+                    ? 'sm:absolute sm:top-3 sm:bottom-3 sm:right-3 sm:left-12 sm:z-20'
+                    : 'desk-calendar-stage z-10'
+                } calendar-backdrop-panel rounded-[4px] p-2.5 sm:p-3.5 relative flex flex-col overflow-hidden transition-transform duration-200`}
+              >
+                {/* Monthly Stickers Anchored Inside Calendar Stage (Strictly Behind Open Book z-20) */}
+                {visibleStickers.map((st) => {
+                  const isSel = isEditingStickers && activeStickerId === st.id;
+                  const isPinned = Boolean(st.locked);
+                  return (
+                    <div
+                      key={st.id}
+                      style={{
+                        left: `${Math.max(0, Math.min(92, st.xPct))}%`,
+                        top: `${Math.max(0, st.yPx)}px`,
+                        width: `${st.widthPx}px`,
+                        transform: `rotate(${st.rotationDeg}deg)`,
+                      }}
+                      onPointerDown={(e) => {
+                        if (!isEditingStickers || isPinned) return;
+                        e.stopPropagation();
+                        setActiveStickerId(st.id);
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        stickerDragRef.current = {
+                          id: st.id,
+                          mode: 'move',
+                          startClientX: e.clientX,
+                          startClientY: e.clientY,
+                          origXPct: st.xPct,
+                          origYPx: st.yPx,
+                          origWidthPx: st.widthPx,
+                        };
+                      }}
+                      onPointerMove={(e) => {
+                        const drag = stickerDragRef.current;
+                        const stageEl = deskStageRef.current;
+                        if (!drag || drag.id !== st.id || isPinned || !stageEl) return;
+                        const stageRect = stageEl.getBoundingClientRect();
+                        const stageW = Math.max(200, stageRect.width);
+                        const maxYPx = Math.max(80, Math.round(stageEl.clientHeight - 36));
+                        if (drag.mode === 'move') {
+                          const dxPct = ((e.clientX - drag.startClientX) / stageW) * 100;
+                          const dyPx = e.clientY - drag.startClientY;
+                          const nextXPct = Math.max(0, Math.min(92, +(drag.origXPct + dxPct).toFixed(2)));
+                          const nextYPx = Math.max(0, Math.min(maxYPx, Math.round(drag.origYPx + dyPx)));
+                          setStickers((prev) =>
+                            prev.map((item) =>
+                              item.id === st.id ? { ...item, xPct: nextXPct, yPx: nextYPx } : item
+                            )
+                          );
+                        } else {
+                          const delta = e.clientX - drag.startClientX;
+                          const nextW = Math.max(40, Math.min(280, Math.round(drag.origWidthPx + delta)));
+                          setStickers((prev) =>
+                            prev.map((item) => (item.id === st.id ? { ...item, widthPx: nextW } : item))
+                          );
+                        }
+                      }}
+                      onPointerUp={() => {
+                        stickerDragRef.current = null;
+                      }}
+                      className={`absolute z-20 select-none ${
+                        isEditingStickers
+                          ? isPinned
+                            ? 'pointer-events-auto cursor-default'
+                            : 'pointer-events-auto cursor-grab active:cursor-grabbing touch-none'
+                          : 'pointer-events-none'
+                      }`}
+                    >
+                      {isEditingStickers && (
+                        <div
+                          onPointerDown={(e) => e.stopPropagation()}
+                          className="absolute -top-7 right-0 flex items-center gap-0.5 bg-[#FFFFFF]/95 dark:bg-[#1D1C24]/95 rounded-lg px-1 py-0.5 shadow-md z-30"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSticker(st);
+                              setShowStickerModal(true);
+                            }}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                            title="تعديل الصورة والإطار"
+                          >
+                            <Pencil className="w-2.5 h-2.5" />
+                          </button>
+                          {!isPinned && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStickers((prev) =>
+                                  prev.map((item) =>
+                                    item.id === st.id
+                                      ? { ...item, rotationDeg: (item.rotationDeg + 15) % 360 }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                              title="تدوير"
+                            >
+                              <RotateCw className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              stickerDragRef.current = null;
+                              setStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === st.id ? { ...item, locked: !item.locked } : item
+                                )
+                              );
+                              setActiveStickerId(st.id);
+                            }}
+                            className={`h-5 px-1.5 rounded flex items-center gap-0.5 cursor-pointer text-[9px] font-alexandria ${
+                              isPinned
+                                ? 'bg-[#E4EFEA] text-[#283B33] font-bold'
+                                : 'hover:bg-[#E4EFEA] text-[#49494A] dark:text-[#C9C3D8]'
+                            }`}
+                            title={isPinned ? 'إلغاء تقييد الستكر' : 'تقييد الستكر'}
+                          >
+                            {isPinned ? <Lock className="w-2.5 h-2.5" /> : <Unlock className="w-2.5 h-2.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStickers((prev) => prev.filter((item) => item.id !== st.id))}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#F6ECEE] text-[#8E4C57] cursor-pointer"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      )}
+                      <div
+                        style={{
+                          ...(st.hasFrame && st.frameShape !== 'contour'
+                            ? {
+                                borderStyle: 'solid',
+                                borderWidth: `${st.frameWidth}px`,
+                                borderColor: st.frameColor,
+                                borderRadius: st.frameShape === 'circle' ? '9999px' : '16px',
+                                overflow: 'hidden',
+                              }
+                            : {}),
+                          ...(isEditingStickers
+                            ? {
+                                boxShadow: isPinned
+                                  ? '0 0 0 1.5px rgba(51, 168, 103, 0.7)'
+                                  : isSel
+                                  ? '0 0 0 2px rgba(105, 95, 145, 0.85)'
+                                  : '0 0 0 1px rgba(150, 140, 180, 0.45)',
+                              }
+                            : {}),
+                        }}
+                        className="w-full"
+                      >
+                        <img
+                          src={st.imageDataUrl}
+                          alt=""
+                          draggable={false}
+                          className={`w-full h-auto block ${
+                            st.hasFrame && st.frameShape === 'circle'
+                              ? 'aspect-square object-cover'
+                              : 'object-contain'
+                          }`}
+                        />
+                      </div>
+                      {isEditingStickers && !isPinned && (
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setActiveStickerId(st.id);
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                            stickerDragRef.current = {
+                              id: st.id,
+                              mode: 'resize',
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              origXPct: st.xPct,
+                              origYPx: st.yPx,
+                              origWidthPx: st.widthPx,
+                            };
+                          }}
+                          style={{ backgroundColor: '#E6E2F0', color: dk('#E6E2F0') }}
+                          className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full shadow flex items-center justify-center cursor-nwse-resize text-[9px] font-bold"
+                          title="سحب لتغيير الحجم"
+                        >
+                          ↔
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {(uncompressed4kTextures.calendar?.url || calPrefs.calendarBgImageUrl) && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      ...(uncompressed4kTextures.calendar?.url
+                        ? {
+                            backgroundImage: `url("${uncompressed4kTextures.calendar.url}")`,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center center',
+                            opacity: 0.7,
+                          }
+                        : {
+                            ...getCustomBackgroundImageStyle(
+                              calPrefs.calendarBgImageUrl,
+                              calPrefs.calendarBgImageScalePct ?? 100,
+                              calPrefs.calendarBgImageFit || 'cover'
+                            ),
+                            opacity: calPrefs.calendarBgImageOpacity ?? 0.5,
+                          }),
+                    }}
+                    className="pointer-events-none absolute inset-0 z-0"
+                  />
+                )}
+                {/* Procedural Thick Uncoated Cardstock Embossed Micro-Relief (suppressed when custom texture map is active) */}
+                {!calPrefs.alphaOverlays?.calendar_paper?.imageUrl && (
+                  <div
+                    aria-hidden="true"
+                    className="pbr-relief-calendar pointer-events-none absolute inset-0 z-[1]"
+                  />
+                )}
+                <SeamlessAlphaPbrLayer
+                  config={calPrefs.alphaOverlays?.calendar_paper}
+                  lightAngleDeg={pbrSettings.lightAngleDeg}
+                  roughnessIntensity={pbrSettings.grainIntensity}
+                  isDark={isDark}
+                  maxResolution={pbrTextureResolution}
+                  zIndexClass="z-[1]"
+                />
+
+                <div className="relative z-10 flex flex-col flex-1 min-h-0">
+                  {/* Calendar Card Title (Hidden in Daily mode so only Year, Month, and Day appear) */}
+                  {ganttMode !== 'daily' && (
+                    <div
+                      onPointerDown={handleCalendarDragStart}
+                      onPointerMove={handleCalendarDragMove}
+                      onPointerUp={handleCalendarDragEnd}
+                      onPointerCancel={handleCalendarDragEnd}
+                      title="اسحب لتحريك التقويم على المكتب"
+                      className="flex items-center justify-between gap-2 mb-1.5 shrink-0 cursor-grab active:cursor-grabbing select-none touch-none"
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <h2
+                          style={
+                            !isDark
+                              ? { color: calPrefs.calendarTextHex || '#7D6A54' }
+                              : undefined
+                          }
+                          className="text-base sm:text-lg font-alexandria font-bold text-[#7D6A54] dark:text-[#EAD8BC]"
+                        >
+                          {ganttMode === 'yearly'
+                            ? 'التقويم السنوي'
+                            : ganttMode === 'weekly'
+                            ? 'التقويم الأسبوعي'
+                            : ganttMode === 'plan'
+                            ? selectedProject?.name || 'عرض الخطة'
+                            : monthOnlyLabel}
+                        </h2>
+                        <span
+                          style={
+                            !isDark
+                              ? { color: calPrefs.calendarTextHex || '#7D6A54', fontSize: '12px' }
+                              : { fontSize: '12px' }
+                          }
+                          className="opacity-60 inline-flex items-center"
+                        >
+                          {(calPrefs.calendarNumberStyle || 'radial') === 'radial' ? (
+                            <SvgDigits value={viewYear} scaleMultiplier={1.05} />
+                          ) : (
+                            <span className="font-mono">{toArDigits(viewYear)}</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Independent Day Squares Group (Monthly Mode) */}
+                  {ganttMode === 'monthly' && (() => {
+                    const cellW = calPrefs.dayCellWidthPx ?? 52;
+                    const cellH = calPrefs.dayCellHeightPx ?? 48;
+                    const gapX = calPrefs.dayCellGapXPx ?? calPrefs.dayCellGapPx ?? 4;
+                    const gapY = calPrefs.dayCellGapYPx ?? calPrefs.dayCellGapPx ?? 4;
+                    const marginTop = calPrefs.dayGroupMarginTopPx ?? 4;
+                    const marginBottom = calPrefs.dayGroupMarginBottomPx ?? 4;
+                    const marginRight = calPrefs.dayGroupMarginRightPx ?? 0;
+                    const marginLeft = calPrefs.dayGroupMarginLeftPx ?? 0;
+                    const numStyle = calPrefs.calendarNumberStyle || 'radial';
+
+                    return (
+                      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                        <div
+                          style={{
+                            paddingTop: `${marginTop}px`,
+                            paddingBottom: `${marginBottom}px`,
+                            paddingRight: `${marginRight}px`,
+                            paddingLeft: `${marginLeft}px`,
+                          }}
+                          className="flex justify-center items-start w-full min-w-0"
+                        >
+                          <div
+                            style={{
+                              width: '100%',
+                              maxWidth: `${7 * cellW + 6 * gapX}px`,
+                            }}
+                            className="flex flex-col min-w-0"
+                          >
+                            {/* Weekday Headers: SUN MON TUE WED THU FRI SAT */}
+                            <div
+                              style={{
+                                columnGap: `${gapX}px`,
+                                gridTemplateColumns: `repeat(7, minmax(0, ${cellW}px))`,
+                              }}
+                              className="grid mb-1 shrink-0 w-full"
+                            >
+                              {WEEKDAY_EN_SHORT.map((dayCode) => (
+                                <div
+                                  key={dayCode}
+                                  style={
+                                    !isDark
+                                      ? { color: calPrefs.calendarTextHex || '#7D6A54' }
+                                      : undefined
+                                  }
+                                  className="py-0.5 text-center text-[9.5px] font-alexandria font-bold tracking-[0.05em] opacity-80 truncate"
+                                >
+                                  {dayCode}
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Monthly Day Cells Grid — Fluid bounded columns (zero horizontal overflow) */}
+                            <div
+                              style={{
+                                columnGap: `${gapX}px`,
+                                rowGap: `${gapY}px`,
+                                gridTemplateColumns: `repeat(7, minmax(0, ${cellW}px))`,
+                                gridAutoRows: `${cellH}px`,
+                              }}
+                              className="grid shrink-0 w-full"
+                            >
+                              {calendarGridDays.map((cell) => {
+                                const isSelected = cell.dateStr === selectedDateStr;
+                                const isDropHovered = dragOverDateStr === cell.dateStr;
+                                const draggedPlan = draggedPlanId
+                                  ? projects.find((p) => p.id === draggedPlanId)
+                                  : null;
+                                const draggedTheme = draggedPlan
+                                  ? getPlanTheme(draggedPlan.colorTheme, calDarkness)
+                                  : null;
+
+                                const cellBg =
+                                  isDropHovered && draggedTheme
+                                    ? draggedTheme.muted
+                                    : 'transparent';
+
+                                const cellTextColor = isDark
+                                  ? '#F4EFE6'
+                                  : calPrefs.calendarTextHex || '#6E5F4C';
+                                const accentColor = calPrefs.calendarAccentHex || '#7B6955';
+                                const rawDayStr = calPrefs.calendarNumberPadded
+                                  ? String(cell.dayNum).padStart(2, '0')
+                                  : String(cell.dayNum);
+                                const dayNumText = cell.inCurrentMonth ? toArDigits(rawDayStr) : '';
+
+                                return (
+                                  <div
+                                    key={cell.dateStr}
+                                    dir="rtl"
+                                    onClick={() => {
+                                      setSelectedDateStr(cell.dateStr);
+                                    }}
+                                    onDoubleClick={() => {
+                                      setSelectedDateStr(cell.dateStr);
+                                      setDayModalDateStr(cell.dateStr);
+                                    }}
+                                    onDragOver={(e) => {
+                                      e.preventDefault();
+                                      if (dragOverDateStr !== cell.dateStr) {
+                                        setDragOverDateStr(cell.dateStr);
+                                      }
+                                    }}
+                                    onDragLeave={() => {
+                                      if (dragOverDateStr === cell.dateStr) {
+                                        setDragOverDateStr(null);
+                                      }
+                                    }}
+                                    onDrop={(e) => {
+                                      e.preventDefault();
+                                      const droppedId =
+                                        e.dataTransfer.getData('text/plain') || draggedPlanId;
+                                      if (droppedId) {
+                                        activatePlanOnDate(droppedId, cell.dateStr);
+                                      }
+                                      setDragOverDateStr(null);
+                                    }}
+                                    style={{
+                                      backgroundColor: cellBg,
+                                      color: cellTextColor,
+                                      borderColor: isSelected
+                                        ? accentColor
+                                        : isDark
+                                        ? '#3D3228'
+                                        : '#CBC3B8',
+                                      borderWidth: isSelected ? '1.5px' : '1px',
+                                    }}
+                                    className={`group rounded-[2px] border p-1 flex flex-col justify-between transition-all cursor-pointer overflow-hidden ${
+                                      isDropHovered ? 'scale-[1.02]' : ''
+                                    } ${!cell.inCurrentMonth ? 'opacity-40' : ''}`}
+                                  >
+                                    <div dir="ltr" className="flex items-start justify-between gap-1">
+                                      {numStyle === 'radial' ? (
+                                        <span
+                                          style={{
+                                            ...(cell.isToday
+                                              ? { backgroundColor: accentColor, color: '#FAF7F0' }
+                                              : {
+                                                  color: isDark
+                                                    ? '#EADBC8'
+                                                    : calPrefs.calendarTextHex || '#3C3026',
+                                                }),
+                                            fontSize: `${Math.round(13 * calScale)}px`,
+                                          }}
+                                          className={`inline-flex items-center leading-none select-none ${
+                                            cell.isToday ? 'px-1 py-0.5 rounded-[2px]' : 'px-0.5'
+                                          }`}
+                                        >
+                                          {cell.inCurrentMonth ? (
+                                            <SvgDigits value={rawDayStr} scaleMultiplier={1.08} />
+                                          ) : null}
+                                        </span>
+                                      ) : (
+                                        <span
+                                          style={
+                                            cell.isToday
+                                              ? { backgroundColor: accentColor, color: '#FAF7F0' }
+                                              : numStyle === 'daily'
+                                              ? {
+                                                  color: isDark
+                                                    ? '#EADBC8'
+                                                    : calPrefs.calendarTextHex || '#3C3026',
+                                                }
+                                              : { color: cellTextColor }
+                                          }
+                                          className={`text-[11px] font-bold leading-none tabular-nums select-none ${
+                                            cell.isToday ? 'px-1 py-0.5 rounded-[2px]' : 'px-0.5'
+                                          }`}
+                                        >
+                                          {dayNumText}
+                                        </span>
+                                      )}
+
+                              <div className="flex items-center gap-0.5">
+                                {(dayStickersMap.get(cell.dateStr) || [])
+                                  .slice(0, 2)
+                                  .map((dst) => (
+                                    <img
+                                      key={dst.id}
+                                      src={dst.imageDataUrl}
+                                      alt=""
+                                      className="w-3.5 h-3.5 object-contain"
+                                      title={getStickerCategoryLabel(dst.category)}
+                                    />
+                                  ))}
+                                {cell.hasAdhkar && (
+                                  <span
+                                    title="تحصين الأذكار"
+                                    style={{ backgroundColor: '#2F5D3A' }}
+                                    className="w-1.5 h-1.5 rounded-full"
+                                  />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedDateStr(cell.dateStr);
+                                    setDayModalDateStr(cell.dateStr);
+                                  }}
+                                  title="تفاصيل اليوم"
+                                  style={{
+                                    backgroundColor: '#FAF7F0',
+                                    color: dk('#FAF7F0'),
+                                  }}
+                                  className="w-3.5 h-3.5 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
+                                >
+                                  <BookOpen className="w-2 h-2" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {isDropHovered && draggedPlan && draggedTheme && (
+                              <div
+                                style={{
+                                  backgroundColor: draggedTheme.chip,
+                                  color: draggedTheme.chipText70,
+                                }}
+                                className="my-0.5 px-1 py-0.5 rounded text-[9px] font-alexandria font-bold truncate text-center"
+                              >
+                                تفعيل {draggedPlan.durationDays} ي
+                              </div>
+                            )}
+
+                            <div className="space-y-0.5 mt-0.5 min-h-0 overflow-hidden">
+                              {cell.plans.slice(0, 1).map((plan) => {
+                                const pTheme = getPlanTheme(plan.colorTheme, calDarkness);
+                                const miniCover = plan.notebook?.cover || 'cowhide';
+                                return (
+                                  <div
+                                    key={plan.id}
+                                    draggable
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedProjectId(plan.id);
+                                      setSelectedDateStr(cell.dateStr);
+                                    }}
+                                    onDragStart={(e) => {
+                                      setDraggedPlanId(plan.id);
+                                      e.dataTransfer.setData('text/plain', plan.id);
+                                    }}
+                                    onDragEnd={() => {
+                                      setDraggedPlanId(null);
+                                      setDragOverDateStr(null);
+                                    }}
+                                    style={{
+                                      backgroundColor: pTheme.muted,
+                                      color: pTheme.text70,
+                                    }}
+                                    className="px-1 py-0.5 rounded text-[9px] font-alexandria font-bold truncate cursor-grab active:cursor-grabbing flex items-center gap-1"
+                                    title={`${plan.name} (انقر لفتح الكتاب أو اسحب لنقل البداية)`}
+                                  >
+                                    <span
+                                      className={`w-1.5 h-2 rounded-[1px] shrink-0 cover-${miniCover}`}
+                                    />
+                                    <span className="truncate">{plan.name}</span>
+                                  </div>
+                                );
+                              })}
+
+                              {cell.sessions
+                                .slice(0, Math.max(0, 1 - cell.plans.length))
+                                .map((s, sIdx) => {
+                                  const evColors = getSessionEventColors(s, sIdx);
+                                  return (
+                                    <div
+                                      key={s.id}
+                                      style={{
+                                        backgroundColor: evColors.bg,
+                                        color: evColors.color,
+                                      }}
+                                      className="px-1 py-0.5 rounded text-[9px] font-alexandria font-medium truncate"
+                                      title={s.title}
+                                    >
+                                      {s.title}
+                                    </div>
+                                  );
+                                })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Daily Mode inside the exact same fixed calendar stage with one unified background */}
+                  {ganttMode === 'daily' && (
+                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                      <DailyCircleView
+                        selectedDateStr={selectedDateStr}
+                        selectedDateFormatted={selectedDateFormatted}
+                        sessions={sessions}
+                        projects={projects}
+                        activeProjects={activeProjects}
+                        independentTasks={state.independentTasks || []}
+                        timeConfig={timeConfig}
+                        currentDecimalHour={currentDecimalHour}
+                        isToday={selectedDateStr === todayStr}
+                        isDarkTheme={isDark}
+                        externalDrawerOpen={dailyDrawerOpen}
+                        externalOffMin={dailyOffMin}
+                        onChangeExternalOffMin={setDailyOffMin}
+                        onJumpToPage={onJumpToPage}
+                        onOpenManualEntry={onOpenManualEntry}
+                        onOpenCitySettings={
+                          onNavigateOutputsTab ? () => onNavigateOutputsTab('goals') : undefined
+                        }
+                        onHeaderPointerDown={handleCalendarDragStart}
+                        onHeaderPointerMove={handleCalendarDragMove}
+                        onHeaderPointerUp={handleCalendarDragEnd}
+                        onHeaderPointerCancel={handleCalendarDragEnd}
+                      />
+                    </div>
+                  )}
+
+                  {/* Weekly Mode inside the exact same fixed calendar stage */}
+                  {ganttMode === 'weekly' && (
+                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto">
+                      {renderGanttGrid(
+                        weeklyData.weekDays.map((wd) => ({
+                          key: wd.dateStr,
+                          label: `${wd.label} ${wd.dayNum}`,
+                          highlight: wd.dateStr === todayStr,
+                        })),
+                        weeklyData.tracks
+                      )}
+                    </div>
+                  )}
+
+                  {/* Plan Mode — displays the entire Plan card cleanly without overlap */}
+                  {ganttMode === 'plan' && (
+                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto space-y-3">
+                      {projects.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-[#C7B9A8]/45 dark:border-[#3E332A]/70">
+                          {projects.map((p) => {
+                            const isAct = p.id === selectedProject?.id;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => setSelectedProjectId(p.id)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-alexandria transition-colors cursor-pointer border ${
+                                  isAct
+                                    ? 'bg-[#1A1917] text-[#FAF9F6] border-[#1A1917] dark:bg-[#C5A572] dark:text-[#141311] dark:border-[#C5A572] font-bold'
+                                    : 'bg-transparent border-[#C7B9A8]/65 dark:border-[#3E332A] hover:border-[#7C5832]'
+                                }`}
+                              >
+                                {p.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {selectedProject ? (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+                            <div className="flex flex-wrap items-center gap-2 opacity-80 font-alexandria">
+                              <span>{selectedProject.recurrence === 'daily' ? 'يومي' : 'أسبوعي'}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{selectedProject.durationDays} يوم</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{selectedProject.tasks.length} مهام</span>
+                              {selectedProject.startDate && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-mono tabular-nums">
+                                    {selectedProject.startDate}
+                                    {selectedProject.endDate ? ` ← ${selectedProject.endDate}` : ''}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          {renderGanttGrid(
+                            planData.days.map((d) => ({
+                              key: d.dateStr,
+                              label: `${d.index}`,
+                              highlight: d.isToday,
+                            })),
+                            planData.tracks
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl p-6 text-center text-xs opacity-70">
+                          لا توجد خطط
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Yearly Mode: Sharp-Edged Square Grid (0px border-radius) Containing Individual Square Day Cells */}
+                  {ganttMode === 'yearly' && (
+                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-0.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {yearlyMonths.map((m) => (
+                          <div
+                            key={m.monthIndex}
+                            className={`rounded-none aspect-square p-2 border bg-transparent flex flex-col justify-between gap-1 ${
+                              m.isCurrentMonth
+                                ? 'border-[#7C5832] dark:border-[#C5A572]'
+                                : 'border-[#C7B9A8]/75 dark:border-[#3E332A]'
+                            }`}
+                          >
+                            {/* Month Header */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewMonth(m.monthIndex);
+                                setGanttMode('monthly');
+                              }}
+                              className="w-full flex items-center justify-between gap-1 text-right cursor-pointer hover:opacity-80 pb-1 border-b border-[#C7B9A8]/45 dark:border-[#3E332A]/70 shrink-0"
+                            >
+                              <span className="text-[10.5px] font-alexandria font-bold truncate">
+                                {m.label}
+                              </span>
+                              <span className="text-[8.5px] font-mono tabular-nums opacity-70 shrink-0">
+                                {toArDigits(viewYear)}
+                              </span>
+                            </button>
+
+                            {/* 7-Column Weekday Micro Strip */}
+                            <div className="grid grid-cols-7 gap-[2px] text-center text-[7.5px] font-alexandria opacity-55 select-none shrink-0">
+                              {['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map((wd) => (
+                                <span key={wd}>{wd}</span>
+                              ))}
+                            </div>
+
+                            {/* Individual Sharp-Edged Square Day Cells (0px border-radius) */}
+                            <div className="grid grid-cols-7 gap-[2px] flex-1 content-start">
+                              {Array.from({ length: m.firstWeekday }).map((_, blankIdx) => (
+                                <div
+                                  key={`b_${m.monthIndex}_${blankIdx}`}
+                                  aria-hidden="true"
+                                  className="aspect-square rounded-none"
+                                />
+                              ))}
+                              {m.days.map((d) => (
+                                <button
+                                  key={d.dateStr}
+                                  type="button"
+                                  onClick={() => {
+                                    setViewMonth(m.monthIndex);
+                                    setSelectedDateStr(d.dateStr);
+                                    setGanttMode('monthly');
+                                  }}
+                                  title={`${d.dayNum} ${m.label} ${viewYear}`}
+                                  className={`aspect-square rounded-none border flex items-center justify-center text-[8px] font-mono tabular-nums leading-none transition-colors cursor-pointer bg-transparent ${
+                                    d.isToday
+                                      ? 'border-[#964112] dark:border-[#D4AF5A] text-[#964112] dark:text-[#D4AF5A] font-bold'
+                                      : d.isSelected
+                                      ? 'border-[#1A1917] dark:border-[#F3EFE6] font-bold'
+                                      : d.hasActivity || d.hasPlan
+                                      ? 'border-[#8B6F47]/80 dark:border-[#C5A572]/70 font-semibold'
+                                      : 'border-[#C7B9A8]/55 dark:border-[#3E332A]/75 hover:border-[#7C5832]/80'
+                                  }`}
+                                >
+                                  {toArDigits(d.dayNum)}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
+              {ganttMode !== 'plan' && (
+                <ProjectNotebookView
+                  project={effectiveProject}
+                  staggeredProjects={projects.filter((p) => p.id !== effectiveProject.id)}
+                  selectedDateStr={selectedDateStr}
+                  selectedDateFormatted={selectedDateFormatted}
+                  isDark={isDark}
+                  activeTool={notebookActiveTool}
+                  activeSide={notebookActiveSide}
+                  isClosedCover={notebookIsClosed || calendarHovered}
+                  hoverClosed={calendarHovered && !notebookIsClosed}
+                  soundOn={notebookSoundOn}
+                  textDir={notebookTextDir}
+                  desktopPositioned
+                  notebookLowered={notebookLowered}
+                  pbrPhysics={pbrPhysics}
+                  uncompressed4kTextures={uncompressed4kTextures}
+                  pbrCoverUrl={pbrCoverUrls.active}
+                  bgPbrCoverUrl={pbrCoverUrls.bg}
+                  coverPbrPairActive={Boolean(pbrCoverUrls.customPairActive)}
+                  pbrTextureResolution={pbrTextureResolution}
+                  alphaOverlays={calPrefs.alphaOverlays}
+                  lightAngleDeg={pbrSettings.lightAngleDeg}
+                  roughnessIntensity={pbrSettings.grainIntensity}
+                  onSelectSide={setNotebookActiveSide}
+                  onSetClosedCover={setNotebookIsClosed}
+                  onSelectProject={(pid) => setSelectedProjectId(pid)}
+                  onUpdateProjectNotebook={handleUpdateProjectNotebook}
+                  onOpenNewBookModal={() => setShowNewPlanModal(true)}
+                  appState={state}
+                  onUpdateAppState={onUpdateState || (() => {})}
+                  isPlansOpen={notebookPlansOpen}
+                  onSetPlansOpen={setNotebookPlansOpen}
+                  plansSubTab={plansToolSubTab}
+                  onChangePlansSubTab={setPlansToolSubTab}
+                  syncedHourDec={syncedHourDec}
+                  calPrefs={calPrefs}
+                  onUpdateCalPrefs={updateCalPrefs}
+                />
+              )}
+            </>
+          )}
+
+          {ganttMode === 'plans_tool' && (
+            <div dir="rtl" className="relative z-10 h-full w-full rounded-2xl overflow-hidden flex flex-col">
+              <PlansManagementView
+                state={state}
+                onUpdateState={onUpdateState || (() => {})}
+                controlledSubTab={plansToolSubTab}
+                onChangeControlledSubTab={setPlansToolSubTab}
+              />
+            </div>
+          )}
+          </div>
+
+          {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
+          <div className="mt-2 sm:mt-0 sm:absolute sm:left-1.5 sm:top-0 sm:bottom-0 sm:h-[calc(100vh-40px)] z-30 flex justify-center">
+            <AtelierLeftRail
+          projects={projects}
+          selectedProject={effectiveProject}
+          notebook={activeNotebook}
+          calPrefs={calPrefs}
+          selectedDateFormatted={selectedDateFormatted}
+          monthLabel={monthLabel}
+          ganttMode={ganttMode}
+          isDark={isDark}
+          activeTool={notebookActiveTool}
+          activeSide={notebookActiveSide}
+          isClosedCover={notebookIsClosed}
+          notebookLowered={notebookLowered}
+          calendarShiftLeft={calendarShiftLeft}
+          isEditingStickers={isEditingStickers}
+          calendarStickersCount={stickers.length}
+          cityLabel={timeConfig.city}
+          soundOn={notebookSoundOn}
+          textDir={notebookTextDir}
+          isBookmarked={Boolean(
+            activeNotebook?.spreads?.[
+              Math.max(
+                0,
+                Math.min(
+                  Math.max(0, (activeNotebook?.spreads?.length || 1) - 1),
+                  activeNotebook?.activeSpreadIndex ?? 0
+                )
+              )
+            ]?.bookmarked
+          )}
+          libraryStickers={libraryStickers}
+          builtinStamps={BUILTIN_ATELIER_STAMPS}
+          onChangeGanttMode={setGanttMode}
+          onPrevMonth={() =>
+            ganttMode === 'yearly' ? setViewYear((y) => y - 1) : handlePrevMonth()
+          }
+          onNextMonth={() =>
+            ganttMode === 'yearly' ? setViewYear((y) => y + 1) : handleNextMonth()
+          }
+          onJumpToday={() => {
+            const d = new Date();
+            setViewYear(d.getFullYear());
+            setViewMonth(d.getMonth());
+            setSelectedDateStr(todayStr);
+          }}
+          dailyDrawerOpen={dailyDrawerOpen}
+          onToggleDailyDrawer={() => setDailyDrawerOpen((v) => !v)}
+          dailyOffMin={dailyOffMin}
+          onChangeDailyOffMin={setDailyOffMin}
+          plansToolSubTab={plansToolSubTab}
+          onChangePlansToolSubTab={setPlansToolSubTab}
+          onToggleNotebookLowered={() => setNotebookLowered((v) => !v)}
+          onToggleCalendarShiftLeft={() => setCalendarShiftLeft((v) => !v)}
+          onResetDeskPositions={() => {
+            setCalendarOffset({ x: 0, y: 0 });
+            setCalendarShiftLeft(false);
+            setNotebookLowered(false);
+          }}
+          onSelectSide={setNotebookActiveSide}
+          onSwitchSpread={handleSwitchSpreadInNotebook}
+          onAddNewSpread={handleAddNewSpreadInNotebook}
+          onAddHashtag={handleAddHashtagInNotebook}
+          onRemoveHashtag={handleRemoveHashtagInNotebook}
+          onSelectProject={(pid) => setSelectedProjectId(pid)}
+          onUpdateNotebook={handlePatchActiveNotebook}
+          onApplyCoverToAllBooks={handleApplyCoverToAllBooks}
+          onApplyAtelierPreset={handleApplyAtelierPreset}
+          onUpdateCalPrefs={updateCalPrefs}
+          onResetCalPrefs={() =>
+            updateCalPrefs({
+              ...DEFAULT_CAL_PREFS,
+              savedAtelierPresets: calPrefs.savedAtelierPresets,
+            })
+          }
+          onChangeTool={setNotebookActiveTool}
+          onToggleClosedCover={() => {
+            playPaperRustleSound(notebookSoundOn);
+            setNotebookIsClosed((v) => !v);
+          }}
+          onToggleSound={() => setNotebookSoundOn((v) => !v)}
+          onToggleTextDir={() =>
+            setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl'))
+          }
+          onTriggerAddPhoto={() => nbPhotoInputRef.current?.click()}
+          onAddSticker={handleAddStickerToNotebook}
+          onTriggerStickerUpload={() => nbStickerInputRef.current?.click()}
+          onAddStickyNote={handleAddStickyNoteToNotebook}
+          onToggleBookmark={handleToggleBookmarkInNotebook}
+          onOpenNewBookModal={() => setShowNewPlanModal(true)}
+          onOpenFreeStickerModal={() => {
+            setEditingSticker(null);
+            setShowStickerModal(true);
+          }}
+          onOpenCalendarStickerLibrary={() => {
+            setStickerTargetRecipientUid(undefined);
+            setShowStickerLibraryModal(true);
+          }}
+          onToggleEditCalendarStickers={() => {
+            setIsEditingStickers((v) => !v);
+            setActiveStickerId(null);
+          }}
+          onOpenArchiveModal={onOpenArchiveModal}
+          onOpenManualEntry={
+            onOpenManualEntry ? () => onOpenManualEntry(selectedDateStr) : undefined
+          }
+          onOpenCitySettings={
+            onNavigateOutputsTab ? () => onNavigateOutputsTab('goals') : undefined
+          }
+          onNavigateOutputsTab={onNavigateOutputsTab}
+          pbrPhysics={pbrPhysics}
+          uncompressed4kTextures={uncompressed4kTextures}
+          onLoad4kTexture={handleLoad4kTexture}
+          onClear4kTexture={handleClear4kTexture}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* PERSISTENT PAGE-ANCHORED STICKERS OVERLAY ON NON-MONTHLY VIEWS */}
+      {ganttMode !== 'monthly' && visibleStickers.map((st) => {
+        const isSel = isEditingStickers && activeStickerId === st.id;
+        const isPinned = Boolean(st.locked);
+        return (
+          <div
+            key={st.id}
+            style={{
+              left: `${Math.max(0, Math.min(94, st.xPct))}%`,
+              top: `${Math.max(0, st.yPx)}px`,
+              width: `${st.widthPx}px`,
+              transform: `rotate(${st.rotationDeg}deg)`,
+            }}
+            onPointerDown={(e) => {
+              if (!isEditingStickers || isPinned) return;
+              e.stopPropagation();
+              setActiveStickerId(st.id);
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              stickerDragRef.current = {
+                id: st.id,
+                mode: 'move',
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                origXPct: st.xPct,
+                origYPx: st.yPx,
+                origWidthPx: st.widthPx,
+              };
+            }}
+            onPointerMove={(e) => {
+              const drag = stickerDragRef.current;
+              if (!drag || drag.id !== st.id || isPinned || !calendarCanvasRef.current) return;
+              const canvasEl = calendarCanvasRef.current;
+              const canvasRect = canvasEl.getBoundingClientRect();
+              const canvasW = Math.max(240, canvasRect.width);
+              const maxYPx = Math.max(120, Math.round(canvasEl.scrollHeight - 40));
+              if (drag.mode === 'move') {
+                const dxPct = ((e.clientX - drag.startClientX) / canvasW) * 100;
+                const dyPx = e.clientY - drag.startClientY;
+                const nextXPct = Math.max(0, Math.min(94, +(drag.origXPct + dxPct).toFixed(2)));
+                const nextYPx = Math.max(0, Math.min(maxYPx, Math.round(drag.origYPx + dyPx)));
+                setStickers((prev) =>
+                  prev.map((item) =>
+                    item.id === st.id ? { ...item, xPct: nextXPct, yPx: nextYPx } : item
+                  )
+                );
+              } else {
+                const delta = e.clientX - drag.startClientX;
+                const nextW = Math.max(48, Math.min(360, Math.round(drag.origWidthPx + delta)));
+                setStickers((prev) =>
+                  prev.map((item) => (item.id === st.id ? { ...item, widthPx: nextW } : item))
+                );
+              }
+            }}
+            onPointerUp={() => {
+              stickerDragRef.current = null;
+            }}
+            className={`absolute z-20 select-none ${
+              isEditingStickers
+                ? isPinned
+                  ? 'pointer-events-auto cursor-default'
+                  : 'pointer-events-auto cursor-grab active:cursor-grabbing touch-none'
+                : 'pointer-events-none'
+            }`}
+          >
+            {/* Floating Mini Controls When Editing Stickers */}
+            {isEditingStickers && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                className="absolute -top-7 right-0 flex items-center gap-0.5 bg-[#FFFFFF]/95 dark:bg-[#1D1C24]/95 rounded-lg px-1 py-0.5 shadow-md z-30"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingSticker(st);
+                    setShowStickerModal(true);
+                  }}
+                  className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                  title="تعديل الصورة والإطار"
+                >
+                  <Pencil className="w-2.5 h-2.5" />
+                </button>
+                {!isPinned && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStickers((prev) =>
+                        prev.map((item) =>
+                          item.id === st.id
+                            ? { ...item, rotationDeg: (item.rotationDeg + 15) % 360 }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                    title="تدوير"
+                  >
+                    <RotateCw className="w-2.5 h-2.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    stickerDragRef.current = null;
+                    setStickers((prev) =>
+                      prev.map((item) =>
+                        item.id === st.id ? { ...item, locked: !item.locked } : item
+                      )
+                    );
+                    setActiveStickerId(st.id);
+                  }}
+                  className={`h-5 px-1.5 rounded flex items-center gap-0.5 cursor-pointer text-[9px] font-alexandria ${
+                    isPinned
+                      ? 'bg-[#E4EFEA] text-[#283B33] font-bold'
+                      : 'hover:bg-[#E4EFEA] text-[#49494A] dark:text-[#C9C3D8]'
+                  }`}
+                  title={isPinned ? 'إلغاء تقييد الستكر' : 'تقييد الستكر'}
+                >
+                  {isPinned ? (
+                    <>
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>مقيد</span>
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="w-2.5 h-2.5" />
+                      <span>تقييد</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStickers((prev) => prev.filter((item) => item.id !== st.id))}
+                  className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#F6ECEE] text-[#8E4C57] cursor-pointer"
+                  title="حذف"
+                >
+                  <Trash2 className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Sticker Image (with optional rounded/circle frame or baked contour outline) */}
+            <div
+              style={{
+                ...(st.hasFrame && st.frameShape !== 'contour'
+                  ? {
+                      borderStyle: 'solid',
+                      borderWidth: `${st.frameWidth}px`,
+                      borderColor: st.frameColor,
+                      borderRadius: st.frameShape === 'circle' ? '9999px' : '16px',
+                      overflow: 'hidden',
+                    }
+                  : {}),
+                ...(isEditingStickers
+                  ? {
+                      boxShadow: isPinned
+                        ? '0 0 0 1.5px rgba(51, 168, 103, 0.7)'
+                        : isSel
+                        ? '0 0 0 2px rgba(105, 95, 145, 0.85)'
+                        : '0 0 0 1px rgba(150, 140, 180, 0.45)',
+                    }
+                  : {}),
+              }}
+              className="w-full"
+            >
+              <img
+                src={st.imageDataUrl}
+                alt=""
+                draggable={false}
+                className={`w-full h-auto block ${
+                  st.hasFrame && st.frameShape === 'circle'
+                    ? 'aspect-square object-cover'
+                    : 'object-contain'
+                }`}
+              />
+            </div>
+
+            {/* Bottom-Left Resize Grip in Edit Mode (disabled when pinned) */}
+            {isEditingStickers && !isPinned && (
+              <div
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setActiveStickerId(st.id);
+                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                  stickerDragRef.current = {
+                    id: st.id,
+                    mode: 'resize',
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    origXPct: st.xPct,
+                    origYPx: st.yPx,
+                    origWidthPx: st.widthPx,
+                  };
+                }}
+                style={{ backgroundColor: '#E6E2F0', color: dk('#E6E2F0') }}
+                className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full shadow flex items-center justify-center cursor-nwse-resize text-[9px] font-bold"
+                title="سحب لتغيير الحجم"
+              >
+                ↔
+              </div>
+            )}
+          </div>
+        );
+      })}
+      </div>
+
+      <StickerStudioModal
+        isOpen={showStickerModal}
+        isDark={isDark}
+        currentTabLabel={ganttTabLabelMap[ganttMode]}
+        currentScope={ganttMode}
+        editingSticker={editingSticker}
+        onClose={() => {
+          setShowStickerModal(false);
+          setEditingSticker(null);
+        }}
+        onSaveSticker={handleSaveSticker}
+        onSaveMultipleStickers={handleSaveMultipleStickers}
+      />
+
+      {/* PLAN / PROJECT BOOK ENTRY GATE MODAL */}
+      {showNewPlanModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#191512]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setShowNewPlanModal(false)}
+        >
+          <div
+            style={!isDark ? { color: dk('#FAF7F0') } : undefined}
+            className="w-full max-w-lg bg-[#FAF7F0] dark:bg-[#241E19] border border-[#C7B9A8]/60 dark:border-[#3E332A] rounded-2xl p-4 shadow-2xl space-y-2.5 max-h-[90vh] overflow-y-auto dark:text-[#F4EFE6]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold font-alexandria">إنشاء كتاب / مشروع جديد</h2>
+                <p className="text-xs opacity-75">
+                  كل مشروع له غلافه وورقه وجدوله اليومي وتوثيقه بالصور والستيكرات والهاشتاقات
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewPlanModal(false)}
+                className="w-6 h-6 rounded-full bg-[#EFE8D8] dark:bg-[#302821] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePlan} className="space-y-2.5">
+              <div>
+                <label className="text-xs font-semibold opacity-80 block mb-1">
+                  اسم المشروع / الكتاب
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={planName}
+                  onChange={(e) => setPlanName(e.target.value)}
+                  placeholder="مثال: مشروع عن بعد مع البلديات"
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-[#EFE8D8] dark:bg-[#302821] text-xs focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="text-xs font-semibold opacity-80 block mb-1">
+                    المدة (أيام)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    required
+                    value={planDurationDays}
+                    onChange={(e) => setPlanDurationDays(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#EFE8D8] dark:bg-[#302821] text-xs font-mono font-bold focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold opacity-80 block mb-1">
+                    ساعات يومياً
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={16}
+                    required
+                    value={planDailyHours}
+                    onChange={(e) => setPlanDailyHours(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#EFE8D8] dark:bg-[#302821] text-xs font-mono font-bold focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold opacity-80 block mb-1">
+                    التكرار
+                  </label>
+                  <select
+                    value={planRecurrence}
+                    onChange={(e) => setPlanRecurrence(e.target.value as 'daily' | 'weekly')}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#EFE8D8] dark:bg-[#302821] text-xs focus:outline-none"
+                  >
+                    <option value="daily">يومي</option>
+                    <option value="weekly">أسبوعي</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex gap-1">
+                {[3, 7, 10, 14, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setPlanDurationDays(d)}
+                    style={
+                      planDurationDays === d
+                        ? { backgroundColor: '#EADEC9', color: dk('#EADEC9') }
+                        : undefined
+                    }
+                    className={`flex-1 py-1 rounded-lg text-xs font-mono cursor-pointer ${
+                      planDurationDays === d ? 'font-bold' : 'bg-[#EFE8D8] dark:bg-[#302821]'
+                    }`}
+                  >
+                    {d} ي
+                  </button>
+                ))}
+              </div>
+
+              {/* Book Cover & Paper Style Selector */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-semibold opacity-80 block mb-1">خامة الغلاف</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'fawn', label: 'غزال' },
+                        { id: 'cowhide', label: 'بقري' },
+                        { id: 'dark_leather', label: 'داكن' },
+                        { id: 'damask', label: 'دمشقي' },
+                        { id: 'blush_hide', label: 'وردي' },
+                        { id: 'linen', label: 'كتان' },
+                      ] as { id: NotebookCoverType; label: string }[]
+                    ).map((cv) => (
+                      <button
+                        key={cv.id}
+                        type="button"
+                        onClick={() => setPlanCoverType(cv.id)}
+                        className={`p-1 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer border ${
+                          planCoverType === cv.id
+                            ? 'border-[#7C5832] bg-[#EFE8D8] dark:bg-[#302821] font-bold'
+                            : 'border-transparent bg-[#F3EEE4] dark:bg-[#2A231D]'
+                        }`}
+                      >
+                        <span className={`w-full h-4 rounded cover-${cv.id}`} />
+                        <span className="text-[9.5px]">{cv.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold opacity-80 block mb-1">نمط الورق</label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {(
+                      [
+                        { id: 'ruled', label: 'مسطّر' },
+                        { id: 'blank', label: 'سادة' },
+                        { id: 'grid', label: 'مربع' },
+                        { id: 'dotted', label: 'منقّط' },
+                        { id: 'parchment', label: 'رقّ' },
+                      ] as { id: NotebookPaperStyle; label: string }[]
+                    ).map((pp) => (
+                      <button
+                        key={pp.id}
+                        type="button"
+                        onClick={() => setPlanPaperStyle(pp.id)}
+                        className={`p-1 rounded-xl flex flex-col items-center gap-1 cursor-pointer border ${
+                          planPaperStyle === pp.id
+                            ? 'border-[#7C5832] font-bold'
+                            : 'border-transparent opacity-80'
+                        }`}
+                      >
+                        <span className={`w-full h-5 rounded border border-[#C7B9A8] paper-${pp.id}`} />
+                        <span className="text-[9px] truncate">{pp.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold opacity-80 block mb-1">
+                  هاشتاقات مبدئية
+                </label>
+                <input
+                  type="text"
+                  value={planHashtagsInput}
+                  onChange={(e) => setPlanHashtagsInput(e.target.value)}
+                  placeholder="#البلديات #عمل_عن_بعد"
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-[#EFE8D8] dark:bg-[#302821] text-xs focus:outline-none"
+                />
+              </div>
+
+              {/* Pastel Swatch Selector */}
+              <div>
+                <label className="text-xs font-semibold opacity-80 block mb-1">
+                  لون علامة الخطة في التقويم
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {PASTEL_FAMILY_LIST.map((fam) => {
+                    const selected = planColorTheme === fam.id;
+                    return (
+                      <button
+                        key={fam.id}
+                        type="button"
+                        onClick={() => setPlanColorTheme(fam.id)}
+                        style={{ backgroundColor: fam.muted, color: fam.text70 }}
+                        className={`p-1.5 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer transition-transform ${
+                          selected ? 'scale-105 font-bold ring-2 ring-[#7C5832]/40' : 'opacity-85 hover:opacity-100'
+                        }`}
+                        title={fam.label}
+                      >
+                        <span className="text-[10px] font-alexandria font-bold truncate w-full text-center">
+                          {fam.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={planActivateImmediately}
+                  onChange={(e) => setPlanActivateImmediately(e.target.checked)}
+                  className="accent-[#7C5832]"
+                />
+                <span>تفعيل المشروع مباشرة من تاريخ {selectedDateStr}</span>
+              </label>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold opacity-80">أهداف ومهام الكتاب</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlanDraftTasks((prev) => [
+                        ...prev,
+                        {
+                          tempId: `t_${Date.now()}`,
+                          title: '',
+                          taskType: 'text',
+                          dailyTarget: 1,
+                        },
+                      ])
+                    }
+                    className="text-xs font-semibold cursor-pointer hover:underline"
+                  >
+                    + إضافة مهمة
+                  </button>
+                </div>
+
+                {planDraftTasks.map((t) => (
+                  <div
+                    key={t.tempId}
+                    className="grid grid-cols-12 gap-1 items-center bg-[#EFE8D8] dark:bg-[#302821] p-1.5 rounded-xl"
+                  >
+                    <input
+                      type="text"
+                      required
+                      placeholder="اسم المهمة"
+                      value={t.title}
+                      onChange={(e) =>
+                        setPlanDraftTasks((prev) =>
+                          prev.map((x) => (x.tempId === t.tempId ? { ...x, title: e.target.value } : x))
+                        )
+                      }
+                      className="col-span-6 px-2 py-1 rounded-lg bg-[#FAF7F0] dark:bg-[#241E19] text-xs focus:outline-none"
+                    />
+                    <select
+                      value={t.taskType}
+                      onChange={(e) =>
+                        setPlanDraftTasks((prev) =>
+                          prev.map((x) =>
+                            x.tempId === t.tempId
+                              ? { ...x, taskType: e.target.value as TaskEntityType }
+                              : x
+                          )
+                        )
+                      }
+                      className="col-span-3 px-1.5 py-1 rounded-lg bg-[#FAF7F0] dark:bg-[#241E19] text-xs focus:outline-none"
+                    >
+                      <option value="text">مهمة</option>
+                      <option value="khatma">ختمة</option>
+                      <option value="surah_ayah">سورة</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      value={t.dailyTarget}
+                      onChange={(e) =>
+                        setPlanDraftTasks((prev) =>
+                          prev.map((x) =>
+                            x.tempId === t.tempId
+                              ? { ...x, dailyTarget: Math.max(1, Number(e.target.value) || 1) }
+                              : x
+                          )
+                        )
+                      }
+                      className="col-span-2 px-1.5 py-1 rounded-lg bg-[#FAF7F0] dark:bg-[#241E19] text-xs font-mono text-center focus:outline-none"
+                    />
+                    {planDraftTasks.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlanDraftTasks((prev) => prev.filter((x) => x.tempId !== t.tempId))
+                        }
+                        className="col-span-1 flex justify-center opacity-70 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-9 rounded-xl bg-[#7C5832] text-[#FAF7F0] font-alexandria font-bold text-xs cursor-pointer hover:opacity-95 transition-opacity"
+              >
+                فتح كتاب المشروع في الصحيفة
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DAY DETAILS & COMMUNITY MODAL */}
+      {dayModalDateStr && (
+        <div
+          className="fixed inset-0 z-50 bg-[#191512]/40 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setDayModalDateStr(null)}
+        >
+          <div
+            style={!isDark ? { color: dk('#FAF7F0') } : undefined}
+            className="w-full max-w-lg bg-[#FAF7F0] dark:bg-[#241E19] border border-[#C7B9A8]/60 dark:border-[#3E332A] rounded-2xl p-4 sm:p-5 shadow-2xl max-h-[88vh] overflow-y-auto space-y-3.5 dark:text-[#F4EFE6]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold font-alexandria">{selectedDateFormatted}</h3>
+                <p className="text-[11px] opacity-75 font-mono" dir="ltr">
+                  {dayModalDateStr}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDayModalDateStr(null)}
+                className="w-7 h-7 rounded-full bg-[#EFE8D8] dark:bg-[#302821] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Quick Action Buttons */}
+            <div className="grid grid-cols-2 gap-2">
+              {onOpenManualEntry && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ds = dayModalDateStr;
+                    setDayModalDateStr(null);
+                    onOpenManualEntry(ds);
+                  }}
+                  style={{ backgroundColor: '#DFE7D6', color: dk('#DFE7D6') }}
+                  className="py-2 px-3 rounded-xl text-xs font-alexandria font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إدخال قراءة يدوية</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStickerTargetRecipientUid(undefined);
+                  setShowStickerLibraryModal(true);
+                }}
+                style={{ backgroundColor: '#EADEC9', color: dk('#EADEC9') }}
+                className="py-2 px-3 rounded-xl text-xs font-alexandria font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+              >
+                <Sticker className="w-3.5 h-3.5" />
+                <span>وضع ستيكر على اليوم</span>
+              </button>
+            </div>
+
+            {/* Day Stickers */}
+            <div className="bg-[#EFE8D8] dark:bg-[#302821] rounded-2xl p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-alexandria font-bold flex items-center gap-1">
+                  <Sticker className="w-3.5 h-3.5" />
+                  <span>ستيكرات هذا اليوم</span>
+                </span>
+                <span className="text-[11px] font-mono opacity-75">
+                  {(dayStickersMap.get(dayModalDateStr) || []).length}
+                </span>
+              </div>
+
+              {(dayStickersMap.get(dayModalDateStr) || []).length === 0 ? (
+                <div className="text-xs opacity-70 text-center py-2">
+                  لا توجد ستيكرات على هذا اليوم بعد — اختر من مكتبة الستيكرات
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {(dayStickersMap.get(dayModalDateStr) || []).map((st) => (
+                    <div
+                      key={st.id}
+                      className="relative bg-[#FAF7F0] dark:bg-[#241E19] rounded-xl p-2 flex flex-col items-center gap-1"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStickers((prev) => prev.filter((item) => item.id !== st.id));
+                        }}
+                        className="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#F4E6E0] text-[#6E3427] flex items-center justify-center cursor-pointer"
+                        title="حذف"
+                      >
+                        <Trash2 className="w-2.5 h-2.5" />
+                      </button>
+                      <img
+                        src={st.imageDataUrl}
+                        alt=""
+                        className="w-12 h-12 object-contain"
+                      />
+                      <span className="text-[10px] font-alexandria font-bold truncate w-full text-center">
+                        {getStickerCategoryLabel(st.category)}
+                      </span>
+                      {st.authorName && (
+                        <span className="text-[9px] opacity-70 truncate w-full text-center">
+                          من: {st.authorName}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Active Plans & Sessions on Selected Day */}
+            <div className="bg-[#EFE8D8] dark:bg-[#302821] rounded-2xl p-3 space-y-2">
+              <div className="text-xs font-alexandria font-bold">مخططاتي وإنجازي اليوم</div>
+              {selectedDayPlans.length === 0 && selectedDaySessions.length === 0 ? (
+                <div className="text-xs opacity-70 text-center py-2">
+                  لا توجد خطط أو قراءات مسجلة في هذا اليوم
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                  {selectedDayPlans.map((plan) => {
+                    const pTheme = getPlanTheme(plan.colorTheme, calDarkness);
+                    return (
+                      <div
+                        key={`dm_${plan.id}`}
+                        style={{ backgroundColor: pTheme.muted, color: pTheme.text70 }}
+                        className="px-2.5 py-1.5 rounded-xl flex items-center justify-between text-xs font-alexandria font-bold"
+                      >
+                        <span className="truncate">{plan.name}</span>
+                        <span className="font-mono text-[10px] shrink-0">
+                          {plan.durationDays} ي
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {selectedDaySessions.map((s, idx) => {
+                    const evColors = getSessionEventColors(s, idx);
+                    return (
+                      <div
+                        key={`dms_${s.id}`}
+                        style={{ backgroundColor: evColors.bg, color: evColors.color }}
+                        className="px-2.5 py-1.5 rounded-xl flex items-center justify-between text-xs"
+                      >
+                        <span className="font-bold truncate">{s.title}</span>
+                        <span className="font-mono text-[10px] shrink-0">
+                          {Math.max(1, Math.round((s.durationSeconds || 60) / 60))} د
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Community Activity */}
+            <div className="bg-[#EFE8D8] dark:bg-[#302821] rounded-2xl p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-alexandria font-bold flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5" />
+                  <span>مجتمع رقيم وماذا يفعلون الآن</span>
+                </span>
+                {onOpenProfileModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDayModalDateStr(null);
+                      onOpenProfileModal();
+                    }}
+                    className="text-[10px] font-alexandria font-bold underline cursor-pointer opacity-80"
+                  >
+                    إدارة الخصوصية والأصدقاء
+                  </button>
+                )}
+              </div>
+
+              {communityProfiles.length === 0 ? (
+                <div className="text-xs opacity-70 text-center py-2">
+                  أضف أصدقاء عبر رمز رقيم لمشاهدة مخططاتهم المسموح بعرضها
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {communityProfiles.map((prof) => (
+                      <div
+                        key={prof.uid}
+                        className="bg-[#FAF7F0] dark:bg-[#241E19] rounded-xl p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-alexandria font-bold truncate">
+                              {prof.displayName}
+                            </div>
+                            {prof.nowStatus && (
+                              <div className="text-[11px] opacity-80 truncate">
+                                الآن: {prof.nowStatus}
+                              </div>
+                            )}
+                          </div>
+                          {prof.stickersPlacePrivacy !== 'only_me' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStickerTargetRecipientUid(prof.uid);
+                                setShowStickerLibraryModal(true);
+                              }}
+                              style={{ backgroundColor: '#EADEC9', color: dk('#EADEC9') }}
+                              className="px-2 py-1 rounded-lg text-[10px] font-alexandria font-bold shrink-0 cursor-pointer"
+                            >
+                              إهداء ستيكر
+                            </button>
+                          )}
+                        </div>
+
+                        {prof.sharedGoals && prof.sharedGoals.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {prof.sharedGoals.slice(0, 4).map((g) => (
+                              <span
+                                key={g.id}
+                                style={{ backgroundColor: '#DFE7D6', color: dk('#DFE7D6') }}
+                                className="px-2 py-0.5 rounded-lg text-[10px] font-alexandria font-semibold"
+                              >
+                                {g.name} ({g.progressPct}%)
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Community Sticker Library Modal (7 categories + creator batch cutout max 10) */}
+      <StickerLibraryModal
+        isOpen={showStickerLibraryModal}
+        onClose={() => {
+          setShowStickerLibraryModal(false);
+          setStickerTargetRecipientUid(undefined);
+        }}
+        isDark={isDark}
+        libraryStickers={libraryStickers}
+        onAddLocalLibraryStickers={(items) => onAddLocalLibraryStickers?.(items)}
+        onPlaceSticker={handlePlaceLibrarySticker}
+        currentUserName={state.userName || 'رقيم'}
+        defaultDateStr={dayModalDateStr || selectedDateStr}
+        initialRecipientUid={stickerTargetRecipientUid}
+        friends={remoteFriends}
+        communityProfiles={communityProfiles}
+        myStickersViewPrivacy={state.profileSettings?.stickersViewPrivacy || 'friends'}
+      />
+    </div>
+  );
+};

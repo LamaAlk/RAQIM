@@ -1,0 +1,3232 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Book,
+  Bookmark,
+  BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  CalendarPlus,
+  CalendarRange,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Compass,
+  Eraser,
+  Eye,
+  EyeOff,
+  FileText,
+  Hash,
+  ImagePlus,
+  Layers,
+  ListChecks,
+  Lock,
+  MapPin,
+  Maximize,
+  Move,
+  MoveHorizontal,
+  Palette,
+  PanelLeft,
+  PanelRight,
+  PenLine,
+  Plus,
+  Printer,
+  RefreshCw,
+  Repeat,
+  RotateCcw,
+  Save,
+  Scan,
+  SlidersHorizontal,
+  Sticker,
+  StickyNote,
+  Trash2,
+  Trees,
+  Type,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  AlphaOverlayTargetId,
+  CalendarStylePreferences,
+  CommunitySticker,
+  GanttMode,
+  NotebookPlateShape,
+  OutputsSubTab,
+  PbrCoverEngineMode,
+  PlansRibbonShape,
+  ProjectNotebookData,
+  ProjectPlan,
+  SavedAtelierPreset,
+} from '../types';
+import { compressBackgroundImageFile } from '../utils/atelierTextures';
+import { processCustomRibbonShapeFile } from '../utils/stickerProcessor';
+import {
+  LayeredShadowPhysics,
+  TactileSurfaceId,
+} from '../utils/tactilePbrEngine';
+import { DeviceFontMenu } from './DeviceFontMenu';
+
+export interface Loaded4kTextureInfo {
+  url: string;
+  name: string;
+  width: number;
+  height: number;
+  sizeMb: string;
+}
+
+export type AtelierDrawerTab = 'pages' | 'font' | 'design' | 'pbr' | 'stickers' | 'desk' | null;
+export type RailFlyoutGroup = 'modes' | 'tools' | 'books' | null;
+export type NotebookActiveTool = 'type' | 'draw' | 'eraser';
+type SahifaBgTarget = AlphaOverlayTargetId;
+type DesignCategoryTab = 'notebook' | 'calendar' | 'timeline' | 'other';
+
+const ZebraTextureIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect x="1.5" y="1.5" width="21" height="21" rx="2.5" fill="#F4F2EE" stroke="currentColor" strokeWidth="1" strokeOpacity="0.25" />
+    <clipPath id="zebraIconClip">
+      <rect x="2" y="2" width="20" height="20" rx="2" />
+    </clipPath>
+    <g clipPath="url(#zebraIconClip)" fill="#1A1917">
+      <path d="M1 3C5 4 7 9 12 11C16 12.5 19 16 23 20V23H19C16 18 13 15 9 13C5 11 3 8 1 6V3Z" />
+      <path d="M8 1C11 4 14 7 19 9C21 10 22 11 23 13V16C20 13 17 11 14 9.5C10 7.5 8 4 5 1H8Z" />
+      <path d="M15 1C18 3 20 5 23 7V10C19 7 16 4.5 12 1H15Z" />
+      <path d="M1 10C4 12 7 15 10 18C12 20 13 21.5 14 23H10.5C9 20.5 7 18 4.5 16C3 14.8 2 14 1 13V10Z" />
+      <path d="M1 16.5C3.5 18 5.5 20 7.5 23H4.5C3 21 2 19.8 1 19V16.5Z" />
+    </g>
+  </svg>
+);
+
+const DESIGN_CATEGORY_SECTIONS: Record<
+  DesignCategoryTab,
+  Array<{ target: SahifaBgTarget; title: string; surface4k?: TactileSurfaceId }>
+> = {
+  notebook: [
+    { target: 'cover', title: 'غلاف المذكرة', surface4k: 'cover' },
+    { target: 'paper', title: 'ورق المذكرة', surface4k: 'notebook' },
+  ],
+  calendar: [
+    { target: 'calendar_paper', title: 'ورقة التقويم', surface4k: 'calendar' },
+    { target: 'workspace', title: 'خلفية اللوح خلف التقويم', surface4k: 'workspace' },
+  ],
+  timeline: [
+    { target: 'timeline_frame', title: 'مادة اللوح', surface4k: 'cover' },
+    { target: 'timeline_paper', title: 'ورق اللوح', surface4k: 'timeline' },
+  ],
+  other: [
+    { target: 'spine', title: 'التجليدة الجانبية للدفتر' },
+    { target: 'cover_plate', title: 'بطاقة الغلاف' },
+  ],
+};
+
+const PLATE_SHAPE_OPTIONS: Array<{ id: NotebookPlateShape; label: string }> = [
+  { id: 'classic', label: 'كلاسيكي' },
+  { id: 'rounded', label: 'ناعم' },
+  { id: 'arch', label: 'قوس' },
+  { id: 'oval', label: 'بيضاوي' },
+  { id: 'chamfer', label: 'مشطوف' },
+  { id: 'tilted', label: 'مائل' },
+];
+
+const PBR_SURFACE_OPTIONS: Array<{ id: TactileSurfaceId; label: string }> = [
+  { id: 'cover', label: 'الغلاف (جلد/كتان)' },
+  { id: 'notebook', label: 'ورق الدفتر المفتوح' },
+  { id: 'calendar', label: 'ورقة التقويم' },
+  { id: 'workspace', label: 'خلفية اللوح والمكتب' },
+  { id: 'timeline', label: 'اللوح الزمني' },
+];
+
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function toArNum(val: number | string): string {
+  return String(val).replace(/\d/g, (d) => AR_DIGITS[Number(d)] ?? d);
+}
+
+interface AtelierLeftRailProps {
+  projects: ProjectPlan[];
+  selectedProject: ProjectPlan | null;
+  notebook: ProjectNotebookData | null;
+  calPrefs: CalendarStylePreferences;
+  selectedDateFormatted: string;
+  monthLabel: string;
+  ganttMode: GanttMode;
+  isDark: boolean;
+  activeTool: NotebookActiveTool;
+  activeSide: 'right' | 'left';
+  isClosedCover: boolean;
+  notebookLowered: boolean;
+  calendarShiftLeft: boolean;
+  isEditingStickers: boolean;
+  calendarStickersCount: number;
+  cityLabel: string;
+  soundOn: boolean;
+  textDir: 'rtl' | 'ltr';
+  isBookmarked: boolean;
+  libraryStickers: CommunitySticker[];
+  builtinStamps: { id: string; title: string; dataUrl: string }[];
+  onChangeGanttMode: (mode: GanttMode) => void;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onJumpToday: () => void;
+  onToggleNotebookLowered: () => void;
+  onToggleCalendarShiftLeft: () => void;
+  onResetDeskPositions: () => void;
+  onSelectSide: (side: 'right' | 'left') => void;
+  onSwitchSpread: (index: number) => void;
+  onAddNewSpread: () => void;
+  onAddHashtag: (tag: string) => void;
+  onRemoveHashtag: (tag: string) => void;
+  onSelectProject: (projectId: string) => void;
+  onUpdateNotebook: (patch: Partial<ProjectNotebookData>) => void;
+  onApplyCoverToAllBooks: (patch: Partial<ProjectNotebookData>) => void;
+  onApplyAtelierPreset?: (preset: SavedAtelierPreset) => void;
+  onUpdateCalPrefs: (patch: Partial<CalendarStylePreferences>) => void;
+  onResetCalPrefs: () => void;
+  onChangeTool: (tool: NotebookActiveTool) => void;
+  onToggleClosedCover: () => void;
+  onToggleSound: () => void;
+  onToggleTextDir: () => void;
+  onTriggerAddPhoto: () => void;
+  onAddSticker: (imageDataUrl: string, title?: string) => void;
+  onTriggerStickerUpload: () => void;
+  onAddStickyNote: () => void;
+  onToggleBookmark: () => void;
+  onOpenNewBookModal: () => void;
+  onOpenFreeStickerModal: () => void;
+  onOpenCalendarStickerLibrary: () => void;
+  onToggleEditCalendarStickers: () => void;
+  onOpenArchiveModal?: () => void;
+  onOpenManualEntry?: () => void;
+  onOpenCitySettings?: () => void;
+  onNavigateOutputsTab?: (tab: OutputsSubTab) => void;
+  dailyDrawerOpen?: boolean;
+  onToggleDailyDrawer?: () => void;
+  dailyOffMin?: number;
+  onChangeDailyOffMin?: (min: number) => void;
+  plansToolSubTab?: 'tasks_projects' | 'time_city';
+  onChangePlansToolSubTab?: (tab: 'tasks_projects' | 'time_city') => void;
+  pbrPhysics?: LayeredShadowPhysics;
+  uncompressed4kTextures?: Partial<Record<TactileSurfaceId, Loaded4kTextureInfo>>;
+  onLoad4kTexture?: (surface: TactileSurfaceId, file: File) => void;
+  onClear4kTexture?: (surface: TactileSurfaceId) => void;
+}
+
+const NOTEBOOK_FONTS = [
+  { id: 'amiri', label: 'أميري الكلاسيكي', css: "'Amiri', serif" },
+  { id: 'ruqaa', label: 'رقعة يدوي', css: "'Aref Ruqaa', 'Amiri', serif" },
+  { id: 'cormorant', label: 'كورمورانت فاخر', css: "'Cormorant Garamond', 'Amiri', serif" },
+  { id: 'alexandria', label: 'الإسكندرية الحديث', css: "'Alexandria', sans-serif" },
+  { id: 'tajawal', label: 'تجول متوازن', css: "'Tajawal', sans-serif" },
+];
+
+const INK_COLOR_SWATCHES = [
+  { id: 'charcoal', label: 'حبر داكن', hex: '#1A1917' },
+  { id: 'bronze', label: 'برونزي عتيق', hex: '#8B6F47' },
+  { id: 'prussian', label: 'أزرق حبري', hex: '#1E3F5A' },
+  { id: 'forest', label: 'أخضر غابات', hex: '#1F4E37' },
+  { id: 'crimson', label: 'عنابي عتيق', hex: '#7A2319' },
+];
+
+export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
+  projects,
+  selectedProject,
+  notebook,
+  calPrefs,
+  selectedDateFormatted,
+  monthLabel,
+  ganttMode,
+  isDark,
+  activeTool,
+  activeSide,
+  isClosedCover,
+  notebookLowered,
+  calendarShiftLeft,
+  isEditingStickers,
+  calendarStickersCount,
+  cityLabel,
+  soundOn,
+  textDir,
+  isBookmarked,
+  libraryStickers,
+  builtinStamps,
+  onChangeGanttMode,
+  onPrevMonth,
+  onNextMonth,
+  onJumpToday,
+  onToggleNotebookLowered,
+  onToggleCalendarShiftLeft,
+  onResetDeskPositions,
+  onSelectSide,
+  onSwitchSpread,
+  onAddNewSpread,
+  onAddHashtag,
+  onRemoveHashtag,
+  onSelectProject,
+  onUpdateNotebook,
+  onApplyCoverToAllBooks,
+  onApplyAtelierPreset,
+  onUpdateCalPrefs,
+  onResetCalPrefs,
+  onChangeTool,
+  onToggleClosedCover,
+  onToggleSound,
+  onToggleTextDir,
+  onTriggerAddPhoto,
+  onAddSticker,
+  onTriggerStickerUpload,
+  onAddStickyNote,
+  onToggleBookmark,
+  onOpenNewBookModal,
+  onOpenFreeStickerModal,
+  onOpenCalendarStickerLibrary,
+  onToggleEditCalendarStickers,
+  onOpenArchiveModal,
+  onOpenManualEntry,
+  onOpenCitySettings,
+  onNavigateOutputsTab,
+  dailyDrawerOpen = false,
+  onToggleDailyDrawer,
+  dailyOffMin = 0,
+  onChangeDailyOffMin,
+  plansToolSubTab = 'tasks_projects',
+  onChangePlansToolSubTab,
+  pbrPhysics,
+  uncompressed4kTextures,
+  onLoad4kTexture,
+  onClear4kTexture,
+}) => {
+  const [activeFlyout, setActiveFlyout] = useState<RailFlyoutGroup>(null);
+  const [openDrawer, setOpenDrawer] = useState<AtelierDrawerTab>(null);
+  const [designCategory, setDesignCategory] = useState<DesignCategoryTab>('notebook');
+  const [pbrUploadSurface, setPbrUploadSurface] = useState<TactileSurfaceId>('cover');
+  const [applyToAllFlag, setApplyToAllFlag] = useState<boolean>(false);
+  const [hashtagInput, setHashtagInput] = useState<string>('');
+  const [uploadingBgKey, setUploadingBgKey] = useState<string | null>(null);
+  const [presetNameInput, setPresetNameInput] = useState<string>('');
+  const [presetAccentHex, setPresetAccentHex] = useState<string>('#964112');
+  const [presetJustSaved, setPresetJustSaved] = useState<boolean>(false);
+  const [ribbonShapeBusy, setRibbonShapeBusy] = useState<boolean>(false);
+  const ribbonShapeInputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleUploadCustomRibbonShape = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setRibbonShapeBusy(true);
+      const processed = await processCustomRibbonShapeFile(file, 38);
+      onUpdateCalPrefs({
+        plansRibbonShape: 'custom',
+        plansRibbonCustomImageUrl: processed.dataUrl,
+      });
+    } finally {
+      setRibbonShapeBusy(false);
+    }
+  };
+
+  const savedPresets: SavedAtelierPreset[] = calPrefs.savedAtelierPresets || [];
+
+  const handleSaveCurrentAtelierPreset = () => {
+    const { savedAtelierPresets: _ignored, ...cleanCalPrefs } = calPrefs;
+    const nbStyle: SavedAtelierPreset['notebookStyle'] = notebook
+      ? {
+          cover: notebook.cover,
+          paperStyle: notebook.paperStyle,
+          deskBg: notebook.deskBg,
+          patternEnabled: notebook.patternEnabled,
+          patternScalePct: notebook.patternScalePct,
+          frameWidthPx: notebook.frameWidthPx,
+          coverTintHex: notebook.coverTintHex,
+          sideGlowPct: notebook.sideGlowPct,
+          shadowSoftnessPx: notebook.shadowSoftnessPx,
+          shadowSpreadPx: notebook.shadowSpreadPx,
+          plateStyle: notebook.plateStyle,
+          plateOffsetPct: notebook.plateOffsetPct,
+          plateCentered: notebook.plateCentered,
+          paperTintHex: notebook.paperTintHex,
+          inkColorHex: notebook.inkColorHex,
+          fontCss: notebook.fontCss,
+          fontSizePx: notebook.fontSizePx,
+          coverCustomImageUrl: notebook.coverCustomImageUrl,
+          coverImageScalePct: notebook.coverImageScalePct,
+          coverImageFit: notebook.coverImageFit,
+          paperCustomImageUrl: notebook.paperCustomImageUrl,
+          paperImageScalePct: notebook.paperImageScalePct,
+          paperImageFit: notebook.paperImageFit,
+          paperImageOpacity: notebook.paperImageOpacity,
+          spineHidden: notebook.spineHidden,
+          spineBgHex: notebook.spineBgHex,
+          spineWidthPx: notebook.spineWidthPx,
+          spineStitchStyle: notebook.spineStitchStyle,
+          spineStitchHex: notebook.spineStitchHex,
+          spineImageUrl: notebook.spineImageUrl,
+          spineImageScalePct: notebook.spineImageScalePct,
+          spineImageFit: notebook.spineImageFit,
+          plateHidden: notebook.plateHidden,
+          plateShape: notebook.plateShape,
+          plateBgHex: notebook.plateBgHex,
+          plateBorderHex: notebook.plateBorderHex,
+          plateTextHex: notebook.plateTextHex,
+          plateCustomImageUrl: notebook.plateCustomImageUrl,
+          plateImageScalePct: notebook.plateImageScalePct,
+          plateImageFit: notebook.plateImageFit,
+        }
+      : {};
+
+    const nextIndex = savedPresets.length + 1;
+    const finalName = presetNameInput.trim() || `نمط ${toArNum(nextIndex)}`;
+    const newPreset: SavedAtelierPreset = {
+      id: `preset_${Date.now()}`,
+      name: finalName,
+      createdAt: Date.now(),
+      accentHex: presetAccentHex || notebook?.coverTintHex || '#964112',
+      calPrefs: cleanCalPrefs,
+      notebookStyle: nbStyle,
+    };
+
+    onUpdateCalPrefs({
+      savedAtelierPresets: [newPreset, ...savedPresets].slice(0, 12),
+    });
+    setPresetNameInput('');
+    setPresetJustSaved(true);
+    window.setTimeout(() => setPresetJustSaved(false), 1800);
+  };
+
+  const handleDeleteAtelierPreset = (presetId: string) => {
+    onUpdateCalPrefs({
+      savedAtelierPresets: savedPresets.filter((p) => p.id !== presetId),
+    });
+  };
+
+  useEffect(() => {
+    if (!activeFlyout && !openDrawer) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setActiveFlyout(null);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [activeFlyout, openDrawer]);
+
+  const toggleFlyout = (group: Exclude<RailFlyoutGroup, null>) => {
+    setOpenDrawer(null);
+    setActiveFlyout((cur) => (cur === group ? null : group));
+  };
+
+  const openEditorDrawer = (tab: Exclude<AtelierDrawerTab, null>) => {
+    setActiveFlyout(null);
+    setOpenDrawer((cur) => (cur === tab ? null : tab));
+  };
+
+  const activeFontCss = notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
+  const activeFontSize = notebook?.fontSizePx || 15;
+  const activeInkColor = calPrefs.calendarTextHex || notebook?.inkColorHex || '#1A1917';
+  const paperTintHex = notebook?.paperTintHex || '#FAF8F3';
+  const spreads = notebook?.spreads || [];
+  const activeSpreadIdx = Math.max(
+    0,
+    Math.min(Math.max(0, spreads.length - 1), notebook?.activeSpreadIndex ?? 0)
+  );
+  const currentSpread = spreads[activeSpreadIdx];
+  const calDarknessPct = Math.round(
+    Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7)) * 100
+  );
+
+  const commitCoverChange = (patch: Partial<ProjectNotebookData>) => {
+    if (applyToAllFlag) {
+      onApplyCoverToAllBooks(patch);
+    } else {
+      onUpdateNotebook(patch);
+    }
+  };
+
+  const activeTextureRes: 1500 | 2048 = calPrefs.pbrTextureResolution === 2048 ? 2048 : 1500;
+
+  const handleImageFileSelect = async (
+    key: string,
+    file: File | undefined,
+    onDone: (dataUrl: string) => void
+  ) => {
+    if (!file) return;
+    try {
+      setUploadingBgKey(key);
+      const dataUrl = await compressBackgroundImageFile(file, activeTextureRes);
+      onDone(dataUrl);
+    } finally {
+      setUploadingBgKey(null);
+    }
+  };
+
+  const handleFontFileUpload = async (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl) return;
+      const cleanBase =
+        file.name
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[^a-zA-Z0-9\u0600-\u06FF_-]/g, ' ')
+          .trim() || 'CustomAtelierFont';
+      const uniqueFamily = `RaqimCustom_${Date.now().toString(36)}`;
+      try {
+        const ff = new FontFace(uniqueFamily, `url(${dataUrl})`);
+        const loaded = await ff.load();
+        document.fonts.add(loaded);
+      } catch {
+        // fallback via style tag in CalendarView
+      }
+      const cssVal = `'${uniqueFamily}', 'Amiri', sans-serif`;
+      onUpdateCalPrefs({
+        customFontName: cleanBase,
+        customFontDataUrl: dataUrl,
+        fontFamily: cssVal,
+      });
+      onUpdateNotebook({ fontCss: cssVal });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const getTargetBgConfig = (target: SahifaBgTarget) => {
+    switch (target) {
+      case 'workspace':
+        return {
+          imageUrl: calPrefs.workspaceBgImageUrl,
+          scalePct: calPrefs.workspaceBgImageScalePct ?? 100,
+          fit: (calPrefs.workspaceBgImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: calPrefs.workspaceBgImageOpacity ?? 0.65,
+          setImage: (url: string | undefined) => onUpdateCalPrefs({ workspaceBgImageUrl: url }),
+          setScale: (val: number) => onUpdateCalPrefs({ workspaceBgImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') =>
+            onUpdateCalPrefs({ workspaceBgImageFit: fit }),
+          setOpacity: (val: number) => onUpdateCalPrefs({ workspaceBgImageOpacity: val }),
+        };
+      case 'cover':
+        return {
+          imageUrl: notebook?.coverCustomImageUrl,
+          scalePct: notebook?.coverImageScalePct ?? 100,
+          fit: (notebook?.coverImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: undefined as number | undefined,
+          setImage: (url: string | undefined) => commitCoverChange({ coverCustomImageUrl: url }),
+          setScale: (val: number) => commitCoverChange({ coverImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') => commitCoverChange({ coverImageFit: fit }),
+          setOpacity: undefined as ((val: number) => void) | undefined,
+        };
+      case 'paper':
+        return {
+          imageUrl: notebook?.paperCustomImageUrl,
+          scalePct: notebook?.paperImageScalePct ?? 100,
+          fit: (notebook?.paperImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: notebook?.paperImageOpacity ?? 0.45,
+          setImage: (url: string | undefined) => onUpdateNotebook({ paperCustomImageUrl: url }),
+          setScale: (val: number) => onUpdateNotebook({ paperImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') => onUpdateNotebook({ paperImageFit: fit }),
+          setOpacity: (val: number) => onUpdateNotebook({ paperImageOpacity: val }),
+        };
+      case 'timeline_paper':
+        return {
+          imageUrl: calPrefs.timelinePaperImageUrl,
+          scalePct: calPrefs.timelinePaperImageScalePct ?? 100,
+          fit: (calPrefs.timelinePaperImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: calPrefs.timelinePaperImageOpacity ?? 0.45,
+          setImage: (url: string | undefined) => onUpdateCalPrefs({ timelinePaperImageUrl: url }),
+          setScale: (val: number) => onUpdateCalPrefs({ timelinePaperImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') =>
+            onUpdateCalPrefs({ timelinePaperImageFit: fit }),
+          setOpacity: (val: number) => onUpdateCalPrefs({ timelinePaperImageOpacity: val }),
+        };
+      case 'timeline_frame':
+        return {
+          imageUrl: calPrefs.timelineFrameImageUrl,
+          scalePct: calPrefs.timelineFrameImageScalePct ?? 100,
+          fit: (calPrefs.timelineFrameImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: undefined as number | undefined,
+          setImage: (url: string | undefined) => onUpdateCalPrefs({ timelineFrameImageUrl: url }),
+          setScale: (val: number) => onUpdateCalPrefs({ timelineFrameImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') =>
+            onUpdateCalPrefs({ timelineFrameImageFit: fit }),
+          setOpacity: undefined as ((val: number) => void) | undefined,
+        };
+      case 'spine':
+        return {
+          imageUrl: notebook?.spineImageUrl,
+          scalePct: notebook?.spineImageScalePct ?? 100,
+          fit: (notebook?.spineImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: undefined as number | undefined,
+          setImage: (url: string | undefined) => commitCoverChange({ spineImageUrl: url }),
+          setScale: (val: number) => commitCoverChange({ spineImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') => commitCoverChange({ spineImageFit: fit }),
+          setOpacity: undefined as ((val: number) => void) | undefined,
+        };
+      case 'cover_plate':
+        return {
+          imageUrl: notebook?.plateCustomImageUrl,
+          scalePct: notebook?.plateImageScalePct ?? 100,
+          fit: (notebook?.plateImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: undefined as number | undefined,
+          setImage: (url: string | undefined) => commitCoverChange({ plateCustomImageUrl: url }),
+          setScale: (val: number) => commitCoverChange({ plateImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') => commitCoverChange({ plateImageFit: fit }),
+          setOpacity: undefined as ((val: number) => void) | undefined,
+        };
+      case 'calendar_paper':
+      default:
+        return {
+          imageUrl: calPrefs.calendarBgImageUrl,
+          scalePct: calPrefs.calendarBgImageScalePct ?? 100,
+          fit: (calPrefs.calendarBgImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: calPrefs.calendarBgImageOpacity ?? 0.5,
+          setImage: (url: string | undefined) => onUpdateCalPrefs({ calendarBgImageUrl: url }),
+          setScale: (val: number) => onUpdateCalPrefs({ calendarBgImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') =>
+            onUpdateCalPrefs({ calendarBgImageFit: fit }),
+          setOpacity: (val: number) => onUpdateCalPrefs({ calendarBgImageOpacity: val }),
+        };
+    }
+  };
+
+  const handleAddGalleryImageForTarget = async (
+    target: SahifaBgTarget,
+    file: File | undefined,
+    surface4k?: TactileSurfaceId
+  ) => {
+    if (!file) return;
+    const cfg = getTargetBgConfig(target);
+    if (onLoad4kTexture && surface4k) {
+      onLoad4kTexture(surface4k, file);
+    }
+    await handleImageFileSelect(`bg_${target}`, file, (dataUrl) => {
+      cfg.setImage(dataUrl);
+      const prevGallery = calPrefs.savedCustomBgImages || [];
+      const nextGallery = [dataUrl, ...prevGallery.filter((u) => u !== dataUrl)].slice(0, 16);
+      onUpdateCalPrefs({ savedCustomBgImages: nextGallery });
+    });
+  };
+
+  const handleTextureOverlayFileSelect = async (
+    target: SahifaBgTarget,
+    file: File | undefined
+  ) => {
+    if (!file) return;
+    try {
+      setUploadingBgKey(`tex_${target}`);
+      const isAlphaFormat = /png|webp|svg/i.test(file.type || file.name);
+      const dataUrl = isAlphaFormat
+        ? await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read texture map'));
+            reader.readAsDataURL(file);
+          })
+        : await compressBackgroundImageFile(file, activeTextureRes);
+      if (!dataUrl) return;
+      const prevMap = calPrefs.alphaOverlays || {};
+      const existing = prevMap[target];
+      onUpdateCalPrefs({
+        alphaOverlays: {
+          ...prevMap,
+          [target]: {
+            imageUrl: dataUrl,
+            name: file.name,
+            scalePct: existing?.scalePct ?? 100,
+            intensity: existing?.intensity ?? 95,
+            fit: existing?.fit ?? 'cover',
+          },
+        },
+      });
+    } finally {
+      setUploadingBgKey(null);
+    }
+  };
+
+  const updateTextureOverlayField = (
+    target: SahifaBgTarget,
+    patch: { scalePct?: number; fit?: 'cover' | 'contain' | 'repeat'; intensity?: number }
+  ) => {
+    const prevMap = calPrefs.alphaOverlays || {};
+    const existing = prevMap[target];
+    if (!existing?.imageUrl) return;
+    onUpdateCalPrefs({
+      alphaOverlays: {
+        ...prevMap,
+        [target]: {
+          ...existing,
+          ...patch,
+        },
+      },
+    });
+  };
+
+  const clearTextureOverlay = (target: SahifaBgTarget) => {
+    const prevMap = calPrefs.alphaOverlays || {};
+    if (!prevMap[target]) return;
+    const nextMap = { ...prevMap };
+    delete nextMap[target];
+    onUpdateCalPrefs({ alphaOverlays: nextMap });
+  };
+
+  const groupBtnClass = (active: boolean) =>
+    `w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+      active
+        ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
+        : 'text-[#57534E] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#24211D]'
+    }`;
+
+  const flyoutItemClass = (active: boolean) =>
+    `h-8 px-2 rounded-lg text-[10.5px] font-alexandria font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors border ${
+      active
+        ? 'bg-[#1A1917] text-[#F6F4EF] border-[#1A1917] dark:bg-[#C5A572] dark:text-[#141311] dark:border-[#C5A572]'
+        : 'bg-[#FAF9F6] dark:bg-[#24211D] text-[#1A1917] dark:text-[#F3EFE6] border-[#E5E1D8] dark:border-[#2C2A26] hover:bg-[#EFECE5] dark:hover:bg-[#2C2A26]'
+    }`;
+
+  const operationModes: { id: GanttMode; label: string; icon: React.ReactNode }[] = [
+    { id: 'weekly', label: 'الأسبوع', icon: <CalendarRange className="w-3.5 h-3.5" /> },
+    { id: 'plan', label: 'عرض الخطة', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'plans_tool', label: 'أداة الخطط', icon: <ListChecks className="w-3.5 h-3.5" /> },
+  ];
+
+  const handleCycleProject = () => {
+    if (projects.length <= 1) return;
+    const curIdx = projects.findIndex((p) => p.id === selectedProject?.id);
+    const nextIdx = (curIdx + 1) % projects.length;
+    onSelectProject(projects[nextIdx].id);
+  };
+
+  const isEditorOpen = openDrawer !== null;
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative shrink-0 flex flex-row sm:flex-col items-center justify-center sm:h-[calc(100vh-40px)] gap-2 z-30"
+    >
+      {/* Bare Text Scale Controls (يوم / شهر / سنة) directly outside the calendar icon — unboxed text without a button group */}
+      <div className="flex flex-row sm:flex-col items-center gap-1 select-none shrink-0">
+        {(
+          [
+            { id: 'yearly', label: 'سنة' },
+            { id: 'monthly', label: 'شهر' },
+            { id: 'daily', label: 'يوم' },
+          ] as const
+        ).map((item) => {
+          const isActive = ganttMode === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onChangeGanttMode(item.id);
+                setActiveFlyout(null);
+              }}
+              aria-pressed={isActive}
+              className={`bg-transparent border-0 p-0.5 text-[11px] font-alexandria leading-none transition-colors cursor-pointer ${
+                isActive
+                  ? 'font-bold text-[#964112] dark:text-[#C5A572] underline underline-offset-4 decoration-[1.5px]'
+                  : 'font-medium text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
+      <nav
+        aria-label="مجموعات أدوات الصحيفة"
+        style={pbrPhysics ? { boxShadow: pbrPhysics.sideRailShadow } : undefined}
+        className="w-full sm:w-[32px] sm:min-w-[32px] sm:max-w-[32px] sm:flex-1 sm:min-h-0 py-1 px-1.5 sm:px-0 sm:py-3 rounded-full sm:rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-row sm:flex-col items-center justify-center gap-1.5"
+      >
+        <button
+          type="button"
+          onClick={() => toggleFlyout('modes')}
+          data-tip="قروب العرض والزمن"
+          data-tip-pos="right"
+          aria-label="قروب العرض والزمن"
+          className={groupBtnClass(activeFlyout === 'modes')}
+        >
+          <CalendarDays className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleFlyout('tools')}
+          data-tip="قروب الكتابة والصفحات"
+          data-tip-pos="right"
+          aria-label="قروب الكتابة والصفحات"
+          className={groupBtnClass(activeFlyout === 'tools')}
+        >
+          <PenLine className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openEditorDrawer('design')}
+          data-tip="تحرير الصحيفة — الخلفيات والخط والأبعاد"
+          data-tip-pos="right"
+          aria-label="تحرير الصحيفة"
+          className={groupBtnClass(isEditorOpen)}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => toggleFlyout('books')}
+          data-tip="قروب الدفتر والمكتب"
+          data-tip-pos="right"
+          aria-label="قروب الدفتر والمكتب"
+          className={groupBtnClass(activeFlyout === 'books')}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+        </button>
+      </nav>
+
+      {/* FLYOUT GROUP 1: قروب العرض والزمن */}
+      {activeFlyout === 'modes' && (
+        <div
+          dir="rtl"
+          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+        >
+          <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+            <span className="text-xs font-bold font-alexandria">{monthLabel}</span>
+            <button
+              type="button"
+              onClick={() => setActiveFlyout(null)}
+              data-tip="إغلاق"
+              data-tip-pos="top"
+              aria-label="إغلاق"
+              className="w-6 h-6 rounded-md hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {operationModes.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => {
+                  onChangeGanttMode(mode.id);
+                  setActiveFlyout(null);
+                }}
+                data-tip={mode.label}
+                data-tip-pos="top"
+                aria-label={mode.label}
+                className={flyoutItemClass(ganttMode === mode.id)}
+              >
+                {mode.icon}
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] flex items-center justify-between gap-1.5">
+            <button
+              type="button"
+              onClick={onPrevMonth}
+              data-tip="الشهر السابق"
+              data-tip-pos="top"
+              aria-label="الشهر السابق"
+              className={`${flyoutItemClass(false)} flex-1`}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onJumpToday();
+                setActiveFlyout(null);
+              }}
+              data-tip="الانتقال لليوم"
+              data-tip-pos="top"
+              aria-label="الانتقال لليوم"
+              className={`${flyoutItemClass(false)} flex-1`}
+            >
+              <CalendarCheck className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onNextMonth}
+              data-tip="الشهر التالي"
+              data-tip-pos="top"
+              aria-label="الشهر التالي"
+              className={`${flyoutItemClass(false)} flex-1`}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            {onOpenManualEntry && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenManualEntry();
+                  setActiveFlyout(null);
+                }}
+                data-tip="قراءة يدوية"
+                data-tip-pos="top"
+                aria-label="قراءة يدوية"
+                className={`${flyoutItemClass(false)} flex-1`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onOpenCitySettings && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenCitySettings();
+                  setActiveFlyout(null);
+                }}
+                data-tip={`المدينة: ${cityLabel}`}
+                data-tip-pos="top"
+                aria-label={`المدينة: ${cityLabel}`}
+                className={`${flyoutItemClass(false)} flex-1`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {ganttMode === 'daily' && (
+            <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-2">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10.5px] font-alexandria font-bold opacity-80">
+                  إعدادات القرص اليومي
+                </span>
+                <div className="flex items-center gap-1">
+                  {onChangeDailyOffMin && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeDailyOffMin(0)}
+                      className="h-6 px-2 rounded-md bg-[#EFECE5] dark:bg-[#24211D] text-[10px] font-alexandria font-bold cursor-pointer"
+                    >
+                      الآن
+                    </button>
+                  )}
+                  {onToggleDailyDrawer && (
+                    <button
+                      type="button"
+                      onClick={onToggleDailyDrawer}
+                      className={`h-6 px-2 rounded-md text-[10px] font-alexandria font-bold cursor-pointer ${
+                        dailyDrawerOpen
+                          ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
+                          : 'bg-[#EFECE5] dark:bg-[#24211D]'
+                      }`}
+                    >
+                      تعديل
+                    </button>
+                  )}
+                </div>
+              </div>
+              {onChangeDailyOffMin && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] opacity-75">
+                    <span>تدوير القرص</span>
+                    <span className="font-mono tabular-nums">{dailyOffMin} د</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-240}
+                    max={240}
+                    value={Math.max(-240, Math.min(240, dailyOffMin))}
+                    onChange={(e) => onChangeDailyOffMin(Number(e.target.value))}
+                    className="w-full accent-[#964112] cursor-pointer"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {ganttMode === 'plans_tool' && onChangePlansToolSubTab && (
+            <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onChangePlansToolSubTab('tasks_projects')}
+                className={flyoutItemClass(plansToolSubTab === 'tasks_projects')}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>المشاريع</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangePlansToolSubTab('time_city')}
+                className={flyoutItemClass(plansToolSubTab === 'time_city')}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>الأوقات</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* FLYOUT GROUP 2: قروب الكتابة والصفحات */}
+      {activeFlyout === 'tools' && (
+        <div
+          dir="rtl"
+          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[230px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+        >
+          <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+            <span className="text-xs font-bold font-alexandria">أدوات الصفحة</span>
+            <button
+              type="button"
+              onClick={() => setActiveFlyout(null)}
+              data-tip="إغلاق"
+              data-tip-pos="top"
+              aria-label="إغلاق"
+              className="w-6 h-6 rounded-md hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onChangeTool('type');
+                setActiveFlyout(null);
+              }}
+              data-tip="كتابة نص"
+              data-tip-pos="top"
+              aria-label="كتابة نص"
+              className={flyoutItemClass(activeTool === 'type')}
+            >
+              <Type className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeTool('draw');
+                setActiveFlyout(null);
+              }}
+              data-tip="قلم"
+              data-tip-pos="top"
+              aria-label="قلم"
+              className={flyoutItemClass(activeTool === 'draw')}
+            >
+              <PenLine className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeTool('eraser');
+                setActiveFlyout(null);
+              }}
+              data-tip="ممحاة"
+              data-tip-pos="top"
+              aria-label="ممحاة"
+              className={flyoutItemClass(activeTool === 'eraser')}
+            >
+              <Eraser className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerAddPhoto();
+                setActiveFlyout(null);
+              }}
+              data-tip="إدراج صورة"
+              data-tip-pos="top"
+              aria-label="إدراج صورة"
+              className={flyoutItemClass(false)}
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onAddStickyNote();
+                setActiveFlyout(null);
+              }}
+              data-tip="ملاحظة لاصقة"
+              data-tip-pos="top"
+              aria-label="ملاحظة لاصقة"
+              className={flyoutItemClass(false)}
+            >
+              <StickyNote className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openEditorDrawer('stickers')}
+              data-tip="ملصقات"
+              data-tip-pos="top"
+              aria-label="ملصقات"
+              className={flyoutItemClass(openDrawer === 'stickers')}
+            >
+              <Sticker className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
+            <div className="grid grid-cols-4 gap-1">
+              <button
+                type="button"
+                onClick={() => onSelectSide('right')}
+                data-tip="الصفحة اليمنى"
+                data-tip-pos="top"
+                aria-label="الصفحة اليمنى"
+                className={flyoutItemClass(activeSide === 'right')}
+              >
+                <PanelRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectSide('left')}
+                data-tip="الصفحة اليسرى"
+                data-tip-pos="top"
+                aria-label="الصفحة اليسرى"
+                className={flyoutItemClass(activeSide === 'left')}
+              >
+                <PanelLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onToggleBookmark}
+                data-tip="الشريط المرجعي"
+                data-tip-pos="top"
+                aria-label="الشريط المرجعي"
+                className={flyoutItemClass(isBookmarked)}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditorDrawer('pages')}
+                data-tip="الهاشتاقات"
+                data-tip-pos="top"
+                aria-label="الهاشتاقات"
+                className={flyoutItemClass(false)}
+              >
+                <FileText className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                disabled={activeSpreadIdx <= 0}
+                onClick={() => onSwitchSpread(activeSpreadIdx - 1)}
+                data-tip="الصفحة السابقة"
+                data-tip-pos="top"
+                aria-label="الصفحة السابقة"
+                className={`${flyoutItemClass(false)} disabled:opacity-35`}
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-[11px] font-bold tabular-nums px-1">
+                {toArNum(activeSpreadIdx + 1)} / {toArNum(spreads.length)}
+              </span>
+              <button
+                type="button"
+                disabled={activeSpreadIdx >= spreads.length - 1}
+                onClick={() => onSwitchSpread(activeSpreadIdx + 1)}
+                data-tip="الصفحة التالية"
+                data-tip-pos="top"
+                aria-label="الصفحة التالية"
+                className={`${flyoutItemClass(false)} disabled:opacity-35`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onAddNewSpread}
+                data-tip="صفحة جديدة"
+                data-tip-pos="top"
+                aria-label="صفحة جديدة"
+                className={flyoutItemClass(false)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLYOUT GROUP 4: قروب الدفتر والمكتب */}
+      {activeFlyout === 'books' && (
+        <div
+          dir="rtl"
+          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[260px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+        >
+          <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
+            <span className="text-xs font-bold font-alexandria">الدفتر والمكتب</span>
+            <button
+              type="button"
+              onClick={() => setActiveFlyout(null)}
+              data-tip="إغلاق"
+              data-tip-pos="top"
+              aria-label="إغلاق"
+              className="w-6 h-6 rounded-md hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <select
+                value={selectedProject?.id || ''}
+                onChange={(e) => onSelectProject(e.target.value)}
+                className="flex-1 h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs font-alexandria font-bold focus:outline-none"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.dailyHours || 3}س · {p.durationDays}ي)
+                  </option>
+                ))}
+              </select>
+              {projects.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleCycleProject}
+                  data-tip="تبديل للخطة التالية"
+                  data-tip-pos="top"
+                  aria-label="تبديل للخطة التالية"
+                  className={flyoutItemClass(false)}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onToggleClosedCover();
+                setActiveFlyout(null);
+              }}
+              data-tip={isClosedCover ? 'فتح الدفتر' : 'إغلاق الغلاف'}
+              data-tip-pos="top"
+              aria-label={isClosedCover ? 'فتح الدفتر' : 'إغلاق الغلاف'}
+              className={flyoutItemClass(isClosedCover)}
+            >
+              {isClosedCover ? <BookOpen className="w-3.5 h-3.5" /> : <Book className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onToggleNotebookLowered();
+                setActiveFlyout(null);
+              }}
+              data-tip={notebookLowered ? 'رفع الدفتر' : 'إنزال الدفتر'}
+              data-tip-pos="top"
+              aria-label={notebookLowered ? 'رفع الدفتر' : 'إنزال الدفتر'}
+              className={flyoutItemClass(notebookLowered)}
+            >
+              {notebookLowered ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleCalendarShiftLeft}
+              data-tip="إزاحة التقويم"
+              data-tip-pos="top"
+              aria-label="إزاحة التقويم"
+              className={flyoutItemClass(calendarShiftLeft)}
+            >
+              <MoveHorizontal className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onResetDeskPositions}
+              data-tip="استعادة الموضع"
+              data-tip-pos="top"
+              aria-label="استعادة الموضع"
+              className={flyoutItemClass(false)}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onOpenCalendarStickerLibrary();
+                setActiveFlyout(null);
+              }}
+              data-tip="ستيكرات الصحيفة"
+              data-tip-pos="top"
+              aria-label="ستيكرات الصحيفة"
+              className={flyoutItemClass(false)}
+            >
+              <Sticker className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onOpenFreeStickerModal();
+                setActiveFlyout(null);
+              }}
+              data-tip="صورة حرة"
+              data-tip-pos="top"
+              aria-label="صورة حرة"
+              className={flyoutItemClass(false)}
+            >
+              <ImagePlus className="w-3.5 h-3.5" />
+            </button>
+
+            {calendarStickersCount > 0 && (
+              <button
+                type="button"
+                onClick={onToggleEditCalendarStickers}
+                data-tip={`تحريك الملصقات (${toArNum(calendarStickersCount)})`}
+                data-tip-pos="top"
+                aria-label="تحريك الملصقات"
+                className={flyoutItemClass(isEditingStickers)}
+              >
+                {isEditingStickers ? <Lock className="w-3.5 h-3.5" /> : <Move className="w-3.5 h-3.5" />}
+              </button>
+            )}
+
+            {onNavigateOutputsTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigateOutputsTab('community');
+                  setActiveFlyout(null);
+                }}
+                data-tip="الحديقة"
+                data-tip-pos="top"
+                aria-label="الحديقة"
+                className={flyoutItemClass(false)}
+              >
+                <Trees className="w-3.5 h-3.5 text-[#1F4E37] dark:text-[#4EA87E]" />
+              </button>
+            )}
+
+            {onOpenArchiveModal && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenArchiveModal();
+                  setActiveFlyout(null);
+                }}
+                data-tip="السجل"
+                data-tip-pos="top"
+                aria-label="السجل"
+                className={flyoutItemClass(false)}
+              >
+                <Archive className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleSound}
+              data-tip={soundOn ? 'صوت الورق: يعمل' : 'صوت الورق: صامت'}
+              data-tip-pos="top"
+              aria-label={soundOn ? 'كتم صوت الورق' : 'تفعيل صوت الورق'}
+              className={flyoutItemClass(soundOn)}
+            >
+              {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              data-tip="طباعة"
+              data-tip-pos="top"
+              aria-label="طباعة"
+              className={flyoutItemClass(false)}
+            >
+              <Printer className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onOpenNewBookModal();
+                setActiveFlyout(null);
+              }}
+              data-tip="كتاب / مشروع جديد"
+              data-tip-pos="top"
+              aria-label="كتاب أو مشروع جديد"
+              className="h-8 px-2 rounded-lg bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] hover:opacity-90 flex items-center justify-center cursor-pointer"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26] flex items-center justify-between text-[10px] text-[#57534E] dark:text-[#B8B2A6]">
+            <span>التاريخ</span>
+            <span className="font-semibold">{selectedDateFormatted}</span>
+          </div>
+        </div>
+      )}
+
+      {/* UNIFIED CUSTOMIZATION & EDITOR DRAWER (viewport height minus 20px top & 20px bottom margins) */}
+      {openDrawer && (
+        <div
+          dir="rtl"
+          className="fixed left-3 sm:left-[42px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
+        >
+          {/* Top 5-Tab Segmented Bar (Pinned Header) */}
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#24211D] shrink-0">
+            {(
+              [
+                {
+                  id: 'pbr',
+                  label: 'الإضاءة والملمس الفيزيائي',
+                  icon: <ZebraTextureIcon className="w-5 h-5 rounded-[3px]" />,
+                  isZebra: true,
+                },
+                {
+                  id: 'design',
+                  label: 'الخامات والصور',
+                  icon: <Palette className="w-3.5 h-3.5" />,
+                  isZebra: false,
+                },
+                {
+                  id: 'font',
+                  label: 'الخط واللون',
+                  icon: <Type className="w-3.5 h-3.5" />,
+                  isZebra: false,
+                },
+                {
+                  id: 'desk',
+                  label: 'الأبعاد والمقاسات',
+                  icon: <SlidersHorizontal className="w-3.5 h-3.5" />,
+                  isZebra: false,
+                },
+                {
+                  id: 'stickers',
+                  label: 'ملصقات',
+                  icon: <Sticker className="w-3.5 h-3.5" />,
+                  isZebra: false,
+                },
+              ] as const
+            ).map((tab) => {
+              const isTabActive = openDrawer === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setOpenDrawer(tab.id)}
+                  data-tip={tab.label}
+                  data-tip-pos="top"
+                  aria-label={tab.label}
+                  className={`h-7 rounded-lg flex items-center justify-center cursor-pointer transition-all ${
+                    tab.isZebra
+                      ? isTabActive
+                        ? 'ring-2 ring-[#964112] dark:ring-[#C5A572] bg-[#FFFFFF] dark:bg-[#191816]'
+                        : 'hover:bg-[#E7E2D8] dark:hover:bg-[#2D2A25]'
+                      : isTabActive
+                      ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
+                      : 'text-[#57534E] dark:text-[#B8B2A6] hover:bg-[#E7E2D8]/70 dark:hover:bg-[#2D2A25]'
+                  }`}
+                >
+                  {tab.icon}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pl-0.5">
+          {/* Colored Save Full Notebook & Calendar Style Bar (حفظ نمط الدفتر) */}
+          <div className="rounded-xl bg-[#FAF8F4] dark:bg-[#23201C] border border-[#E8E2D7] dark:border-[#302C26] p-2 space-y-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="color"
+                value={presetAccentHex}
+                onChange={(e) => setPresetAccentHex(e.target.value)}
+                title="لون بطاقة النمط"
+                aria-label="لون بطاقة النمط"
+                className="w-6 h-6 rounded-md cursor-pointer bg-transparent border-0 p-0 shrink-0"
+              />
+              <input
+                type="text"
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSaveCurrentAtelierPreset();
+                  }
+                }}
+                placeholder="اسم النمط (اختياري)..."
+                className="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[10px] font-alexandria focus:outline-none focus:border-[#964112]"
+              />
+              <button
+                type="button"
+                onClick={handleSaveCurrentAtelierPreset}
+                style={{ backgroundColor: presetJustSaved ? '#1F4E37' : presetAccentHex }}
+                className="h-7 px-2.5 rounded-lg text-[#FAF9F6] text-[10px] font-alexandria font-bold flex items-center gap-1 shrink-0 cursor-pointer shadow-xs hover:opacity-90 transition-all"
+              >
+                {presetJustSaved ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>تم الحفظ</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3 h-3" />
+                    <span>حفظ نمط الدفتر</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {savedPresets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-[#EAE5DC] dark:border-[#2E2A24]">
+                {savedPresets.map((preset) => (
+                  <div
+                    key={preset.id}
+                    className="group inline-flex items-center gap-1 pl-1 pr-2 py-0.5 rounded-md bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[9.5px] font-alexandria"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onApplyAtelierPreset) {
+                          onApplyAtelierPreset(preset);
+                        } else {
+                          onUpdateCalPrefs({
+                            ...preset.calPrefs,
+                            savedAtelierPresets: savedPresets,
+                          });
+                          if (preset.notebookStyle) {
+                            onUpdateNotebook(preset.notebookStyle);
+                          }
+                        }
+                      }}
+                      title={`تطبيق ${preset.name} على الدفتر والتقويم`}
+                      className="inline-flex items-center gap-1.5 cursor-pointer hover:text-[#964112] dark:hover:text-[#C5A572]"
+                    >
+                      <span
+                        style={{ backgroundColor: preset.accentHex || '#964112' }}
+                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+                      />
+                      <span className="font-semibold max-w-[90px] truncate">{preset.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAtelierPreset(preset.id)}
+                      aria-label={`حذف ${preset.name}`}
+                      className="w-3.5 h-3.5 rounded flex items-center justify-center text-[#8C857A] hover:text-[#9A2626] cursor-pointer"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* TAB: DESIGN (المذكرة / التقويم / اللوح الزمني / أخرى — صف صورة + صف ملمس لكل عنصر) */}
+          {openDrawer === 'design' && (() => {
+            const sections = DESIGN_CATEGORY_SECTIONS[designCategory];
+            return (
+              <div className="space-y-3.5">
+                {/* 4 Category Buttons: المذكرة | التقويم | اللوح الزمني | أخرى */}
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'notebook', label: 'المذكرة' },
+                      { id: 'calendar', label: 'التقويم' },
+                      { id: 'timeline', label: 'اللوح الزمني' },
+                      { id: 'other', label: 'أخرى' },
+                    ] as const
+                  ).map((cat) => {
+                    const active = designCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setDesignCategory(cat.id)}
+                        className={`h-8 px-1 rounded-lg text-[10.5px] font-alexandria transition-colors cursor-pointer truncate ${
+                          active
+                            ? 'bg-[#633D22] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311] font-bold shadow-xs'
+                            : 'bg-[#FAF9F6] dark:bg-[#24211D] text-[#1A1917] dark:text-[#F3EFE6] border border-[#EAE6DE] dark:border-[#2E2A25] hover:border-[#8B6F47]/60 font-medium'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 2 Surface Sections per Category */}
+                <div className="space-y-4">
+                  {sections.map((section) => {
+                    const cfg = getTargetBgConfig(section.target);
+                    const overlay = calPrefs.alphaOverlays?.[section.target];
+                    const texFit = overlay?.fit || 'cover';
+                    const texScale = overlay?.scalePct ?? 100;
+                    const active4k =
+                      section.surface4k &&
+                      (section.target === 'cover' ||
+                        section.target === 'paper' ||
+                        section.target === 'calendar_paper' ||
+                        section.target === 'workspace' ||
+                        section.target === 'timeline_paper')
+                        ? uncompressed4kTextures?.[section.surface4k]
+                        : undefined;
+                    const colorPreviewUrl = active4k?.url || cfg.imageUrl;
+                    const sectionColorHex =
+                      section.target === 'workspace'
+                        ? calPrefs.workspaceBgHex || '#E6E1D9'
+                        : section.target === 'cover'
+                        ? notebook?.coverTintHex || '#5A3921'
+                        : section.target === 'paper'
+                        ? paperTintHex
+                        : section.target === 'timeline_frame'
+                        ? calPrefs.timelineFrameBgHex || '#2B1E16'
+                        : section.target === 'timeline_paper'
+                        ? calPrefs.timelinePaperBgHex || '#FFFFFF'
+                        : section.target === 'spine'
+                        ? notebook?.spineBgHex || '#381F12'
+                        : section.target === 'cover_plate'
+                        ? notebook?.plateBgHex || '#F3EFE6'
+                        : calPrefs.calendarBgHex || '#FFFFFF';
+
+                    const activePlateShape: NotebookPlateShape =
+                      notebook?.plateShape ||
+                      (notebook?.plateStyle === 'cream_tilted' ? 'tilted' : 'classic');
+                    const spineWidthVal = notebook?.spineWidthPx ?? 22;
+                    const spineStitchMode = notebook?.spineStitchStyle || 'dashed';
+                    const spineStitchColor = notebook?.spineStitchHex || '#E6C9A2';
+                    const plateOffsetVal = notebook?.plateOffsetPct ?? 50;
+
+                    return (
+                      <section key={section.target} className="space-y-2">
+                        {/* Section Heading with crisp hairline underline */}
+                        <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1A1917]/75 dark:border-[#C5A572]/45">
+                          <h3 className="text-[12px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE6]">
+                            {section.title}
+                          </h3>
+                          <div className="flex items-center gap-1.5">
+                            {section.target === 'cover' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = !applyToAllFlag;
+                                  setApplyToAllFlag(next);
+                                  if (next && notebook) {
+                                    onApplyCoverToAllBooks({
+                                      cover: notebook.cover,
+                                      coverCustomImageUrl: notebook.coverCustomImageUrl,
+                                      coverImageScalePct: notebook.coverImageScalePct,
+                                      coverImageFit: notebook.coverImageFit,
+                                      coverTintHex: notebook.coverTintHex,
+                                    });
+                                  }
+                                }}
+                                title="تطبيق الغلاف على جميع الدفاتر"
+                                className={`h-5 px-1.5 rounded text-[9px] font-alexandria font-bold cursor-pointer transition-colors ${
+                                  applyToAllFlag
+                                    ? 'bg-[#633D22] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                    : 'bg-[#F2EFE9] dark:bg-[#24211D] text-[#686259] dark:text-[#A69E91]'
+                                }`}
+                              >
+                                للكل
+                              </button>
+                            )}
+                            {section.target === 'spine' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitCoverChange({ spineHidden: !notebook?.spineHidden })
+                                }
+                                title={notebook?.spineHidden ? 'إظهار التجليدة' : 'إخفاء التجليدة'}
+                                className="w-5 h-5 rounded bg-[#F2EFE9] dark:bg-[#24211D] text-[#57534E] dark:text-[#B8B2A6] flex items-center justify-center cursor-pointer hover:opacity-80"
+                              >
+                                {notebook?.spineHidden ? (
+                                  <EyeOff className="w-3 h-3" />
+                                ) : (
+                                  <Eye className="w-3 h-3" />
+                                )}
+                              </button>
+                            )}
+                            {section.target === 'cover_plate' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitCoverChange({ plateHidden: !notebook?.plateHidden })
+                                }
+                                title={notebook?.plateHidden ? 'إظهار البطاقة' : 'إخفاء البطاقة'}
+                                className="h-5 px-1.5 rounded bg-[#F2EFE9] dark:bg-[#24211D] text-[#57534E] dark:text-[#B8B2A6] text-[9px] font-alexandria font-semibold flex items-center gap-1 cursor-pointer hover:opacity-80"
+                              >
+                                {notebook?.plateHidden ? (
+                                  <>
+                                    <EyeOff className="w-2.5 h-2.5" />
+                                    <span>مخفية</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye className="w-2.5 h-2.5" />
+                                    <span>إخفاء</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <input
+                              type="color"
+                              value={sectionColorHex}
+                              title={`لون ${section.title}`}
+                              onChange={(e) => {
+                                const hex = e.target.value;
+                                if (section.target === 'workspace')
+                                  onUpdateCalPrefs({ workspaceBgHex: hex });
+                                else if (section.target === 'cover')
+                                  commitCoverChange({ coverTintHex: hex });
+                                else if (section.target === 'paper')
+                                  onUpdateNotebook({ paperTintHex: hex });
+                                else if (section.target === 'timeline_frame')
+                                  onUpdateCalPrefs({ timelineFrameBgHex: hex });
+                                else if (section.target === 'timeline_paper')
+                                  onUpdateCalPrefs({ timelinePaperBgHex: hex });
+                                else if (section.target === 'spine')
+                                  commitCoverChange({ spineBgHex: hex });
+                                else if (section.target === 'cover_plate')
+                                  commitCoverChange({ plateBgHex: hex });
+                                else onUpdateCalPrefs({ calendarBgHex: hex });
+                              }}
+                              className="w-4 h-4 rounded-sm cursor-pointer bg-transparent border-0 p-0"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Extra Controls for التجليدة الجانبية للدفتر */}
+                        {section.target === 'spine' && (
+                          <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2 space-y-2 border border-[#ECE8E0] dark:border-[#2A2722]">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[9.5px]">
+                                <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                  عرض التجليدة الجانبية
+                                </span>
+                                <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
+                                  {spineWidthVal}px
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={10}
+                                max={44}
+                                step={1}
+                                value={spineWidthVal}
+                                onChange={(e) =>
+                                  commitCoverChange({ spineWidthPx: Number(e.target.value) })
+                                }
+                                className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6] shrink-0">
+                                الخياطة
+                              </span>
+                              <div className="flex items-center gap-1 flex-1">
+                                {(
+                                  [
+                                    { id: 'dashed', label: 'متقطع' },
+                                    { id: 'solid', label: 'متصل' },
+                                    { id: 'none', label: 'بدون' },
+                                  ] as const
+                                ).map((st) => (
+                                  <button
+                                    key={st.id}
+                                    type="button"
+                                    onClick={() =>
+                                      commitCoverChange({ spineStitchStyle: st.id })
+                                    }
+                                    className={`flex-1 h-6 rounded-md text-[9.5px] font-alexandria font-bold cursor-pointer transition-colors ${
+                                      spineStitchMode === st.id
+                                        ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                                    }`}
+                                  >
+                                    {st.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <input
+                                type="color"
+                                value={spineStitchColor}
+                                title="لون خياطة التجليدة"
+                                onChange={(e) =>
+                                  commitCoverChange({ spineStitchHex: e.target.value })
+                                }
+                                className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Extra Controls for بطاقة الغلاف (الشكل، الألوان، الموضع) */}
+                        {section.target === 'cover_plate' && (
+                          <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2 space-y-2 border border-[#ECE8E0] dark:border-[#2A2722]">
+                            <div className="space-y-1">
+                              <span className="text-[9.5px] font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                شكل البطاقة
+                              </span>
+                              <div className="grid grid-cols-3 gap-1">
+                                {PLATE_SHAPE_OPTIONS.map((sh) => (
+                                  <button
+                                    key={sh.id}
+                                    type="button"
+                                    onClick={() => commitCoverChange({ plateShape: sh.id })}
+                                    className={`h-6 rounded-md text-[9.5px] font-alexandria font-bold cursor-pointer transition-colors ${
+                                      activePlateShape === sh.id
+                                        ? 'bg-[#633D22] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                                    }`}
+                                  >
+                                    {sh.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
+                              <label className="flex items-center gap-1 text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                                <span>الإطار</span>
+                                <input
+                                  type="color"
+                                  value={notebook?.plateBorderHex || '#C7B9A8'}
+                                  onChange={(e) =>
+                                    commitCoverChange({ plateBorderHex: e.target.value })
+                                  }
+                                  className="w-4 h-4 rounded cursor-pointer bg-transparent border-0 p-0"
+                                />
+                              </label>
+                              <label className="flex items-center gap-1 text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                                <span>النص</span>
+                                <input
+                                  type="color"
+                                  value={notebook?.plateTextHex || '#2C241D'}
+                                  onChange={(e) =>
+                                    commitCoverChange({ plateTextHex: e.target.value })
+                                  }
+                                  className="w-4 h-4 rounded cursor-pointer bg-transparent border-0 p-0"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitCoverChange({
+                                    plateCentered: !(notebook?.plateCentered ?? true),
+                                  })
+                                }
+                                className={`h-5 px-2 rounded text-[9px] font-alexandria font-bold cursor-pointer ${
+                                  notebook?.plateCentered ?? true
+                                    ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                    : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                                }`}
+                              >
+                                توسيط
+                              </button>
+                            </div>
+
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[9.5px]">
+                                <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                  موضع البطاقة العمودي
+                                </span>
+                                <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
+                                  {plateOffsetVal}%
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={15}
+                                max={85}
+                                step={1}
+                                value={plateOffsetVal}
+                                onChange={(e) =>
+                                  commitCoverChange({ plateOffsetPct: Number(e.target.value) })
+                                }
+                                className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Stacked Rows: Row 1 (صورة) & Row 2 (ملمس) */}
+                        <div className="divide-y divide-[#ECE8E0] dark:divide-[#2A2722]">
+                          {/* ROW 1: صورة (Color / Albedo Image) */}
+                          <div className="py-2 flex items-center gap-2">
+                            <span
+                              style={{ writingMode: 'vertical-rl' }}
+                              className="text-[10px] font-alexandria font-medium text-[#57534E] dark:text-[#A69E91] shrink-0 select-none leading-none"
+                            >
+                              صورة
+                            </span>
+
+                            {/* Square Thumbnail / Upload Slot */}
+                            <div className="relative group w-14 h-14 rounded-lg shrink-0 overflow-hidden">
+                              <label
+                                title={
+                                  colorPreviewUrl
+                                    ? `تغيير صورة ${section.title}`
+                                    : `رفع صورة ${section.title}`
+                                }
+                                className={`w-full h-full flex items-center justify-center cursor-pointer transition-opacity ${
+                                  colorPreviewUrl
+                                    ? 'bg-[#24211D]'
+                                    : 'bg-[#D6D4D0] dark:bg-[#2D2A25] hover:opacity-90'
+                                }`}
+                              >
+                                {uploadingBgKey === `bg_${section.target}` ? (
+                                  <span className="text-[10px] font-mono font-bold text-[#FFFFFF]">
+                                    ...
+                                  </span>
+                                ) : colorPreviewUrl ? (
+                                  <img
+                                    src={colorPreviewUrl}
+                                    alt={`صورة ${section.title}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Plus className="w-5 h-5 text-[#FFFFFF]" />
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    void handleAddGalleryImageForTarget(
+                                      section.target,
+                                      e.target.files?.[0],
+                                      section.surface4k
+                                    );
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              {colorPreviewUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    cfg.setImage(undefined);
+                                    if (onClear4kTexture && active4k && section.surface4k) {
+                                      onClear4kTexture(section.surface4k);
+                                    }
+                                  }}
+                                  title="إزالة الصورة"
+                                  className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                >
+                                  <X className="w-2.5 h-2.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Fit Buttons + Scale Slider */}
+                            <div className="flex-1 min-w-0 rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-1.5 space-y-1.5">
+                              <div className="grid grid-cols-3 gap-1">
+                                {(
+                                  [
+                                    { id: 'contain', label: 'احتوائي', icon: <Scan className="w-3.5 h-3.5" /> },
+                                    { id: 'repeat', label: 'متكرر', icon: <Repeat className="w-3.5 h-3.5" /> },
+                                    { id: 'cover', label: 'تغطية', icon: <Maximize className="w-3.5 h-3.5" /> },
+                                  ] as const
+                                ).map((f) => (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() => cfg.setFit(f.id)}
+                                    data-tip={f.label}
+                                    data-tip-pos="top"
+                                    aria-label={f.label}
+                                    className={`h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+                                      cfg.fit === f.id
+                                        ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
+                                    }`}
+                                  >
+                                    {f.icon}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <div className="flex items-center justify-between text-[9px] leading-tight">
+                                  <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                    تصغير / تكبير الصورة
+                                  </span>
+                                  <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
+                                    {cfg.scalePct}%
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={25}
+                                  max={220}
+                                  step={5}
+                                  value={cfg.scalePct}
+                                  onChange={(e) => cfg.setScale(Number(e.target.value))}
+                                  className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* ROW 2: ملمس (Light & Shadow Normal / Alpha Texture Map) */}
+                          <div className="py-2 flex items-center gap-2">
+                            <span
+                              style={{ writingMode: 'vertical-rl' }}
+                              className="text-[10px] font-alexandria font-medium text-[#57534E] dark:text-[#A69E91] shrink-0 select-none leading-none"
+                            >
+                              ملمس
+                            </span>
+
+                            {/* Square Thumbnail / Upload Slot */}
+                            <div className="relative group w-14 h-14 rounded-lg shrink-0 overflow-hidden">
+                              <label
+                                title={
+                                  overlay?.imageUrl
+                                    ? `تغيير ملمس ${section.title}`
+                                    : `رفع خريطة ملمس (نور وظل) لـ ${section.title}`
+                                }
+                                className={`w-full h-full flex items-center justify-center cursor-pointer transition-opacity ${
+                                  overlay?.imageUrl
+                                    ? 'bg-[#24211D]'
+                                    : 'bg-[#D6D4D0] dark:bg-[#2D2A25] hover:opacity-90'
+                                }`}
+                              >
+                                {uploadingBgKey === `tex_${section.target}` ? (
+                                  <span className="text-[10px] font-mono font-bold text-[#FFFFFF]">
+                                    ...
+                                  </span>
+                                ) : overlay?.imageUrl ? (
+                                  <img
+                                    src={overlay.imageUrl}
+                                    alt={`ملمس ${section.title}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Plus className="w-5 h-5 text-[#FFFFFF]" />
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    void handleTextureOverlayFileSelect(
+                                      section.target,
+                                      e.target.files?.[0]
+                                    );
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              {overlay?.imageUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => clearTextureOverlay(section.target)}
+                                  title="إزالة الملمس"
+                                  className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                >
+                                  <X className="w-2.5 h-2.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Fit Buttons + Scale Slider for Texture Map */}
+                            <div className="flex-1 min-w-0 rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-1.5 space-y-1.5">
+                              <div className="grid grid-cols-3 gap-1">
+                                {(
+                                  [
+                                    { id: 'contain', label: 'احتوائي', icon: <Scan className="w-3.5 h-3.5" /> },
+                                    { id: 'repeat', label: 'متكرر', icon: <Repeat className="w-3.5 h-3.5" /> },
+                                    { id: 'cover', label: 'تغطية', icon: <Maximize className="w-3.5 h-3.5" /> },
+                                  ] as const
+                                ).map((f) => (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() =>
+                                      updateTextureOverlayField(section.target, { fit: f.id })
+                                    }
+                                    data-tip={f.label}
+                                    data-tip-pos="top"
+                                    aria-label={f.label}
+                                    className={`h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+                                      texFit === f.id
+                                        ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
+                                    }`}
+                                  >
+                                    {f.icon}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <div className="flex items-center justify-between text-[9px] leading-tight">
+                                  <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                    تصغير / تكبير الصورة
+                                  </span>
+                                  <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
+                                    {texScale}%
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={25}
+                                  max={220}
+                                  step={5}
+                                  value={texScale}
+                                  onChange={(e) =>
+                                    updateTextureOverlayField(section.target, {
+                                      scalePct: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })}
+
+                  {/* Dedicated Plans Ribbon / Bookmark Tab Customizer (شريط الخطط) inside Notebook Design tab */}
+                  {designCategory === 'notebook' && (() => {
+                    const activeRibbonShape: PlansRibbonShape =
+                      calPrefs.plansRibbonShape === 'custom' && calPrefs.plansRibbonCustomImageUrl
+                        ? 'custom'
+                        : calPrefs.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
+                        ? calPrefs.plansRibbonShape
+                        : 'classic';
+                    const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
+                    const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
+                    const ribbonColorHex = calPrefs.plansRibbonColorHex || '#B32020';
+
+                    return (
+                      <section className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1A1917]/75 dark:border-[#C5A572]/45">
+                          <h3 className="text-[12px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE6]">
+                            شريط الخطط (علامة التبويب)
+                          </h3>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="color"
+                              value={ribbonColorHex}
+                              title="لون شريط الخطط"
+                              onChange={(e) =>
+                                onUpdateCalPrefs({
+                                  plansRibbonColorHex: e.target.value,
+                                  ...(activeRibbonShape === 'custom'
+                                    ? { plansRibbonShape: 'classic' }
+                                    : {}),
+                                })
+                              }
+                              className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                            />
+                            {(calPrefs.plansRibbonCustomImageUrl ||
+                              calPrefs.plansRibbonShape ||
+                              calPrefs.plansRibbonColorHex) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCalPrefs({
+                                    plansRibbonShape: 'classic',
+                                    plansRibbonColorHex: undefined,
+                                    plansRibbonCustomImageUrl: undefined,
+                                    plansRibbonScalePct: 100,
+                                    plansRibbonShowLabel: true,
+                                  })
+                                }
+                                title="استعادة الشريط الأحمر الافتراضي"
+                                className="w-5 h-5 rounded bg-[#F2EFE9] dark:bg-[#24211D] text-[#57534E] dark:text-[#B8B2A6] flex items-center justify-center cursor-pointer hover:opacity-80"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2.5 space-y-2.5 border border-[#ECE8E0] dark:border-[#2A2722]">
+                          {/* Built-in Ribbon Shapes */}
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                { id: 'classic', label: 'كلاسيكي' },
+                                { id: 'pointed', label: 'مدبب' },
+                                { id: 'notched', label: 'مقصوص' },
+                                { id: 'rounded', label: 'دائري' },
+                              ] as const
+                            ).map((sh) => (
+                              <button
+                                key={sh.id}
+                                type="button"
+                                onClick={() => onUpdateCalPrefs({ plansRibbonShape: sh.id })}
+                                className={`h-6 rounded-md text-[9.5px] font-alexandria font-bold cursor-pointer transition-colors ${
+                                  activeRibbonShape === sh.id
+                                    ? 'bg-[#A91E1E] text-[#FFFFFF]'
+                                    : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                                }`}
+                              >
+                                {sh.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Upload Custom Shape with Automatic Background Removal & Cropping */}
+                          <input
+                            ref={ribbonShapeInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadCustomRibbonShape(f);
+                              e.target.value = '';
+                            }}
+                          />
+                          <button
+                            type="button"
+                            disabled={ribbonShapeBusy}
+                            onClick={() => ribbonShapeInputRef.current?.click()}
+                            className="w-full h-8 px-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#191816] border border-dashed border-[#A91E1E]/60 dark:border-[#D96B6B]/55 text-[#8B1A1A] dark:text-[#F09A9A] hover:bg-[#FDF6F6] dark:hover:bg-[#2B1F1F] transition-colors flex items-center justify-center gap-1.5 text-[10px] font-alexandria font-bold cursor-pointer"
+                          >
+                            {ribbonShapeBusy ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {ribbonShapeBusy
+                                ? 'جارٍ القص وإزالة الخلفية...'
+                                : 'رفع شكل مخصص (قص وإزالة الخلفية تلقائياً)'}
+                            </span>
+                          </button>
+
+                          {/* Preview & Controls for Uploaded Custom Shape */}
+                          {calPrefs.plansRibbonCustomImageUrl && (
+                            <div className="space-y-2 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateCalPrefs({ plansRibbonShape: 'custom' })
+                                  }
+                                  className={`h-11 flex-1 rounded-md border p-1 flex items-center justify-center cursor-pointer bg-[repeating-conic-gradient(#ece8e0_0%_25%,#ffffff_0%_50%)] dark:bg-[repeating-conic-gradient(#2a2621_0%_25%,#1e1b18_0%_50%)] bg-[length:10px_10px] ${
+                                    activeRibbonShape === 'custom'
+                                      ? 'border-[#A91E1E] ring-1 ring-[#A91E1E]/35'
+                                      : 'border-[#E5E1D8] dark:border-[#2C2A26]'
+                                  }`}
+                                  title="استخدام الشكل المخصص"
+                                >
+                                  <img
+                                    src={calPrefs.plansRibbonCustomImageUrl}
+                                    alt="معاينة شكل شريط الخطط"
+                                    className="max-h-9 max-w-full object-contain"
+                                  />
+                                </button>
+                                <div className="flex flex-col gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateCalPrefs({ plansRibbonShowLabel: !ribbonShowLabel })
+                                    }
+                                    className={`h-5 px-2 rounded text-[9px] font-alexandria font-bold cursor-pointer ${
+                                      ribbonShowLabel
+                                        ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                                    }`}
+                                  >
+                                    نص الخطط
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateCalPrefs({
+                                        plansRibbonShape: 'classic',
+                                        plansRibbonCustomImageUrl: undefined,
+                                      })
+                                    }
+                                    className="h-5 px-2 rounded bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#8B2424] dark:text-[#F09A9A] text-[9px] font-alexandria font-bold cursor-pointer flex items-center justify-center gap-0.5"
+                                  >
+                                    <Trash2 className="w-2.5 h-2.5" />
+                                    <span>حذف</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <div className="flex items-center justify-between text-[9px]">
+                                  <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
+                                    حجم الشكل المخصص
+                                  </span>
+                                  <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
+                                    {ribbonScalePct}%
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={60}
+                                  max={160}
+                                  step={5}
+                                  value={ribbonScalePct}
+                                  onChange={(e) =>
+                                    onUpdateCalPrefs({
+                                      plansRibbonScalePct: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full h-1.5 accent-[#A91E1E] cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })()}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB: PBR (الإضاءة والملمس الفيزيائي — أيقونة الزيبرا) */}
+          {openDrawer === 'pbr' && (() => {
+            const grainIntensity = calPrefs.pbrGrainIntensity ?? 100;
+            const lightAngleDeg = calPrefs.pbrLightAngleDeg ?? 45;
+            const shadowDepth = calPrefs.pbrShadowDepth ?? 100;
+            const fuzzIntensity = calPrefs.pbrFuzzIntensity ?? 100;
+            const coverEngine: PbrCoverEngineMode = calPrefs.pbrCoverEngine ?? 'hybrid';
+            const activeLocalTex = uncompressed4kTextures?.[pbrUploadSurface];
+
+            return (
+              <div className="rounded-xl bg-[#FAF9F6] dark:bg-[#23201C] border border-[#EAE6DE] dark:border-[#2C2A26] p-3 space-y-3">
+                {/* Header: الإضاءة والملمس الفيزيائي + Reset */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold font-alexandria text-[#8B6F47] dark:text-[#C5A572]">
+                    الإضاءة والملمس الفيزيائي
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateCalPrefs({
+                        pbrGrainIntensity: 100,
+                        pbrLightAngleDeg: 45,
+                        pbrShadowDepth: 100,
+                        pbrFuzzIntensity: 100,
+                        pbrCoverEngine: 'hybrid',
+                      })
+                    }
+                    data-tip="استعادة الإضاءة الافتراضية (45°)"
+                    data-tip-pos="top"
+                    aria-label="استعادة الإضاءة الافتراضية"
+                    className="w-7 h-7 rounded-lg bg-[#EFECE5] dark:bg-[#191816] flex items-center justify-center cursor-pointer hover:opacity-80"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Engine Selector: Three+Babylon | Three.js | Babylon.js */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-alexandria font-bold">محرك الجلد والوبر والفرو</span>
+                    <span className="font-mono text-[9.5px] text-[#686259] dark:text-[#A69E91]">
+                      {coverEngine === 'hybrid'
+                        ? 'Three + Babylon'
+                        : coverEngine === 'threejs'
+                        ? 'Three.js'
+                        : 'Babylon.js'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'hybrid', label: 'Three+Babylon' },
+                        { id: 'threejs', label: 'Three.js' },
+                        { id: 'babylonjs', label: 'Babylon.js' },
+                      ] as const
+                    ).map((eng) => (
+                      <button
+                        key={eng.id}
+                        type="button"
+                        onClick={() => onUpdateCalPrefs({ pbrCoverEngine: eng.id })}
+                        className={`h-7 rounded-lg text-[9.5px] font-mono font-bold cursor-pointer transition-colors ${
+                          coverEngine === eng.id
+                            ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
+                            : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                        }`}
+                      >
+                        {eng.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Slider 1: شدة الخشونة والملمس */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-alexandria font-bold">شدة الخشونة والملمس</span>
+                    <span className="font-mono font-bold tabular-nums">{grainIntensity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={200}
+                    step={5}
+                    value={grainIntensity}
+                    onChange={(e) =>
+                      onUpdateCalPrefs({ pbrGrainIntensity: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#8B6F47] cursor-pointer"
+                  />
+                  <p className="text-[9px] text-[#686259] dark:text-[#A69E91] leading-snug">
+                    تُستمد الخشونة تلقائياً من صورة الملمس المرفوعة لكل سطح.
+                  </p>
+                </div>
+
+                {/* Slider 2: كثافة الوبر والفرو (Sheen) */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-alexandria font-bold">كثافة الوبر والفرو (Sheen)</span>
+                    <span className="font-mono font-bold tabular-nums">{fuzzIntensity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={200}
+                    step={5}
+                    value={fuzzIntensity}
+                    onChange={(e) =>
+                      onUpdateCalPrefs({ pbrFuzzIntensity: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#8B6F47] cursor-pointer"
+                  />
+                </div>
+
+                {/* Slider 3: زاوية الإضاءة */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-alexandria font-bold">زاوية الإضاءة</span>
+                    <span className="font-mono font-bold tabular-nums">{lightAngleDeg}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={360}
+                    step={5}
+                    value={lightAngleDeg}
+                    onChange={(e) =>
+                      onUpdateCalPrefs({ pbrLightAngleDeg: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#8B6F47] cursor-pointer"
+                  />
+                </div>
+
+                {/* Slider 4: عمق الظلال والطبقات */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px]">
+                    <span className="font-alexandria font-bold">عمق الظلال والطبقات</span>
+                    <span className="font-mono font-bold tabular-nums">{shadowDepth}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={20}
+                    max={200}
+                    step={5}
+                    value={shadowDepth}
+                    onChange={(e) =>
+                      onUpdateCalPrefs({ pbrShadowDepth: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#8B6F47] cursor-pointer"
+                  />
+                </div>
+
+                {/* Resolution Selector: 1500px | 2K */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
+                  <span className="text-[10.5px] font-alexandria font-bold">دقة الخامات</span>
+                  <div className="grid grid-cols-2 gap-1 w-28">
+                    {(
+                      [
+                        { id: 1500, label: '1500px' },
+                        { id: 2048, label: '2K' },
+                      ] as const
+                    ).map((res) => (
+                      <button
+                        key={res.id}
+                        type="button"
+                        onClick={() => onUpdateCalPrefs({ pbrTextureResolution: res.id })}
+                        className={`h-6 rounded-md text-[9.5px] font-mono font-bold cursor-pointer transition-colors ${
+                          activeTextureRes === res.id
+                            ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
+                            : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
+                        }`}
+                      >
+                        {res.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Local Uncompressed Texture Loader (matching bottom of Image 4) */}
+                <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                      خامة محلية بدون ضغط ({activeTextureRes === 2048 ? '2K' : '1500'})
+                    </span>
+                    {activeLocalTex && onClear4kTexture && (
+                      <button
+                        type="button"
+                        onClick={() => onClear4kTexture(pbrUploadSurface)}
+                        className="text-[9.5px] font-alexandria text-[#9A3A28] hover:underline cursor-pointer"
+                      >
+                        مسح
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={pbrUploadSurface}
+                      onChange={(e) => setPbrUploadSurface(e.target.value as TactileSurfaceId)}
+                      className="flex-1 min-w-0 h-8 px-2 rounded-lg bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[10.5px] font-alexandria font-semibold focus:outline-none"
+                    >
+                      {PBR_SURFACE_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="h-8 px-2.5 rounded-lg bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] text-[10.5px] font-alexandria font-bold inline-flex items-center gap-1 cursor-pointer hover:opacity-90 shrink-0">
+                      <Upload className="w-3 h-3" />
+                      <span>تحميل</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file && onLoad4kTexture) {
+                            onLoad4kTexture(pbrUploadSurface, file);
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {activeLocalTex && (
+                    <div className="text-[9.5px] font-mono text-[#8B6F47] dark:text-[#C5A572] truncate">
+                      {activeLocalTex.name} · {activeLocalTex.width}×{activeLocalTex.height}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB: FONT (تحرير الخط المفصل) */}
+          {openDrawer === 'font' && (
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <label className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                  نوع الخط (لصفحة صحيفة فقط)
+                </label>
+                <select
+                  value={activeFontCss}
+                  onChange={(e) => {
+                    onUpdateNotebook({ fontCss: e.target.value });
+                    onUpdateCalPrefs({ fontFamily: e.target.value });
+                  }}
+                  className="w-full h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs font-alexandria focus:outline-none"
+                >
+                  {calPrefs.customFontName && calPrefs.customFontDataUrl && (
+                    <option value={calPrefs.fontFamily}>
+                      {calPrefs.customFontName} (مرفوع)
+                    </option>
+                  )}
+                  {NOTEBOOK_FONTS.map((f) => (
+                    <option key={f.id} value={f.css}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                    رفع ملف خط من الجهاز
+                  </span>
+                  <label
+                    data-tip="رفع ملف خط (TTF / WOFF)"
+                    data-tip-pos="top"
+                    aria-label="رفع ملف خط"
+                    className="w-7 h-7 rounded-md bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept=".ttf,.otf,.woff,.woff2"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleFontFileUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                {calPrefs.customFontName && (
+                  <div className="flex items-center justify-between text-[9.5px] text-[#8B6F47] dark:text-[#C5A572]">
+                    <span className="truncate font-bold">{calPrefs.customFontName}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateCalPrefs({
+                          customFontName: undefined,
+                          customFontDataUrl: undefined,
+                          fontFamily: "'Alexandria', sans-serif",
+                        })
+                      }
+                      data-tip="حذف الخط المرفوع"
+                      data-tip-pos="top"
+                      aria-label="حذف الخط المرفوع"
+                      className="w-6 h-6 rounded flex items-center justify-center text-[#7A2319] cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
+                  <span className="text-[10px] font-semibold">خطوط النظام المثبتة</span>
+                  <DeviceFontMenu
+                    selectedFontCss={activeFontCss}
+                    onSelectFont={(css) => {
+                      onUpdateNotebook({ fontCss: css });
+                      onUpdateCalPrefs({ fontFamily: css });
+                    }}
+                    isDark={isDark}
+                    compactLabel="خطوط الجهاز"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10.5px]">
+                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">حجم خط الدفتر</span>
+                  <span className="font-mono font-bold">{activeFontSize} px</span>
+                </div>
+                <input
+                  type="range"
+                  min={11}
+                  max={26}
+                  step={1}
+                  value={activeFontSize}
+                  onChange={(e) => onUpdateNotebook({ fontSizePx: Number(e.target.value) })}
+                  className="w-full accent-[#8B6F47] cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10.5px]">
+                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                    حجم خط التقويم واللوحة
+                  </span>
+                  <span className="font-mono font-bold">{calPrefs.fontSize} px</span>
+                </div>
+                <input
+                  type="range"
+                  min={9}
+                  max={22}
+                  step={1}
+                  value={calPrefs.fontSize}
+                  onChange={(e) => onUpdateCalPrefs({ fontSize: Number(e.target.value) })}
+                  className="w-full accent-[#8B6F47] cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                    لون الخط والحبر
+                  </span>
+                  <input
+                    type="color"
+                    value={activeInkColor}
+                    onChange={(e) => {
+                      onUpdateNotebook({ inkColorHex: e.target.value });
+                      onUpdateCalPrefs({ calendarTextHex: e.target.value });
+                    }}
+                    className="w-6 h-5 rounded border border-[#E5E1D8] cursor-pointer bg-transparent"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {INK_COLOR_SWATCHES.map((sw) => (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => {
+                        onUpdateNotebook({ inkColorHex: sw.hex });
+                        onUpdateCalPrefs({ calendarTextHex: sw.hex });
+                      }}
+                      style={{ backgroundColor: sw.hex }}
+                      title={sw.label}
+                      className={`w-6 h-6 rounded-md cursor-pointer ${
+                        activeInkColor === sw.hex
+                          ? 'ring-2 ring-offset-1 ring-[#8B6F47]'
+                          : 'opacity-80'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                  اتجاه الكتابة
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleTextDir}
+                  data-tip={textDir === 'rtl' ? 'عربي (يمين ← يسار)' : 'English (LTR)'}
+                  data-tip-pos="top"
+                  aria-label="تبديل اتجاه الكتابة"
+                  className="w-7 h-7 rounded-md bg-[#EFECE5] dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-3 text-center">
+                <p
+                  style={{
+                    fontFamily: activeFontCss,
+                    fontSize: `${activeFontSize}px`,
+                    color: isDark && activeInkColor === '#1A1917' ? '#F3EFE6' : activeInkColor,
+                  }}
+                  className="leading-relaxed"
+                >
+                  لكل فكرة أثر، ولكل يوم صحيفة.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: DESK (الأبعاد والتقويم واللوحة الزمنية) */}
+          {openDrawer === 'desk' && (() => {
+            const cellW = calPrefs.dayCellWidthPx ?? 52;
+            const cellH = calPrefs.dayCellHeightPx ?? 48;
+            const gapX = calPrefs.dayCellGapXPx ?? calPrefs.dayCellGapPx ?? 4;
+            const gapY = calPrefs.dayCellGapYPx ?? calPrefs.dayCellGapPx ?? 4;
+            const groupW = 7 * cellW + 6 * gapX;
+            const groupH = 5 * cellH + 4 * gapY;
+
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-1 bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-1.5 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={onPrevMonth}
+                    data-tip="الشهر السابق"
+                    data-tip-pos="top"
+                    aria-label="الشهر السابق"
+                    className="w-7 h-7 rounded-md bg-[#FFFFFF] dark:bg-[#191816] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xs font-bold">{monthLabel}</span>
+                  <button
+                    type="button"
+                    onClick={onJumpToday}
+                    data-tip="الانتقال لليوم"
+                    data-tip-pos="top"
+                    aria-label="الانتقال لليوم"
+                    className="w-7 h-7 rounded-md bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center cursor-pointer"
+                  >
+                    <CalendarCheck className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onNextMonth}
+                    data-tip="الشهر التالي"
+                    data-tip-pos="top"
+                    aria-label="الشهر التالي"
+                    className="w-7 h-7 rounded-md bg-[#FFFFFF] dark:bg-[#191816] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Timeline Dimensions */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">
+                    لوح الشريط الزمني
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-semibold">العرض</span>
+                      <span className="font-mono font-bold">{calPrefs.timelineWidthVw ?? 19}vw</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={28}
+                      step={1}
+                      value={calPrefs.timelineWidthVw ?? 19}
+                      onChange={(e) => onUpdateCalPrefs({ timelineWidthVw: Number(e.target.value) })}
+                      className="w-full accent-[#8B6F47] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9.5px]">
+                      <span className="font-semibold">موضع X</span>
+                      <span className="font-mono font-bold">{calPrefs.timelineOffsetX ?? 0}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-220}
+                      max={220}
+                      step={4}
+                      value={calPrefs.timelineOffsetX ?? 0}
+                      onChange={(e) => onUpdateCalPrefs({ timelineOffsetX: Number(e.target.value) })}
+                      className="w-full accent-[#8B6F47] cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Calendar Sheet Dimensions */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">
+                    ورق التقويم (مستقل عن الأيام)
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[9.5px]">
+                        <span className="font-semibold">عرض التقويم</span>
+                        <span className="font-mono font-bold">{calPrefs.calendarWidthVw ?? 46}vw</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={24}
+                        max={75}
+                        step={1}
+                        value={calPrefs.calendarWidthVw ?? 46}
+                        onChange={(e) => onUpdateCalPrefs({ calendarWidthVw: Number(e.target.value) })}
+                        className="w-full accent-[#8B6F47] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[9.5px]">
+                        <span className="font-semibold">طول التقويم</span>
+                        <span className="font-mono font-bold">{calPrefs.calendarHeightVh ?? 83}vh</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={35}
+                        max={90}
+                        step={1}
+                        value={calPrefs.calendarHeightVh ?? 83}
+                        onChange={(e) => onUpdateCalPrefs({ calendarHeightVh: Number(e.target.value) })}
+                        className="w-full accent-[#8B6F47] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Day Squares Group */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">
+                      مجموعة مربعات الأيام
+                    </span>
+                    <span className="text-[9px] font-mono opacity-75">
+                      {groupW}×{groupH}px
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[9.5px]">
+                        <span className="font-semibold">عرض المربع</span>
+                        <span className="font-mono font-bold">{cellW}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={28}
+                        max={130}
+                        step={2}
+                        value={cellW}
+                        onChange={(e) => onUpdateCalPrefs({ dayCellWidthPx: Number(e.target.value) })}
+                        className="w-full accent-[#8B6F47] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[9.5px]">
+                        <span className="font-semibold">طول المربع</span>
+                        <span className="font-mono font-bold">{cellH}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={28}
+                        max={130}
+                        step={2}
+                        value={cellH}
+                        onChange={(e) => onUpdateCalPrefs({ dayCellHeightPx: Number(e.target.value) })}
+                        className="w-full accent-[#8B6F47] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
+                    <div className="text-[10px] font-bold">البعد بين كل يوم</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>أفقي</span>
+                          <span className="font-mono font-bold">{gapX}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={24}
+                          step={1}
+                          value={gapX}
+                          onChange={(e) => onUpdateCalPrefs({ dayCellGapXPx: Number(e.target.value) })}
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>عمودي</span>
+                          <span className="font-mono font-bold">{gapY}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={24}
+                          step={1}
+                          value={gapY}
+                          onChange={(e) => onUpdateCalPrefs({ dayCellGapYPx: Number(e.target.value) })}
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
+                    <div className="text-[10px] font-bold">هوامش المجموعة</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>أعلى</span>
+                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginTopPx ?? 4}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-16}
+                          max={120}
+                          step={2}
+                          value={calPrefs.dayGroupMarginTopPx ?? 4}
+                          onChange={(e) =>
+                            onUpdateCalPrefs({ dayGroupMarginTopPx: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>أسفل</span>
+                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginBottomPx ?? 4}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={120}
+                          step={2}
+                          value={calPrefs.dayGroupMarginBottomPx ?? 4}
+                          onChange={(e) =>
+                            onUpdateCalPrefs({ dayGroupMarginBottomPx: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>يمين</span>
+                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginRightPx ?? 0}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={160}
+                          step={2}
+                          value={calPrefs.dayGroupMarginRightPx ?? 0}
+                          onChange={(e) =>
+                            onUpdateCalPrefs({ dayGroupMarginRightPx: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span>يسار</span>
+                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginLeftPx ?? 0}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={160}
+                          step={2}
+                          value={calPrefs.dayGroupMarginLeftPx ?? 0}
+                          onChange={(e) =>
+                            onUpdateCalPrefs({ dayGroupMarginLeftPx: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#8B6F47] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Numbers Style & Darkness */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="text-[10.5px] font-bold">أرقام داخل التقويم</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'radial', label: 'النمط الإشعاعي', icon: <Compass className="w-3.5 h-3.5" /> },
+                        { id: 'daily', label: 'النمط اليومي', icon: <CalendarCheck className="w-3.5 h-3.5" /> },
+                        { id: 'standard', label: 'النمط العادي', icon: <Hash className="w-3.5 h-3.5" /> },
+                      ] as const
+                    ).map((st) => {
+                      const active = (calPrefs.calendarNumberStyle || 'radial') === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => onUpdateCalPrefs({ calendarNumberStyle: st.id })}
+                          data-tip={st.label}
+                          data-tip-pos="top"
+                          aria-label={st.label}
+                          className={`h-7 rounded-md flex items-center justify-center cursor-pointer ${
+                            active
+                              ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
+                              : 'bg-[#FFFFFF] dark:bg-[#191816] opacity-80'
+                          }`}
+                        >
+                          {st.icon}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className="flex items-center justify-between text-[10px] font-semibold cursor-pointer">
+                    <span>صفر بادئ للأرقام (٠١، ٠٢)</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(calPrefs.calendarNumberPadded)}
+                      onChange={(e) => onUpdateCalPrefs({ calendarNumberPadded: e.target.checked })}
+                      className="accent-[#8B6F47] w-3.5 h-3.5"
+                    />
+                  </label>
+
+                  <div className="space-y-0.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-bold">عتامة خط الصحيفة</span>
+                      <span className="font-mono font-bold">{calDarknessPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={15}
+                      max={95}
+                      step={5}
+                      value={calDarknessPct}
+                      onChange={(e) => onUpdateCalPrefs({ textDarkness: Number(e.target.value) / 100 })}
+                      className="w-full accent-[#8B6F47] cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onResetDeskPositions}
+                    data-tip="استعادة الموضع"
+                    data-tip-pos="top"
+                    aria-label="استعادة الموضع"
+                    className="h-8 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onResetCalPrefs}
+                    data-tip="استعادة الأبعاد"
+                    data-tip-pos="top"
+                    aria-label="استعادة الأبعاد"
+                    className="h-8 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB: STICKERS */}
+          {openDrawer === 'stickers' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold font-alexandria">
+                  ملصقات ({activeSide === 'right' ? 'الصفحة اليمنى' : 'الصفحة اليسرى'})
+                </span>
+                <button
+                  type="button"
+                  onClick={onTriggerStickerUpload}
+                  data-tip="رفع ملصق"
+                  data-tip-pos="top"
+                  aria-label="رفع ملصق"
+                  className="w-7 h-7 rounded-md bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 max-h-60 overflow-y-auto">
+                {builtinStamps.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      onAddSticker(st.dataUrl, st.title);
+                      setOpenDrawer(null);
+                    }}
+                    className="p-1.5 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] hover:border-[#8B6F47] transition-colors cursor-pointer flex items-center justify-center"
+                    title={st.title}
+                  >
+                    <img src={st.dataUrl} alt={st.title} className="w-10 h-10 object-contain" />
+                  </button>
+                ))}
+                {libraryStickers.slice(0, 16).map((lst) => (
+                  <button
+                    key={lst.id}
+                    type="button"
+                    onClick={() => {
+                      onAddSticker(lst.imageDataUrl, lst.title);
+                      setOpenDrawer(null);
+                    }}
+                    className="p-1.5 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] hover:border-[#8B6F47] transition-colors cursor-pointer flex items-center justify-center"
+                    title={lst.title}
+                  >
+                    <img
+                      src={lst.imageDataUrl}
+                      alt={lst.title}
+                      className="w-10 h-10 object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB: PAGES & HASHTAGS */}
+          {openDrawer === 'pages' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-1.5 bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-1.5 rounded-lg">
+                <button
+                  type="button"
+                  disabled={activeSpreadIdx <= 0}
+                  onClick={() => onSwitchSpread(activeSpreadIdx - 1)}
+                  className="w-7 h-7 rounded-md bg-[#FFFFFF] dark:bg-[#191816] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                  aria-label="الصفحة السابقة"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-xs font-bold tabular-nums">
+                  صفحة {toArNum(activeSpreadIdx + 1)} / {toArNum(spreads.length)}
+                </span>
+                <button
+                  type="button"
+                  disabled={activeSpreadIdx >= spreads.length - 1}
+                  onClick={() => onSwitchSpread(activeSpreadIdx + 1)}
+                  className="w-7 h-7 rounded-md bg-[#FFFFFF] dark:bg-[#191816] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                  aria-label="الصفحة التالية"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onAddNewSpread}
+                  data-tip="صفحة جديدة"
+                  data-tip-pos="top"
+                  aria-label="صفحة جديدة"
+                  className="w-7 h-7 rounded-md bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-2 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
+                <div className="flex items-center gap-1 text-[11px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                  <Hash className="w-3.5 h-3.5 text-[#8B6F47] dark:text-[#C5A572]" />
+                  <span>هاشتاقات الصفحة</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(currentSpread?.hashtags || []).map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFECE5] dark:bg-[#24211D] text-[10.5px] font-alexandria font-semibold"
+                    >
+                      <span>{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveHashtag(tag)}
+                        className="opacity-60 hover:opacity-100 cursor-pointer"
+                        aria-label={`إزالة ${tag}`}
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!hashtagInput.trim()) return;
+                    onAddHashtag(hashtagInput);
+                    setHashtagInput('');
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={hashtagInput}
+                    onChange={(e) => setHashtagInput(e.target.value)}
+                    placeholder="#أضف_هاشتاق"
+                    className="flex-1 h-8 px-2.5 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    data-tip="إضافة هاشتاق"
+                    data-tip-pos="top"
+                    aria-label="إضافة هاشتاق"
+                    className="w-8 h-8 rounded-lg bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
