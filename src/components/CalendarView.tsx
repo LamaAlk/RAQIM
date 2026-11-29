@@ -2581,7 +2581,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           </div>
                         </div>
                         {/* Room to scroll the weeks up from behind the notebook */}
-                        <div aria-hidden="true" style={{ height: '55vh' }} />
+                        <div aria-hidden="true" style={{ height: '100vh' }} />
                       </div>
                     );
                   })()}
