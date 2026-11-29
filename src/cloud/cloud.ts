@@ -340,14 +340,17 @@ export async function reserveCodeAccount(params: {
 }
 
 async function createMyProfile(uid: string, code: string, name: string): Promise<CloudProfile> {
-  const row = check(
-    await sb()
-      .from('profiles')
-      .insert({ uid, code, name, now_status: '', sahifa_privacy: 'only_me', gift_privacy: 'only_me' })
-      .select()
-      .single()
-  );
-  return toProfile(row);
+  const res = await sb()
+    .from('profiles')
+    .insert({ uid, code, name, now_status: '', sahifa_privacy: 'only_me', gift_privacy: 'only_me' })
+    .select()
+    .single();
+  if (res.error && (res.error as { code?: string }).code === '23505') {
+    // Already created a moment ago (the sign-in listener got there first).
+    const existing = await getMyProfile(uid);
+    if (existing) return existing;
+  }
+  return toProfile(check(res));
 }
 
 export async function loginWithCode(code: string, password: string): Promise<void> {
@@ -395,6 +398,33 @@ export async function changePassword(code: string, oldPassword: string, newPassw
 }
 
 // ─────────────────────────────────────────────────────────────── profiles
+
+/**
+ * Signed in but no profile (the profile step failed after sign-up, or the account was removed):
+ * finish creating it from the account itself, or sign out so the welcome window shows again.
+ */
+export async function repairMissingProfile(): Promise<CloudProfile | null> {
+  const { data, error } = await sb().auth.getUser();
+  if (error || !data.user) {
+    await sb().auth.signOut().catch(() => undefined);
+    return null;
+  }
+  const email = (data.user.email || '').toLowerCase();
+  const local = email.split('@')[0].toUpperCase();
+  const name = String((data.user.user_metadata as { name?: string } | null)?.name || '').trim() || local;
+  try {
+    if (email === ADMIN_EMAIL.toLowerCase()) {
+      return await createMyProfile(data.user.id, generateRandomUserCode(), 'لمى');
+    }
+    if (email.endsWith(`@${CODE_EMAIL_DOMAIN}`) && isValidUserCode(local)) {
+      return await createMyProfile(data.user.id, local, name.slice(0, 40));
+    }
+  } catch {
+    // fall through to signing out
+  }
+  await sb().auth.signOut().catch(() => undefined);
+  return null;
+}
 
 export async function getMyProfile(uid: string): Promise<CloudProfile | null> {
   const row = check(await sb().from('profiles').select('*').eq('uid', uid).maybeSingle());

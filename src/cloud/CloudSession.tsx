@@ -20,6 +20,7 @@ import {
   InboxItem,
   compressImageDataUrl,
   getMyProfile,
+  repairMissingProfile,
   isAdminUser,
   isCloudConfigured,
   listFlags,
@@ -188,7 +189,8 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
   const refreshProfile = useCallback(async () => {
     if (!user) return;
     try {
-      setProfile(await getMyProfile(user.uid));
+      const prof = await getMyProfile(user.uid);
+      setProfile(prof || (await repairMissingProfile()));
     } catch (err) {
       console.error('Profile load failed', err);
     }
