@@ -58,6 +58,9 @@ export interface CloudSessionValue {
   /** Saves everything right away (used before signing out). */
   flushNow: () => Promise<void>;
   syncStatus: SyncStatus;
+  /** Using the app without an account: data stays in this browser only. */
+  guest: boolean;
+  setGuest: (on: boolean) => void;
   /** Profile being visited (from a hall, the friend list, a notification…). */
   visitingUid: string | null;
   visitProfile: (uid: string | null) => void;
@@ -81,6 +84,8 @@ const CloudSessionContext = createContext<CloudSessionValue>({
   syncStatus: 'local',
   visitingUid: null,
   visitProfile: () => undefined,
+  guest: false,
+  setGuest: () => undefined,
 });
 
 export const useCloudSession = () => useContext(CloudSessionContext);
@@ -92,6 +97,7 @@ export const useCloudSession = () => useContext(CloudSessionContext);
  * library) instead of taking over whatever data is on this device.
  */
 let nextAccountStartsFresh = false;
+const GUEST_KEY = 'RAQIM_GUEST_MODE_V1';
 export function markNextAccountFresh(): void {
   nextAccountStartsFresh = true;
 }
@@ -136,6 +142,22 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
   const [flags, setFlags] = useState<FlagDef[]>(DEFAULT_FLAGS);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
   const [visitingUid, setVisitingUid] = useState<string | null>(null);
+  const [guest, setGuestState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GUEST_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setGuest = useCallback((on: boolean) => {
+    setGuestState(on);
+    try {
+      if (on) localStorage.setItem(GUEST_KEY, '1');
+      else localStorage.removeItem(GUEST_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // True once the account's data has been loaded into the app; only then do we upload.
   const hydratedUidRef = useRef<string | null>(null);
@@ -393,8 +415,10 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
       syncStatus,
       visitingUid,
       visitProfile: setVisitingUid,
+      guest: guest && !user,
+      setGuest,
     }),
-    [authReady, user, profile, friends, inbox, flags, refreshFlags, refreshProfile, refreshFriends, refreshInbox, flushNow, syncStatus, visitingUid]
+    [authReady, user, profile, friends, inbox, flags, refreshFlags, refreshProfile, refreshFriends, refreshInbox, flushNow, syncStatus, visitingUid, guest, setGuest]
   );
 
   return <CloudSessionContext.Provider value={value}>{children}</CloudSessionContext.Provider>;
