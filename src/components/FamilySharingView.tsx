@@ -39,7 +39,6 @@ import { AyahSectionTabIcon } from './DuasView';
 import {
   decodeFriendPayload,
   decodeQrFromImageFile,
-  generateRandomUserCode,
   normalizeCode,
 } from '../utils/userCodeAuth';
 import { PageRail } from './PageRail';
@@ -1194,7 +1193,7 @@ export const FamilySharingView: React.FC<FamilySharingViewProps> = ({
               </button>
             </div>
             <UserBarcodeCard
-              code={state.userCode || generateRandomUserCode()}
+              code={state.userCode || ''}
               name={state.userName || 'قارئ القرآن'}
               isDark={state.theme === 'dark'}
             />
