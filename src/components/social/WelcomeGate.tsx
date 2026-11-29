@@ -8,7 +8,7 @@ import { SignInPanel } from './AccountModal';
 
 export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasData }) => {
   const session = useCloudSession();
-  if (!session.configured || !session.authReady || session.user) return null;
+  if (!session.configured || !session.authReady || session.user || session.guest) return null;
 
   return (
     <div
@@ -33,6 +33,13 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           </div>
         )}
         <SignInPanel welcome startWithLogin={deviceHasData} />
+        <button
+          type="button"
+          onClick={() => session.setGuest(true)}
+          className="block mx-auto text-[11px] text-[#5E584F] dark:text-[#A59D90] hover:text-[#964112] dark:hover:text-[#C5A572] underline underline-offset-4 cursor-pointer"
+        >
+          استخدام بدون حساب (يُحفظ على هذا المتصفح فقط)
+        </button>
         <div className="text-center text-[9px] leading-relaxed text-[#A59D90] dark:text-[#6F685E] pt-1">
           <p>صدقة جارية لي ولوالديّ ووالديهما</p>
           <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>

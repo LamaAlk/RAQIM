@@ -434,7 +434,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
           className="timeline-sheet-panel relative flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {/* المجتمع — above the time panel (opens the halls; what it shows here comes later) */}
-          {cloudSession.configured && (
+          {cloudSession.profile && (
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event('raqim:open-halls'))}

@@ -102,7 +102,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         user ? (
           <Notice ok>جاري تحميل الحساب…</Notice>
         ) : (
-          <SignInPanel />
+          <>
+            {session.guest && (
+              <Notice ok>
+                تستخدم التطبيق بدون حساب: بياناتك على هذا المتصفح فقط، ولا تظهر لك ميزات المجتمع. احجز كودًا لتنتقل بياناتك
+                إلى حسابك.
+              </Notice>
+            )}
+            <SignInPanel />
+          </>
         )
       ) : (
         <>
@@ -148,7 +156,8 @@ export const SignInPanel: React.FC<{ welcome?: boolean; startWithLogin?: boolean
     try {
       if (mode === 'reserve') {
         if (password !== password2) throw new CloudError('mismatch', 'الرقمان السريان غير متطابقين.');
-        markNextAccountFresh();
+        // A guest keeps what they already did on this device; a newcomer starts clean.
+        if (!session.guest) markNextAccountFresh();
         const prof = await reserveCodeAccount({ name, password, preferredCode: offeredCode });
         setReservedCode(prof.code);
         await session.refreshProfile();

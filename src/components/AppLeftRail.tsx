@@ -188,6 +188,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const initial = userName ? Array.from(userName)[0] : '؟';
   const accountTip = signedIn
     ? `${userName} · ${userCode}`
+    : session.guest
+    ? 'بدون حساب — اضغط لحجز كود'
     : session.configured
     ? 'الحساب — احجز كودك أو ادخل به'
     : 'الحساب';
@@ -408,7 +410,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
           </div>
         )}
 
-        {session.configured && (
+        {signedIn && (
           <button
             type="button"
             onClick={onOpenHalls}
