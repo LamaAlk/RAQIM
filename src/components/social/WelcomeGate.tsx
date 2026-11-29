@@ -119,7 +119,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
 
   const field =
     'absolute rounded-full bg-[#F1F1F0] border-0 text-[#1A1917] placeholder:text-[#A5A29D] focus:outline-none focus:ring-2 focus:ring-[#1E5A2A]/40';
-  const fieldText = { fontSize: '1.3cqw', paddingInline: '2.2cqw' } as React.CSSProperties;
+  const fieldText = { fontSize: '1.55cqw', paddingInline: '2.2cqw' } as React.CSSProperties;
 
   return (
     <div
@@ -215,7 +215,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           {/* ───────── Create an account (left) ───────── */}
           <span
             className="absolute flex items-center justify-center text-white font-alexandria font-semibold pointer-events-none"
-            style={{ ...box(807, 331, 1162, 398), fontSize: '1.35cqw' }}
+            style={{ ...box(807, 331, 1162, 398), fontSize: '1.55cqw' }}
           >
             أنشئ حساب
           </span>
@@ -290,7 +290,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
             />
           )}
           {createError && (
-            <p className="absolute text-[#8E2F3C] text-right" style={{ ...box(118, 952, 1156, 1000), fontSize: '1cqw' }}>
+            <p className="absolute text-[#8E2F3C] text-right" style={{ ...box(118, 952, 1156, 1000), fontSize: '1.2cqw' }}>
               {createError}
             </p>
           )}
@@ -369,7 +369,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
                 type="submit"
                 disabled={loginBusy}
                 className="absolute rounded-full flex items-center justify-center text-[#1E5A2A] font-alexandria font-semibold hover:bg-[#1E5A2A]/5 disabled:opacity-50 cursor-pointer"
-                style={{ ...box(2161, 1953, 2503, 2069), fontSize: '1.45cqw' }}
+                style={{ ...box(2161, 1953, 2503, 2069), fontSize: '1.75cqw' }}
               >
                 {loginBusy ? 'لحظة…' : 'تسجيل الدخول'}
               </button>
@@ -384,12 +384,12 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
                     setLoginError(null);
                   }}
                   className="text-[#8A8378] hover:underline cursor-pointer"
-                  style={{ fontSize: '0.95cqw' }}
+                  style={{ fontSize: '1.3cqw' }}
                 >
                   نسيت الرقم السري؟
                 </button>
                 {loginError && (
-                  <p className="text-[#8E2F3C]" style={{ fontSize: '0.95cqw' }}>
+                  <p className="text-[#8E2F3C]" style={{ fontSize: '1.3cqw' }}>
                     {loginError}
                   </p>
                 )}
