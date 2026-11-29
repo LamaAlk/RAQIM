@@ -69,6 +69,7 @@ import {
 } from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
+import { SahifaDial } from './SahifaDial';
 import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
@@ -1966,6 +1967,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
           />
 
+          {/* The sahifa's round tool dial — the free top corner of the desk */}
+          {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+            <div className="hidden sm:block absolute top-4 left-4 z-[35]">
+              <SahifaDial
+                activeTool={notebookActiveTool === 'draw' && !notebookIsClosed ? 'draw' : null}
+                onPick={(tool) => {
+                  if (tool === 'text' || tool === 'draw' || tool === 'image') {
+                    if (notebookIsClosed) setNotebookIsClosed(false);
+                  }
+                  if (tool === 'text') setNotebookActiveTool('type');
+                  else if (tool === 'draw') setNotebookActiveTool(notebookActiveTool === 'draw' ? 'type' : 'draw');
+                  else if (tool === 'image') nbPhotoInputRef.current?.click();
+                  else if (tool === 'sticker') {
+                    setStickerTargetRecipientUid(undefined);
+                    setShowStickerLibraryModal(true);
+                  } else if (tool === 'tasks') window.dispatchEvent(new CustomEvent('raqim:add-task'));
+                }}
+              />
+            </div>
+          )}
+
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
@@ -2283,7 +2305,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     const numStyle = calPrefs.calendarNumberStyle || 'radial';
 
                     return (
-                      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                      <div
+                        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        title="مرّر لأعلى لإظهار الأيام التي يغطيها الدفتر"
+                      >
                         <div
                           style={{
                             paddingTop: `${marginTop}px`,
@@ -2555,6 +2580,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             </div>
                           </div>
                         </div>
+                        {/* Room to scroll the weeks up from behind the notebook */}
+                        <div aria-hidden="true" style={{ height: '55vh' }} />
                       </div>
                     );
                   })()}
