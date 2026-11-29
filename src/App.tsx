@@ -456,9 +456,25 @@ export default function App() {
       setActiveTab('inputs');
       setInputsSubTab('quran');
     };
+    const go = (e: Event) => {
+      const page = (e as CustomEvent<string>).detail;
+      setIsImmersive(false);
+      if (page === 'library') {
+        setActiveTab('inputs');
+        setInputsSubTab('duas');
+      } else if (page === 'stats') {
+        setActiveTab('outputs');
+        setOutputsSubTab('stats');
+      } else {
+        setActiveTab('outputs');
+        setOutputsSubTab('calendar');
+      }
+    };
     window.addEventListener('raqim:open-halls', open);
     window.addEventListener('raqim:open-quran', openQuran);
+    window.addEventListener('raqim:go', go);
     return () => {
+      window.removeEventListener('raqim:go', go);
       window.removeEventListener('raqim:open-halls', open);
       window.removeEventListener('raqim:open-quran', openQuran);
     };
