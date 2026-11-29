@@ -683,6 +683,11 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                 </div>
               )}
               {publishError && <div className="text-[9px] text-[#8E2F3C] dark:text-[#F2B8C0]">{publishError}</div>}
+              {!project && (
+                <div className="text-[9px] text-[#964112] dark:text-[#E2B985]">
+                  أنشئ خطة أولًا من «أداة إدارة الخطط»، فالمنشورات تُحفظ على خطة.
+                </div>
+              )}
 
               {/* Fractional Duration Selector (each row = 1 hour, e.g. 1.5h = 1.5 rows) */}
               <div className="space-y-1">
