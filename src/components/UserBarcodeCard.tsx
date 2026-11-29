@@ -62,7 +62,7 @@ export const UserBarcodeCard: React.FC<UserBarcodeCardProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-alexandria font-bold opacity-80">
           <QrCode className="w-3.5 h-3.5" />
-          <span>Your QR</span>
+          <span>بطاقة كودي</span>
         </div>
         <button
           type="button"

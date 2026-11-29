@@ -302,6 +302,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     onClick={() => onChangePerspective(perspective === 'lama' ? 'new_user' : 'lama')}
                   />
                 )}
+                {session.isAdmin && (
+                  <>
                 <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
                 <MenuItem
                   icon={<Database className="w-3.5 h-3.5" />}
@@ -327,6 +329,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     setShowSettingsMenu(false);
                   }}
                 />
+                  </>
+                )}
               </div>
             </>
           )}
