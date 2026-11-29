@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
+  Maximize2,
+  Minimize2,
   BookOpen,
   Bookmark,
   CalendarDays,
@@ -21,6 +23,7 @@ import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
 import { useCloudSession } from '../cloud/CloudSession';
 import { FlagGlyph } from './social/ui';
+import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -166,6 +169,17 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const session = useCloudSession();
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
+  const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
+  const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
+  useEffect(() => {
+    const onChange = () => setFullscreenOn(isFullscreen());
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
   const slotRef = useCallback(
     (el: HTMLDivElement | null) => {
       setSlotEl(el);
@@ -292,6 +306,26 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     setShowSettingsMenu(false);
                   }}
                 />
+                {!isInstalledApp() && (
+                  <MenuItem
+                    icon={fullscreenOn ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                    label={fullscreenOn ? 'الخروج من ملء الشاشة' : 'ملء الشاشة (إخفاء شرائط المتصفح)'}
+                    onClick={() => {
+                      if (canFullscreen()) {
+                        void toggleFullscreen();
+                        setShowSettingsMenu(false);
+                      } else {
+                        setShowInstallHint((v) => !v);
+                      }
+                    }}
+                  />
+                )}
+                {showInstallHint && (
+                  <p className="px-2.5 pb-1.5 text-[10px] leading-relaxed text-[#5E584F] dark:text-[#A59D90]">
+                    متصفحك لا يدعم ملء الشاشة. على الآيفون: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، فيفتح رقيم كتطبيق بدون
+                    شرائط المتصفح.
+                  </p>
+                )}
                 <MenuItem
                   icon={isDarkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                   label={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
