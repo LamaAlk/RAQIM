@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
+  Bell,
   BookOpen,
   Bookmark,
   CalendarDays,
@@ -19,6 +20,8 @@ import {
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
+import { useCloudSession } from '../cloud/CloudSession';
+import { FlagGlyph } from './social/ui';
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -74,8 +77,8 @@ interface AppLeftRailProps {
   onOpenSettings: () => void;
   /** Called with the DOM node where the active page renders its own tools. */
   onSlotRef: (el: HTMLDivElement | null) => void;
-  /** Optional badge content for the account (e.g. unread notifications). */
-  accountBadge?: number;
+  onOpenNotifications: () => void;
+  onOpenHalls: () => void;
   isImmersive: boolean;
 }
 
@@ -108,9 +111,11 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   onOpenProfileModal,
   onOpenSettings,
   onSlotRef,
-  accountBadge = 0,
+  onOpenNotifications,
+  onOpenHalls,
   isImmersive,
 }) => {
+  const session = useCloudSession();
   const [showWorkspacePopover, setShowWorkspacePopover] = useState<boolean>(false);
 
   if (isImmersive) return null;
@@ -121,12 +126,15 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const isMarqumActive = activeTab === 'outputs' && outputsSubTab === 'stats';
   const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'صحيفة';
 
-  const userName = (state.userName || '').trim();
-  const userCode = (state.userCode || '').trim();
+  const userName = (session.profile?.name || state.userName || '').trim();
+  const userCode = (session.profile?.code || state.userCode || '').trim();
+  const signedIn = Boolean(session.profile);
   const initial = userName ? Array.from(userName)[0] : '؟';
-  const accountTip = userName
-    ? `${userName}${userCode ? ` · ${userCode}` : ''}`
-    : 'الحساب — سجّل دخولك أو احجز كودك';
+  const accountTip = signedIn
+    ? `${userName} · ${userCode}`
+    : session.configured
+    ? 'الحساب — احجز كودك أو ادخل به'
+    : 'الحساب';
 
   const librarySubItems: Array<{ id: InputsSubTab; label: string; icon: React.ReactNode }> = [
     { id: 'duas', label: 'المحفوظات', icon: <BookmarkLibraryIcon className="w-3 h-3" /> },
@@ -165,20 +173,33 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
           aria-label={`الحساب: ${accountTip}`}
           className="relative w-7 h-7 rounded-full bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center text-[12px] font-bold font-alexandria cursor-pointer hover:opacity-90 transition-opacity shrink-0"
         >
-          {initial}
-          {accountBadge > 0 && (
-            <span className="absolute -top-1 -left-1 min-w-[14px] h-[14px] px-[3px] rounded-full bg-[#B42318] text-white text-[8px] font-bold leading-[14px] text-center">
-              {accountBadge > 9 ? '9+' : accountBadge}
-            </span>
-          )}
+          {signedIn ? initial : '؟'}
         </button>
-        {userCode && (
+        {signedIn && userCode && (
           <span
             dir="ltr"
             className="text-[7px] font-mono font-bold tracking-tight text-[#5E584F] dark:text-[#A59D90] leading-none pt-0.5 max-w-full truncate"
           >
             {userCode}
           </span>
+        )}
+
+        {signedIn && (
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            data-tip={session.unreadCount ? `التنبيهات (${session.unreadCount} جديد)` : 'التنبيهات'}
+            data-tip-pos="right"
+            aria-label="التنبيهات"
+            className={`${BTN} relative mt-0.5`}
+          >
+            <Bell className="w-3 h-3" />
+            {session.unreadCount > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[13px] h-[13px] px-[3px] rounded-full bg-[#B42318] text-white text-[8px] font-bold leading-[13px] text-center">
+                {session.unreadCount > 9 ? '9+' : session.unreadCount}
+              </span>
+            )}
+          </button>
         )}
 
         <Divider />
@@ -367,6 +388,19 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
               <BookOpen className="w-3 h-3" />
             </button>
           </div>
+        )}
+
+        {session.configured && (
+          <button
+            type="button"
+            onClick={onOpenHalls}
+            data-tip="القاعات (الأعلام)"
+            data-tip-pos="right"
+            aria-label="القاعات"
+            className={`${BTN} mt-0.5 text-[#964112] dark:text-[#C5A572]`}
+          >
+            <FlagGlyph className="w-3 h-3" />
+          </button>
         )}
 
         {hasBookmark && (

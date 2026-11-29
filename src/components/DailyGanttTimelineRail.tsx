@@ -15,6 +15,7 @@ import {
   DailyTimelineEntry,
   ProjectNotebookData,
   ProjectPlan,
+  PrivacyLevel,
   SessionRecord,
   TimeScheduleConfig,
 } from '../types';
@@ -27,6 +28,11 @@ import { darkenHex, getPlanTheme, hexToRgba, PASTEL_FAMILY_LIST } from '../utils
 import { LayeredShadowPhysics } from '../utils/tactilePbrEngine';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
+import { useCloudSession } from '../cloud/CloudSession';
+import { CloudError, deletePost, parseHallKey, publishPost } from '../cloud/cloud';
+import { planSharingOf } from '../cloud/sahifaViews';
+import { FlagTextInput } from './social/FlagTextInput';
+import { FlagGlyph, PRIVACY_CHOICES } from './social/ui';
 
 interface DailyGanttTimelineRailProps {
   project: ProjectPlan | null;
@@ -134,6 +140,11 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
   const [draftTitle, setDraftTitle] = useState<string>('');
   const [draftNote, setDraftNote] = useState<string>('');
   const [draftImageUrl, setDraftImageUrl] = useState<string | undefined>(undefined);
+  const [draftFlags, setDraftFlags] = useState<string[]>([]);
+  const [draftVisibility, setDraftVisibility] = useState<PrivacyLevel>('only_me');
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const cloudSession = useCloudSession();
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const hasAutoScrolledRef = useRef<boolean>(false);
@@ -244,11 +255,14 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
     setDraftTitle(project?.name || '');
     setDraftNote('');
     setDraftImageUrl(undefined);
+    setDraftFlags([]);
+    setDraftVisibility(project ? planSharingOf(project).posts : 'only_me');
+    setPublishError(null);
   };
 
-  const handleSaveSlotEntry = (e: React.FormEvent) => {
+  const handleSaveSlotEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (addingAtHour === null) return;
+    if (addingAtHour === null || isPublishing) return;
     const chosenHr = Math.max(0, Math.min(23, draftHourInput));
     const chosenMin = Math.max(0, Math.min(59, draftMinuteInput || 0));
     const chosenDur = Math.max(0.25, Math.min(24 - (chosenHr + chosenMin / 60), draftDurationHours || 1));
@@ -262,12 +276,41 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
       imageDataUrl: draftImageUrl,
       durationHours: chosenDur,
       colorHex: draftColorHex || defaultTaskBaseHex,
+      flags: draftFlags.length ? draftFlags : undefined,
+      visibility: draftVisibility,
     };
+
+    // Shared posts also go to the shared database (halls, friends, plan followers).
+    const me = cloudSession.profile;
+    if (draftVisibility !== 'only_me' && me) {
+      setIsPublishing(true);
+      setPublishError(null);
+      try {
+        newEntry.remotePostId = await publishPost(me, {
+          title: newEntry.title,
+          text: newEntry.note || '',
+          imageDataUrl: newEntry.imageDataUrl,
+          flags: draftFlags,
+          visibility: draftVisibility,
+          dateStr: selectedDateStr,
+          planId: project?.id,
+          planName: project?.name,
+        });
+      } catch (err) {
+        setPublishError(
+          `حُفظ في صحيفتك لكن تعذر نشره: ${err instanceof CloudError ? err.message : 'حاول مرة أخرى'}`
+        );
+      } finally {
+        setIsPublishing(false);
+      }
+    }
+
     saveTimelineEntriesForDay([...dayTimelineEntries, newEntry]);
     setAddingAtHour(null);
     setDraftTitle('');
     setDraftNote('');
     setDraftImageUrl(undefined);
+    setDraftFlags([]);
   };
 
   const handleAttachPhotoToHour = (hourNum: number, file: File) => {
@@ -302,6 +345,8 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
   };
 
   const handleDeleteEntry = (entryId: string) => {
+    const entry = dayTimelineEntries.find((e) => e.id === entryId);
+    if (entry?.remotePostId) void deletePost(entry.remotePostId).catch(() => undefined);
     saveTimelineEntriesForDay(dayTimelineEntries.filter((e) => e.id !== entryId));
   };
 
@@ -590,6 +635,55 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                 className="w-full px-2 py-1 rounded bg-[#FAF7F0] dark:bg-[#241E19] text-[10px] focus:outline-none"
               />
 
+              {/* Post text — typing # shows the available flags */}
+              <FlagTextInput
+                value={draftNote}
+                onChange={setDraftNote}
+                flags={cloudSession.flags}
+                selected={draftFlags}
+                onChangeSelected={(keys) => {
+                  setDraftFlags(keys);
+                  // A flag gathers people in its hall, which shows public posts.
+                  if (keys.length > draftFlags.length && draftVisibility !== 'public' && cloudSession.profile) {
+                    setDraftVisibility('public');
+                  }
+                }}
+                dateStr={selectedDateStr}
+                placeholder="اكتب منشورك… واكتب # لإضافة علم"
+                className="px-2 py-1 rounded bg-[#FAF7F0] dark:bg-[#241E19] text-[10px] focus:outline-none"
+              />
+
+              {/* Who sees this post */}
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[9px] font-alexandria font-semibold text-[#6E5F50] dark:text-[#B8AA99]">من يراه</span>
+                <div className="flex items-center gap-0.5">
+                  {PRIVACY_CHOICES.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setDraftVisibility(c.id)}
+                      disabled={c.id !== 'only_me' && !cloudSession.profile}
+                      aria-pressed={draftVisibility === c.id}
+                      title={c.id !== 'only_me' && !cloudSession.profile ? 'سجّل الدخول للنشر' : c.label}
+                      className={`h-5 px-1.5 rounded text-[9px] font-alexandria flex items-center gap-0.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        draftVisibility === c.id
+                          ? 'bg-[#7C5832] text-[#FAF7F0] font-bold'
+                          : 'bg-[#FAF7F0] dark:bg-[#241E19] text-[#57534E] dark:text-[#B8B2A6]'
+                      }`}
+                    >
+                      {c.icon}
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {draftFlags.length > 0 && draftVisibility !== 'public' && (
+                <div className="text-[9px] text-[#964112] dark:text-[#E2B985]">
+                  الأعلام تظهر في قاعاتها فقط للمنشورات العامة.
+                </div>
+              )}
+              {publishError && <div className="text-[9px] text-[#8E2F3C] dark:text-[#F2B8C0]">{publishError}</div>}
+
               {/* Fractional Duration Selector (each row = 1 hour, e.g. 1.5h = 1.5 rows) */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-1 text-[9px] text-[#6E5F50] dark:text-[#B8AA99]">
@@ -666,6 +760,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                   </button>
                   <button
                     type="submit"
+                    disabled={isPublishing}
                     data-tip="حفظ الحدث"
                     data-tip-pos="top"
                     aria-label="حفظ الحدث"
@@ -855,8 +950,21 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                     >
                       <div className="flex items-start justify-between gap-1 min-w-0">
                         <div className="min-w-0 flex-1">
-                          <div className="text-[9.5px] font-bold font-alexandria truncate leading-tight">
-                            {entry.title}
+                          <div className="text-[9.5px] font-bold font-alexandria truncate leading-tight flex items-center gap-0.5">
+                            {entry.flags?.length ? (
+                              <span
+                                className="inline-flex shrink-0"
+                                title={entry.flags
+                                  .map((k) => {
+                                    const id = parseHallKey(k).flagId;
+                                    return cloudSession.flags.find((f) => f.id === id)?.label || id;
+                                  })
+                                  .join('، ')}
+                              >
+                                <FlagGlyph className="w-2.5 h-2.5" />
+                              </span>
+                            ) : null}
+                            <span className="truncate">{entry.title}</span>
                           </div>
                           {entry.note && entryDur >= 0.75 && (
                             <div className="text-[8.5px] opacity-80 truncate leading-snug mt-0.5">

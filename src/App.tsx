@@ -4,7 +4,9 @@ import { loadSavedState, saveState } from './utils/storage';
 import { createEmptyTemplateState } from './utils/sampleWeekData';
 import {
   CalendarSticker,
+  STICKERS_REPLACED_EVENT,
   loadLocalStickerLibrary,
+  saveCalendarStickers,
   saveLocalStickerLibrary,
 } from './utils/stickerStorage';
 import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
@@ -16,7 +18,12 @@ import { InputsPage } from './components/InputsPage';
 import { OutputsPage } from './components/OutputsPage';
 import type { StatsViewSection } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
-import { ProfileModal } from './components/ProfileModal';
+import { CloudSessionProvider } from './cloud/CloudSession';
+import { AccountModal } from './components/social/AccountModal';
+import { NotificationsModal } from './components/social/NotificationsModal';
+import { HallsModal } from './components/social/HallsModal';
+import { VisitProfile } from './components/social/VisitProfile';
+import { WelcomeGate } from './components/social/WelcomeGate';
 import { ArchiveTableModal } from './components/ArchiveTableModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { OwnerDataSyncModal } from './components/OwnerDataSyncModal';
@@ -75,6 +82,8 @@ export default function App() {
   const [isImmersive, setIsImmersive] = useState<boolean>(false);
   const [showSyncModal, setShowSyncModal] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  const [showNotifications, setShowNotifications] = useState<boolean>(false);
+  const [showHalls, setShowHalls] = useState<boolean>(false);
   const [showArchiveModal, setShowArchiveModal] = useState<boolean>(false);
   const [showManualModal, setShowManualModal] = useState<boolean>(false);
   const [manualModalDate, setManualModalDate] = useState<string | null>(null);
@@ -423,7 +432,43 @@ export default function App() {
     setIsImmersive(false);
   }, []);
 
+  // ── account sync callbacks ──
+  const handleReplaceStateFromCloud = useCallback((next: AppState) => {
+    setPerspective('lama');
+    setState(next);
+    saveState(next);
+  }, []);
+
+  const handleIdentityFromCloud = useCallback((name: string, code: string) => {
+    setState((prev) =>
+      prev.userName === name && prev.userCode === code ? prev : { ...prev, userName: name, userCode: code }
+    );
+  }, []);
+
+  const handleReplaceLibraryStickers = useCallback((items: CommunitySticker[]) => {
+    setLocalLibraryStickers(items);
+    saveLocalStickerLibrary(items);
+  }, []);
+
+  const handleSignedOut = useCallback(() => {
+    // The data stays in the account; this device's copy is cleared for the next person.
+    const fresh = createEmptyTemplateState();
+    setState(fresh);
+    saveState(fresh);
+    setShowProfileModal(false);
+    setSyncedBundle(EMPTY_SYNCED_BUNDLE);
+    void saveCalendarStickers([], { silent: true }).then(() =>
+      window.dispatchEvent(new Event(STICKERS_REPLACED_EVENT))
+    );
+  }, []);
+
   return (
+    <CloudSessionProvider
+      state={state}
+      onReplaceState={handleReplaceStateFromCloud}
+      onIdentity={handleIdentityFromCloud}
+      onReplaceLibraryStickers={handleReplaceLibraryStickers}
+    >
     <div
       dir="rtl"
       data-theme={isDarkMode ? 'dark' : 'light'}
@@ -516,6 +561,8 @@ export default function App() {
           onOpenProfileModal={() => setShowProfileModal(true)}
           onOpenSettings={() => setShowSyncModal(true)}
           onSlotRef={setPageRailSlot}
+          onOpenNotifications={() => setShowNotifications(true)}
+          onOpenHalls={() => setShowHalls(true)}
           isImmersive={isImmersive}
         />
       </div>
@@ -553,13 +600,26 @@ export default function App() {
         onUpdateState={handleUpdateState}
       />
 
-      <ProfileModal
+      <AccountModal
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         state={displayedState}
         onUpdateState={handleUpdateState}
-        remoteFriends={remoteFriends}
+        onSignedOut={handleSignedOut}
       />
+
+      <NotificationsModal isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
+
+      <HallsModal
+        isOpen={showHalls}
+        onClose={() => setShowHalls(false)}
+        state={state}
+        libraryStickers={mergedLibraryStickers}
+      />
+
+      <VisitProfile viewerState={displayedState} libraryStickers={mergedLibraryStickers} />
+
+      <WelcomeGate />
 
       <ArchiveTableModal
         isOpen={showArchiveModal}
@@ -588,5 +648,6 @@ export default function App() {
         onDirectoryConnected={setConnectedRaqimDir}
       />
     </div>
+    </CloudSessionProvider>
   );
 }

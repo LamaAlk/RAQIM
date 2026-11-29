@@ -1,0 +1,33 @@
+/**
+ * First window a visitor sees: a freshly generated code to reserve with a name and a
+ * password, or "I have a code" to sign in. Shown whenever nobody is signed in.
+ */
+import React from 'react';
+import { useCloudSession } from '../../cloud/CloudSession';
+import { SignInPanel } from './AccountModal';
+
+export const WelcomeGate: React.FC = () => {
+  const session = useCloudSession();
+  if (!session.configured || !session.authReady || session.user) return null;
+
+  return (
+    <div
+      dir="rtl"
+      role="dialog"
+      aria-modal="true"
+      aria-label="الدخول إلى رقيم"
+      className="fixed inset-0 z-[80] bg-[#F6F4EF]/95 dark:bg-[#141311]/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div className="w-full max-w-md space-y-4 text-[#1A1917] dark:text-[#F3EFE6]">
+        <div className="text-center space-y-1">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center text-xl font-bold font-alexandria">
+            ر
+          </div>
+          <h1 className="text-lg font-bold font-alexandria">رقيم</h1>
+          <p className="text-xs text-[#5E584F] dark:text-[#A59D90]">صحيفتك وخططك وأورادك، في مكان واحد</p>
+        </div>
+        <SignInPanel welcome />
+      </div>
+    </div>
+  );
+};

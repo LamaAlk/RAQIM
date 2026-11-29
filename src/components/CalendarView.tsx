@@ -70,6 +70,7 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { PageRail } from './PageRail';
+import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import {
@@ -102,6 +103,8 @@ interface CalendarViewProps {
   initialGanttMode?: GanttMode;
   ganttMode?: GanttMode;
   onChangeGanttMode?: (mode: GanttMode) => void;
+  /** Visiting someone else's sahifa: show these stickers and never touch this device's own. */
+  visitStickers?: CalendarSticker[];
 }
 
 interface GanttBar {
@@ -196,6 +199,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   initialGanttMode,
   ganttMode: controlledGanttMode,
   onChangeGanttMode: onChangeControlledGanttMode,
+  visitStickers,
 }) => {
   const now = new Date();
   const todayStr = toIsoDate(now);
@@ -253,6 +257,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const calendarCanvasRef = useRef<HTMLDivElement>(null);
   const deskStageRef = useRef<HTMLDivElement>(null);
   const stickersLoadedRef = useRef<boolean>(false);
+  const skipNextStickerSaveRef = useRef<boolean>(false);
   const [stickers, setStickers] = useState<CalendarSticker[]>([]);
   const [isEditingStickers, setIsEditingStickers] = useState<boolean>(false);
   const [activeStickerId, setActiveStickerId] = useState<string | null>(null);
@@ -360,21 +365,37 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
+    if (visitStickers) {
+      stickersLoadedRef.current = false;
+      setStickers(visitStickers);
+      return;
+    }
     let active = true;
-    loadCalendarStickers().then((loaded) => {
-      if (!active) return;
-      stickersLoadedRef.current = true;
-      setStickers(loaded);
-    });
+    const reload = () =>
+      loadCalendarStickers().then((loaded) => {
+        if (!active) return;
+        skipNextStickerSaveRef.current = true;
+        stickersLoadedRef.current = true;
+        setStickers(loaded);
+      });
+    void reload();
+    // Stickers replaced from outside (signing in, accepting a gift): reload them.
+    window.addEventListener(STICKERS_REPLACED_EVENT, reload);
     return () => {
       active = false;
+      window.removeEventListener(STICKERS_REPLACED_EVENT, reload);
     };
-  }, []);
+  }, [visitStickers]);
 
   useEffect(() => {
-    if (!stickersLoadedRef.current || isNewUserPreview) return;
+    if (!stickersLoadedRef.current || isNewUserPreview || visitStickers) return;
+    if (skipNextStickerSaveRef.current) {
+      // Just loaded from storage: nothing changed, don't write it back.
+      skipNextStickerSaveRef.current = false;
+      return;
+    }
     saveCalendarStickers(stickers);
-  }, [stickers, isNewUserPreview]);
+  }, [stickers, isNewUserPreview, visitStickers]);
 
   const ganttTabLabelMap: Record<GanttMode, string> = {
     monthly: 'الصحيفة الشهرية',

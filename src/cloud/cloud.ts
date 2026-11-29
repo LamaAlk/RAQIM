@@ -1,78 +1,47 @@
 /**
- * Shared database layer (Firebase Auth + Firestore).
+ * Shared database layer (Supabase: Auth + Postgres with row-level security).
  *
  * Accounts
- *   - Every user gets a random 7-character code. Reserving it with a name and a
- *     password creates a Firebase Auth account whose e-mail is `<code>@raqim.codes`,
- *     so the code + password pair is what signs the user in on any device.
- *   - The admin (ADMIN_EMAIL) signs in with Google instead of a code.
+ *   - Every user gets a random 7-character code. Reserving it with a name and a password
+ *     creates an Auth account whose e-mail is `<code>@raqim.codes`, so the code + password
+ *     pair signs the user in on any device. No real e-mail is ever used or sent.
+ *   - The admin is a separate account created by hand in the dashboard (ADMIN_EMAIL, not a
+ *     real mailbox). She signs in with the name "admin" and her password.
+ *   - No real e-mail (Gmail or other) is ever used to sign in.
  *
- * Collections (see /firestore.rules for who may read and write each one)
- *   codes/{CODE}                         → { uid, name }            code → account lookup
- *   profiles/{uid}                       → public card: name, code, privacy choices
- *   users/{uid}/blobs/{name}_meta|_c{i}  → the user's own data, split into chunks
- *   users/{uid}/friends/{friendUid}      → people this user added
- *   users/{uid}/planPerms/{planId}       → follow / details / posts permission per plan
- *   users/{uid}/planFollowers/{planId}__{followerUid}
- *   users/{uid}/inbox/{id}               → notifications (gifts, follows, new posts…)
- *   views/{uid}/levels/{friends|public}  → what friends / everyone can see of the sahifa
- *   posts/{id}                           → shared posts (from the side panel)
- *   flags/{id}                           → flags (hashtags), issued by the admin only
+ * Tables (see /supabase/setup.sql for who may read and write each one)
+ *   profiles        public card: code, name, privacy choices  (others read it through RPCs)
+ *   user_blobs      the user's own data (owner only)
+ *   friends         people a user added
+ *   plan_perms      follow / details / posts permission per plan
+ *   plan_followers  who follows which plan
+ *   inbox           notifications (gifts, new friend, follows, new posts)
+ *   sahifa_views    what friends / everyone can see of a sahifa
+ *   posts           shared posts from the side panel
+ *   flags           flags (hashtags), issued by the admin only
+ *   shared_library  verses, dhikr and notebook styles every new account starts with (admin writes)
  */
-import { FirebaseApp, initializeApp } from 'firebase/app';
-import {
-  Auth,
-  GoogleAuthProvider,
-  User,
-  createUserWithEmailAndPassword,
-  getAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updatePassword,
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-} from 'firebase/auth';
-import {
-  Firestore,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  getFirestore,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import { ADMIN_EMAIL, FIREBASE_CONFIG } from '../firebaseConfig';
+import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
+import { ADMIN_EMAIL, ADMIN_LOGIN_NAME, SUPABASE_ANON_KEY, SUPABASE_URL } from '../cloudConfig';
 import { PlanSharing, PrivacyLevel } from '../types';
 import { generateRandomUserCode, isValidUserCode, normalizeCode } from '../utils/userCodeAuth';
 
 // ─────────────────────────────────────────────────────────────── setup
 
-export const isCloudConfigured = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+export const isCloudConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-let _app: FirebaseApp | null = null;
-let _auth: Auth | null = null;
-let _db: Firestore | null = null;
+let _sb: SupabaseClient | null = null;
 
-function cloud(): { auth: Auth; db: Firestore } {
+function sb(): SupabaseClient {
   if (!isCloudConfigured) {
     throw new CloudError('not_configured', 'قاعدة البيانات المشتركة غير مربوطة بعد.');
   }
-  if (!_app) {
-    _app = initializeApp(FIREBASE_CONFIG);
-    _auth = getAuth(_app);
-    _db = getFirestore(_app);
+  if (!_sb) {
+    _sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'raqim-auth' },
+    });
   }
-  return { auth: _auth!, db: _db! };
+  return _sb;
 }
 
 export class CloudError extends Error {
@@ -88,29 +57,42 @@ export function codeToEmail(code: string): string {
   return `${normalizeCode(code).toLowerCase()}@${CODE_EMAIL_DOMAIN}`;
 }
 
-export function isAdminUser(user: User | null | undefined): boolean {
-  return Boolean(user && user.email === ADMIN_EMAIL && user.emailVerified);
+export interface CloudUser {
+  uid: string;
+  email: string;
 }
 
-function authErrorToArabic(err: unknown): CloudError {
-  const code = (err as { code?: string })?.code || '';
-  const map: Record<string, string> = {
-    'auth/invalid-credential': 'الكود أو الرقم السري غير صحيح.',
-    'auth/wrong-password': 'الرقم السري غير صحيح.',
-    'auth/user-not-found': 'لا يوجد حساب بهذا الكود.',
-    'auth/invalid-email': 'الكود غير صالح.',
-    'auth/email-already-in-use': 'هذا الكود محجوز، جرّب كودًا آخر.',
-    'auth/weak-password': `الرقم السري قصير، ${MIN_PASSWORD_LENGTH} خانات على الأقل.`,
-    'auth/too-many-requests': 'محاولات كثيرة، انتظر قليلًا ثم حاول مرة أخرى.',
-    'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت.',
-    'auth/popup-closed-by-user': 'أُغلقت نافذة الدخول قبل الإكمال.',
-    'auth/unauthorized-domain': 'نطاق الموقع غير مضاف في إعدادات Firebase (Authorized domains).',
-    'auth/operation-not-allowed': 'طريقة الدخول هذه غير مفعّلة في إعدادات Firebase.',
-    'auth/requires-recent-login': 'لأمانك، سجّل الدخول من جديد ثم أعد المحاولة.',
-    'permission-denied': 'لا تملك صلاحية لهذا الإجراء.',
-  };
+export function isAdminUser(user: CloudUser | null | undefined): boolean {
+  return Boolean(user && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+}
+
+function toArabicError(err: unknown): CloudError {
   if (err instanceof CloudError) return err;
-  return new CloudError(code || 'unknown', map[code] || 'تعذر الاتصال بقاعدة البيانات، حاول مرة أخرى.');
+  const e = err as { code?: string; message?: string; status?: number } | null;
+  const code = e?.code || '';
+  const msg = (e?.message || '').toLowerCase();
+  if (code === 'invalid_credentials' || msg.includes('invalid login credentials'))
+    return new CloudError(code, 'الكود أو الرقم السري غير صحيح.');
+  if (code === 'user_already_exists' || msg.includes('already registered'))
+    return new CloudError('user_already_exists', 'هذا الكود محجوز، جرّب كودًا آخر.');
+  if (code === 'weak_password' || msg.includes('password should be'))
+    return new CloudError(code, `الرقم السري قصير، ${MIN_PASSWORD_LENGTH} خانات على الأقل.`);
+  if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit' || e?.status === 429)
+    return new CloudError(code, 'محاولات كثيرة، انتظر قليلًا ثم حاول مرة أخرى.');
+  if (code === 'email_not_confirmed')
+    return new CloudError(code, 'الحساب غير مفعّل. (أطفئي «Confirm email» في إعدادات Supabase.)');
+  if (code === 'signup_disabled') return new CloudError(code, 'إنشاء الحسابات متوقف حاليًا.');
+  if (code === '42501' || msg.includes('row-level security') || msg.includes('permission denied'))
+    return new CloudError('permission', 'لا تملك صلاحية لهذا الإجراء.');
+  if (msg.includes('failed to fetch') || msg.includes('network'))
+    return new CloudError('network', 'لا يوجد اتصال بالإنترنت.');
+  return new CloudError(code || 'unknown', 'تعذر الاتصال بقاعدة البيانات، حاول مرة أخرى.');
+}
+
+/** Throws a readable error when a Supabase call failed. */
+function check<T>(res: { data: T; error: unknown }): T {
+  if (res.error) throw toArabicError(res.error);
+  return res.data;
 }
 
 // ─────────────────────────────────────────────────────────────── types
@@ -124,8 +106,6 @@ export interface CloudProfile {
   sahifaPrivacy: PrivacyLevel;
   /** Who can gift stickers onto the sahifa. */
   giftPrivacy: PrivacyLevel;
-  isAdmin?: boolean;
-  updatedAt?: unknown;
 }
 
 export interface FriendRecord {
@@ -135,7 +115,7 @@ export interface FriendRecord {
   addedAt: number;
 }
 
-export type InboxType = 'sticker_gift' | 'friend_added' | 'plan_follow' | 'plan_post';
+export type InboxType = 'sticker_gift' | 'friend_added' | 'plan_follow' | 'plan_post' | 'reset_request';
 
 export interface InboxItem {
   id: string;
@@ -145,15 +125,15 @@ export interface InboxItem {
   fromName: string;
   createdAt: number;
   read: boolean;
-  /** sticker_gift */
   imageDataUrl?: string;
   note?: string;
-  accepted?: boolean;
-  /** plan_follow / plan_post */
+  accepted?: boolean | null;
   planId?: string;
   planName?: string;
   postId?: string;
   postTitle?: string;
+  /** reset_request */
+  resetId?: string;
 }
 
 export interface FlagDef {
@@ -196,6 +176,74 @@ export interface SahifaView {
   updatedAt: number;
 }
 
+// Row mappers (the database uses snake_case)
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const toProfile = (r: any): CloudProfile => ({
+  uid: r.uid,
+  code: r.code,
+  name: r.name,
+  nowStatus: r.now_status || '',
+  sahifaPrivacy: r.sahifa_privacy,
+  giftPrivacy: r.gift_privacy,
+});
+const toFriend = (r: any): FriendRecord => ({
+  uid: r.friend,
+  code: r.code,
+  name: r.name,
+  addedAt: new Date(r.added_at).getTime(),
+});
+const toInbox = (r: any): InboxItem => ({
+  id: r.id,
+  type: r.type,
+  fromUid: r.from_uid,
+  fromCode: r.from_code,
+  fromName: r.from_name,
+  createdAt: new Date(r.created_at).getTime(),
+  read: Boolean(r.read),
+  imageDataUrl: r.image || undefined,
+  note: r.note || undefined,
+  accepted: r.accepted,
+  planId: r.plan_id || undefined,
+  planName: r.plan_name || undefined,
+  postId: r.post_id || undefined,
+  postTitle: r.post_title || undefined,
+  resetId: r.reset_id || undefined,
+});
+const toPost = (r: any): SharedPost => ({
+  id: r.id,
+  authorUid: r.author,
+  authorCode: r.author_code,
+  authorName: r.author_name,
+  title: r.title || '',
+  text: r.text || '',
+  imageDataUrl: r.image || undefined,
+  flags: r.flags || [],
+  visibility: r.visibility,
+  dateStr: r.date_str,
+  planId: r.plan_id || undefined,
+  planName: r.plan_name || undefined,
+  createdAt: new Date(r.created_at).getTime(),
+});
+const toFlag = (r: any): FlagDef => ({
+  id: r.id,
+  label: r.label,
+  kind: r.kind,
+  active: Boolean(r.active),
+  order: Number(r.sort_order) || 0,
+});
+const toView = (r: any): SahifaView => ({
+  ownerUid: r.owner,
+  ownerCode: r.owner_code,
+  ownerName: r.owner_name,
+  nowStatus: r.now_status || '',
+  level: r.level,
+  stateJson: r.state_json || '{}',
+  stickersJson: r.stickers_json || '[]',
+  giftAllowed: Boolean(r.gift_allowed),
+  updatedAt: new Date(r.updated_at).getTime(),
+});
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 // ─────────────────────────────────────────────────────────────── built-in flags
 
 /** The flags that exist before the admin adds any in the database. */
@@ -229,12 +277,28 @@ export function isHallOpen(key: string): boolean {
 
 // ─────────────────────────────────────────────────────────────── auth
 
-export function watchAuth(cb: (user: User | null) => void): () => void {
+const toUser = (s: Session | null): CloudUser | null =>
+  s?.user ? { uid: s.user.id, email: s.user.email || '' } : null;
+
+export function watchAuth(cb: (user: CloudUser | null) => void): () => void {
   if (!isCloudConfigured) {
     cb(null);
     return () => undefined;
   }
-  return onAuthStateChanged(cloud().auth, cb);
+  let last: string | null = null;
+  const emit = (s: Session | null) => {
+    const u = toUser(s);
+    const key = u ? u.uid : '';
+    if (key !== last) {
+      last = key;
+      cb(u);
+    }
+  };
+  void sb()
+    .auth.getSession()
+    .then(({ data }) => emit(data.session));
+  const { data } = sb().auth.onAuthStateChange((_event, session) => emit(session));
+  return () => data.subscription.unsubscribe();
 }
 
 /**
@@ -244,211 +308,143 @@ export function watchAuth(cb: (user: User | null) => void): () => void {
 export async function reserveCodeAccount(params: {
   name: string;
   password: string;
+  /** The code shown to the user before reserving. A new one is used only if it was taken. */
   preferredCode?: string;
-}): Promise<{ user: User; profile: CloudProfile }> {
+}): Promise<CloudProfile> {
   const name = params.name.trim();
   const password = params.password;
   if (name.length < 2) throw new CloudError('name', 'اكتب اسمك (حرفان على الأقل).');
   if (password.length < MIN_PASSWORD_LENGTH)
     throw new CloudError('password', `الرقم السري ${MIN_PASSWORD_LENGTH} خانات على الأقل.`);
 
-  const { auth, db } = cloud();
-  let code = params.preferredCode && isValidUserCode(params.preferredCode)
-    ? normalizeCode(params.preferredCode)
-    : generateRandomUserCode();
-
   for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, codeToEmail(code), password);
-      const profile = await createProfileDocs(db, cred.user.uid, code, name);
-      return { user: cred.user, profile };
-    } catch (err) {
-      if ((err as { code?: string })?.code === 'auth/email-already-in-use') {
-        code = generateRandomUserCode();
-        continue;
-      }
-      throw authErrorToArabic(err);
+    const code =
+      attempt === 0 && params.preferredCode && isValidUserCode(params.preferredCode)
+        ? normalizeCode(params.preferredCode)
+        : generateRandomUserCode();
+    const res = await sb().auth.signUp({ email: codeToEmail(code), password, options: { data: { name } } });
+    if (res.error) {
+      const e = toArabicError(res.error);
+      if (e.code === 'user_already_exists') continue;
+      throw e;
     }
+    if (!res.data.session) {
+      throw new CloudError(
+        'email_not_confirmed',
+        'الحساب أُنشئ لكنه يحتاج تفعيل. (أطفئي «Confirm email» في إعدادات Supabase.)'
+      );
+    }
+    return createMyProfile(res.data.session.user.id, code, name);
   }
   throw new CloudError('code_taken', 'تعذر حجز كود، حاول مرة أخرى.');
 }
 
-async function createProfileDocs(
-  db: Firestore,
-  uid: string,
-  code: string,
-  name: string,
-  isAdmin = false
-): Promise<CloudProfile> {
-  const profile: CloudProfile = {
-    uid,
-    code,
-    name,
-    nowStatus: '',
-    sahifaPrivacy: 'only_me',
-    giftPrivacy: 'only_me',
-    ...(isAdmin ? { isAdmin: true } : {}),
-  };
-  const batch = writeBatch(db);
-  batch.set(doc(db, 'codes', code), { uid, name, createdAt: serverTimestamp() });
-  batch.set(doc(db, 'profiles', uid), { ...profile, updatedAt: serverTimestamp() });
-  await batch.commit();
-  return profile;
+async function createMyProfile(uid: string, code: string, name: string): Promise<CloudProfile> {
+  const row = check(
+    await sb()
+      .from('profiles')
+      .insert({ uid, code, name, now_status: '', sahifa_privacy: 'only_me', gift_privacy: 'only_me' })
+      .select()
+      .single()
+  );
+  return toProfile(row);
 }
 
-export async function loginWithCode(code: string, password: string): Promise<User> {
+export async function loginWithCode(code: string, password: string): Promise<void> {
   const clean = normalizeCode(code);
   if (!isValidUserCode(clean)) throw new CloudError('code', 'الكود يتكون من 7 أحرف وأرقام.');
-  try {
-    const cred = await signInWithEmailAndPassword(cloud().auth, codeToEmail(clean), password);
-    return cred.user;
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+  check(await sb().auth.signInWithPassword({ email: codeToEmail(clean), password }));
 }
 
-/** Admin sign-in (Google). Creates the admin's code and profile on first sign-in. */
-export async function loginAsAdmin(nameIfNew = 'لمى'): Promise<User> {
-  const { auth, db } = cloud();
-  try {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ login_hint: ADMIN_EMAIL, prompt: 'select_account' });
-    const cred = await signInWithPopup(auth, provider);
-    if (!isAdminUser(cred.user)) {
-      await signOut(auth);
-      throw new CloudError('not_admin', 'هذا الدخول مخصص لحساب المشرفة فقط.');
-    }
-    const existing = await getDoc(doc(db, 'profiles', cred.user.uid));
-    if (!existing.exists()) {
-      let created = false;
-      for (let attempt = 0; attempt < 5 && !created; attempt++) {
-        const code = generateRandomUserCode();
-        const taken = await getDoc(doc(db, 'codes', code));
-        if (taken.exists()) continue;
-        await createProfileDocs(db, cred.user.uid, code, nameIfNew, true);
-        created = true;
+/** Admin sign-in ("admin" + password). Creates her code and profile on first sign-in. */
+export async function loginAsAdmin(loginName: string, password: string, nameIfNew = 'لمى'): Promise<void> {
+  if (loginName.trim().toLowerCase() !== ADMIN_LOGIN_NAME) {
+    throw new CloudError('not_admin', 'اسم دخول المشرفة غير صحيح.');
+  }
+  const res = check(await sb().auth.signInWithPassword({ email: ADMIN_EMAIL, password }));
+  const uid = res.user?.id;
+  if (!uid) return;
+  const existing = await getMyProfile(uid);
+  if (!existing) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        await createMyProfile(uid, generateRandomUserCode(), nameIfNew);
+        return;
+      } catch {
+        // code collision → try another
       }
     }
-    return cred.user;
-  } catch (err) {
-    throw authErrorToArabic(err);
   }
 }
 
 export async function logout(): Promise<void> {
   if (!isCloudConfigured) return;
-  await signOut(cloud().auth);
+  await sb().auth.signOut();
 }
 
 export async function changePassword(code: string, oldPassword: string, newPassword: string): Promise<void> {
-  const { auth } = cloud();
-  const user = auth.currentUser;
-  if (!user) throw new CloudError('auth', 'سجّل الدخول أولًا.');
   if (newPassword.length < MIN_PASSWORD_LENGTH)
     throw new CloudError('password', `الرقم السري ${MIN_PASSWORD_LENGTH} خانات على الأقل.`);
-  try {
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(codeToEmail(code), oldPassword));
-    await updatePassword(user, newPassword);
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+  // Confirm the old password first.
+  check(await sb().auth.signInWithPassword({ email: codeToEmail(code), password: oldPassword }));
+  check(await sb().auth.updateUser({ password: newPassword }));
 }
 
 // ─────────────────────────────────────────────────────────────── profiles
 
-export async function getProfile(uid: string): Promise<CloudProfile | null> {
-  const snap = await getDoc(doc(cloud().db, 'profiles', uid));
-  return snap.exists() ? (snap.data() as CloudProfile) : null;
+export async function getMyProfile(uid: string): Promise<CloudProfile | null> {
+  const row = check(await sb().from('profiles').select('*').eq('uid', uid).maybeSingle());
+  return row ? toProfile(row) : null;
 }
 
-export function watchProfile(uid: string, cb: (p: CloudProfile | null) => void): () => void {
-  return onSnapshot(
-    doc(cloud().db, 'profiles', uid),
-    (snap) => cb(snap.exists() ? (snap.data() as CloudProfile) : null),
-    () => cb(null)
-  );
+/** Another user's public card (name, code, privacy choices). */
+export async function getProfile(uid: string): Promise<CloudProfile | null> {
+  const rows = check(await sb().rpc('get_profile', { p_uid: uid }));
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  return row ? toProfile(row) : null;
 }
 
 export async function updateMyProfile(
   uid: string,
   patch: Partial<Pick<CloudProfile, 'name' | 'nowStatus' | 'sahifaPrivacy' | 'giftPrivacy'>>
-): Promise<void> {
-  const { db } = cloud();
-  const clean: Record<string, unknown> = { updatedAt: serverTimestamp() };
+): Promise<CloudProfile> {
+  const clean: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.name !== undefined) clean.name = patch.name.trim().slice(0, 40);
-  if (patch.nowStatus !== undefined) clean.nowStatus = patch.nowStatus.trim().slice(0, 120);
-  if (patch.sahifaPrivacy) clean.sahifaPrivacy = patch.sahifaPrivacy;
-  if (patch.giftPrivacy) clean.giftPrivacy = patch.giftPrivacy;
-  await updateDoc(doc(db, 'profiles', uid), clean);
-  if (patch.name !== undefined) {
-    const prof = await getProfile(uid);
-    if (prof?.code) await updateDoc(doc(db, 'codes', prof.code), { name: clean.name });
-  }
+  if (patch.nowStatus !== undefined) clean.now_status = patch.nowStatus.trim().slice(0, 120);
+  if (patch.sahifaPrivacy) clean.sahifa_privacy = patch.sahifaPrivacy;
+  if (patch.giftPrivacy) clean.gift_privacy = patch.giftPrivacy;
+  const row = check(await sb().from('profiles').update(clean).eq('uid', uid).select().single());
+  return toProfile(row);
 }
 
-export async function lookupCode(code: string): Promise<{ uid: string; name: string } | null> {
+export async function lookupCode(code: string): Promise<{ uid: string; name: string; code: string } | null> {
   const clean = normalizeCode(code);
   if (!isValidUserCode(clean)) return null;
-  const snap = await getDoc(doc(cloud().db, 'codes', clean));
-  return snap.exists() ? (snap.data() as { uid: string; name: string }) : null;
+  const rows = check(await sb().rpc('lookup_code', { p_code: clean }));
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  return row ? { uid: row.uid, name: row.name, code: row.code } : null;
 }
 
-// ─────────────────────────────────────────────────────────────── own data (chunked)
+// ─────────────────────────────────────────────────────────────── own data
 
-const CHUNK_CHARS = 280_000; // ≤ ~850 KB per document even for multi-byte text
-
-/** Saves a large JSON string under users/{uid}/blobs, split into chunks. */
 export async function saveBlob(uid: string, name: string, json: string): Promise<void> {
-  const { db } = cloud();
-  const total = Math.max(1, Math.ceil(json.length / CHUNK_CHARS));
-  const metaRef = doc(db, 'users', uid, 'blobs', `${name}_meta`);
-  const prevMeta = await getDoc(metaRef);
-  const prevTotal = prevMeta.exists() ? Number(prevMeta.data().total) || 0 : 0;
-
-  // Write chunks in small batches to stay well under the request size limit.
-  for (let i = 0; i < total; i += 4) {
-    const batch = writeBatch(db);
-    for (let j = i; j < Math.min(total, i + 4); j++) {
-      batch.set(doc(db, 'users', uid, 'blobs', `${name}_c${j}`), {
-        idx: j,
-        data: json.slice(j * CHUNK_CHARS, (j + 1) * CHUNK_CHARS),
-      });
-    }
-    await batch.commit();
-  }
-  const finish = writeBatch(db);
-  finish.set(metaRef, { total, length: json.length, savedAt: Date.now() });
-  for (let j = total; j < prevTotal; j++) {
-    finish.delete(doc(db, 'users', uid, 'blobs', `${name}_c${j}`));
-  }
-  await finish.commit();
+  check(
+    await sb()
+      .from('user_blobs')
+      .upsert({ owner: uid, name, data: json, saved_at: new Date().toISOString() }, { onConflict: 'owner,name' })
+  );
 }
 
 export async function loadBlob(uid: string, name: string): Promise<string | null> {
-  const { db } = cloud();
-  const meta = await getDoc(doc(db, 'users', uid, 'blobs', `${name}_meta`));
-  if (!meta.exists()) return null;
-  const total = Number(meta.data().total) || 0;
-  const parts = await Promise.all(
-    Array.from({ length: total }, (_, j) => getDoc(doc(db, 'users', uid, 'blobs', `${name}_c${j}`)))
-  );
-  if (parts.some((p) => !p.exists())) return null;
-  return parts.map((p) => String(p.data()!.data || '')).join('');
+  const row = check(await sb().from('user_blobs').select('data').eq('owner', uid).eq('name', name).maybeSingle());
+  return row ? String((row as { data: string }).data) : null;
 }
 
 // ─────────────────────────────────────────────────────────────── friends
 
 export async function listFriends(uid: string): Promise<FriendRecord[]> {
-  const snap = await getDocs(collection(cloud().db, 'users', uid, 'friends'));
-  return snap.docs.map((d) => d.data() as FriendRecord).sort((a, b) => b.addedAt - a.addedAt);
-}
-
-export function watchFriends(uid: string, cb: (list: FriendRecord[]) => void): () => void {
-  return onSnapshot(
-    collection(cloud().db, 'users', uid, 'friends'),
-    (snap) => cb(snap.docs.map((d) => d.data() as FriendRecord).sort((a, b) => b.addedAt - a.addedAt)),
-    () => cb([])
-  );
+  const rows = check(await sb().from('friends').select('*').eq('owner', uid).order('added_at', { ascending: false }));
+  return (rows || []).map(toFriend);
 }
 
 export async function addFriendByCode(me: CloudProfile, rawCode: string): Promise<FriendRecord> {
@@ -457,16 +453,23 @@ export async function addFriendByCode(me: CloudProfile, rawCode: string): Promis
   if (code === me.code) throw new CloudError('self', 'هذا كودك أنت 🙂');
   const found = await lookupCode(code);
   if (!found) throw new CloudError('not_found', 'لا يوجد حساب بهذا الكود.');
-  const { db } = cloud();
-  const rec: FriendRecord = { uid: found.uid, code, name: found.name, addedAt: Date.now() };
-  await setDoc(doc(db, 'users', me.uid, 'friends', found.uid), rec);
-  // Let them know (best effort).
-  await sendInbox(found.uid, me, { type: 'friend_added' }).catch(() => undefined);
-  return rec;
+  return addFriend(me, found);
+}
+
+export async function addFriend(me: CloudProfile, who: { uid: string; code: string; name: string }): Promise<FriendRecord> {
+  const row = check(
+    await sb()
+      .from('friends')
+      .upsert({ owner: me.uid, friend: who.uid, code: who.code, name: who.name }, { onConflict: 'owner,friend' })
+      .select()
+      .single()
+  );
+  await sendInbox(who.uid, me, { type: 'friend_added' }).catch(() => undefined);
+  return toFriend(row);
 }
 
 export async function removeFriend(myUid: string, friendUid: string): Promise<void> {
-  await deleteDoc(doc(cloud().db, 'users', myUid, 'friends', friendUid));
+  check(await sb().from('friends').delete().eq('owner', myUid).eq('friend', friendUid));
 }
 
 // ─────────────────────────────────────────────────────────────── inbox (notifications)
@@ -476,68 +479,52 @@ async function sendInbox(
   me: CloudProfile,
   item: Partial<InboxItem> & { type: InboxType }
 ): Promise<void> {
-  const { db } = cloud();
-  const ref = doc(collection(db, 'users', toUid, 'inbox'));
-  const payload: Record<string, unknown> = {
-    type: item.type,
-    fromUid: me.uid,
-    fromCode: me.code,
-    fromName: me.name,
-    createdAt: Date.now(),
-    read: false,
-  };
-  for (const key of ['imageDataUrl', 'note', 'planId', 'planName', 'postId', 'postTitle'] as const) {
-    if (item[key] !== undefined) payload[key] = item[key];
-  }
-  await setDoc(ref, payload);
+  check(
+    await sb()
+      .from('inbox')
+      .insert({
+        owner: toUid,
+        type: item.type,
+        from_uid: me.uid,
+        from_code: me.code,
+        from_name: me.name,
+        image: item.imageDataUrl ?? null,
+        note: item.note ?? null,
+        plan_id: item.planId ?? null,
+        plan_name: item.planName ?? null,
+        post_id: item.postId ?? null,
+        post_title: item.postTitle ?? null,
+      })
+  );
 }
 
-export function watchInbox(uid: string, cb: (items: InboxItem[]) => void): () => void {
-  const q = query(collection(cloud().db, 'users', uid, 'inbox'), limit(200));
-  return onSnapshot(
-    q,
-    (snap) =>
-      cb(
-        snap.docs
-          .map((d) => ({ ...(d.data() as Omit<InboxItem, 'id'>), id: d.id }))
-          .sort((a, b) => b.createdAt - a.createdAt)
-      ),
-    () => cb([])
+export async function listInbox(uid: string): Promise<InboxItem[]> {
+  const rows = check(
+    await sb().from('inbox').select('*').eq('owner', uid).order('created_at', { ascending: false }).limit(200)
   );
+  return (rows || []).map(toInbox);
 }
 
 export async function markInboxRead(uid: string, ids: string[]): Promise<void> {
   if (!ids.length) return;
-  const { db } = cloud();
-  const batch = writeBatch(db);
-  ids.forEach((id) => batch.update(doc(db, 'users', uid, 'inbox', id), { read: true }));
-  await batch.commit();
+  check(await sb().from('inbox').update({ read: true }).eq('owner', uid).in('id', ids));
 }
 
 export async function setGiftAccepted(uid: string, id: string, accepted: boolean): Promise<void> {
-  await updateDoc(doc(cloud().db, 'users', uid, 'inbox', id), { accepted, read: true });
+  check(await sb().from('inbox').update({ accepted, read: true }).eq('owner', uid).eq('id', id));
 }
 
 export async function deleteInboxItem(uid: string, id: string): Promise<void> {
-  await deleteDoc(doc(cloud().db, 'users', uid, 'inbox', id));
+  check(await sb().from('inbox').delete().eq('owner', uid).eq('id', id));
 }
 
-export async function giftSticker(
-  me: CloudProfile,
-  toUid: string,
-  imageDataUrl: string,
-  note?: string
-): Promise<void> {
+export async function giftSticker(me: CloudProfile, toUid: string, imageDataUrl: string, note?: string): Promise<void> {
   const compact = await compressImageDataUrl(imageDataUrl, 360, 0.82, 'image/webp');
-  try {
-    await sendInbox(toUid, me, {
-      type: 'sticker_gift',
-      imageDataUrl: compact,
-      note: note?.trim().slice(0, 120) || undefined,
-    });
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+  await sendInbox(toUid, me, {
+    type: 'sticker_gift',
+    imageDataUrl: compact,
+    note: note?.trim().slice(0, 120) || undefined,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────── plan permissions & following
@@ -546,56 +533,64 @@ export async function publishPlanPerms(
   uid: string,
   plans: Array<{ id: string; name: string; sharing: PlanSharing }>
 ): Promise<void> {
-  const { db } = cloud();
-  const existing = await getDocs(collection(db, 'users', uid, 'planPerms'));
+  const client = sb();
+  const existing = check(await client.from('plan_perms').select('plan_id').eq('owner', uid)) as Array<{
+    plan_id: string;
+  }>;
+  if (plans.length) {
+    check(
+      await client.from('plan_perms').upsert(
+        plans.map((p) => ({
+          owner: uid,
+          plan_id: p.id,
+          name: p.name.slice(0, 120),
+          follow: p.sharing.follow,
+          details: p.sharing.details,
+          posts: p.sharing.posts,
+        })),
+        { onConflict: 'owner,plan_id' }
+      )
+    );
+  }
   const keep = new Set(plans.map((p) => p.id));
-  const batch = writeBatch(db);
-  plans.forEach((p) =>
-    batch.set(doc(db, 'users', uid, 'planPerms', p.id), { name: p.name, ...p.sharing, updatedAt: Date.now() })
+  const stale = (existing || []).map((r) => r.plan_id).filter((id) => !keep.has(id));
+  if (stale.length) check(await client.from('plan_perms').delete().eq('owner', uid).in('plan_id', stale));
+}
+
+export async function getPlanPerms(ownerUid: string): Promise<Array<{ id: string; name: string } & PlanSharing>> {
+  const res = await sb().from('plan_perms').select('*').eq('owner', ownerUid);
+  if (res.error || !res.data) return [];
+  return (res.data as Array<{ plan_id: string; name: string; follow: PrivacyLevel; details: PrivacyLevel; posts: PrivacyLevel }>).map(
+    (r) => ({ id: r.plan_id, name: r.name, follow: r.follow, details: r.details, posts: r.posts })
   );
-  existing.docs.forEach((d) => {
-    if (!keep.has(d.id)) batch.delete(d.ref);
-  });
-  await batch.commit();
 }
 
 export async function followPlan(me: CloudProfile, ownerUid: string, planId: string, planName: string): Promise<void> {
-  const { db } = cloud();
-  try {
-    await setDoc(doc(db, 'users', ownerUid, 'planFollowers', `${planId}__${me.uid}`), {
-      planId,
-      followerUid: me.uid,
-      followerCode: me.code,
-      followerName: me.name,
-      createdAt: Date.now(),
-    });
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+  check(
+    await sb()
+      .from('plan_followers')
+      .upsert(
+        { owner: ownerUid, plan_id: planId, follower: me.uid, follower_code: me.code, follower_name: me.name },
+        { onConflict: 'owner,plan_id,follower' }
+      )
+  );
   await sendInbox(ownerUid, me, { type: 'plan_follow', planId, planName }).catch(() => undefined);
 }
 
 export async function unfollowPlan(myUid: string, ownerUid: string, planId: string): Promise<void> {
-  await deleteDoc(doc(cloud().db, 'users', ownerUid, 'planFollowers', `${planId}__${myUid}`));
+  check(await sb().from('plan_followers').delete().eq('owner', ownerUid).eq('plan_id', planId).eq('follower', myUid));
 }
 
-export async function amIFollowing(myUid: string, ownerUid: string, planId: string): Promise<boolean> {
-  try {
-    const snap = await getDoc(doc(cloud().db, 'users', ownerUid, 'planFollowers', `${planId}__${myUid}`));
-    return snap.exists();
-  } catch {
-    return false;
-  }
+export async function myFollowedPlans(myUid: string, ownerUid: string): Promise<string[]> {
+  const res = await sb().from('plan_followers').select('plan_id').eq('owner', ownerUid).eq('follower', myUid);
+  return ((res.data || []) as Array<{ plan_id: string }>).map((r) => r.plan_id);
 }
 
 async function notifyPlanFollowers(me: CloudProfile, planId: string, planName: string, postId: string, postTitle: string) {
-  const { db } = cloud();
-  const snap = await getDocs(query(collection(db, 'users', me.uid, 'planFollowers'), where('planId', '==', planId)));
+  const res = await sb().from('plan_followers').select('follower').eq('owner', me.uid).eq('plan_id', planId);
   await Promise.all(
-    snap.docs.map((d) =>
-      sendInbox(String(d.data().followerUid), me, { type: 'plan_post', planId, planName, postId, postTitle }).catch(
-        () => undefined
-      )
+    ((res.data || []) as Array<{ follower: string }>).map((r) =>
+      sendInbox(r.follower, me, { type: 'plan_post', planId, planName, postId, postTitle }).catch(() => undefined)
     )
   );
 }
@@ -606,173 +601,251 @@ export async function publishPost(
   me: CloudProfile,
   post: Omit<SharedPost, 'id' | 'authorUid' | 'authorCode' | 'authorName' | 'createdAt'> & { id?: string }
 ): Promise<string> {
-  const { db } = cloud();
-  const ref = post.id ? doc(db, 'posts', post.id) : doc(collection(db, 'posts'));
-  const isNew = !post.id;
-  const image = post.imageDataUrl ? await compressImageDataUrl(post.imageDataUrl, 1080, 0.72) : undefined;
-  const payload: Record<string, unknown> = {
-    authorUid: me.uid,
-    authorCode: me.code,
-    authorName: me.name,
+  const image = post.imageDataUrl ? await compressImageDataUrl(post.imageDataUrl, 1080, 0.72) : null;
+  const row = {
+    author: me.uid,
+    author_code: me.code,
+    author_name: me.name,
     title: post.title.slice(0, 160),
     text: post.text.slice(0, 4000),
+    image,
     flags: post.flags.slice(0, 10),
     visibility: post.visibility,
-    dateStr: post.dateStr,
-    createdAt: Date.now(),
+    date_str: post.dateStr,
+    plan_id: post.planId ?? null,
+    plan_name: post.planName ?? null,
   };
-  if (image) payload.imageDataUrl = image;
-  if (post.planId) payload.planId = post.planId;
-  if (post.planName) payload.planName = post.planName;
-  try {
-    await setDoc(ref, payload);
-  } catch (err) {
-    throw authErrorToArabic(err);
+  if (post.id) {
+    check(await sb().from('posts').update(row).eq('id', post.id).eq('author', me.uid));
+    return post.id;
   }
-  if (isNew && post.planId) {
-    await notifyPlanFollowers(me, post.planId, post.planName || '', ref.id, post.title).catch(() => undefined);
+  const created = check(await sb().from('posts').insert(row).select('id').single()) as { id: string };
+  if (post.planId) {
+    await notifyPlanFollowers(me, post.planId, post.planName || '', created.id, post.title).catch(() => undefined);
   }
-  return ref.id;
+  return created.id;
 }
 
 export async function deletePost(postId: string): Promise<void> {
-  await deleteDoc(doc(cloud().db, 'posts', postId));
+  check(await sb().from('posts').delete().eq('id', postId));
 }
 
 /** Public posts in a hall (flag), newest first. */
 export async function listHallPosts(hallKey: string): Promise<SharedPost[]> {
-  const q = query(
-    collection(cloud().db, 'posts'),
-    where('flags', 'array-contains', hallKey),
-    where('visibility', '==', 'public'),
-    limit(300)
+  const rows = check(
+    await sb()
+      .from('posts')
+      .select('*')
+      .contains('flags', [hallKey])
+      .eq('visibility', 'public')
+      .order('created_at', { ascending: false })
+      .limit(300)
   );
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ ...(d.data() as Omit<SharedPost, 'id'>), id: d.id }))
-    .sort((a, b) => b.createdAt - a.createdAt);
+  return (rows || []).map(toPost);
 }
 
-/** Posts of one person that the viewer may see. */
+/** Posts of one person that the viewer may see (the database filters by permission). */
 export async function listPostsOf(ownerUid: string): Promise<SharedPost[]> {
-  const { db } = cloud();
-  // Friends-only posts are returned only when the rules say the viewer is a friend.
-  const levels: Array<'public' | 'friends'> = ['public', 'friends'];
-  const results = await Promise.all(
-    levels.map((lv) =>
-      getDocs(
-        query(collection(db, 'posts'), where('authorUid', '==', ownerUid), where('visibility', '==', lv), limit(200))
-      ).catch(() => null)
-    )
+  const rows = check(
+    await sb().from('posts').select('*').eq('author', ownerUid).order('created_at', { ascending: false }).limit(200)
   );
-  return results
-    .flatMap((snap) => (snap ? snap.docs.map((d) => ({ ...(d.data() as Omit<SharedPost, 'id'>), id: d.id })) : []))
-    .sort((a, b) => b.createdAt - a.createdAt);
+  return (rows || []).map(toPost);
 }
 
 // ─────────────────────────────────────────────────────────────── flags (admin)
 
 export async function listFlags(): Promise<FlagDef[]> {
   if (!isCloudConfigured) return DEFAULT_FLAGS;
-  try {
-    const snap = await getDocs(collection(cloud().db, 'flags'));
-    if (snap.empty) return DEFAULT_FLAGS;
-    return snap.docs
-      .map((d) => ({ ...(d.data() as Omit<FlagDef, 'id'>), id: d.id }))
-      .sort((a, b) => a.order - b.order);
-  } catch {
-    return DEFAULT_FLAGS;
-  }
+  const res = await sb().from('flags').select('*').order('sort_order');
+  if (res.error || !res.data || !res.data.length) return DEFAULT_FLAGS;
+  return res.data.map(toFlag);
 }
 
 export async function saveFlag(flag: FlagDef): Promise<void> {
   const id = flag.id.trim().replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 40);
   if (!id) throw new CloudError('flag', 'اكتب معرّفًا للعلم.');
-  try {
-    await setDoc(doc(cloud().db, 'flags', id), {
+  check(
+    await sb().from('flags').upsert({
+      id,
       label: flag.label.trim().slice(0, 40),
       kind: flag.kind,
       active: flag.active,
-      order: flag.order,
-    });
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+      sort_order: flag.order,
+    })
+  );
 }
 
 export async function deleteFlag(id: string): Promise<void> {
-  try {
-    await deleteDoc(doc(cloud().db, 'flags', id));
-  } catch (err) {
-    throw authErrorToArabic(err);
-  }
+  check(await sb().from('flags').delete().eq('id', id));
 }
 
 // ─────────────────────────────────────────────────────────────── sahifa views
 
 export async function publishSahifaViews(
   me: CloudProfile,
-  views: Partial<Record<'friends' | 'public', Omit<SahifaView, 'ownerUid' | 'ownerCode' | 'ownerName' | 'level' | 'updatedAt'> | null>>
+  views: Partial<
+    Record<'friends' | 'public', Omit<SahifaView, 'ownerUid' | 'ownerCode' | 'ownerName' | 'level' | 'updatedAt'> | null>
+  >
 ): Promise<void> {
-  const { db } = cloud();
-  const batch = writeBatch(db);
-  (['friends', 'public'] as const).forEach((level) => {
-    const ref = doc(db, 'views', me.uid, 'levels', level);
+  const client = sb();
+  for (const level of ['friends', 'public'] as const) {
     const v = views[level];
     if (v) {
-      batch.set(ref, {
-        ...v,
-        ownerUid: me.uid,
-        ownerCode: me.code,
-        ownerName: me.name,
-        level,
-        updatedAt: Date.now(),
-      });
+      check(
+        await client.from('sahifa_views').upsert(
+          {
+            owner: me.uid,
+            level,
+            owner_code: me.code,
+            owner_name: me.name,
+            now_status: v.nowStatus,
+            state_json: v.stateJson,
+            stickers_json: v.stickersJson,
+            gift_allowed: v.giftAllowed,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'owner,level' }
+        )
+      );
     } else {
-      batch.delete(ref);
+      check(await client.from('sahifa_views').delete().eq('owner', me.uid).eq('level', level));
     }
-  });
-  await batch.commit();
+  }
 }
 
 /** Loads the richest view of someone's sahifa that the viewer is allowed to read. */
 export async function loadSahifaView(ownerUid: string): Promise<SahifaView | null> {
-  const { db } = cloud();
-  for (const level of ['friends', 'public'] as const) {
-    try {
-      const snap = await getDoc(doc(db, 'views', ownerUid, 'levels', level));
-      if (snap.exists()) return snap.data() as SahifaView;
-    } catch {
-      // not allowed at this level → try the next one
-    }
-  }
-  return null;
+  const res = await sb().from('sahifa_views').select('*').eq('owner', ownerUid);
+  if (res.error || !res.data?.length) return null;
+  const rows = res.data.map(toView);
+  return rows.find((r) => r.level === 'friends') || rows.find((r) => r.level === 'public') || null;
 }
 
-export async function isFriendOf(ownerUid: string, viewerUid: string): Promise<boolean> {
-  // The viewer can't read the owner's friend list; a readable "friends" view means yes.
+// ─────────────────────────────────────────────────────────────── password recovery
+
+/** The trusted person (by code) who can approve a password reset. */
+export async function getRecoveryContact(): Promise<{ uid: string; code: string; name: string } | null> {
+  const rows = check(await sb().rpc('my_recovery_contact'));
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  return row ? { uid: row.uid, code: row.code, name: row.name } : null;
+}
+
+export async function setRecoveryContact(code: string): Promise<{ uid: string; code: string; name: string } | null> {
+  const clean = code ? normalizeCode(code) : '';
+  if (clean && !isValidUserCode(clean)) throw new CloudError('code', 'الكود يتكون من 7 أحرف وأرقام.');
+  const res = await sb().rpc('set_recovery_contact', { p_code: clean });
+  if (res.error) {
+    const m = (res.error.message || '').toLowerCase();
+    if (m.includes('not found')) throw new CloudError('not_found', 'لا يوجد حساب بهذا الكود.');
+    if (m.includes('yourself')) throw new CloudError('self', 'لا يمكن أن تكون مرجع نفسك.');
+    throw toArabicError(res.error);
+  }
+  const rows = res.data;
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  return row ? { uid: row.uid, code: row.code, name: row.name } : null;
+}
+
+function randomToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export interface ResetTicket {
+  requestId: string;
+  token: string;
+  code: string;
+}
+
+const RESET_TICKET_KEY = 'RAQIM_PASSWORD_RESET_TICKET_V1';
+
+export function loadResetTicket(): ResetTicket | null {
   try {
-    const snap = await getDoc(doc(cloud().db, 'views', ownerUid, 'levels', 'friends'));
-    return snap.exists() || ownerUid === viewerUid;
+    const raw = localStorage.getItem(RESET_TICKET_KEY);
+    return raw ? (JSON.parse(raw) as ResetTicket) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-export async function getPlanPerms(
-  ownerUid: string
-): Promise<Array<{ id: string; name: string } & PlanSharing>> {
+export function clearResetTicket(): void {
   try {
-    const snap = await getDocs(collection(cloud().db, 'users', ownerUid, 'planPerms'));
-    return snap.docs.map((d) => ({ ...(d.data() as { name: string } & PlanSharing), id: d.id }));
+    localStorage.removeItem(RESET_TICKET_KEY);
   } catch {
-    return [];
+    // ignore
   }
+}
+
+/** Step 1: ask the recovery contact to approve a reset. Keeps a secret ticket on this device. */
+export async function requestPasswordReset(code: string): Promise<ResetTicket> {
+  const clean = normalizeCode(code);
+  if (!isValidUserCode(clean)) throw new CloudError('code', 'الكود يتكون من 7 أحرف وأرقام.');
+  const token = randomToken();
+  const res = await sb().rpc('request_password_reset', { p_code: clean, p_token: token });
+  if (res.error) {
+    const m = res.error.message || '';
+    if (m.includes('no_account')) throw new CloudError('no_account', 'لا يوجد حساب بهذا الكود.');
+    if (m.includes('no_contact'))
+      throw new CloudError('no_contact', 'هذا الحساب لم يضف مرجع استرجاع، فلا يمكن إعادة تعيين رقمه السري.');
+    if (m.includes('too_soon')) throw new CloudError('too_soon', 'أُرسل طلب قبل قليل، انتظر 10 دقائق.');
+    throw toArabicError(res.error);
+  }
+  const ticket: ResetTicket = { requestId: String(res.data), token, code: clean };
+  try {
+    localStorage.setItem(RESET_TICKET_KEY, JSON.stringify(ticket));
+  } catch {
+    // ignore
+  }
+  return ticket;
+}
+
+export async function passwordResetStatus(ticket: ResetTicket): Promise<'pending' | 'approved' | 'denied' | 'done' | null> {
+  const res = await sb().rpc('password_reset_status', { p_request: ticket.requestId, p_token: ticket.token });
+  if (res.error) return null;
+  return (res.data as 'pending' | 'approved' | 'denied' | 'done' | null) || null;
+}
+
+/** Step 3: after approval, set the new password and sign in. */
+export async function completePasswordReset(ticket: ResetTicket, newPassword: string): Promise<void> {
+  if (newPassword.length < MIN_PASSWORD_LENGTH)
+    throw new CloudError('password', `الرقم السري ${MIN_PASSWORD_LENGTH} خانات على الأقل.`);
+  const res = await sb().rpc('complete_password_reset', {
+    p_request: ticket.requestId,
+    p_token: ticket.token,
+    p_new_password: newPassword,
+  });
+  if (res.error) {
+    if ((res.error.message || '').includes('not_allowed'))
+      throw new CloudError('not_allowed', 'انتهت مهلة الموافقة، اطلب إعادة التعيين من جديد.');
+    throw toArabicError(res.error);
+  }
+  clearResetTicket();
+  await loginWithCode(ticket.code, newPassword);
+}
+
+/** The recovery contact approves or refuses. */
+export async function answerPasswordReset(requestId: string, approve: boolean): Promise<void> {
+  const res = await sb().rpc('answer_password_reset', { p_request: requestId, p_approve: approve });
+  if (res.error) throw new CloudError('not_allowed', 'انتهت صلاحية هذا الطلب.');
+}
+
+// ─────────────────────────────────────────────────────────────── shared library (admin)
+
+/** The library every new account starts with: verses, dhikr, duas and notebook styles. */
+export async function loadSharedLibrary(): Promise<string | null> {
+  if (!isCloudConfigured) return null;
+  const res = await sb().from('shared_library').select('data').eq('id', 'main').maybeSingle();
+  if (res.error || !res.data) return null;
+  return String((res.data as { data: string }).data);
+}
+
+export async function publishSharedLibrary(json: string): Promise<void> {
+  check(await sb().from('shared_library').upsert({ id: 'main', data: json, updated_at: new Date().toISOString() }));
 }
 
 // ─────────────────────────────────────────────────────────────── images
 
-/** Re-encodes an image data URL so it fits comfortably in a Firestore document. */
+/** Re-encodes an image data URL so it stays small in the database. */
 export async function compressImageDataUrl(
   dataUrl: string,
   maxDim = 1080,

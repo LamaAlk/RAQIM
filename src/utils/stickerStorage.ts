@@ -98,7 +98,18 @@ export async function loadCalendarStickers(): Promise<CalendarSticker[]> {
   }
 }
 
-export async function saveCalendarStickers(stickers: CalendarSticker[]): Promise<void> {
+/** Fired whenever calendar stickers are saved (the account sync listens to it). */
+export const STICKERS_SAVED_EVENT = 'raqim:stickers-saved';
+/** Fired after stickers were replaced from outside the calendar (sign-in, accepted gift). */
+export const STICKERS_REPLACED_EVENT = 'raqim:stickers-replaced';
+
+export async function saveCalendarStickers(
+  stickers: CalendarSticker[],
+  opts: { silent?: boolean } = {}
+): Promise<void> {
+  const notify = () => {
+    if (!opts.silent && typeof window !== 'undefined') window.dispatchEvent(new Event(STICKERS_SAVED_EVENT));
+  };
   try {
     const db = await openStickerDb();
     await new Promise<void>((resolve, reject) => {
@@ -113,9 +124,11 @@ export async function saveCalendarStickers(stickers: CalendarSticker[]): Promise
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
+    notify();
   } catch {
     try {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(stickers));
+      notify();
     } catch {
       // ignore storage overflow
     }
