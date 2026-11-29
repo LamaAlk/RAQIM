@@ -1,238 +1,40 @@
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
-import { AppState } from '../types';
 
-export const CODE_ACCOUNTS_STORAGE_KEY = 'LAMA_CODE_ACCOUNTS_V1';
-
-export interface StoredCodeAccount {
-  code: string;
-  name: string;
-  pin: string;
-  createdAt: string;
-  stateSnapshot?: AppState;
-}
-
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const DIGITS = '23456789';
-const SYMBOLS = '#@!$%&*-_?';
-const ALL_CHARS = LETTERS + DIGITS + SYMBOLS;
+// 7-character account codes: capital letters and digits, without look-alikes (0/O, 1/I/L).
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const USER_CODE_LENGTH = 7;
 
 function secureRandomInt(max: number): number {
   if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    // Rejection sampling keeps every character equally likely.
+    const limit = Math.floor(0x100000000 / max) * max;
     const arr = new Uint32Array(1);
-    window.crypto.getRandomValues(arr);
+    do {
+      window.crypto.getRandomValues(arr);
+    } while (arr[0] >= limit);
     return arr[0] % max;
   }
   return Math.floor(Math.random() * max);
 }
 
-/**
- * Generates a fresh user ID starting with RAQIM followed by mixed letters, digits, and symbols.
- * Avoids '|' so pipe-delimited QR payloads remain unambiguous.
- */
+/** Generates a random 7-character account code, mixing letters and digits. */
 export function generateRandomUserCode(): string {
-  const chars: string[] = [
-    SYMBOLS[secureRandomInt(SYMBOLS.length)],
-    LETTERS[secureRandomInt(LETTERS.length)],
-    DIGITS[secureRandomInt(DIGITS.length)],
-    SYMBOLS[secureRandomInt(SYMBOLS.length)],
-    DIGITS[secureRandomInt(DIGITS.length)],
-    LETTERS[secureRandomInt(LETTERS.length)],
-    ALL_CHARS[secureRandomInt(ALL_CHARS.length)],
-    ALL_CHARS[secureRandomInt(ALL_CHARS.length)],
-    ALL_CHARS[secureRandomInt(ALL_CHARS.length)],
-  ];
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = secureRandomInt(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < USER_CODE_LENGTH; i++) {
+      code += CODE_ALPHABET[secureRandomInt(CODE_ALPHABET.length)];
+    }
+    if (/[A-Z]/.test(code) && /[0-9]/.test(code)) return code;
   }
-  return `RAQIM${chars.join('')}`;
+}
+
+export function isValidUserCode(code: string): boolean {
+  return new RegExp(`^[${CODE_ALPHABET}]{${USER_CODE_LENGTH}}$`).test((code || '').toUpperCase());
 }
 
 export function normalizeCode(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, '');
-}
-
-/**
- * Encodes a RAQIM ID (which may include symbols like #@!$%) into a Firestore-safe doc ID
- * matching ^[a-zA-Z0-9_\-]+$ with length <= 80.
- */
-export function raqimIdToLookupKey(raqimId: string): string {
-  const norm = normalizeCode(raqimId);
-  let hex = 'rk_';
-  for (let i = 0; i < norm.length && hex.length < 76; i++) {
-    hex += norm.charCodeAt(i).toString(16).padStart(2, '0');
-  }
-  return hex;
-}
-
-/**
- * Derives a salted PBKDF2-SHA256 password verifier (never storing plaintext passwords).
- */
-export async function hashProfilePassword(
-  password: string,
-  existingSalt?: string
-): Promise<{ salt: string; hash: string }> {
-  const cleanPwd = password.trim();
-  let salt = existingSalt;
-  if (!salt) {
-    const bytes = new Uint8Array(12);
-    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-      window.crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-    }
-    salt = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  if (typeof window !== 'undefined' && window.crypto?.subtle) {
-    const enc = new TextEncoder();
-    const keyMaterial = await window.crypto.subtle.importKey(
-      'raw',
-      enc.encode(cleanPwd),
-      'PBKDF2',
-      false,
-      ['deriveBits']
-    );
-    const derived = await window.crypto.subtle.deriveBits(
-      {
-        name: 'PBKDF2',
-        salt: enc.encode(salt),
-        iterations: 50000,
-        hash: 'SHA-256',
-      },
-      keyMaterial,
-      256
-    );
-    const hash = Array.from(new Uint8Array(derived), (b) => b.toString(16).padStart(2, '0')).join('');
-    return { salt, hash };
-  }
-
-  // Fallback deterministic SHA-like mixer if subtle crypto unavailable
-  let acc = 2166136261;
-  const input = `${salt}:${cleanPwd}`;
-  for (let i = 0; i < input.length; i++) {
-    acc ^= input.charCodeAt(i);
-    acc = Math.imul(acc, 16777619);
-  }
-  return {
-    salt,
-    hash: Math.abs(acc).toString(16).padStart(32, '0'),
-  };
-}
-
-export function getAccountsMap(): Record<string, StoredCodeAccount> {
-  try {
-    const raw = localStorage.getItem(CODE_ACCOUNTS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveAccountsMap(map: Record<string, StoredCodeAccount>): void {
-  try {
-    localStorage.setItem(CODE_ACCOUNTS_STORAGE_KEY, JSON.stringify(map));
-  } catch (err) {
-    console.error('Error saving code accounts map:', err);
-  }
-}
-
-/**
- * Registers a newly generated random code with mandatory name and secret PIN.
- * No email or recovery flow exists by design.
- */
-export function registerCodeAccount(params: {
-  code: string;
-  name: string;
-  pin: string;
-  stateSnapshot?: AppState;
-}): { ok: boolean; error?: string; account?: StoredCodeAccount } {
-  const code = normalizeCode(params.code);
-  const name = params.name.trim();
-  const pin = params.pin.trim();
-
-  if (!code || code.length < 4) {
-    return { ok: false, error: 'الكود غير صالح، اضغط لتوليد كود جديد.' };
-  }
-  if (name.length < 2) {
-    return { ok: false, error: 'الاسم إجباري (حرفان على الأقل) ليظهر في التشارك والمتابعة.' };
-  }
-  if (pin.length < 4) {
-    return { ok: false, error: 'الرمز السري إجباري (4 خانات على الأقل).' };
-  }
-
-  const map = getAccountsMap();
-  if (map[code]) {
-    return { ok: false, error: 'هذا الكود مستخدم مسبقاً، اضغط لتوليد كود عشوائي جديد.' };
-  }
-
-  const account: StoredCodeAccount = {
-    code,
-    name,
-    pin,
-    createdAt: new Date().toISOString(),
-    stateSnapshot: params.stateSnapshot,
-  };
-
-  map[code] = account;
-  saveAccountsMap(map);
-  return { ok: true, account };
-}
-
-/**
- * Logs in using Code + Secret PIN.
- * Explicitly provides no recovery path.
- */
-export function loginWithCodeAndPin(
-  rawCode: string,
-  rawPin: string
-): { ok: boolean; error?: string; account?: StoredCodeAccount } {
-  const code = normalizeCode(rawCode);
-  const pin = rawPin.trim();
-
-  if (!code) {
-    return { ok: false, error: 'أدخل الكود أولاً.' };
-  }
-  if (!pin) {
-    return { ok: false, error: 'أدخل الرمز السري للكود.' };
-  }
-
-  const map = getAccountsMap();
-  const account = map[code];
-  if (!account) {
-    return {
-      ok: false,
-      error: 'لم يتم العثور على هذا الكود. لا يوجد استرجاع، يمكنك توليد كود عشوائي جديد.',
-    };
-  }
-  if (account.pin !== pin) {
-    return {
-      ok: false,
-      error: 'الرمز السري غير صحيح. لا يوجد استرجاع للحساب.',
-    };
-  }
-
-  return { ok: true, account };
-}
-
-/**
- * Keeps the active code account snapshot up-to-date in localStorage.
- */
-export function syncActiveAccountSnapshot(state: AppState): void {
-  if (!state.userCode || !state.userPin || !state.userName) return;
-  const code = normalizeCode(state.userCode);
-  const map = getAccountsMap();
-  map[code] = {
-    code,
-    name: state.userName.trim(),
-    pin: state.userPin,
-    createdAt: map[code]?.createdAt || new Date().toISOString(),
-    stateSnapshot: state,
-  };
-  saveAccountsMap(map);
 }
 
 /**
@@ -268,6 +70,13 @@ export function decodeFriendPayload(raw: string): { code: string; name: string }
     }
   } catch {
     // not JSON
+  }
+
+  // Bare 7-character code, optionally followed by a name: "K7M2Q9X" or "K7M2Q9X | الاسم"
+  const codeWithName = text.match(/^([A-Za-z0-9]{7})(?:[\s|:]+(.+))?$/);
+  if (codeWithName && isValidUserCode(codeWithName[1])) {
+    const code = normalizeCode(codeWithName[1]);
+    return { code, name: (codeWithName[2] || code).trim() };
   }
 
   // Match RAQIM ID with optional name: "RAQIM#7K4@M9!2 | الاسم" or bare "RAQIM#7K4@M9!2"
@@ -317,7 +126,7 @@ export async function generateUserQrDataUrl(
  * Generates deterministic 1D barcode bar widths for visual barcode aesthetic alongside QR.
  */
 export function getLinearBarcodeBars(code: string): number[] {
-  const normalized = normalizeCode(code || 'RAQIM#000000');
+  const normalized = normalizeCode(code || '0000000');
   const bars: number[] = [2, 1, 2, 1];
   for (let i = 0; i < normalized.length; i++) {
     const ch = normalized.charCodeAt(i);
@@ -462,7 +271,7 @@ export async function downloadUserBarcodeCardPng(
   ctx.textAlign = 'center';
   ctx.fillStyle = emerald;
   ctx.font = 'bold 18px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('بطاقة التشارك والمتابعة الزمنية • Quran KPIs', W / 2, cardY + 64);
+  ctx.fillText('بطاقة الإضافة • رقيم', W / 2, cardY + 64);
 
   // User Name
   ctx.fillStyle = text;
@@ -528,9 +337,9 @@ export async function downloadUserBarcodeCardPng(
   // Footer instructions
   ctx.fillStyle = muted;
   ctx.font = '600 16px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('ارفع هذه الصورة من الألبوم أو امسح الباركود في قسم التشارك', W / 2, cardY + cardH - 58);
+  ctx.fillText('ارفع هذه الصورة من الألبوم أو امسح الباركود', W / 2, cardY + cardH - 58);
   ctx.font = '500 13px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('ملاحظة: لا يوجد خط استرجاع — احتفظ بالكود والرمز السري محلياً', W / 2, cardY + cardH - 28);
+  ctx.fillText('أضفني في رقيم بمسح الباركود أو كتابة الكود', W / 2, cardY + cardH - 28);
 
   const link = document.createElement('a');
   link.download = `Lama_Barcode_${cleanCode}.png`;

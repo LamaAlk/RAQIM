@@ -174,6 +174,12 @@ export interface DailyTimelineEntry {
   imageDataUrl?: string;
   durationHours?: number;
   colorHex?: string;
+  /** Flags (admin-issued hashtags) attached to this post, e.g. "today:2026-11-29", "project_journey". */
+  flags?: string[];
+  /** Who can see this post. Defaults to the plan's posts permission (private by default). */
+  visibility?: PrivacyLevel;
+  /** Id of the published copy in the shared database, when the post is shared. */
+  remotePostId?: string;
 }
 
 export type PlansRibbonShape = 'classic' | 'pointed' | 'notched' | 'rounded' | 'custom';
@@ -256,12 +262,20 @@ export interface ProjectPlan {
   isActivated?: boolean; // false = في قائمة الخطط السفلية بانتظار السحب للتقويم
   colorTheme?: PlanColorKey; // عائلة اللون (خلفية فاتحة + خطة غامقة جداً من نفس اللون)
   visibility?: GoalVisibility; // من يطلع على هذا الهدف: أنا فقط | الأصدقاء | عام
+  sharing?: PlanSharing; // صلاحيات المتابعة والاطلاع على التفاصيل والمنشورات (خاصة افتراضياً)
   tasks: ProjectTask[];
   quranExcerpts?: FortificationExcerpt[]; // مقتطفات من القرآن في أسفل قائمة المشروع (التحصين)
   notebook?: ProjectNotebookData; // دفتر / مذكرات / صحيفة المشروع
 }
 
 export type PrivacyLevel = 'only_me' | 'friends' | 'public';
+
+/** Per-plan sharing permissions. Every field defaults to 'only_me'. */
+export interface PlanSharing {
+  follow: PrivacyLevel; // من يقدر يتابع الخطة ويصله تنبيه بمنشوراتها
+  details: PrivacyLevel; // من يطلع على تفاصيل الخطة ومهامها
+  posts: PrivacyLevel; // من يرى المنشورات على الخطة
+}
 export type GoalVisibility = 'only_me' | 'friends' | 'public';
 
 export type StickerCategory =

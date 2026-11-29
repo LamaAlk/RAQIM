@@ -46,6 +46,8 @@ export interface CalendarSticker {
   authorName?: string;
   ownerUid?: string;
   isCommunityPlaced?: boolean;
+  /** Set when the sticker was a gift from another user. */
+  giftFromCode?: string;
 }
 
 const DB_NAME = 'LAMA_CALENDAR_STICKERS_DB';
