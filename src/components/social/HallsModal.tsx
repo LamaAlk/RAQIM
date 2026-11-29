@@ -140,7 +140,7 @@ const HallView: React.FC<{ hallKey: string; onBack: () => void; onVisit: (uid: s
 
   // Unique people in the hall, newest first.
   const people = posts
-    ? Array.from(new Map(posts.map((p) => [p.authorUid, p])).values())
+    ? Array.from(new Map<string, SharedPost>(posts.map((p) => [p.authorUid, p] as [string, SharedPost])).values())
     : [];
 
   return (

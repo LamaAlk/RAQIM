@@ -7,8 +7,8 @@
  *
  * While they are empty, the app runs in local-only mode.
  */
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://itisiwyimvozktusidyp.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_ZBBqDx9nK5frMWxEL4GOBA_hxyz-Os7';
 
 /**
  * The admin account (created by hand in Supabase → Authentication → Users, auto-confirmed).
