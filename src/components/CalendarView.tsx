@@ -70,6 +70,19 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial } from './SahifaDial';
+import {
+  ArrowLeftRight as DialDirIcon,
+  BookPlus as DialBookIcon,
+  Brush as DialPenIcon,
+  CalendarPlus as DialEventIcon,
+  Eraser as DialEraserIcon,
+  ImagePlus as DialImageIcon,
+  Move as DialArrangeIcon,
+  Sparkles as DialNewStickerIcon,
+  StickyNote as DialNoteIcon,
+  Type as DialTypeIcon,
+  Upload as DialUploadIcon,
+} from 'lucide-react';
 import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
@@ -1971,19 +1984,95 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
-                activeTool={notebookActiveTool === 'draw' && !notebookIsClosed ? 'draw' : null}
-                onPick={(tool) => {
-                  if (tool === 'text' || tool === 'draw' || tool === 'image') {
+                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
+                menus={(() => {
+                  const openBook = () => {
                     if (notebookIsClosed) setNotebookIsClosed(false);
-                  }
-                  if (tool === 'text') setNotebookActiveTool('type');
-                  else if (tool === 'draw') setNotebookActiveTool(notebookActiveTool === 'draw' ? 'type' : 'draw');
-                  else if (tool === 'image') nbPhotoInputRef.current?.click();
-                  else if (tool === 'sticker') {
-                    setStickerTargetRecipientUid(undefined);
-                    setShowStickerLibraryModal(true);
-                  } else if (tool === 'tasks') window.dispatchEvent(new CustomEvent('raqim:add-task'));
-                }}
+                  };
+                  const pickTool = (t: 'type' | 'draw' | 'eraser') => {
+                    openBook();
+                    setNotebookActiveTool(t);
+                  };
+                  return {
+                    text: [
+                      { id: 'type', label: 'كتابة نص في الدفتر', icon: <DialTypeIcon />, active: notebookActiveTool === 'type', onClick: () => pickTool('type') },
+                      {
+                        id: 'dir',
+                        label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار',
+                        icon: <DialDirIcon />,
+                        onClick: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
+                      },
+                    ],
+                    image: [
+                      {
+                        id: 'photo',
+                        label: 'صورة من جهازك إلى الدفتر',
+                        icon: <DialImageIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbPhotoInputRef.current?.click();
+                        },
+                      },
+                    ],
+                    sticker: [
+                      {
+                        id: 'library',
+                        label: 'قائمة الملصقات',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          setStickerTargetRecipientUid(undefined);
+                          setShowStickerLibraryModal(true);
+                        },
+                      },
+                      {
+                        id: 'new',
+                        label: 'تصميم ملصق جديد',
+                        icon: <DialNewStickerIcon />,
+                        onClick: () => {
+                          setEditingSticker(null);
+                          setShowStickerModal(true);
+                        },
+                      },
+                      {
+                        id: 'upload',
+                        label: 'ملصق من صورة',
+                        icon: <DialUploadIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbStickerInputRef.current?.click();
+                        },
+                      },
+                      {
+                        id: 'arrange',
+                        label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم',
+                        icon: <DialArrangeIcon />,
+                        active: isEditingStickers,
+                        onClick: () => {
+                          setIsEditingStickers((v) => !v);
+                          setActiveStickerId(null);
+                        },
+                      },
+                    ],
+                    tasks: [
+                      { id: 'event', label: 'مهمة في اللوح الزمني', icon: <DialEventIcon />, onClick: () => window.dispatchEvent(new CustomEvent('raqim:add-task')) },
+                      {
+                        id: 'note',
+                        label: 'ملاحظة لاصقة',
+                        icon: <DialNoteIcon />,
+                        onClick: () => {
+                          openBook();
+                          handleAddStickyNoteToNotebook();
+                        },
+                      },
+                      { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
+                    ],
+                    draw: [
+                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
+                      { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
+                      { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
+                    ],
+                  };
+                })()}
               />
             </div>
           )}
