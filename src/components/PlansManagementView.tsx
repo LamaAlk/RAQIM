@@ -23,6 +23,7 @@ import {
   ChevronUp,
   FileText,
   LayoutGrid,
+  Users,
 } from 'lucide-react';
 import {
   AppState,
@@ -47,6 +48,7 @@ import {
   fetchSurahAyahRangeText,
   parseFortificationInput,
 } from '../utils/fortificationData';
+import { PlanSharingEditor } from './social/PlanSharingEditor';
 
 interface PlansManagementViewProps {
   state: AppState;
@@ -118,6 +120,7 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
 }) => {
   const [internalSubTab, setInternalSubTab] = useState<'tasks_projects' | 'time_city'>(initialSubTab);
   const subTab = controlledSubTab ?? internalSubTab;
+  const [sharingOpenProjId, setSharingOpenProjId] = useState<string | null>(null);
   const setSubTab = (next: 'tasks_projects' | 'time_city') => {
     setInternalSubTab(next);
     onChangeControlledSubTab?.(next);
@@ -1864,6 +1867,19 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
 
                             <button
                               type="button"
+                              title="صلاحيات المشاركة"
+                              aria-label="صلاحيات المشاركة"
+                              aria-expanded={sharingOpenProjId === project.id}
+                              onClick={() =>
+                                setSharingOpenProjId((cur) => (cur === project.id ? null : project.id))
+                              }
+                              className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
                               title="حذف المشروع"
                               onClick={() => handleDeleteProject(project.id)}
                               className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
@@ -1872,6 +1888,20 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
                             </button>
                           </div>
                         </div>
+
+                        {sharingOpenProjId === project.id && (
+                          <PlanSharingEditor
+                            project={project}
+                            onChange={(sharing) =>
+                              onUpdateState((prev) => ({
+                                ...prev,
+                                projects: (prev.projects || []).map((p) =>
+                                  p.id === project.id ? { ...p, sharing } : p
+                                ),
+                              }))
+                            }
+                          />
+                        )}
 
                         {/* Progress Bar */}
                         <div className="space-y-1">

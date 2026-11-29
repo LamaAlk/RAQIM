@@ -77,6 +77,7 @@ import { DeviceFontMenu } from './DeviceFontMenu';
 import { AlphaOverlayControl, SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AyahFlowCanvas, AyahFlowCanvasHandle } from './AyahFlowCanvas';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
+import { PageRail } from './PageRail';
 
 type VersePlayMode = 'play' | 'repeat' | 'shuffle_cards' | 'rotate_reciter';
 
@@ -2444,7 +2445,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
       )}
 
       {/* Left Vertical Library Rail (30px width) — tabs, search, view modes, typography & add actions */}
-      <aside className="relative flex flex-col items-center justify-between w-[30px] min-w-[30px] max-w-[30px] shrink-0 h-full bg-[#FAF9F6]/96 dark:bg-[#191816]/96 backdrop-blur-md border-r border-[#E5E1D8] dark:border-[#2C2A26] py-1.5 z-30 select-none">
+      <PageRail label="أدوات المكتبة" className="py-1.5 px-0.5">
         {/* Top: Library Section Tabs */}
         <div className="flex flex-col items-center gap-1 w-full px-0.5">
           {libraryTabs.map((tab) => {
@@ -2737,7 +2738,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
         {/* Anchored Search Popover */}
         {showSearchPopover && (
-          <div className="fixed left-[36px] top-10 z-50 w-64 sm:w-72 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2 text-right">
+          <div className="fixed left-[46px] top-10 z-50 w-64 sm:w-72 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2 text-right">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-alexandria font-bold text-[#161513] dark:text-[#F3EFE7]">
                 بحث ({activeSectionCountLabel})
@@ -2772,7 +2773,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
             </div>
           </div>
         )}
-      </aside>
+      </PageRail>
 
       {/* Dual-Page Spread Modal */}
       {spreadModalItem && (

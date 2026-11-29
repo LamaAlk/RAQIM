@@ -19,6 +19,7 @@ import {
 } from '../utils/quranData';
 import { AppState, PageLog, SessionRecord } from '../types';
 import { SvgAyahRosette, SvgSurahHeader } from './SvgEffects';
+import { PageRail } from './PageRail';
 
 const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const toArIndic = (num: number): string =>
@@ -398,10 +399,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
       {/* Left Vertical Quran Control Rail (30px width) */}
       {!isImmersive && (
-        <aside
-          aria-label="أدوات المصحف"
-          className="relative flex flex-col items-center justify-between w-[30px] min-w-[30px] max-w-[30px] shrink-0 py-1.5 px-0.5 bg-[#FAF9F6] dark:bg-[#191816] border-r border-[#E5E1D8] dark:border-[#2C2A26] z-30 select-none"
-        >
+        <PageRail label="أدوات المصحف" className="py-1.5 px-0.5">
           {/* Top: Surah/Juz indicator + Bookmark + Fullscreen */}
           <div className="flex flex-col items-center gap-1">
             <div
@@ -500,7 +498,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               <RotateCcw className="w-3 h-3" />
             </button>
           </div>
-        </aside>
+        </PageRail>
       )}
 
       {/* Add Ribbon Modal */}

@@ -701,10 +701,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative shrink-0 flex flex-row sm:flex-col items-center justify-center sm:h-[calc(100vh-40px)] gap-2 z-30"
+      className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
       {/* Bare Text Scale Controls (يوم / شهر / سنة) directly outside the calendar icon — unboxed text without a button group */}
-      <div className="flex flex-row sm:flex-col items-center gap-1 select-none shrink-0">
+      <div className="flex flex-col items-center gap-1 select-none shrink-0">
         {(
           [
             { id: 'yearly', label: 'سنة' },
@@ -738,7 +738,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       <nav
         aria-label="مجموعات أدوات الصحيفة"
         style={pbrPhysics ? { boxShadow: pbrPhysics.sideRailShadow } : undefined}
-        className="w-full sm:w-[32px] sm:min-w-[32px] sm:max-w-[32px] sm:flex-1 sm:min-h-0 py-1 px-1.5 sm:px-0 sm:py-3 rounded-full sm:rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-row sm:flex-col items-center justify-center gap-1.5"
+        className="w-[32px] min-w-[32px] max-w-[32px] flex-1 min-h-0 px-0 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-col items-center justify-center gap-1.5"
       >
         <button
           type="button"
@@ -789,7 +789,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'modes' && (
         <div
           dir="rtl"
-          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="fixed left-[46px] top-[20px] z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">{monthLabel}</span>
@@ -967,7 +967,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'tools' && (
         <div
           dir="rtl"
-          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[230px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="fixed left-[46px] top-[20px] z-50 w-[230px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">أدوات الصفحة</span>
@@ -1155,7 +1155,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'books' && (
         <div
           dir="rtl"
-          className="fixed sm:absolute left-3 sm:left-[38px] top-[20px] sm:top-0 z-50 w-[260px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="fixed left-[46px] top-[20px] z-50 w-[260px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">الدفتر والمكتب</span>
@@ -1371,7 +1371,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {openDrawer && (
         <div
           dir="rtl"
-          className="fixed left-3 sm:left-[42px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="fixed left-[46px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           {/* Top 5-Tab Segmented Bar (Pinned Header) */}
           <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#24211D] shrink-0">

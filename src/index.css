@@ -2339,3 +2339,15 @@
   }
 }
 
+
+/* Page tools in the left rail: scroll quietly when they don't fit the screen height. */
+.rail-scroll {
+  scrollbar-width: none;
+}
+.rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+/* Inside the scrolling rail, tooltips are drawn by RailTooltips (fixed) so they are not clipped. */
+.rail-scroll [data-tip]::after {
+  display: none !important;
+}

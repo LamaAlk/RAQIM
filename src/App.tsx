@@ -4,18 +4,26 @@ import { loadSavedState, saveState } from './utils/storage';
 import { createEmptyTemplateState } from './utils/sampleWeekData';
 import {
   CalendarSticker,
+  STICKERS_REPLACED_EVENT,
   loadLocalStickerLibrary,
+  saveCalendarStickers,
   saveLocalStickerLibrary,
 } from './utils/stickerStorage';
 import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
-import { DesktopSideRail } from './components/DesktopSideRail';
+import { AppLeftRail } from './components/AppLeftRail';
+import { PageRailSlotProvider } from './components/PageRail';
 import { InputsPage } from './components/InputsPage';
 import { OutputsPage } from './components/OutputsPage';
 import type { StatsViewSection } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
-import { ProfileModal } from './components/ProfileModal';
+import { CloudSessionProvider } from './cloud/CloudSession';
+import { AccountModal } from './components/social/AccountModal';
+import { NotificationsModal } from './components/social/NotificationsModal';
+import { HallsModal } from './components/social/HallsModal';
+import { VisitProfile } from './components/social/VisitProfile';
+import { WelcomeGate } from './components/social/WelcomeGate';
 import { ArchiveTableModal } from './components/ArchiveTableModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { OwnerDataSyncModal } from './components/OwnerDataSyncModal';
@@ -74,12 +82,15 @@ export default function App() {
   const [isImmersive, setIsImmersive] = useState<boolean>(false);
   const [showSyncModal, setShowSyncModal] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  const [showNotifications, setShowNotifications] = useState<boolean>(false);
+  const [showHalls, setShowHalls] = useState<boolean>(false);
   const [showArchiveModal, setShowArchiveModal] = useState<boolean>(false);
   const [showManualModal, setShowManualModal] = useState<boolean>(false);
   const [manualModalDate, setManualModalDate] = useState<string | null>(null);
   const [showOwnerSyncModal, setShowOwnerSyncModal] = useState<boolean>(false);
   const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
   const [syncedBundle, setSyncedBundle] = useState<RaqimSyncedDatasetBundle>(EMPTY_SYNCED_BUNDLE);
+  const [pageRailSlot, setPageRailSlot] = useState<HTMLDivElement | null>(null);
   const [connectedRaqimDir, setConnectedRaqimDir] = useState<MinimalDirectoryHandle | null>(null);
 
   const [localLibraryStickers, setLocalLibraryStickers] = useState<CommunitySticker[]>(() =>
@@ -421,7 +432,68 @@ export default function App() {
     setIsImmersive(false);
   }, []);
 
+  // ── account sync callbacks ──
+  const handleReplaceStateFromCloud = useCallback((next: AppState) => {
+    setPerspective('lama');
+    setState(next);
+    saveState(next);
+  }, []);
+
+  const handleIdentityFromCloud = useCallback((name: string, code: string) => {
+    setState((prev) =>
+      prev.userName === name && prev.userCode === code ? prev : { ...prev, userName: name, userCode: code }
+    );
+  }, []);
+
+  const handleReplaceLibraryStickers = useCallback((items: CommunitySticker[]) => {
+    setLocalLibraryStickers(items);
+    saveLocalStickerLibrary(items);
+  }, []);
+
+  useEffect(() => {
+    const open = () => setShowHalls(true);
+    window.addEventListener('raqim:open-halls', open);
+    return () => window.removeEventListener('raqim:open-halls', open);
+  }, []);
+
+  const handleAddPublicStickers = useCallback((items: CommunitySticker[]) => {
+    setLocalLibraryStickers((prev) => {
+      const next = mergeUniqueById(prev, items);
+      saveLocalStickerLibrary(next);
+      return next;
+    });
+  }, []);
+
+  const handlePatchStateFromCloud = useCallback((updater: (prev: AppState) => AppState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      if (next !== prev) saveState(next);
+      return next;
+    });
+  }, []);
+
+  const handleSignedOut = useCallback(() => {
+    // The data stays in the account; this device's copy is cleared for the next person.
+    const fresh = createEmptyTemplateState();
+    setState(fresh);
+    saveState(fresh);
+    setShowProfileModal(false);
+    setSyncedBundle(EMPTY_SYNCED_BUNDLE);
+    void saveCalendarStickers([], { silent: true }).then(() =>
+      window.dispatchEvent(new Event(STICKERS_REPLACED_EVENT))
+    );
+  }, []);
+
   return (
+    <CloudSessionProvider
+      state={state}
+      onReplaceState={handleReplaceStateFromCloud}
+      onIdentity={handleIdentityFromCloud}
+      onReplaceLibraryStickers={handleReplaceLibraryStickers}
+      onAddLibraryStickers={handleAddPublicStickers}
+      libraryStickers={localLibraryStickers}
+      onPatchState={handlePatchStateFromCloud}
+    >
     <div
       dir="rtl"
       data-theme={isDarkMode ? 'dark' : 'light'}
@@ -443,50 +515,9 @@ export default function App() {
       )}
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <DesktopSideRail
-          state={displayedState}
-          activeTab={activeTab}
-          inputsSubTab={inputsSubTab}
-          outputsSubTab={outputsSubTab}
-          sahifaMode={sahifaMode}
-          onChangeSahifaMode={handleChangeSahifaMode}
-          statsSection={statsSection}
-          onChangeStatsSection={setStatsSection}
-          onJumpToPage={handleJumpToPage}
-          hasLamaData={hasLamaData}
-          perspective={perspective}
-          onChangePerspective={handleChangePerspective}
-          onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
-          onPrepareForGitHub={() => void handlePrepareForGitHub()}
-          onExportAsHtml={() => void handleExportAsHtml()}
-          onJumpToBookmark={handleJumpToBookmark}
-          onNavigateInputs={() => {
-            setIsImmersive(false);
-            setActiveTab('inputs');
-            setInputsSubTab('quran');
-          }}
-          onToggleTheme={handleToggleTheme}
-          onSelectInputs={(sub) => {
-            setIsImmersive(false);
-            setInputsSubTab(sub);
-            setActiveTab('inputs');
-          }}
-          onSelectOutputs={(sub) => {
-            setIsImmersive(false);
-            if (sub === 'goals') {
-              setSahifaMode('plans_tool');
-            } else if (sub === 'calendar' && sahifaMode === 'plans_tool') {
-              setSahifaMode('monthly');
-            }
-            setOutputsSubTab(sub);
-            setActiveTab('outputs');
-          }}
-          onOpenManualEntry={() => openManualEntry()}
-          onOpenProfileModal={() => setShowProfileModal(true)}
-          onOpenSettings={() => setShowSyncModal(true)}
-          isImmersive={isImmersive}
-        />
 
+
+        <PageRailSlotProvider value={pageRailSlot}>
         <main className="flex-1 min-h-0 overflow-hidden relative">
           {activeTab === 'inputs' ? (
             <InputsPage
@@ -528,6 +559,37 @@ export default function App() {
             />
           )}
         </main>
+        </PageRailSlotProvider>
+
+        <AppLeftRail
+          state={displayedState}
+          activeTab={activeTab}
+          inputsSubTab={inputsSubTab}
+          outputsSubTab={outputsSubTab}
+          statsSection={statsSection}
+          onChangeStatsSection={setStatsSection}
+          onJumpToPage={handleJumpToPage}
+          hasLamaData={hasLamaData}
+          perspective={perspective}
+          onChangePerspective={handleChangePerspective}
+          onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
+          onPrepareForGitHub={() => void handlePrepareForGitHub()}
+          onExportAsHtml={() => void handleExportAsHtml()}
+          onJumpToBookmark={handleJumpToBookmark}
+          onToggleTheme={handleToggleTheme}
+          onSelectInputs={(sub) => {
+            setIsImmersive(false);
+            setInputsSubTab(sub);
+            setActiveTab('inputs');
+          }}
+          onOpenManualEntry={() => openManualEntry()}
+          onOpenProfileModal={() => setShowProfileModal(true)}
+          onOpenSettings={() => setShowSyncModal(true)}
+          onSlotRef={setPageRailSlot}
+          onOpenNotifications={() => setShowNotifications(true)}
+          onOpenHalls={() => setShowHalls(true)}
+          isImmersive={isImmersive}
+        />
       </div>
 
       <RaqimNavPill
@@ -563,13 +625,26 @@ export default function App() {
         onUpdateState={handleUpdateState}
       />
 
-      <ProfileModal
+      <AccountModal
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         state={displayedState}
         onUpdateState={handleUpdateState}
-        remoteFriends={remoteFriends}
+        onSignedOut={handleSignedOut}
       />
+
+      <NotificationsModal isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
+
+      <HallsModal
+        isOpen={showHalls}
+        onClose={() => setShowHalls(false)}
+        state={state}
+        libraryStickers={mergedLibraryStickers}
+      />
+
+      <VisitProfile viewerState={displayedState} libraryStickers={mergedLibraryStickers} />
+
+      <WelcomeGate deviceHasData={hasLamaData} />
 
       <ArchiveTableModal
         isOpen={showArchiveModal}
@@ -598,5 +673,6 @@ export default function App() {
         onDirectoryConnected={setConnectedRaqimDir}
       />
     </div>
+    </CloudSessionProvider>
   );
 }

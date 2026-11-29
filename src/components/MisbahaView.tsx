@@ -17,6 +17,7 @@ import {
 import { MisbahaItem, AppState, SessionRecord, WirdItem } from '../types';
 import { NineDotsMisbaha } from './NineDotsMisbaha';
 import { soundPlayer } from '../utils/storage';
+import { PageRail } from './PageRail';
 
 interface MisbahaViewProps {
   state: AppState;
@@ -427,10 +428,7 @@ export const MisbahaView: React.FC<MisbahaViewProps> = ({ state, onUpdateState }
       </div>
 
       {/* Left Vertical Misbaha Control Rail (30px width) */}
-      <aside
-        aria-label="أدوات المسبحة"
-        className="relative flex flex-col items-center justify-between w-[30px] min-w-[30px] max-w-[30px] shrink-0 py-1.5 px-0.5 bg-[#FAF9F6] dark:bg-[#191816] border-r border-[#E5E1D8] dark:border-[#2C2A26] z-30 select-none overflow-visible"
-      >
+      <PageRail label="أدوات المسبحة" className="py-1.5 px-0.5">
         <div className="flex flex-col items-center gap-1">
           <div className="relative">
             <button
@@ -455,7 +453,7 @@ export const MisbahaView: React.FC<MisbahaViewProps> = ({ state, onUpdateState }
                   animate={{ opacity: 1, x: 0, scale: 1 }}
                   exit={{ opacity: 0, x: -6, scale: 0.98 }}
                   transition={{ duration: 0.14 }}
-                  className="fixed left-[36px] top-10 w-[calc(100vw-84px)] max-w-sm max-h-[78vh] overflow-y-auto rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3.5 z-50 text-right space-y-3 text-[#1A1917] dark:text-[#F3EFE7]"
+                  className="fixed left-[46px] top-10 w-[calc(100vw-84px)] max-w-sm max-h-[78vh] overflow-y-auto rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3.5 z-50 text-right space-y-3 text-[#1A1917] dark:text-[#F3EFE7]"
                 >
                   <div className="space-y-2">
                     {recentMisbahaItems.length > 0 && (
@@ -662,7 +660,7 @@ export const MisbahaView: React.FC<MisbahaViewProps> = ({ state, onUpdateState }
             <Plus className="w-3 h-3" />
           </button>
         </div>
-      </aside>
+      </PageRail>
 
       {/* Plan Awrad Modal */}
       <AnimatePresence>

@@ -325,7 +325,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         {/* Local-Only Notice */}
         <div className="p-3 apple-well rounded-2xl flex items-start gap-2 text-[11px] text-[#6E6E73] dark:text-[#8E8E93]">
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#1D1D1F] dark:text-[#F5F5F7]" />
-          <span>التطبيق مفتوح للجميع ويحفظ بياناتك محلياً على جهازك بدون تسجيل دخول.</span>
+          <span>بياناتك محفوظة في حسابك بالكود والرقم السري، ونسخة منها على هذا الجهاز.</span>
         </div>
 
         <button
@@ -335,6 +335,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         >
           إغلاق
         </button>
+
+        <div className="text-center text-[9px] leading-relaxed text-[#A59D90] dark:text-[#6F685E]">
+          <p>صدقة جارية لي ولوالديّ ووالديهما</p>
+          <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
+          <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
+        </div>
       </div>
     </div>
   );

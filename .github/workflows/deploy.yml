@@ -1,6 +1,5 @@
-# Builds the app and deploys it to GitHub Pages.
-#  - main  → https://lamaalk.github.io/RAQIM/          (the live site)
-#  - dev   → https://lamaalk.github.io/RAQIM/preview/  (test copy before going live)
+# main → builds and deploys https://lamaalk.github.io/RAQIM/
+# dev  → builds and type-checks only (no deploy), to catch errors before going live
 name: Build & Deploy to GitHub Pages
 
 on:
@@ -9,59 +8,51 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only used to keep dev test builds on the "preview" branch
   pages: write
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
-
-      - name: Checkout main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: main
-      - name: Build main
-        working-directory: main
-        run: bun install && bun run build
-
-      - name: Checkout dev (if it exists)
-        id: devcheck
-        run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" dev >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v4
-        if: steps.devcheck.outputs.exists == 'true'
-        with:
-          ref: dev
-          path: dev
-      - name: Type-check dev (report only)
-        if: steps.devcheck.outputs.exists == 'true'
-        working-directory: dev
+      - name: Install dependencies
+        run: bun install
+      - name: Type-check (report only)
+        if: github.ref != 'refs/heads/main'
         continue-on-error: true
-        run: bun install && npx tsc --noEmit
-      - name: Build dev into /preview
-        if: steps.devcheck.outputs.exists == 'true'
-        working-directory: dev
-        run: bun run build && mkdir -p ../main/dist/preview && cp -r dist/. ../main/dist/preview/
-
+        run: npx tsc --noEmit
+      - name: Build
+        run: bun run build
+      - name: Keep the test build on the "preview" branch (dev only, not deployed)
+        if: github.ref == 'refs/heads/dev'
+        run: |
+          mkdir -p /tmp/preview && cp dist/index.html /tmp/preview/index.html
+          cd /tmp/preview
+          git init -q -b preview
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add index.html
+          git commit -q -m "Test build of dev ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview
       - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
-          path: main/dist
+          path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

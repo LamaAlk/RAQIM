@@ -39,9 +39,9 @@ import { AyahSectionTabIcon } from './DuasView';
 import {
   decodeFriendPayload,
   decodeQrFromImageFile,
-  generateRandomUserCode,
   normalizeCode,
 } from '../utils/userCodeAuth';
+import { PageRail } from './PageRail';
 
 interface FamilySharingViewProps {
   state: AppState;
@@ -842,7 +842,7 @@ export const FamilySharingView: React.FC<FamilySharingViewProps> = ({
       </div>
 
       {/* Left Vertical Community Rail (30px exact width) */}
-      <aside className="relative flex flex-col items-center justify-between w-[30px] min-w-[30px] max-w-[30px] shrink-0 h-full bg-[#FAF9F6]/96 dark:bg-[#191816]/96 border-r border-[#E5E1D8] dark:border-[#2C2A26] py-1.5 z-30 select-none">
+      <PageRail label="أدوات الصحبة" className="py-1.5 px-0.5">
         <div className="flex flex-col items-center gap-1 w-full">
           <button
             type="button"
@@ -907,7 +907,7 @@ export const FamilySharingView: React.FC<FamilySharingViewProps> = ({
             {shareCopied ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
           </button>
         </div>
-      </aside>
+      </PageRail>
 
       {/* Modal 1: Add Action Log */}
       {showAddLogModal && (
@@ -1193,7 +1193,7 @@ export const FamilySharingView: React.FC<FamilySharingViewProps> = ({
               </button>
             </div>
             <UserBarcodeCard
-              code={state.userCode || generateRandomUserCode()}
+              code={state.userCode || ''}
               name={state.userName || 'قارئ القرآن'}
               isDark={state.theme === 'dark'}
             />
