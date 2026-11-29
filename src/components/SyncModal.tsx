@@ -339,6 +339,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         <div className="text-center text-[9px] leading-relaxed text-[#A59D90] dark:text-[#6F685E]">
           <p>صدقة جارية لي ولوالديّ ووالديهما</p>
           <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
+          <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
         </div>
       </div>
     </div>
