@@ -10,10 +10,10 @@ export type SahifaDialTool = 'text' | 'image' | 'sticker' | 'tasks' | 'draw';
 
 const OPEN_KEY = 'RAQIM_SAHIFA_DIAL_OPEN_V1';
 
-const SIZE = 148;
+const SIZE = 124;
 const C = SIZE / 2;
-const R_OUT = 72;
-const R_IN = 31;
+const R_OUT = 60;
+const R_IN = 26;
 const R_ICON = (R_OUT + R_IN) / 2 + 1;
 const ACCENT = '#C5A572';
 
@@ -115,7 +115,7 @@ export const SahifaDial: React.FC<{
           return (
             <g key={it.id}>
               <path d={wedge(deg)} fill={lit ? 'rgba(255,255,255,0.10)' : 'transparent'} />
-              {lit && <path d={rim(deg)} stroke={ACCENT} strokeWidth={3.5} fill="none" strokeLinecap="round" />}
+              {lit && <path d={rim(deg)} stroke={ACCENT} strokeWidth={3} fill="none" strokeLinecap="round" />}
             </g>
           );
         })}
@@ -137,12 +137,12 @@ export const SahifaDial: React.FC<{
             aria-label={it.label}
             aria-pressed={isActive}
             title={it.label}
-            className={`absolute w-9 h-9 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center cursor-pointer focus:outline-none ${
+            className={`absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center cursor-pointer focus:outline-none ${
               isActive ? 'text-[#C5A572]' : 'text-[#F3EFE6]'
             }`}
             style={{ left: x, top: y }}
           >
-            <it.Icon className="w-[17px] h-[17px]" strokeWidth={2} />
+            <it.Icon className="w-[15px] h-[15px]" strokeWidth={2} />
           </button>
         );
       })}
@@ -154,7 +154,7 @@ export const SahifaDial: React.FC<{
         aria-label="طي أدوات الصحيفة"
         title="طي"
         className="absolute rounded-full flex items-center justify-center text-center text-[#F3EFE6] font-alexandria font-medium leading-tight cursor-pointer focus:outline-none"
-        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 10 }}
+        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 9 }}
       >
         {centreLabel}
       </button>
