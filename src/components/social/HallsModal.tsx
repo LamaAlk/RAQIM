@@ -58,7 +58,7 @@ export const HallsModal: React.FC<Props> = ({ isOpen, onClose, initialHallKey, s
 
   return (
     <Modal
-      title={hallKey ? hallTitle(session.flags, hallKey) : 'القاعات'}
+      title={hallKey ? hallTitle(session.flags, hallKey) : 'المجتمع'}
       subtitle={hallKey ? 'المنشورات العامة التي تحمل هذا العلم' : 'كل علم قاعة تجمع من نشر فيه'}
       onClose={onClose}
       icon={<FlagGlyph className="w-4 h-4" />}
@@ -75,7 +75,7 @@ export const HallsModal: React.FC<Props> = ({ isOpen, onClose, initialHallKey, s
               onChange={setTab}
               items={[
                 { id: 'halls', label: 'القاعات', icon: <FlagGlyph className="w-3.5 h-3.5" /> },
-                { id: 'admin', label: 'إدارة المشرفة', icon: <Settings2 className="w-3.5 h-3.5" /> },
+                { id: 'admin', label: 'أداة المجتمعات', icon: <Settings2 className="w-3.5 h-3.5" /> },
               ]}
             />
           )}
@@ -305,8 +305,8 @@ const AdminPanel: React.FC<{ state: AppState; libraryStickers: CommunitySticker[
       </Card>
 
       <Card>
-        <SectionTitle hint="كل حساب جديد يبدأ صفحة نظيفة، ومعه الآيات والأذكار والأدعية التي أضفتِها، وتنسيقات الدفاتر، ومكتبة الملصقات.">
-          المكتبة والتنسيقات للحسابات الجديدة
+        <SectionTitle hint="قوائم الأذكار والآيات والأدعية وأنماط الدفاتر والملصقات التي تنشرينها تصل لكل الحسابات (الجديدة والحالية)، ويقدرون يعدلون عليها في نسختهم.">
+          القوائم والأنماط العامة
         </SectionTitle>
         <div className="text-[11px] text-[#5E584F] dark:text-[#A59D90] leading-relaxed">
           آيات: {lib.customLibraryVerses?.length || 0} · أذكار: {lib.customLibraryDhikr?.length || 0} · أدعية:{' '}
@@ -316,9 +316,9 @@ const AdminPanel: React.FC<{ state: AppState; libraryStickers: CommunitySticker[
         <Btn
           className="w-full"
           disabled={busy}
-          onClick={() => void run(() => publishSharedLibrary(JSON.stringify(lib)), 'نُشرت المكتبة — كل حساب جديد يبدأ بها')}
+          onClick={() => void run(() => publishSharedLibrary(JSON.stringify(lib)), 'نُشرت — تصل لكل الحسابات عند فتحهم التطبيق')}
         >
-          <BookOpenCheck className="w-3.5 h-3.5" /> نشر المكتبة والتنسيقات للجميع
+          <BookOpenCheck className="w-3.5 h-3.5" /> نشر القوائم والأنماط العامة للجميع
         </Btn>
       </Card>
 

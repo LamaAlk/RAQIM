@@ -450,6 +450,12 @@ export default function App() {
     saveLocalStickerLibrary(items);
   }, []);
 
+  useEffect(() => {
+    const open = () => setShowHalls(true);
+    window.addEventListener('raqim:open-halls', open);
+    return () => window.removeEventListener('raqim:open-halls', open);
+  }, []);
+
   const handleAddPublicStickers = useCallback((items: CommunitySticker[]) => {
     setLocalLibraryStickers((prev) => {
       const next = mergeUniqueById(prev, items);

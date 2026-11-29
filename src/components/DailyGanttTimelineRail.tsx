@@ -433,6 +433,20 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
           }}
           className="timeline-sheet-panel relative flex-1 min-h-0 flex flex-col overflow-hidden"
         >
+          {/* المجتمع — above the time panel (opens the halls; what it shows here comes later) */}
+          {cloudSession.configured && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('raqim:open-halls'))}
+              className="relative z-20 shrink-0 mx-2 mt-2 flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FBF1E6]/90 dark:bg-[#33261A]/90 border border-[#E8CFB3] dark:border-[#5A4128] text-[#964112] dark:text-[#E2B985] text-[10px] font-alexandria font-bold cursor-pointer hover:opacity-90"
+            >
+              <span className="flex items-center gap-1">
+                <FlagGlyph className="w-3 h-3" />
+                المجتمع
+              </span>
+              <span className="text-[9px] font-normal opacity-80">القاعات والأعلام</span>
+            </button>
+          )}
           {(raw4kTextureUrl || customPaperBg) && (
             <div
               aria-hidden="true"

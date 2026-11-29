@@ -407,7 +407,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
           <button
             type="button"
             onClick={onOpenHalls}
-            data-tip="القاعات (الأعلام)"
+            data-tip="المجتمع (القاعات والأعلام)"
             data-tip-pos="right"
             aria-label="القاعات"
             className={`${BTN} mt-0.5 text-[#964112] dark:text-[#C5A572]`}
