@@ -2738,7 +2738,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
         {/* Anchored Search Popover */}
         {showSearchPopover && (
-          <div className="fixed left-[36px] top-10 z-50 w-64 sm:w-72 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2 text-right">
+          <div className="fixed left-[46px] top-10 z-50 w-64 sm:w-72 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2 text-right">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-alexandria font-bold text-[#161513] dark:text-[#F3EFE7]">
                 بحث ({activeSectionCountLabel})

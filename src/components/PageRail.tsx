@@ -28,7 +28,7 @@ export const PageRail: React.FC<PageRailProps> = ({ children, label, className =
     <div
       role="group"
       aria-label={label}
-      className={`relative flex-1 min-h-0 w-full flex flex-col items-center justify-between select-none ${className}`}
+      className={`relative flex-1 min-h-fit w-full flex flex-col items-center justify-between select-none ${className}`}
     >
       {children}
     </div>,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -15,7 +15,6 @@ import {
   SlidersHorizontal,
   Sun,
   Target,
-  X,
 } from 'lucide-react';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
@@ -52,6 +51,55 @@ const MisbahaBeadsNavIcon: React.FC<{ className?: string }> = ({ className = 'w-
 
 const BTN =
   'w-6 h-6 rounded-md bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572] flex items-center justify-center transition-colors cursor-pointer shrink-0';
+
+const MenuItem: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
+  <button
+    type="button"
+    role="menuitem"
+    onClick={onClick}
+    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right hover:bg-[#EFECE5] dark:hover:bg-[#24211D] cursor-pointer"
+  >
+    <span className="text-[#964112] dark:text-[#C5A572] shrink-0">{icon}</span>
+    <span>{label}</span>
+  </button>
+);
+
+/** Tooltips for the scrolling part of the rail, drawn fixed so the scroll area can't clip them. */
+const RailTooltips: React.FC<{ container: HTMLElement | null }> = ({ container }) => {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!container) return;
+    const show = (e: Event) => {
+      const el = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null;
+      if (!el || !container.contains(el)) return;
+      const r = el.getBoundingClientRect();
+      setTip({ text: el.getAttribute('data-tip') || '', x: r.right + 8, y: r.top + r.height / 2 });
+    };
+    const hide = () => setTip(null);
+    container.addEventListener('mouseover', show);
+    container.addEventListener('focusin', show);
+    container.addEventListener('mouseleave', hide);
+    container.addEventListener('focusout', hide);
+    container.addEventListener('scroll', hide);
+    return () => {
+      container.removeEventListener('mouseover', show);
+      container.removeEventListener('focusin', show);
+      container.removeEventListener('mouseleave', hide);
+      container.removeEventListener('focusout', hide);
+      container.removeEventListener('scroll', hide);
+    };
+  }, [container]);
+  if (!tip || !tip.text) return null;
+  return (
+    <div
+      role="tooltip"
+      style={{ left: tip.x, top: tip.y }}
+      className="fixed z-[70] -translate-y-1/2 pointer-events-none whitespace-nowrap px-2 py-1 rounded-md text-[11px] font-alexandria bg-[#1A1917] text-[#FAF9F6] dark:bg-[#FAF9F6] dark:text-[#1A1917] shadow-lg"
+    >
+      {tip.text}
+    </div>
+  );
+};
 
 const Divider = () => <span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5 shrink-0" />;
 
@@ -116,7 +164,15 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   isImmersive,
 }) => {
   const session = useCloudSession();
-  const [showWorkspacePopover, setShowWorkspacePopover] = useState<boolean>(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
+  const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
+  const slotRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      setSlotEl(el);
+      onSlotRef(el);
+    },
+    [onSlotRef]
+  );
 
   if (isImmersive) return null;
 
@@ -204,124 +260,77 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
 
         <Divider />
 
-        {/* 2. App settings */}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          data-tip="الإعدادات العامة والخطوط"
-          data-tip-pos="right"
-          aria-label="الإعدادات العامة والخطوط"
-          className={BTN}
-        >
-          <SlidersHorizontal className="w-3 h-3" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          data-tip={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
-          data-tip-pos="right"
-          aria-label={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
-          className={`${BTN} dark:text-[#C5A572]`}
-        >
-          {isDarkMode ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
-        </button>
-
+        {/* 2. App settings (one button; the choices open beside the rail) */}
         <div className="relative">
           <button
             type="button"
-            onClick={() => setShowWorkspacePopover((v) => !v)}
-            data-tip="البيانات والتصدير المحلي"
+            onClick={() => setShowSettingsMenu((v) => !v)}
+            data-tip="إعدادات التطبيق"
             data-tip-pos="right"
-            aria-label="البيانات والتصدير المحلي"
-            aria-expanded={showWorkspacePopover}
-            className={`w-6 h-6 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
-              showWorkspacePopover
-                ? 'bg-[#1F4E37] text-[#FAF9F6] border-transparent dark:bg-[#C5A572] dark:text-[#141311]'
-                : 'bg-[#FFFFFF] dark:bg-[#24211D] border-[#E5E1D8] dark:border-[#2C2A26] text-[#1F4E37] dark:text-[#C5A572] hover:border-[#C5A572]'
-            }`}
+            aria-label="إعدادات التطبيق"
+            aria-expanded={showSettingsMenu}
+            className={`${BTN} ${showSettingsMenu ? '!bg-[#1A1917] !text-[#FAF9F6] dark:!bg-[#C5A572] dark:!text-[#141311] !border-transparent' : ''}`}
           >
-            <Database className="w-3 h-3" />
+            <SlidersHorizontal className="w-3 h-3" />
           </button>
 
-          {showWorkspacePopover && (
-            <div
-              dir="rtl"
-              className="absolute top-0 left-[calc(100%+10px)] z-50 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-2 flex items-center gap-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenOwnerSync();
-                  setShowWorkspacePopover(false);
-                }}
-                data-tip="ملف لمى والمزامنة المحلية"
-                data-tip-pos="top"
-                aria-label="ملف لمى والمزامنة المحلية"
-                className="w-9 h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1F4E37] dark:text-[#3D7A5A] hover:border-[#C5A572] flex items-center justify-center cursor-pointer transition-colors"
+          {showSettingsMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowSettingsMenu(false)} aria-hidden="true" />
+              <div
+                dir="rtl"
+                role="menu"
+                className="absolute top-0 left-[calc(100%+10px)] z-50 w-56 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
-                <Database className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onPrepareForGitHub();
-                  setShowWorkspacePopover(false);
-                }}
-                data-tip="Prepare for GitHub"
-                data-tip-pos="top"
-                aria-label="Prepare for GitHub"
-                className="w-9 h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#8B6F47] dark:text-[#C5A572] hover:border-[#C5A572] flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <FolderGit2 className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onExportAsHtml();
-                  setShowWorkspacePopover(false);
-                }}
-                data-tip="Export as HTML"
-                data-tip-pos="top"
-                aria-label="Export as HTML"
-                className="w-9 h-9 rounded-lg bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#8B6F47] dark:text-[#C5A572] hover:border-[#C5A572] flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <FileCode2 className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowWorkspacePopover(false)}
-                data-tip="إغلاق"
-                data-tip-pos="top"
-                aria-label="إغلاق"
-                className="w-7 h-7 rounded-md hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                <MenuItem
+                  icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                  label="الإعدادات العامة والخطوط"
+                  onClick={() => {
+                    onOpenSettings();
+                    setShowSettingsMenu(false);
+                  }}
+                />
+                <MenuItem
+                  icon={isDarkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                  label={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
+                  onClick={onToggleTheme}
+                />
+                {hasLamaData && (
+                  <MenuItem
+                    icon={perspective === 'lama' ? <Shield className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    label={perspective === 'lama' ? 'معاينة كمستخدم جديد' : 'الرجوع لملف لمى'}
+                    onClick={() => onChangePerspective(perspective === 'lama' ? 'new_user' : 'lama')}
+                  />
+                )}
+                <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
+                <MenuItem
+                  icon={<Database className="w-3.5 h-3.5" />}
+                  label="ملف لمى والمزامنة المحلية"
+                  onClick={() => {
+                    onOpenOwnerSync();
+                    setShowSettingsMenu(false);
+                  }}
+                />
+                <MenuItem
+                  icon={<FolderGit2 className="w-3.5 h-3.5" />}
+                  label="تجهيز حزمة GitHub"
+                  onClick={() => {
+                    onPrepareForGitHub();
+                    setShowSettingsMenu(false);
+                  }}
+                />
+                <MenuItem
+                  icon={<FileCode2 className="w-3.5 h-3.5" />}
+                  label="تصدير HTML"
+                  onClick={() => {
+                    onExportAsHtml();
+                    setShowSettingsMenu(false);
+                  }}
+                />
+              </div>
+            </>
           )}
         </div>
-
-        {hasLamaData && (
-          <button
-            type="button"
-            onClick={() => onChangePerspective(perspective === 'lama' ? 'new_user' : 'lama')}
-            data-tip={
-              perspective === 'lama'
-                ? 'المنظور: ملف لمى (انقر للتبديل للمستخدم الجديد)'
-                : 'المنظور: مستخدم جديد (انقر للعودة لملف لمى)'
-            }
-            data-tip-pos="right"
-            aria-label="تبديل المنظور"
-            className={`relative w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
-              perspective === 'lama'
-                ? 'bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] border-transparent'
-                : 'bg-[#FFFFFF] dark:bg-[#24211D] border-[#964112] text-[#964112] dark:text-[#C5824B]'
-            }`}
-          >
-            {perspective === 'lama' ? <Shield className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-          </button>
-        )}
 
         <Divider />
 
@@ -420,7 +429,11 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       </div>
 
       {/* 4. Active page tools (filled through <PageRail>) */}
-      <div ref={onSlotRef} className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center" />
+      <div
+        ref={slotRef}
+        className="relative z-10 flex-1 min-h-0 w-full flex flex-col items-center overflow-y-auto overflow-x-hidden rail-scroll"
+      />
+      <RailTooltips container={slotEl} />
     </aside>
   );
 };
