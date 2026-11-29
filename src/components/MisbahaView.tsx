@@ -17,6 +17,7 @@ import {
 import { MisbahaItem, AppState, SessionRecord, WirdItem } from '../types';
 import { NineDotsMisbaha } from './NineDotsMisbaha';
 import { soundPlayer } from '../utils/storage';
+import { PageRail } from './PageRail';
 
 interface MisbahaViewProps {
   state: AppState;
@@ -427,10 +428,7 @@ export const MisbahaView: React.FC<MisbahaViewProps> = ({ state, onUpdateState }
       </div>
 
       {/* Left Vertical Misbaha Control Rail (30px width) */}
-      <aside
-        aria-label="أدوات المسبحة"
-        className="relative flex flex-col items-center justify-between w-[30px] min-w-[30px] max-w-[30px] shrink-0 py-1.5 px-0.5 bg-[#FAF9F6] dark:bg-[#191816] border-r border-[#E5E1D8] dark:border-[#2C2A26] z-30 select-none overflow-visible"
-      >
+      <PageRail label="أدوات المسبحة" className="py-1.5 px-0.5">
         <div className="flex flex-col items-center gap-1">
           <div className="relative">
             <button
@@ -662,7 +660,7 @@ export const MisbahaView: React.FC<MisbahaViewProps> = ({ state, onUpdateState }
             <Plus className="w-3 h-3" />
           </button>
         </div>
-      </aside>
+      </PageRail>
 
       {/* Plan Awrad Modal */}
       <AnimatePresence>

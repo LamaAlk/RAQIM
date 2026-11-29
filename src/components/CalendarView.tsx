@@ -69,6 +69,7 @@ import {
 } from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
+import { PageRail } from './PageRail';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import {
@@ -1775,7 +1776,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           '--cal-font-scale': String(calScale),
         } as React.CSSProperties
       }
-      className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-0 py-[20px] w-full flex flex-col"
+      className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-3 py-[20px] w-full flex flex-col"
     >
       <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
         {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
@@ -1856,7 +1857,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 ? { background: calPrefs.workspaceBgHex }
                 : undefined
             }
-            className={`w-full rounded-xl sm:rounded-r-xl sm:rounded-l-none p-2.5 sm:p-4 sm:pl-12 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
+            className={`w-full rounded-xl sm:rounded-xl p-2.5 sm:p-4 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
               isDark
@@ -2736,7 +2737,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
-          <div className="mt-2 sm:mt-0 sm:absolute sm:left-1.5 sm:top-0 sm:bottom-0 sm:h-[calc(100vh-40px)] z-30 flex justify-center">
+          <PageRail label="أدوات الصحيفة" className="py-1.5">
             <AtelierLeftRail
           projects={projects}
           selectedProject={effectiveProject}
@@ -2851,7 +2852,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           onLoad4kTexture={handleLoad4kTexture}
           onClear4kTexture={handleClear4kTexture}
             />
-          </div>
+          </PageRail>
         </div>
       </div>
 

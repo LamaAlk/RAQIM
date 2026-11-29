@@ -10,7 +10,8 @@ import {
 import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
-import { DesktopSideRail } from './components/DesktopSideRail';
+import { AppLeftRail } from './components/AppLeftRail';
+import { PageRailSlotProvider } from './components/PageRail';
 import { InputsPage } from './components/InputsPage';
 import { OutputsPage } from './components/OutputsPage';
 import type { StatsViewSection } from './components/StatsView';
@@ -80,6 +81,7 @@ export default function App() {
   const [showOwnerSyncModal, setShowOwnerSyncModal] = useState<boolean>(false);
   const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
   const [syncedBundle, setSyncedBundle] = useState<RaqimSyncedDatasetBundle>(EMPTY_SYNCED_BUNDLE);
+  const [pageRailSlot, setPageRailSlot] = useState<HTMLDivElement | null>(null);
   const [connectedRaqimDir, setConnectedRaqimDir] = useState<MinimalDirectoryHandle | null>(null);
 
   const [localLibraryStickers, setLocalLibraryStickers] = useState<CommunitySticker[]>(() =>
@@ -443,50 +445,9 @@ export default function App() {
       )}
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <DesktopSideRail
-          state={displayedState}
-          activeTab={activeTab}
-          inputsSubTab={inputsSubTab}
-          outputsSubTab={outputsSubTab}
-          sahifaMode={sahifaMode}
-          onChangeSahifaMode={handleChangeSahifaMode}
-          statsSection={statsSection}
-          onChangeStatsSection={setStatsSection}
-          onJumpToPage={handleJumpToPage}
-          hasLamaData={hasLamaData}
-          perspective={perspective}
-          onChangePerspective={handleChangePerspective}
-          onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
-          onPrepareForGitHub={() => void handlePrepareForGitHub()}
-          onExportAsHtml={() => void handleExportAsHtml()}
-          onJumpToBookmark={handleJumpToBookmark}
-          onNavigateInputs={() => {
-            setIsImmersive(false);
-            setActiveTab('inputs');
-            setInputsSubTab('quran');
-          }}
-          onToggleTheme={handleToggleTheme}
-          onSelectInputs={(sub) => {
-            setIsImmersive(false);
-            setInputsSubTab(sub);
-            setActiveTab('inputs');
-          }}
-          onSelectOutputs={(sub) => {
-            setIsImmersive(false);
-            if (sub === 'goals') {
-              setSahifaMode('plans_tool');
-            } else if (sub === 'calendar' && sahifaMode === 'plans_tool') {
-              setSahifaMode('monthly');
-            }
-            setOutputsSubTab(sub);
-            setActiveTab('outputs');
-          }}
-          onOpenManualEntry={() => openManualEntry()}
-          onOpenProfileModal={() => setShowProfileModal(true)}
-          onOpenSettings={() => setShowSyncModal(true)}
-          isImmersive={isImmersive}
-        />
 
+
+        <PageRailSlotProvider value={pageRailSlot}>
         <main className="flex-1 min-h-0 overflow-hidden relative">
           {activeTab === 'inputs' ? (
             <InputsPage
@@ -528,6 +489,35 @@ export default function App() {
             />
           )}
         </main>
+        </PageRailSlotProvider>
+
+        <AppLeftRail
+          state={displayedState}
+          activeTab={activeTab}
+          inputsSubTab={inputsSubTab}
+          outputsSubTab={outputsSubTab}
+          statsSection={statsSection}
+          onChangeStatsSection={setStatsSection}
+          onJumpToPage={handleJumpToPage}
+          hasLamaData={hasLamaData}
+          perspective={perspective}
+          onChangePerspective={handleChangePerspective}
+          onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
+          onPrepareForGitHub={() => void handlePrepareForGitHub()}
+          onExportAsHtml={() => void handleExportAsHtml()}
+          onJumpToBookmark={handleJumpToBookmark}
+          onToggleTheme={handleToggleTheme}
+          onSelectInputs={(sub) => {
+            setIsImmersive(false);
+            setInputsSubTab(sub);
+            setActiveTab('inputs');
+          }}
+          onOpenManualEntry={() => openManualEntry()}
+          onOpenProfileModal={() => setShowProfileModal(true)}
+          onOpenSettings={() => setShowSyncModal(true)}
+          onSlotRef={setPageRailSlot}
+          isImmersive={isImmersive}
+        />
       </div>
 
       <RaqimNavPill
