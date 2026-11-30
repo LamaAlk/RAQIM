@@ -3,7 +3,7 @@
  * Drag the top book aside and let go: it slides to the bottom of the pile and the next one comes up.
  * Double-click (or «فتح») opens the top book to write in it.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
@@ -80,8 +80,6 @@ export const DEFAULT_DESK_BOOKS: DeskBook[] = [
 ];
 
 const SEND_AWAY_PX = 110;
-const OPEN_MS = 760;
-const OPEN_EASE = 'cubic-bezier(0.45, 0.05, 0.25, 1)';
 
 export const DeskBooks: React.FC<{
   books: DeskBook[] | undefined;
@@ -160,20 +158,138 @@ export const DeskBooks: React.FC<{
 
   useEffect(() => () => rub.current?.stop(), []);
 
-  const open = books.find((b) => b.id === openId) || null;
-  const openBook = (id: string) => {
-    playPaperRustleSound(soundOn);
-    setOpenId(id);
+  // ── Opening in place ────────────────────────────────────────────────
+  // The opened book never leaves its spot in the pile, never changes size and keeps its tilt.
+  // Its front cover swings over on the spine (the book's right edge) and lands on the table.
+  // The swing is a spring (mass ∝ the cover's size); the cover cannot pass through the table, so it
+  // bumps softly when it lands. If the open spread does not fit the screen, the *view* steps back
+  // (the whole desk scales together), the book itself is not resized.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<{ w: number; h: number }>({ w: 1000, h: 640 });
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const read = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    read();
+    return () => ro.disconnect();
+  }, []);
+
+  const [swing, setSwing] = useState(0); // 0 = closed, 1 = cover lying open on the table
+  const swingRef = useRef({ x: 0, v: 0, target: 0, raf: 0, landed: true });
+  const runSwing = (target: 0 | 1, mass: number, onRest?: () => void) => {
+    const s = swingRef.current;
+    cancelAnimationFrame(s.raf);
+    s.target = target;
+    s.landed = false;
+    const k = 120; // stiffness
+    const c = 2 * Math.sqrt(k * mass) * 0.62; // under-damped: it accelerates, then settles
+    let last = performance.now();
+    const step = (now: number) => {
+      let dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      // integrate in small sub-steps for stability
+      while (dt > 0) {
+        const h = Math.min(dt, 1 / 240);
+        const a = (-k * (s.x - s.target) - c * s.v) / mass;
+        s.v += a * h;
+        s.x += s.v * h;
+        // the table (x = 1) and the page block (x = 0) stop the cover: a soft, heavy bump
+        if (s.x > 1 || s.x < 0) {
+          s.x = s.x > 1 ? 1 : 0;
+          if (!s.landed && Math.abs(s.v) > 0.25) playSettle(soundOn);
+          s.landed = true;
+          s.v = -s.v * 0.18;
+        }
+        dt -= h;
+      }
+      setSwing(s.x);
+      if (Math.abs(s.v) < 0.01 && Math.abs(s.x - s.target) < 0.001) {
+        s.x = s.target;
+        s.v = 0;
+        setSwing(s.x);
+        onRest?.();
+        return;
+      }
+      s.raf = requestAnimationFrame(step);
+    };
+    s.raf = requestAnimationFrame(step);
   };
+  useEffect(() => () => cancelAnimationFrame(swingRef.current.raf), []);
+
+  const open = books.find((b) => b.id === openId) || null;
+  const massOf = (b: DeskBook) => 0.75 + 0.35 * SHAPE[b.shape].ratio;
+  const openBook = (id: string) => {
+    if (openId) return;
+    const b = books.find((x) => x.id === id);
+    if (!b) return;
+    rub.current?.stop();
+    playPaperRustleSound(soundOn);
+    swingRef.current.x = 0;
+    swingRef.current.v = 0;
+    setSwing(0);
+    setOpenId(id);
+    setClosingId(null);
+    runSwing(1, massOf(b));
+  };
+  const closeBook = () => {
+    if (!open || closingId) return;
+    playPaperRustleSound(soundOn);
+    setClosingId(open.id);
+    runSwing(0, massOf(open), () => {
+      setClosingId(null);
+      setOpenId(null);
+    });
+  };
+  useEffect(() => {
+    if (!openId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeBook();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // The camera: centre the open spread and step back only if it would not fit.
+  const camera = (() => {
+    if (!open) return { s: 1, tx: 0, ty: 0 };
+    const layer = books.findIndex((b) => b.id === open.id);
+    const rs = REST[Math.min(Math.max(layer, 0), REST.length - 1)];
+    const { w, h } = sizeOf(open.shape);
+    const rad = (rs.r * Math.PI) / 180;
+    // spread centre: the spine, i.e. half a cover to the right of the book's centre (in the book's tilt)
+    const fx = rs.x * H + (w / 2) * Math.cos(rad);
+    const fy = rs.y * H + (w / 2) * Math.sin(rad);
+    const bw = 2 * w * Math.abs(Math.cos(rad)) + h * Math.abs(Math.sin(rad));
+    const bh = 2 * w * Math.abs(Math.sin(rad)) + h * Math.abs(Math.cos(rad));
+    const UI = 56; // the bars above and below the book
+    const z = Math.min(1, (room.w - 40) / bw, (room.h - 2 * UI - 16) / bh);
+    const p = Math.max(0, Math.min(1, swing));
+    const s = 1 + (z - 1) * p;
+    return { s, tx: -fx * z * p, ty: -fy * z * p };
+  })();
+  const uiOn = !!open && !closingId && swing > 0.6;
 
   return (
-    <div dir="rtl" className="absolute inset-0 select-none">
-      <p className="absolute top-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none">
+    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden">
+      <p
+        className="absolute top-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
+        style={{ opacity: open ? 0 : 1 }}
+      >
         اسحب الكتاب اللي فوق على جنب ينزل تحت الكومة · ضغطتين تفتحه
       </p>
 
-      {/* The pile */}
-      <div className="absolute left-1/2 top-1/2" style={{ width: 0, height: 0 }}>
+      {/* The pile (the whole scene moves together when the view steps back) */}
+      <div
+        className="absolute left-1/2 top-1/2"
+        style={{
+          width: 0,
+          height: 0,
+          transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.s})`,
+          transformOrigin: '0 0',
+        }}
+      >
         {books
           .map((b, layer) => ({ b, layer }))
           .reverse() // draw the bottom first
@@ -182,38 +298,38 @@ export const DeskBooks: React.FC<{
             const restShare = REST[Math.min(layer, REST.length - 1)];
             const rest = { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
             const isTop = layer === 0;
+            const isOpen = openId === b.id;
             const dragging = drag?.id === b.id;
             const isLeaving = leaving === b.id;
             const dx = dragging ? drag!.dx : 0;
             const dy = dragging ? drag!.dy : 0;
+            const canTouch = isTop && !openId;
             return (
               <div
                 key={b.id}
-                role={isTop ? 'button' : undefined}
-                tabIndex={isTop ? 0 : -1}
-                aria-label={isTop ? `${b.title} — اسحبه على جنب أو اضغط مرتين لفتحه` : b.title}
-                onPointerDown={(e) => onDown(e, b.id)}
+                role={canTouch ? 'button' : undefined}
+                tabIndex={canTouch ? 0 : -1}
+                aria-label={canTouch ? `${b.title} — اسحبه على جنب أو اضغط مرتين لفتحه` : b.title}
+                onPointerDown={(e) => canTouch && onDown(e, b.id)}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
                 onPointerCancel={onUp}
-                onDoubleClick={() => isTop && openBook(b.id)}
+                onDoubleClick={() => canTouch && openBook(b.id)}
                 onKeyDown={(e) => {
-                  if (!isTop) return;
+                  if (!canTouch) return;
                   if (e.key === 'Enter') openBook(b.id);
                   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                     playSettle(soundOn);
                     sendTopToBottom();
                   }
                 }}
-                className={`absolute rounded-[6px] ${isTop ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                className={`absolute rounded-[6px] ${canTouch ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 style={{
-                  // the opened book is lifted out of the pile (it is drawn by the opening view)
-                  visibility: openId === b.id ? 'hidden' : 'visible',
                   width: size.w,
                   height: size.h,
                   left: -size.w / 2,
                   top: -size.h / 2,
-                  zIndex: isLeaving ? 0 : 10 - layer,
+                  zIndex: isLeaving ? 0 : isOpen ? 20 : 10 - layer,
                   transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
                   transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22,1,0.36,1)',
                   ...coverStyle(b),
@@ -221,52 +337,65 @@ export const DeskBooks: React.FC<{
                     ? '0 26px 40px -14px rgba(0,0,0,0.45)'
                     : '0 10px 22px -10px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.15)',
                   touchAction: 'none',
+                  // the cover hinges on the spine: look at it from straight above the spine
+                  perspective: isOpen ? Math.round(size.h * 3.2) : undefined,
+                  perspectiveOrigin: isOpen ? `${size.w}px 50%` : undefined,
                 }}
               >
                 <CoverTexture book={b} />
-                {/* pages showing at the edge */}
+                {/* pages showing at the fore-edge (left) and the spine (right) — an Arabic book */}
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 bottom-1.5 -right-[3px] w-[5px] rounded-r-sm bg-[repeating-linear-gradient(to_bottom,#F4EFE6_0_2px,#D9D1C3_2px_3px)]"
+                  className="absolute top-1.5 bottom-1.5 -left-[3px] w-[5px] rounded-l-sm bg-[repeating-linear-gradient(to_bottom,#F4EFE6_0_2px,#D9D1C3_2px_3px)]"
                 />
-                {/* spine */}
-                <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[14px] rounded-l-[6px] bg-black/20" />
-                <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
-                  <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">
-                    {b.title}
-                  </span>
-                  <span className="block mt-1 text-[#F4EFE6]/70 text-[11px]">{SHAPE[b.shape].label}</span>
-                </span>
-                {isTop && !dragging && (
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => openBook(b.id)}
-                    className="absolute bottom-3 left-1/2 -translate-x-1/2 h-6 px-3 rounded-full bg-[#F4EFE6]/90 text-[#1A1917] text-[10px] font-alexandria font-semibold cursor-pointer hover:bg-white"
-                  >
-                    فتح
-                  </button>
+                {isOpen ? (
+                  <OpenInPlace
+                    book={b}
+                    w={size.w}
+                    h={size.h}
+                    x={swing}
+                    settled={!closingId && swing >= 0.999}
+                    onChange={(next) => onChange(books.map((o) => (o.id === next.id ? next : o)))}
+                  />
+                ) : (
+                  <CoverFace book={b} showOpen={isTop && !dragging && !openId} onOpen={() => openBook(b.id)} />
                 )}
               </div>
             );
           })}
       </div>
 
+      {/* Screen-space controls, above and below the open book — never over it */}
       {open && (
-        <OpenDeskBook
+        <div
+          className="absolute top-2 inset-x-0 z-30 flex flex-col items-center gap-1.5 transition-opacity duration-300"
+          style={{ opacity: uiOn ? 1 : 0, pointerEvents: uiOn ? 'auto' : 'none' }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-2">
+            <input
+              value={open.title}
+              onChange={(e) => onChange(books.map((b) => (b.id === open.id ? { ...b, title: e.target.value.slice(0, 40) } : b)))}
+              aria-label="اسم الكتاب"
+              className="h-7 px-3 rounded-full bg-white/90 dark:bg-[#24211D] text-[12px] font-alexandria font-bold text-center text-[#1A1917] dark:text-[#F3EFE6] border border-[#E5E1D8] dark:border-[#2C2A26] outline-none"
+            />
+            <button
+              type="button"
+              onClick={closeBook}
+              aria-label="إغلاق الكتاب"
+              className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <MaterialPicker book={open} onChange={(next) => onChange(books.map((b) => (b.id === next.id ? next : b)))} />
+        </div>
+      )}
+      {open && (
+        <SpreadNav
           book={open}
-          isDark={isDark}
-          height={H}
+          visible={uiOn}
           soundOn={soundOn}
-          closing={closingId === open.id}
-          onClose={() => {
-            playPaperRustleSound(soundOn);
-            setClosingId(open.id);
-          }}
-          onClosed={() => {
-            setClosingId(null);
-            setOpenId(null);
-          }}
           onChange={(next) => onChange(books.map((b) => (b.id === next.id ? next : b)))}
         />
       )}
@@ -274,212 +403,214 @@ export const DeskBooks: React.FC<{
   );
 };
 
-/** An opened desk book: two pages side by side, each in the book's shape. */
-const OpenDeskBook: React.FC<{
-  book: DeskBook;
-  isDark: boolean;
-  /** The notebook's height; the open pages use it, shrunk only if they would not fit. */
-  height: number;
-  soundOn: boolean;
-  /** Being closed: the cover swings back, then onClosed. */
-  closing: boolean;
-  onClose: () => void;
-  onClosed: () => void;
-  onChange: (b: DeskBook) => void;
-}> = ({ book, height, soundOn, closing, onClose, onClosed, onChange }) => {
-  // Physical opening: the closed book lies where the pile was; its cover swings over on the spine.
-  const [isOpen, setIsOpen] = useState(false);
-  const [leafGone, setLeafGone] = useState(false);
-  useEffect(() => {
-    const r = requestAnimationFrame(() => requestAnimationFrame(() => setIsOpen(true)));
-    const t = window.setTimeout(() => setLeafGone(true), OPEN_MS + 40);
-    return () => {
-      cancelAnimationFrame(r);
-      window.clearTimeout(t);
-    };
-  }, []);
-  useEffect(() => {
-    if (!closing) return;
-    setLeafGone(false);
-    const r = requestAnimationFrame(() => requestAnimationFrame(() => setIsOpen(false)));
-    const t = window.setTimeout(onClosed, OPEN_MS + 60);
-    return () => {
-      cancelAnimationFrame(r);
-      window.clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [closing]);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<{ w: number; h: number }>({ w: 900, h: 600 });
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setRoom({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    setRoom({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
-  }, []);
-  const spread = book.spread ?? 0;
-  const pages = useMemo(() => {
-    const p = [...book.pages];
-    while (p.length < (spread + 1) * 2) p.push('');
-    return p;
-  }, [book.pages, spread]);
-  // Each page has the book's shape at the notebook's height; shrink both pages together only if needed.
-  const ratio = SHAPE[book.shape].ratio;
-  const fit = Math.min(1, (room.w - 48) / (2 * height * ratio + 14), (room.h - 150) / height);
-  const ph = Math.round(height * fit);
-  const pw = Math.round(height * ratio * fit);
-  const lastSpread = Math.max(0, Math.ceil(pages.length / 2) - 1);
+/** The closed book's front: title, spine and the «فتح» button. */
+const CoverFace: React.FC<{ book: DeskBook; showOpen: boolean; onOpen: () => void }> = ({ book, showOpen, onOpen }) => (
+  <>
+    <span aria-hidden="true" className="absolute top-0 bottom-0 right-0 w-[14px] rounded-r-[6px] bg-black/20" />
+    <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+      <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">{book.title}</span>
+      <span className="block mt-1 text-[#F4EFE6]/70 text-[11px]">{SHAPE[book.shape].label}</span>
+    </span>
+    {showOpen && (
+      <button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={onOpen}
+        className="absolute bottom-3 left-1/2 -translate-x-1/2 h-6 px-3 rounded-full bg-[#F4EFE6]/90 text-[#1A1917] text-[10px] font-alexandria font-semibold cursor-pointer hover:bg-white"
+      >
+        فتح
+      </button>
+    )}
+  </>
+);
 
+const PAPER: React.CSSProperties = {
+  background: '#FBF8F1',
+  backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 25px, rgba(120,100,80,0.18) 25px 26px)',
+  backgroundPosition: '0 14px',
+};
+const PAGE_TEXT = 'p-4 text-[13px] leading-[26px] text-[#2A2520] whitespace-pre-wrap break-words';
+
+const pagesOf = (book: DeskBook) => {
+  const spread = book.spread ?? 0;
+  const p = [...book.pages];
+  while (p.length < (spread + 1) * 2) p.push('');
+  return { spread, pages: p };
+};
+
+/**
+ * The open book, drawn inside the book itself (same place, size and tilt).
+ * Book frame: the closed book is [0, w]; the spine is its right edge (x = w).
+ * x = 0…1 is how far the front cover has swung over (0 closed, 1 lying on the table at [w, 2w]).
+ */
+const OpenInPlace: React.FC<{
+  book: DeskBook;
+  w: number;
+  h: number;
+  x: number;
+  settled: boolean;
+  onChange: (b: DeskBook) => void;
+}> = ({ book, w, h, x, settled, onChange }) => {
+  const { spread, pages } = pagesOf(book);
   const setPage = (i: number, text: string) => {
     const next = [...pages];
     next[i] = text;
     onChange({ ...book, pages: next, spread });
   };
+  const a = Math.max(0, Math.min(1, x)) * Math.PI; // cover angle from the page block
+  const lift = Math.sin(a); // 0 lying flat … 1 standing up
+  // Where the cover's shadow falls on the paper/table: under its footprint, spreading as it rises.
+  const foot0 = w - w * Math.cos(a);
+  const shadowL = Math.min(foot0, w);
+  const shadowW = Math.abs(w - foot0);
+  const G = 6; // board margin around the paper
+  const rightIdx = spread * 2; // RTL: the first page of the spread is on the right
+  const leftIdx = spread * 2 + 1;
+
+  return (
+    <>
+      {/* left page, lying on the back cover */}
+      <textarea
+        value={pages[leftIdx] || ''}
+        onChange={(e) => setPage(leftIdx, e.target.value)}
+        onPointerDown={(e) => e.stopPropagation()}
+        aria-label={`صفحة ${leftIdx + 1}`}
+        tabIndex={settled ? 0 : -1}
+        className={`absolute resize-none border-0 outline-none rounded-l-[4px] ${PAGE_TEXT}`}
+        style={{
+          left: G,
+          top: G,
+          width: w - G,
+          height: h - 2 * G,
+          ...PAPER,
+          boxShadow: 'inset -14px 0 16px -12px rgba(0,0,0,0.22)',
+        }}
+      />
+
+      {/* the cover's shadow: soft and wide while it is lifted, sharp once it lies flat */}
+      {shadowW > 0.5 && (
+        <span
+          aria-hidden="true"
+          className="absolute pointer-events-none rounded-[6px]"
+          style={{
+            left: shadowL + (foot0 > w ? 4 : 0),
+            width: Math.max(0, shadowW - (foot0 > w ? 8 : 0)),
+            top: 8 + 6 * lift,
+            height: h - 6 + 4 * lift,
+            background: 'rgba(20,12,6,1)',
+            opacity: (0.34 - 0.2 * lift) * Math.min(1, shadowW / 30),
+            filter: `blur(${3 + 18 * lift}px)`,
+            transform: `translate(${(foot0 > w ? 1 : -1) * 10 * lift}px, ${10 * lift}px)`,
+          }}
+        />
+      )}
+
+      {/* once the cover lies on the table, the right page is a real page to write on */}
+      {settled && (
+        <div
+          className="absolute rounded-r-[6px]"
+          style={{ left: w, top: 0, width: w, height: h, ...coverStyle(book) }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <CoverTexture book={book} />
+          <textarea
+            value={pages[rightIdx] || ''}
+            onChange={(e) => setPage(rightIdx, e.target.value)}
+            aria-label={`صفحة ${rightIdx + 1}`}
+            placeholder={rightIdx === 0 ? 'اكتب هنا…' : ''}
+            className={`absolute resize-none border-0 outline-none rounded-r-[4px] ${PAGE_TEXT}`}
+            style={{ left: 0, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset 14px 0 16px -12px rgba(0,0,0,0.22)' }}
+          />
+        </div>
+      )}
+
+      {/* the front cover, hinged on the spine */}
+      {!settled && (
+        <div
+          aria-hidden="true"
+          className="absolute pointer-events-none"
+          style={{
+            left: 0,
+            top: 0,
+            width: w,
+            height: h,
+            transformOrigin: 'right center',
+            transformStyle: 'preserve-3d',
+            transform: `rotateY(${x * 180}deg)`,
+          }}
+        >
+          {/* outside: the cover with its title; it darkens as it turns away from the light */}
+          <div
+            className="absolute inset-0 rounded-[6px] overflow-hidden"
+            style={{ ...coverStyle(book), backfaceVisibility: 'hidden' }}
+          >
+            <CoverTexture book={book} />
+            <CoverFace book={book} showOpen={false} onOpen={() => undefined} />
+            <span className="absolute inset-0 bg-black" style={{ opacity: 0.28 * lift }} />
+          </div>
+          {/* inside: the board with the first page of the spread */}
+          <div
+            className="absolute inset-0 rounded-[6px] overflow-hidden"
+            style={{ ...coverStyle(book), backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+          >
+            <CoverTexture book={book} />
+            <div
+              className={`absolute rounded-r-[4px] ${PAGE_TEXT}`}
+              style={{ left: 0, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset 14px 0 16px -12px rgba(0,0,0,0.22)' }}
+            >
+              {pages[rightIdx] || ''}
+            </div>
+            <span className="absolute inset-0 bg-black" style={{ opacity: 0.22 * lift }} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+/** Turn the pages of the open book (below it, on the screen). */
+const SpreadNav: React.FC<{ book: DeskBook; visible: boolean; soundOn: boolean; onChange: (b: DeskBook) => void }> = ({
+  book,
+  visible,
+  soundOn,
+  onChange,
+}) => {
+  const { spread, pages } = pagesOf(book);
+  const lastSpread = Math.max(0, Math.ceil(pages.length / 2) - 1);
   const goTo = (s: number) => {
     playPaperRustleSound(soundOn);
     onChange({ ...book, pages, spread: Math.max(0, s) });
   };
-
-  const page = (i: number, side: 'right' | 'left') => (
-    <textarea
-      key={i}
-      value={pages[i] || ''}
-      onChange={(e) => setPage(i, e.target.value)}
-      onPointerDown={(e) => e.stopPropagation()}
-      aria-label={`صفحة ${i + 1}`}
-      placeholder={i === 0 ? 'اكتب هنا…' : ''}
-      className={`relative z-[1] resize-none border-0 outline-none p-4 text-[13px] leading-[26px] text-[#2A2520] bg-[#FBF8F1] ${
-        side === 'right' ? 'rounded-r-[4px]' : 'rounded-l-[4px]'
-      }`}
-      style={{
-        width: pw,
-        height: ph,
-        backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 25px, rgba(120,100,80,0.18) 25px 26px)',
-        backgroundPosition: '0 14px',
-      }}
-    />
-  );
-
   return (
     <div
-      ref={boxRef}
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 transition-colors duration-500"
-      style={{ backgroundColor: isOpen && !closing ? 'rgba(0,0,0,0.10)' : 'rgba(0,0,0,0)' }}
+      className="absolute bottom-3 inset-x-0 z-30 flex items-center justify-center gap-2 text-[11px] text-[#57534E] dark:text-[#CFC8BC] transition-opacity duration-300"
+      style={{ opacity: visible ? 1 : 0, pointerEvents: visible ? 'auto' : 'none' }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div
-        className="flex flex-col items-center gap-2 transition-opacity duration-300"
-        style={{ opacity: isOpen && !closing ? 1 : 0, pointerEvents: isOpen && !closing ? 'auto' : 'none' }}
+      <button
+        type="button"
+        onClick={() => goTo(spread - 1)}
+        disabled={spread === 0}
+        aria-label="الصفحتان السابقتان"
+        className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer disabled:opacity-40"
       >
-        <div className="flex items-center gap-2">
-          <input
-            value={book.title}
-            onChange={(e) => onChange({ ...book, title: e.target.value.slice(0, 40) })}
-            aria-label="اسم الكتاب"
-            className="h-7 px-3 rounded-full bg-white/90 dark:bg-[#24211D] text-[12px] font-alexandria font-bold text-center text-[#1A1917] dark:text-[#F3EFE6] border border-[#E5E1D8] dark:border-[#2C2A26] outline-none"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق الكتاب"
-            className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26]"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <MaterialPicker book={book} onChange={onChange} />
-      </div>
-
-      {/* The book: closed it shows only its cover (left half); the cover swings over on the spine */}
-      <div style={{ perspective: 1800 }}>
-        <div
-          dir="rtl"
-          className="relative flex rounded-[6px] p-[6px]"
-          style={{
-            ...coverStyle(book),
-            boxShadow: '0 22px 40px -16px rgba(0,0,0,0.45)',
-            transformStyle: 'preserve-3d',
-            clipPath: isOpen ? 'inset(-60px -60px -60px -60px)' : 'inset(-60px calc(50% - 1px) -60px -60px)',
-            transform: isOpen ? 'translateX(0)' : `translateX(${pw / 2 + 4}px)`,
-            transition: `transform ${OPEN_MS}ms ${OPEN_EASE}, clip-path ${OPEN_MS}ms ${OPEN_EASE}`,
-          }}
-        >
-          <CoverTexture book={book} />
-          {page(spread * 2, 'right')}
-          <span aria-hidden="true" className="relative z-[1] w-[2px] bg-black/25" />
-          {page(spread * 2 + 1, 'left')}
-
-          {/* the front cover, hinged on the spine */}
-          {!leafGone && (
-            <div
-              aria-hidden="true"
-              className="absolute z-[5] pointer-events-none"
-              style={{
-                left: 6,
-                top: 6,
-                width: pw,
-                height: ph,
-                transformOrigin: 'right center',
-                transformStyle: 'preserve-3d',
-                transform: isOpen ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                transition: `transform ${OPEN_MS}ms ${OPEN_EASE}`,
-              }}
-            >
-              <div
-                className="absolute inset-[-6px] rounded-l-[6px] overflow-hidden"
-                style={{ ...coverStyle(book), backfaceVisibility: 'hidden', boxShadow: 'inset -10px 0 14px -8px rgba(0,0,0,0.35)' }}
-              >
-                <CoverTexture book={book} />
-                <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-[#F4EFE6] font-alexandria font-bold text-[18px] [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
-                  {book.title}
-                </span>
-              </div>
-              <div
-                className="absolute inset-0 rounded-r-[4px]"
-                style={{
-                  backfaceVisibility: 'hidden',
-                  transform: 'rotateY(180deg)',
-                  background: '#FBF8F1',
-                  backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 25px, rgba(120,100,80,0.18) 25px 26px)',
-                  backgroundPosition: '0 14px',
-                  boxShadow: 'inset 12px 0 16px -10px rgba(0,0,0,0.18)',
-                }}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div
-        className="flex items-center gap-2 text-[11px] text-[#57534E] dark:text-[#CFC8BC] transition-opacity duration-300"
-        style={{ opacity: isOpen && !closing ? 1 : 0, pointerEvents: isOpen && !closing ? 'auto' : 'none' }}
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
+      <span>
+        {spread * 2 + 1}–{spread * 2 + 2}
+      </span>
+      <button
+        type="button"
+        onClick={() => goTo(spread + 1)}
+        aria-label={spread >= lastSpread ? 'صفحتان جديدتان' : 'الصفحتان التاليتان'}
+        className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
       >
-        <button
-          type="button"
-          onClick={() => goTo(spread - 1)}
-          disabled={spread === 0}
-          aria-label="الصفحتان السابقتان"
-          className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer disabled:opacity-40"
-        >
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
-        <span>
-          {spread * 2 + 1}–{spread * 2 + 2}
-        </span>
-        <button
-          type="button"
-          onClick={() => goTo(spread + 1)}
-          aria-label={spread >= lastSpread ? 'صفحتان جديدتان' : 'الصفحتان التاليتان'}
-          className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
-        >
-          {spread >= lastSpread ? <Plus className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-        </button>
-      </div>
+        {spread >= lastSpread ? <Plus className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+      </button>
     </div>
   );
 };
+
 
 /** Pick this book's own cover material. */
 const MaterialPicker: React.FC<{ book: DeskBook; onChange: (b: DeskBook) => void }> = ({ book, onChange }) => {
