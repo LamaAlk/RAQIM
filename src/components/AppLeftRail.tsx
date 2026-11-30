@@ -3,6 +3,8 @@ import {
   BarChart3,
   Bell,
   Maximize2,
+  Volume2,
+  VolumeX,
   Minimize2,
   BookOpen,
   Bookmark,
@@ -24,6 +26,7 @@ import type { StatsViewSection } from './StatsView';
 import { useCloudSession } from '../cloud/CloudSession';
 import { FlagGlyph } from './social/ui';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
+import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
 import { DEDICATION } from './social/WelcomeGate';
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
@@ -171,6 +174,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
   const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
+  const [clickSound, setClickSound] = useState<boolean>(() => isClickSoundOn());
+  const [autoFs, setAutoFs] = useState<boolean>(() => isAutoFullscreenOn());
   const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
   useEffect(() => {
     const onChange = () => setFullscreenOn(isFullscreen());
@@ -321,6 +326,25 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     }}
                   />
                 )}
+                {!isInstalledApp() && canFullscreen() && (
+                  <MenuItem
+                    icon={<Maximize2 className="w-3.5 h-3.5" />}
+                    label={autoFs ? 'ملء الشاشة تلقائياً: مفعّل' : 'ملء الشاشة تلقائياً: متوقف'}
+                    onClick={() => {
+                      setAutoFullscreenOn(!autoFs);
+                      setAutoFs(!autoFs);
+                    }}
+                  />
+                )}
+                <MenuItem
+                  icon={clickSound ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  label={clickSound ? 'صوت الأزرار: مفعّل' : 'صوت الأزرار: متوقف'}
+                  onClick={() => {
+                    setClickSoundOn(!clickSound);
+                    setClickSound(!clickSound);
+                    if (!clickSound) playTick();
+                  }}
+                />
                 {showInstallHint && (
                   <p className="px-2.5 pb-1.5 text-[10px] leading-relaxed text-[#5E584F] dark:text-[#A59D90]">
                     متصفحك لا يدعم ملء الشاشة. على الآيفون: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، فيفتح رقيم كتطبيق بدون

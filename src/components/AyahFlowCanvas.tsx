@@ -114,6 +114,13 @@ const MAX_ZOOM = 1.45;
 const QUICK_REP_PRESETS = [1, 3, 5, 7, 10, 21];
 
 const AR_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+/** Group names are numbers: old automatic / sample names show as the group's number; a name you typed stays. */
+const AUTO_GROUP_TITLE = /^([\u0660-\u0669\d]+|اسم المجموعة|مجموعة [\u0660-\u0669\d]+|مجموعة اليسر والانشراح|مجموعة الطمأنينة والتوكل)?$/;
+function groupLabel(title: string | undefined, number: number): string {
+  const t = (title || '').trim();
+  return AUTO_GROUP_TITLE.test(t) ? toAr(number) : t;
+}
+
 function toAr(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC[Number(d)] ?? d);
 }
@@ -708,7 +715,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                 id: makeId('flow_grp'),
                 kind: 'group',
                 parentId: targetParent.id,
-                title: `اسم المجموعة`,
+                title: toAr(prev.nodes.filter((n) => n.kind === 'group').length + 1),
                 x: Math.round(offsetX),
                 y: Math.round(targetParent.y + parentH + 84),
                 items: [
@@ -737,7 +744,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
             id: makeId('flow_grp'),
             kind: 'group',
             parentId: null,
-            title: groupCount === 0 ? 'اسم المجموعة' : `مجموعة ${toAr(groupCount + 1)}`,
+            title: toAr(groupCount + 1),
             x: Math.round(rightMostX),
             y: Math.round(topY),
             items: [
@@ -1312,6 +1319,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
 
             {/* Vertical Group Flow Columns */}
             {nodes.map((node) => {
+              const groupNumber = nodes.filter((n) => n.kind === 'group').indexOf(node) + 1;
               const isDragging = draggingNodeId === node.id;
               const isNodePlaying = activePlayback?.entry.nodeId === node.id;
               const isGroupScopePlaying =
@@ -1455,12 +1463,12 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                           type="button"
                           onClick={() => {
                             setEditingTitleNodeId(node.id);
-                            setEditingTitleDraft(node.title);
+                            setEditingTitleDraft(groupLabel(node.title, groupNumber));
                           }}
                           title="اضغط لتعديل اسم المجموعة"
                           className="text-center truncate max-w-[250px] text-[18px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE7] hover:opacity-75 transition-opacity cursor-text"
                         >
-                          {node.title || 'اسم المجموعة'}
+                          {groupLabel(node.title, groupNumber)}
                         </button>
                       )}
                     </div>

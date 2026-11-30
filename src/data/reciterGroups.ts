@@ -344,7 +344,7 @@ export function createDefaultAyahFlowState(): AyahFlowState {
       id: 'flow_grp_1',
       kind: 'group',
       parentId: null,
-      title: 'مجموعة اليسر والانشراح',
+      title: '١',
       x: 80,
       y: 44,
       items: [
@@ -378,7 +378,7 @@ export function createDefaultAyahFlowState(): AyahFlowState {
       id: 'flow_grp_2',
       kind: 'group',
       parentId: null,
-      title: 'مجموعة الطمأنينة والتوكل',
+      title: '٢',
       x: 584,
       y: 44,
       items: [
