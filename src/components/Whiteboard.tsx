@@ -20,18 +20,102 @@ const CARD_COLORS = ['#E2E0DC', '#FBF8F1', '#F6E7A8', '#CFE3F2', '#D8EED3', '#F3
 type Sel = { kind: 'pin' | 'thread' | 'card'; id: string } | null;
 const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-/** A pin head: a little lit sphere with its shadow. */
-const PinHead: React.FC<{ color: string; size?: number; lifted?: boolean }> = ({ color, size = 13, lifted }) => (
-  <span
-    className="block rounded-full"
-    style={{
-      width: size,
-      height: size,
-      background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,0.95) 0 14%, ${color} 42%, rgba(0,0,0,0.35) 100%)`,
-      boxShadow: lifted ? '3px 8px 8px rgba(0,0,0,0.45)' : '1px 2px 2px rgba(0,0,0,0.55)',
-    }}
-  />
-);
+const mix = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+};
+
+/**
+ * A real push-pin seen from above: a flat cap, a waisted neck, a wide domed base, and the steel
+ * needle in the board. It leans a little away from the board's middle (more near the corners), so
+ * the cap sits off the needle and the needle shows — as a pin pushed in by hand. Soft, light shine.
+ * `lean` is how far it leans (0..1) and toward where (x, y).
+ */
+const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?: number; lifted?: boolean }> = ({
+  color,
+  lean = { x: 0, y: 0 },
+  size = 22,
+  lifted,
+}) => {
+  const L = Math.min(1, Math.hypot(lean.x, lean.y));
+  const ang = (Math.atan2(lean.y, lean.x) * 180) / Math.PI;
+  const tilt = L * 0.5; // 0 … ~29° of lean, as a share of the full lean
+  const up = lifted ? 6 : 0; // lifted off the board while carried
+  // along the lean, measured from the needle's point (0, 0): base, then neck, then cap
+  const baseD = 2 + 9 * tilt;
+  const capD = 5 + 22 * tilt;
+  const sq = Math.cos(tilt * 1.1); // circles seen at a slant turn into ellipses
+  const id = React.useId().replace(/:/g, '');
+  const S = size * 2.6;
+  return (
+    <svg width={S} height={S} viewBox="-30 -30 60 60" style={{ overflow: 'visible', display: 'block' }} aria-hidden="true">
+      <defs>
+        <radialGradient id={`c${id}`} cx="35%" cy="32%" r="75%">
+          <stop offset="0%" stopColor={mix(color, 0.45)} />
+          <stop offset="45%" stopColor={color} />
+          <stop offset="100%" stopColor={mix(color, -0.42)} />
+        </radialGradient>
+        <radialGradient id={`b${id}`} cx="38%" cy="34%" r="80%">
+          <stop offset="0%" stopColor={mix(color, 0.3)} />
+          <stop offset="55%" stopColor={mix(color, -0.08)} />
+          <stop offset="100%" stopColor={mix(color, -0.5)} />
+        </radialGradient>
+        <linearGradient id={`n${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={mix(color, 0.2)} />
+          <stop offset="50%" stopColor={color} />
+          <stop offset="100%" stopColor={mix(color, -0.45)} />
+        </linearGradient>
+        <filter id={`s${id}`} x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation={1.4 + up * 0.35 + tilt * 2} />
+        </filter>
+      </defs>
+      {/* shadow on the board: falls down-right (light from the top-left), longer as the pin leans or lifts */}
+      <g transform={`translate(${3 + up * 0.7}, ${4 + up * 0.9})`} opacity={lifted ? 0.32 : 0.42}>
+        <g transform={`rotate(${ang})`}>
+          <ellipse cx={baseD + 2 + tilt * 6} cy={0} rx={8 + tilt * 6} ry={7 * sq} fill="#000" filter={`url(#s${id})`} />
+        </g>
+      </g>
+      <g transform={`translate(0, ${-up}) rotate(${ang})`}>
+        {/* the steel needle, showing where the pin leans */}
+        <line x1={0} y1={0} x2={baseD} y2={0} stroke="#9AA0A6" strokeWidth={1.4} strokeLinecap="round" />
+        <line x1={0.6} y1={-0.4} x2={baseD} y2={-0.4} stroke="#E6E9EC" strokeWidth={0.5} strokeLinecap="round" />
+        {/* the domed base */}
+        <ellipse cx={baseD} cy={0} rx={8.4} ry={8.4 * sq} fill={`url(#b${id})`} />
+        {/* the waisted neck up to the cap */}
+        <path
+          d={`M ${baseD} -3.4 L ${capD} -2.6 L ${capD} 2.6 L ${baseD} 3.4 Z`}
+          fill={`url(#n${id})`}
+          transform={`rotate(0)`}
+        />
+        {/* the cap */}
+        <ellipse cx={capD + 0.6} cy={0} rx={6.6} ry={6.6 * sq} fill={mix(color, -0.35)} />
+        <ellipse cx={capD} cy={0} rx={6.4} ry={6.4 * sq} fill={`url(#c${id})`} />
+      </g>
+      {/* a soft, light shine (always from the top-left, whatever the lean) */}
+      <g transform={`translate(0, ${-up})`}>
+        <ellipse
+          cx={Math.cos((ang * Math.PI) / 180) * capD - 2.2}
+          cy={Math.sin((ang * Math.PI) / 180) * capD - 2.4}
+          rx={2.2}
+          ry={1.3}
+          fill="#fff"
+          opacity={0.5}
+          transform={`rotate(-30 ${Math.cos((ang * Math.PI) / 180) * capD - 2.2} ${Math.sin((ang * Math.PI) / 180) * capD - 2.4})`}
+        />
+      </g>
+    </svg>
+  );
+};
+
+/** Pins lean away from the board's middle — more near the edges and corners. */
+const leanAt = (x: number, y: number) => {
+  const vx = (x - 0.5) * 2;
+  const vy = (y - 0.5) * 2;
+  const m = Math.min(1, Math.hypot(vx, vy));
+  if (m < 0.04) return { x: 0, y: 0.12 }; // in the middle: a slight lean, as a hand pushes it
+  return { x: (vx / Math.hypot(vx, vy)) * m, y: (vy / Math.hypot(vx, vy)) * m };
+};
 
 export const Whiteboard: React.FC<{
   data?: WhiteboardData;
@@ -366,10 +450,16 @@ export const Whiteboard: React.FC<{
                 ref.current?.setPointerCapture?.(e.pointerId);
               }}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer ${on ? 'ring-2 ring-[#C5A572]/80' : ''}`}
-              style={{ left: px(at.x, 'x'), top: px(at.y, 'y'), zIndex: 5 }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer"
+              style={{
+                left: px(at.x, 'x'),
+                top: px(at.y, 'y'),
+                zIndex: 5,
+                // the chosen pin glows softly
+                filter: on ? 'drop-shadow(0 0 4px rgba(212,175,90,0.95))' : undefined,
+              }}
             >
-              <PinHead color={p.color} lifted={lifted} />
+              <PushPin color={p.color} lean={leanAt(at.x, at.y)} lifted={lifted} />
             </button>
           );
         })}
@@ -377,14 +467,14 @@ export const Whiteboard: React.FC<{
         {/* the new pin on its way from the dish */}
         {moving?.kind === 'new' && moving.moved && (
           <span className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ left: px(moving.x, 'x'), top: px(moving.y, 'y'), zIndex: 6 }}>
-            <PinHead color={pinColor} lifted />
+            <PushPin color={pinColor} lean={leanAt(moving.x, moving.y)} lifted />
           </span>
         )}
 
         {/* the dish: always two pins */}
         <div
           data-wb="dish"
-          className="absolute left-3 bottom-3 w-[74px] h-[40px] rounded-full flex items-center justify-center gap-3"
+          className="absolute left-3 bottom-3 w-[112px] h-[58px] rounded-full flex items-center justify-center gap-0"
           style={{
             background: 'radial-gradient(ellipse at 50% 35%, #5A4A3C 0%, #3A2E25 70%, #2A211B 100%)',
             boxShadow: 'inset 0 3px 6px rgba(0,0,0,0.55), 0 2px 3px rgba(255,255,255,0.06)',
@@ -405,7 +495,7 @@ export const Whiteboard: React.FC<{
               }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PinHead color={pinColor} size={14} />
+              <PushPin color={pinColor} lean={{ x: i ? 0.5 : -0.5, y: 0.3 }} size={15} />
             </button>
           ))}
         </div>
