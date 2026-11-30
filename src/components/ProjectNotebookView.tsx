@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
+import { RibbonsPanel } from './RibbonsPanel';
 import {
+  RIBBONS_PANEL_EVENT,
   NOTEBOOK_RIBBON_EVENT,
   NotebookRibbonAction,
   NotebookRibbons,
@@ -575,6 +577,21 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     }));
     if (action === 'section') setRibbonToName(id);
   };
+  // the straps manager («الأشرطة», from the materials dial)
+  const [ribbonsPanelAt, setRibbonsPanelAt] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setRibbonsPanelAt((e as CustomEvent<{ left: number; top: number }>).detail);
+    window.addEventListener(RIBBONS_PANEL_EVENT, on);
+    return () => window.removeEventListener(RIBBONS_PANEL_EVENT, on);
+  }, []);
+  const jumpToSpread = (i: number) => {
+    if (isClosedCover) onSetClosedCover(false); // from the cover: open the book there
+    if (isPlansOpen) onSetPlansOpen?.(false);
+    if (i === activeSpreadIdx) return;
+    playPaperRustleSound(soundOn);
+    commitNotebook((cur) => ({ ...cur, activeSpreadIndex: i }));
+  };
+
   useEffect(() => {
     const on = (e: Event) => ribbonActionRef.current((e as CustomEvent<NotebookRibbonAction>).detail);
     window.addEventListener(NOTEBOOK_RIBBON_EVENT, on);
@@ -1709,8 +1726,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   charm={calPrefs?.plansRibbonCharm ?? 'tag'}
                   charmImageUrl={calPrefs?.plansRibbonCharmImageUrl}
                   heightShare={0.57 * (ribbonScale / 100)}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  bandImageUrl={calPrefs?.plansStrapBandImageUrl}
+                  offsetPx={calPrefs?.plansStrapOffsetPx}
+                  onPull={() => {
                     playPaperRustleSound(soundOn);
                     if (onOpenPlansManager) {
                       onOpenPlansManager();
@@ -1806,13 +1824,21 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               activeSpreadId={currentSpread?.id}
               renameId={ribbonToName}
               onRenamed={() => setRibbonToName(null)}
-              onJump={(i) => {
-                if (isClosedCover) onSetClosedCover(false); // from the cover: open the book there
-                if (i === activeSpreadIdx) return;
-                playPaperRustleSound(soundOn);
-                commitNotebook((cur) => ({ ...cur, activeSpreadIndex: i }));
-              }}
+              onJump={jumpToSpread}
               onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+            />
+          )}
+          {ribbonsPanelAt && notebook && (
+            <RibbonsPanel
+              anchor={ribbonsPanelAt}
+              onClose={() => setRibbonsPanelAt(null)}
+              bookmarks={notebook.bookmarks || []}
+              spreadIds={spreads.map((sp) => sp.id)}
+              activeSpreadIdx={activeSpreadIdx}
+              onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+              onJump={jumpToSpread}
+              calPrefs={calPrefs}
+              onUpdateCalPrefs={onUpdateCalPrefs}
             />
           )}
 

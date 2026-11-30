@@ -35,6 +35,9 @@ const ACCENT = '#C5A572';
 const TURN_MS = 420;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
+/** Where a dial's panel opens: just under the dial, with the dial's own edges. */
+export type DialAnchor = { left: number; top: number; right?: number; dialTop?: number };
+
 export const TOOL_ITEMS: SahifaDialItem[] = [
   { id: 'text', label: 'نص', Icon: Type },
   { id: 'image', label: 'صور', Icon: ImagePlus },
@@ -152,7 +155,7 @@ export const SahifaDial: React.FC<{
   /** The actions shown in the menu of each item. */
   menus: Record<string, SahifaDialAction[]>;
   /** Items that open their own panel instead of a menu; gets the point just under the dial. */
-  onPick?: Record<string, (anchor: { left: number; top: number }) => void>;
+  onPick?: Record<string, (anchor: DialAnchor) => void>;
   /** Items around the dial (defaults to the sahifa tools). */
   items?: SahifaDialItem[];
   /** Name of the dial (for screen readers) and the word in its centre when nothing is chosen. */
@@ -223,7 +226,7 @@ export const SahifaDial: React.FC<{
 
   const pickNow = (tool: string) => {
     const r = rootRef.current?.getBoundingClientRect();
-    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 2 : 120 });
+    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 2 : 120, right: r ? r.right : 180, dialTop: r ? r.top : 10 });
   };
   const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);

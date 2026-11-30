@@ -2,12 +2,13 @@
  * «الخطط» as a leather bookmark strap lying in the gutter between the pages:
  * its loop shows above the book, the strap runs down the gutter, and its end carries a decoration
  * (Lama's red leather heart by default, or a built-in charm, or her own image, or nothing).
- * Tapping the strap opens the Plans section, like the old tab did.
+ * A tap says its name; pulling it up opens (or closes) the plans pages.
  */
 import React from 'react';
 import bandUrl from '../assets/brand/plans-strap-band.webp';
 import heartUrl from '../assets/brand/plans-strap-heart.webp';
 import { CharmArt, RibbonCharmId } from './RibbonCharm';
+import { StrapName, useStrapPull } from './StrapPull';
 
 /** Source artwork: 216 × 640; the band is 424 tall, the heart tag starts at 418. */
 const ART_W = 216;
@@ -25,8 +26,12 @@ export const PlansStrap: React.FC<{
   charmImageUrl?: string;
   /** Height of the whole strap as a share of the notebook height. */
   heightShare?: number;
-  onClick: (e: React.MouseEvent) => void;
-}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, onClick }) => {
+  /** Her own picture for the band, and a sideways nudge (px). */
+  bandImageUrl?: string;
+  offsetPx?: number;
+  onPull: () => void;
+}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, onPull }) => {
+  const { pull, showName, handlers } = useStrapPull(onPull, disabled);
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
   // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
   // so the clear parts around it never block the pages.
@@ -35,19 +40,26 @@ export const PlansStrap: React.FC<{
     <button
       type="button"
       dir="rtl"
-      onClick={onClick}
+      {...handlers}
       aria-pressed={active}
-      aria-label="الخطط — فتح قسم الخطط داخل الدفتر"
+      aria-label="الخطط — اسحبيه لفوق يفتح صفحات الخطط"
       title="الخطط"
       // On the regular pages only its head shows above the book (a marker); the strap's body and
       // its heart lie over the pages only while the plans pages are open.
       className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : active ? '' : 'is-tucked'} ${
         disabled ? 'pointer-events-none' : ''
       }`}
-      style={{ height: `${heightShare * 100}%`, aspectRatio: `${ART_W} / ${ART_H}` }}
+      style={{
+        height: `${heightShare * 100}%`,
+        aspectRatio: `${ART_W} / ${ART_H}`,
+        marginLeft: offsetPx || undefined,
+        translate: pull ? `0 ${-pull}px` : undefined,
+        touchAction: 'none',
+      }}
     >
+      <StrapName show={showName} name="الخطط" hint={active ? 'اسحبيه لفوق يرجع للصفحات' : 'اسحبيه لفوق يفتح'} />
       <img
-        src={bandUrl}
+        src={bandImageUrl || bandUrl}
         alt=""
         draggable={false}
         className={`absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none ${hit}`}

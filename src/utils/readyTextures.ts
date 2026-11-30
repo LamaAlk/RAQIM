@@ -78,12 +78,12 @@ export type MaterialTarget =
   | 'calendar_frame'
   | 'calendar_paper';
 /** A row of the materials panel. */
-export type MaterialsPanelRow = 'notebook' | 'timeline' | 'calendar';
+export type MaterialsPanelRow = 'notebook' | 'timeline' | 'calendar' | 'workspace';
 export type MaterialsRequest =
   | { action: 'image' | 'texture' | 'color' | 'clear' | 'more'; target: MaterialTarget }
   | { action: 'ready-texture'; target: MaterialTarget; textureId: string }
   | { action: 'ready-cover'; coverId: string }
-  | { action: 'panel'; focus: MaterialsPanelRow; anchor?: { left: number; top: number } }
+  | { action: 'panel'; focus: MaterialsPanelRow; anchor?: { left: number; top: number; right?: number; dialTop?: number } }
   | { action: 'drop'; target: MaterialTarget; item: MaterialItem }
   | { action: 'save-preset' }
   | { action: 'apply-preset'; presetId: string }

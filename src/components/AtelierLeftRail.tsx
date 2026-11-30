@@ -536,7 +536,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     }
     if (r.action === 'panel') {
       setActiveFlyout(null);
-      setMatPanel({ focus: r.focus, left: r.anchor?.left ?? 64, top: r.anchor?.top ?? 120 });
+      // beside the dial, level with its top, so the whole panel fits the screen without scrolling
+      const a = r.anchor;
+      setMatPanel({
+        focus: r.focus,
+        left: a?.right != null ? a.right + 10 : a?.left ?? 64,
+        top: a?.dialTop ?? a?.top ?? 120,
+      });
       return;
     }
     if (r.action === 'presets') {
@@ -1027,11 +1033,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     title: string;
     paperWord: string;
     cover: [SahifaBgTarget, TactileSurfaceId | undefined];
-    paper: [SahifaBgTarget, TactileSurfaceId | undefined];
+    paper?: [SahifaBgTarget, TactileSurfaceId | undefined];
+    coverWord?: string;
   }> = [
     { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
     { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
     { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['calendar_frame', undefined], paper: ['calendar_paper', 'calendar'] },
+    { id: 'workspace', title: 'الطاولة', paperWord: '', coverWord: 'الخلفية', cover: ['workspace', 'workspace'] },
   ];
 
   const materialsPanel =
@@ -1071,7 +1079,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
                       {row.title}
                     </h3>
-                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">غلاف</span>
+                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
+                      {row.coverWord || 'غلاف'}
+                    </span>
                     <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
                       {row.paperWord}
                     </span>
@@ -1079,7 +1089,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1">
                     <span aria-hidden="true" />
                     {panelSurface(row.cover[0], row.cover[1])}
-                    {panelSurface(row.paper[0], row.paper[1])}
+                    {row.paper ? panelSurface(row.paper[0], row.paper[1]) : <span aria-hidden="true" />}
                   </div>
                 </section>
               ))}
