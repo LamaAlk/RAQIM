@@ -35,16 +35,16 @@ const mix = (hex: string, k: number) => {
 const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?: number; lifted?: boolean }> = ({
   color,
   lean = { x: 0, y: 0 },
-  size = 22,
+  size = 30,
   lifted,
 }) => {
   const L = Math.min(1, Math.hypot(lean.x, lean.y));
   const ang = (Math.atan2(lean.y, lean.x) * 180) / Math.PI;
-  const tilt = L * 0.5; // 0 … ~29° of lean, as a share of the full lean
+  const tilt = 0.28 + L * 0.42; // every pin leans a little (pushed in by hand), more near the edges
   const up = lifted ? 6 : 0; // lifted off the board while carried
   // along the lean, measured from the needle's point (0, 0): base, then neck, then cap
-  const baseD = 2 + 9 * tilt;
-  const capD = 5 + 22 * tilt;
+  const baseD = 6 + 9 * tilt; // the needle shows between the board and the base
+  const capD = baseD + 6 + 16 * tilt; // a long waisted neck up to the cap
   const sq = Math.cos(tilt * 1.1); // circles seen at a slant turn into ellipses
   const id = React.useId().replace(/:/g, '');
   const S = size * 2.6;
@@ -84,13 +84,12 @@ const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?:
         <ellipse cx={baseD} cy={0} rx={8.4} ry={8.4 * sq} fill={`url(#b${id})`} />
         {/* the waisted neck up to the cap */}
         <path
-          d={`M ${baseD} -3.4 L ${capD} -2.6 L ${capD} 2.6 L ${baseD} 3.4 Z`}
+          d={`M ${baseD} -3.6 C ${(baseD + capD) / 2} -2.2, ${(baseD + capD) / 2} -2.2, ${capD} -3 L ${capD} 3 C ${(baseD + capD) / 2} 2.2, ${(baseD + capD) / 2} 2.2, ${baseD} 3.6 Z`}
           fill={`url(#n${id})`}
-          transform={`rotate(0)`}
         />
-        {/* the cap */}
-        <ellipse cx={capD + 0.6} cy={0} rx={6.6} ry={6.6 * sq} fill={mix(color, -0.35)} />
-        <ellipse cx={capD} cy={0} rx={6.4} ry={6.4 * sq} fill={`url(#c${id})`} />
+        {/* the cap: a flat disc with its rim showing on the far side */}
+        <ellipse cx={capD + 1.4 * tilt + 0.4} cy={0} rx={7.4} ry={7.4 * sq} fill={mix(color, -0.4)} />
+        <ellipse cx={capD} cy={0} rx={7.2} ry={7.2 * sq} fill={`url(#c${id})`} />
       </g>
       {/* a soft, light shine (always from the top-left, whatever the lean) */}
       <g transform={`translate(0, ${-up})`}>
@@ -495,7 +494,7 @@ export const Whiteboard: React.FC<{
               }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PushPin color={pinColor} lean={{ x: i ? 0.5 : -0.5, y: 0.3 }} size={15} />
+              <PushPin color={pinColor} lean={{ x: i ? 0.5 : -0.5, y: 0.3 }} size={19} />
             </button>
           ))}
         </div>
