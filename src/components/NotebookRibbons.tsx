@@ -7,7 +7,8 @@
  * Tap a head to open the book there; double-tap a section head to rename it; × (on hover) removes it.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import bandUrl from '../assets/brand/plans-strap-band.webp';
+// the plans strap's leather band with its printed word taken off, so each strap carries its own name
+import bandUrl from '../assets/brand/strap-band-plain.webp';
 import { NotebookBookmark } from '../types';
 
 export const NOTEBOOK_RIBBON_EVENT = 'raqim:notebook-ribbon';
@@ -136,7 +137,7 @@ export const NotebookRibbons: React.FC<{
             {section && (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 top-[8px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none text-[10px] font-alexandria font-bold text-[#FFF6EA] leading-none whitespace-nowrap drop-shadow-[0_1px_1px_rgba(20,6,4,0.8)]"
+                className="absolute inset-x-0 top-[6px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none text-[12px] font-alexandria font-bold leading-none whitespace-nowrap text-[#E9E6E1] [text-shadow:0_1px_0_rgba(40,8,6,0.55),0_-1px_0_rgba(255,255,255,0.25)]"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 {b.label}
