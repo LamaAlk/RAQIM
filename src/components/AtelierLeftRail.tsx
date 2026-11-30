@@ -513,6 +513,27 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       if (c) void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d }));
       return;
     }
+    if (r.action === 'drop') {
+      // a swatch from the materials folder, let go on a surface
+      const t = r.target;
+      const surf = SURFACE_OF[t];
+      if (r.item.kind === 'cover') {
+        const c = readyCoverById(r.item.id);
+        if (!c) return;
+        void urlToDataUrl(c.url).then((d) => {
+          // a 4K picture on that surface would hide the new one
+          if (surf && onClear4kTexture && uncompressed4kTextures?.[surf]) onClear4kTexture(surf);
+          if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d });
+          else getTargetBgConfig(t).setImage(d);
+        });
+      } else {
+        const tex = readyTextureById(r.item.id);
+        if (!tex) return;
+        if (onLoad4kTexture && surf) void readyTextureFile(tex).then((f) => onLoad4kTexture(surf, f));
+        else void readyTextureFile(tex).then((f) => handleTextureOverlayFileSelect(t, f));
+      }
+      return;
+    }
     if (r.action === 'panel') {
       setActiveFlyout(null);
       setMatPanel({ focus: r.focus, left: r.anchor?.left ?? 64, top: r.anchor?.top ?? 120 });

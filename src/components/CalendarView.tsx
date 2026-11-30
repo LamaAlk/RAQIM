@@ -85,7 +85,9 @@ import {
   Eraser as MatClearIcon,
   SlidersHorizontal as MatMoreIcon,
   Save as MatSaveIcon,
+  FolderOpen as MatFolderIcon,
 } from 'lucide-react';
+import { MaterialsFolder } from './MaterialsFolder';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -301,6 +303,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const [editingSticker, setEditingSticker] = useState<CalendarSticker | null>(null);
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
+  const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   const [syncedHourDec, setSyncedHourDec] = useState<number>(() => {
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
@@ -1976,6 +1979,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 ? { background: calPrefs.workspaceBgHex }
                 : undefined
             }
+            data-material-surface="workspace"
             className={`w-full rounded-xl sm:rounded-xl p-2.5 sm:p-4 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
@@ -2043,7 +2047,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <>
-            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles) */}
+            {materialsFolderAt && (
+              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
+            )}
+            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
                 name="خامات الصحيفة"
@@ -2056,6 +2063,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   paper: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
                   timeline: (anchor) => requestMaterials({ action: 'panel', focus: 'timeline', anchor }),
                   calendar: (anchor) => requestMaterials({ action: 'panel', focus: 'calendar', anchor }),
+                  folder: (anchor) => setMaterialsFolderAt(anchor),
                 }}
                 items={[
                   { id: 'cover', label: 'الغلاف', Icon: MatCoverIcon },
@@ -2064,6 +2072,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   { id: 'timeline', label: 'اللوح', Icon: MatBoardIcon },
                   { id: 'calendar', label: 'التقويم', Icon: MatCalendarIcon },
                   { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
+                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
                 ]}
                 menus={(() => {
                   const basic = (t: MaterialTarget, what: string): SahifaDialAction[] => [
@@ -2234,6 +2243,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               <div
                 ref={deskStageRef}
+                data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => setCalendarHovered(true)}
                 onMouseLeave={() => setCalendarHovered(false)}

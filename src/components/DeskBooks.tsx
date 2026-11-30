@@ -8,7 +8,14 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
 import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
-import { READY_COVERS, READY_TEXTURES, readyCoverById, readyTextureById } from '../utils/readyTextures';
+import {
+  DESK_BOOK_MATERIAL_EVENT,
+  DeskBookMaterialDrop,
+  READY_COVERS,
+  READY_TEXTURES,
+  readyCoverById,
+  readyTextureById,
+} from '../utils/readyTextures';
 import { compressImageDataUrl } from '../cloud/cloud';
 
 /** Each desk book has its own material unless she chose another. */
@@ -157,6 +164,26 @@ export const DeskBooks: React.FC<{
   };
 
   useEffect(() => () => rub.current?.stop(), []);
+
+  // a swatch from the materials folder, let go on one of the books: that book wears it
+  const booksRef = useRef(books);
+  booksRef.current = books;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { bookId, item } = (e as CustomEvent<DeskBookMaterialDrop>).detail;
+      const list = booksRef.current;
+      const b = list.find((x) => x.id === bookId);
+      if (!b) return;
+      const next: DeskBook =
+        item.kind === 'cover'
+          ? { ...b, coverPicture: item.id, coverImageUrl: undefined, coverTexture: materialOf(b).coverTexture }
+          : { ...b, coverTexture: item.id, coverPicture: materialOf(b).coverPicture, coverImageUrl: b.coverImageUrl };
+      playSettle(soundOn);
+      onChange(list.map((x) => (x.id === bookId ? next : x)));
+    };
+    window.addEventListener(DESK_BOOK_MATERIAL_EVENT, on);
+    return () => window.removeEventListener(DESK_BOOK_MATERIAL_EVENT, on);
+  }, [onChange, soundOn]);
 
   // ── Opening in place ────────────────────────────────────────────────
   // The opened book never leaves its spot in the pile, never changes size and keeps its tilt.
@@ -310,6 +337,8 @@ export const DeskBooks: React.FC<{
             return (
               <div
                 key={b.id}
+                data-desk-book={b.id}
+                data-desk-book-title={b.title}
                 role={canTouch ? 'button' : undefined}
                 tabIndex={canTouch ? 0 : -1}
                 aria-label={canTouch ? `${b.title} — اسحبه على جنب أو اضغط مرتين لفتحه` : b.title}
