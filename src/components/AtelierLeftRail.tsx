@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
+import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
 import {
   MATERIALS_EVENT,
   MaterialsRequest,
@@ -1778,6 +1779,32 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                   </button>
                                 ))}
                               </div>
+                              {PLATE_TEMPLATE_GROUPS.map(({ group, items }) => (
+                                <div key={group} className="space-y-1 pt-1">
+                                  <span className="block text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                                    {group === 'بطاقات' ? 'بطاقات جاهزة' : group}
+                                  </span>
+                                  <div className="grid grid-cols-5 gap-1">
+                                    {items.map((tpl) => (
+                                      <button
+                                        key={tpl.id}
+                                        type="button"
+                                        onClick={() => commitCoverChange({ plateShape: tpl.id })}
+                                        title={tpl.label}
+                                        aria-label={`بطاقة جاهزة: ${tpl.label}`}
+                                        aria-pressed={activePlateShape === tpl.id}
+                                        className={`h-10 rounded-md cursor-pointer flex items-center justify-center p-0.5 border ${
+                                          activePlateShape === tpl.id
+                                            ? 'border-[#633D22] ring-1 ring-[#633D22] dark:border-[#C5A572]'
+                                            : 'border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#191816]'
+                                        }`}
+                                      >
+                                        <img src={tpl.url} alt="" className="max-w-full max-h-full object-contain" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">

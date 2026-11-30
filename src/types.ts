@@ -243,7 +243,14 @@ export type NotebookPlateShape =
   | 'arch'
   | 'oval'
   | 'chamfer'
-  | 'tilted';
+  | 'tilted'
+  // ready cards cut from Lama's pictures
+  | 'tpl-long-cream'
+  | 'tpl-long-brown'
+  | 'tpl-oval-pins'
+  | 'tpl-hex'
+  | 'tpl-star'
+  | `tpl-env-${number}`;
 
 export interface ProjectPlan {
   id: string;

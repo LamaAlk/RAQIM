@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
+import { plateFontPx, plateTemplateById } from '../utils/plateTemplates';
 import {
   ChevronLeft,
   ChevronRight,
@@ -2019,8 +2020,52 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 className="absolute inset-0 pointer-events-none rounded-l-[7px] rounded-r-[3px]"
               />
 
+              {/* Ready name card (picture template) */}
+              {!plateHidden && plateTemplateById(plateShape) && (() => {
+                const tpl = plateTemplateById(plateShape)!;
+                const [tt, tr, tb, tl] = tpl.text;
+                return (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      top: `${plateOffsetPct}%`,
+                      transform: plateBaseTransform,
+                      width: tpl.width,
+                      aspectRatio: `${tpl.ratio}`,
+                      backgroundImage: `url(${tpl.url})`,
+                    }}
+                    className="cover-label-template absolute z-20 mr-4 bg-no-repeat bg-[length:100%_100%]"
+                  >
+                    <div
+                      className="absolute flex items-center justify-center"
+                      style={{
+                        top: `${tt}%`,
+                        right: `${tr}%`,
+                        bottom: `${tb}%`,
+                        left: `${tl}%`,
+                        // the name follows the paper's tilt
+                        transform: tpl.angle ? `rotate(${tpl.angle}deg)` : undefined,
+                      }}
+                    >
+                      <input
+                        type="text"
+                        value={notebook.coverTitle ?? project.name}
+                        onChange={(e) => commitNotebook((cur) => ({ ...cur, coverTitle: e.target.value }))}
+                        aria-label="اسم الدفتر"
+                        style={{
+                          color: notebook.plateTextHex || tpl.ink,
+                          // the name's size follows the size of the paper
+                          fontSize: `${plateFontPx(tpl, tpl.width, notebook.coverTitle ?? project.name)}px`,
+                        }}
+                        className="w-full text-center bg-transparent font-alexandria font-bold leading-tight focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Cover Bookplate Card (بطاقة الغلاف: صورة، شكل، لون، ملمس) */}
-              {!plateHidden && (
+              {!plateHidden && !plateTemplateById(plateShape) && (
                 <div
                   onClick={(e) => e.stopPropagation()}
                   style={{
