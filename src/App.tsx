@@ -12,6 +12,7 @@ import {
 import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
+import { requestLibrarySection } from './utils/libraryRequest';
 import { AppLeftRail } from './components/AppLeftRail';
 import { PageRailSlotProvider } from './components/PageRail';
 import { InputsPage } from './components/InputsPage';
@@ -456,9 +457,25 @@ export default function App() {
       setActiveTab('inputs');
       setInputsSubTab('quran');
     };
+    const go = (e: Event) => {
+      const page = (e as CustomEvent<string>).detail;
+      setIsImmersive(false);
+      if (page === 'library') {
+        setActiveTab('inputs');
+        setInputsSubTab('duas');
+      } else if (page === 'stats') {
+        setActiveTab('outputs');
+        setOutputsSubTab('stats');
+      } else {
+        setActiveTab('outputs');
+        setOutputsSubTab('calendar');
+      }
+    };
     window.addEventListener('raqim:open-halls', open);
     window.addEventListener('raqim:open-quran', openQuran);
+    window.addEventListener('raqim:go', go);
     return () => {
+      window.removeEventListener('raqim:go', go);
       window.removeEventListener('raqim:open-halls', open);
       window.removeEventListener('raqim:open-quran', openQuran);
     };
@@ -603,6 +620,17 @@ export default function App() {
       <RaqimNavPill
         activeTab={activeTab}
         outputsSubTab={outputsSubTab}
+        inputsSubTab={inputsSubTab}
+        onSelectLibrarySection={(section) => {
+          setIsImmersive(false);
+          setActiveTab('inputs');
+          if (section === 'quran' || section === 'misbaha') {
+            setInputsSubTab(section);
+          } else {
+            setInputsSubTab('duas');
+            requestLibrarySection(section);
+          }
+        }}
         onSelectMarqum={() => {
           setIsImmersive(false);
           setOutputsSubTab('stats');

@@ -69,6 +69,21 @@ import {
 } from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
+import { SahifaDial } from './SahifaDial';
+import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
+import {
+  ArrowLeftRight as DialDirIcon,
+  BookPlus as DialBookIcon,
+  Brush as DialPenIcon,
+  CalendarPlus as DialEventIcon,
+  Eraser as DialEraserIcon,
+  ImagePlus as DialImageIcon,
+  Move as DialArrangeIcon,
+  Sparkles as DialNewStickerIcon,
+  StickyNote as DialNoteIcon,
+  Type as DialTypeIcon,
+  Upload as DialUploadIcon,
+} from 'lucide-react';
 import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
@@ -1143,6 +1158,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     playPaperRustleSound(notebookSoundOn);
   };
 
+  // The top bar's sahifa sections: + مذكرة, + Stickers, + صور, + نص
+  const sahifaBarRef = useRef<(a: SahifaBarAction) => void>(() => {});
+  sahifaBarRef.current = (a) => {
+    if (a !== 'stickers' && notebookIsClosed) setNotebookIsClosed(false);
+    if (a === 'note') handleAddStickyNoteToNotebook();
+    else if (a === 'images') nbPhotoInputRef.current?.click();
+    else if (a === 'text') setNotebookActiveTool('type');
+    else {
+      setStickerTargetRecipientUid(undefined);
+      setShowStickerLibraryModal(true);
+    }
+  };
+  useEffect(() => {
+    const onAction = (e: Event) => sahifaBarRef.current((e as CustomEvent<SahifaBarAction>).detail);
+    window.addEventListener(SAHIFA_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(SAHIFA_ACTION_EVENT, onAction);
+  }, []);
+
   const handleToggleBookmarkInNotebook = () => {
     const spreads = activeNotebook.spreads || [];
     const idx = Math.max(
@@ -1966,6 +1999,112 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
           />
 
+          {/* The sahifa's round tool dial — the free top corner of the desk */}
+          {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
+              <SahifaDial
+                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
+                menus={(() => {
+                  const openBook = () => {
+                    if (notebookIsClosed) setNotebookIsClosed(false);
+                  };
+                  const pickTool = (t: 'type' | 'draw' | 'eraser') => {
+                    openBook();
+                    setNotebookActiveTool(t);
+                  };
+                  return {
+                    text: [
+                      { id: 'type', label: 'كتابة نص في الدفتر', icon: <DialTypeIcon />, active: notebookActiveTool === 'type', onClick: () => pickTool('type') },
+                      {
+                        id: 'dir',
+                        label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار',
+                        icon: <DialDirIcon />,
+                        onClick: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
+                      },
+                    ],
+                    image: [
+                      {
+                        id: 'photo',
+                        label: 'صورة من جهازك إلى الدفتر',
+                        icon: <DialImageIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbPhotoInputRef.current?.click();
+                        },
+                      },
+                    ],
+                    sticker: [
+                      {
+                        id: 'page',
+                        label: 'ملصق على صفحة الدفتر',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          openBook();
+                          window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
+                        },
+                      },
+                      {
+                        id: 'library',
+                        label: 'ملصقات التقويم',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          setStickerTargetRecipientUid(undefined);
+                          setShowStickerLibraryModal(true);
+                        },
+                      },
+                      {
+                        id: 'new',
+                        label: 'تصميم ملصق جديد',
+                        icon: <DialNewStickerIcon />,
+                        onClick: () => {
+                          setEditingSticker(null);
+                          setShowStickerModal(true);
+                        },
+                      },
+                      {
+                        id: 'upload',
+                        label: 'ملصق من صورة',
+                        icon: <DialUploadIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbStickerInputRef.current?.click();
+                        },
+                      },
+                      {
+                        id: 'arrange',
+                        label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم',
+                        icon: <DialArrangeIcon />,
+                        active: isEditingStickers,
+                        onClick: () => {
+                          setIsEditingStickers((v) => !v);
+                          setActiveStickerId(null);
+                        },
+                      },
+                    ],
+                    tasks: [
+                      { id: 'event', label: 'مهمة في اللوح الزمني', icon: <DialEventIcon />, onClick: () => window.dispatchEvent(new CustomEvent('raqim:add-task')) },
+                      {
+                        id: 'note',
+                        label: 'ملاحظة لاصقة',
+                        icon: <DialNoteIcon />,
+                        onClick: () => {
+                          openBook();
+                          handleAddStickyNoteToNotebook();
+                        },
+                      },
+                      { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
+                    ],
+                    draw: [
+                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
+                      { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
+                      { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
+                    ],
+                  };
+                })()}
+              />
+            </div>
+          )}
+
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
@@ -2283,7 +2422,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     const numStyle = calPrefs.calendarNumberStyle || 'radial';
 
                     return (
-                      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                      <div
+                        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        title="مرّر لأعلى لإظهار الأيام التي يغطيها الدفتر"
+                      >
                         <div
                           style={{
                             paddingTop: `${marginTop}px`,
@@ -2555,6 +2697,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             </div>
                           </div>
                         </div>
+                        {/* Room to scroll the weeks up from behind the notebook */}
+                        <div aria-hidden="true" style={{ height: '100vh' }} />
                       </div>
                     );
                   })()}

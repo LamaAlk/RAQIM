@@ -699,6 +699,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     onSelectProject(projects[nextIdx].id);
   };
 
+  // The sahifa dial can open the notebook stickers drawer.
+  useEffect(() => {
+    const onOpen = () => openEditorDrawer('stickers');
+    window.addEventListener('raqim:open-notebook-stickers', onOpen);
+    return () => window.removeEventListener('raqim:open-notebook-stickers', onOpen);
+  });
+
   const isEditorOpen = openDrawer !== null;
 
   return (
@@ -706,65 +713,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ref={containerRef}
       className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
-      {/* Core sahifa tools — slightly larger, set apart from the other buttons by a thin line */}
-      <div className="flex flex-col items-center gap-1.5 shrink-0 pb-2 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
-        {(
-          [
-            {
-              id: 'stickers',
-              label: 'قائمة الملصقات',
-              icon: <Sticker className="w-4 h-4" />,
-              active: false,
-              onClick: onOpenCalendarStickerLibrary,
-            },
-            {
-              id: 'book',
-              label: 'إضافة دفتر (مشروع جديد)',
-              icon: <BookPlus className="w-4 h-4" />,
-              active: false,
-              onClick: onOpenNewBookModal,
-            },
-            {
-              id: 'draw',
-              label: 'رسم',
-              icon: <Brush className="w-4 h-4" />,
-              active: activeTool === 'draw' && !isClosedCover,
-              onClick: () => {
-                if (isClosedCover) onToggleClosedCover();
-                onChangeTool(activeTool === 'draw' ? 'type' : 'draw');
-              },
-            },
-            {
-              id: 'text',
-              label: 'إضافة نص',
-              icon: <Type className="w-4 h-4" />,
-              active: activeTool === 'type' && !isClosedCover,
-              onClick: () => {
-                if (isClosedCover) onToggleClosedCover();
-                onChangeTool('type');
-              },
-            },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={t.onClick}
-            data-tip={t.label}
-            data-tip-pos="right"
-            aria-label={t.label}
-            aria-pressed={t.active}
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-              t.active
-                ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
-                : 'bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572]'
-            }`}
-          >
-            {t.icon}
-          </button>
-        ))}
-      </div>
-
+      {/* Text, drawing, images, stickers, tasks and new notebooks now live on the round dial in the sahifa. */}
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav
         aria-label="مجموعات أدوات الصحيفة"
@@ -1014,89 +963,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChangeTool('type');
-                setActiveFlyout(null);
-              }}
-              data-tip="كتابة نص"
-              data-tip-pos="top"
-              aria-label="كتابة نص"
-              className={flyoutItemClass(activeTool === 'type')}
-            >
-              <Type className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeTool('draw');
-                setActiveFlyout(null);
-              }}
-              data-tip="قلم"
-              data-tip-pos="top"
-              aria-label="قلم"
-              className={flyoutItemClass(activeTool === 'draw')}
-            >
-              <PenLine className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeTool('eraser');
-                setActiveFlyout(null);
-              }}
-              data-tip="ممحاة"
-              data-tip-pos="top"
-              aria-label="ممحاة"
-              className={flyoutItemClass(activeTool === 'eraser')}
-            >
-              <Eraser className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerAddPhoto();
-                setActiveFlyout(null);
-              }}
-              data-tip="إدراج صورة"
-              data-tip-pos="top"
-              aria-label="إدراج صورة"
-              className={flyoutItemClass(false)}
-            >
-              <ImagePlus className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onAddStickyNote();
-                setActiveFlyout(null);
-              }}
-              data-tip="ملاحظة لاصقة"
-              data-tip-pos="top"
-              aria-label="ملاحظة لاصقة"
-              className={flyoutItemClass(false)}
-            >
-              <StickyNote className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openEditorDrawer('stickers')}
-              data-tip="ملصقات"
-              data-tip-pos="top"
-              aria-label="ملصقات"
-              className={flyoutItemClass(openDrawer === 'stickers')}
-            >
-              <Sticker className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
           <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
             <div className="grid grid-cols-4 gap-1">
               <button
@@ -1281,46 +1147,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onOpenCalendarStickerLibrary();
-                setActiveFlyout(null);
-              }}
-              data-tip="ستيكرات الصحيفة"
-              data-tip-pos="top"
-              aria-label="ستيكرات الصحيفة"
-              className={flyoutItemClass(false)}
-            >
-              <Sticker className="w-3.5 h-3.5" />
-            </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onOpenFreeStickerModal();
-                setActiveFlyout(null);
-              }}
-              data-tip="صورة حرة"
-              data-tip-pos="top"
-              aria-label="صورة حرة"
-              className={flyoutItemClass(false)}
-            >
-              <ImagePlus className="w-3.5 h-3.5" />
-            </button>
 
-            {calendarStickersCount > 0 && (
-              <button
-                type="button"
-                onClick={onToggleEditCalendarStickers}
-                data-tip={`تحريك الملصقات (${toArNum(calendarStickersCount)})`}
-                data-tip-pos="top"
-                aria-label="تحريك الملصقات"
-                className={flyoutItemClass(isEditingStickers)}
-              >
-                {isEditingStickers ? <Lock className="w-3.5 h-3.5" /> : <Move className="w-3.5 h-3.5" />}
-              </button>
-            )}
 
             {onNavigateOutputsTab && (
               <button
@@ -1376,19 +1204,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               <Printer className="w-3.5 h-3.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onOpenNewBookModal();
-                setActiveFlyout(null);
-              }}
-              data-tip="كتاب / مشروع جديد"
-              data-tip-pos="top"
-              aria-label="كتاب أو مشروع جديد"
-              className="h-8 px-2 rounded-lg bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311] hover:opacity-90 flex items-center justify-center cursor-pointer"
-            >
-              <CalendarPlus className="w-3.5 h-3.5" />
-            </button>
           </div>
 
           <div className="pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26] flex items-center justify-between text-[10px] text-[#57534E] dark:text-[#B8B2A6]">

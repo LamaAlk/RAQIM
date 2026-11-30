@@ -302,7 +302,7 @@ export const SignInPanel: React.FC<{ welcome?: boolean; startWithLogin?: boolean
 
 // ─────────────────────────────────────────────────────────────── forgot password
 
-const ForgotPasswordPanel: React.FC<{ initialCode: string; onDone: () => void }> = ({ initialCode, onDone }) => {
+export const ForgotPasswordPanel: React.FC<{ initialCode: string; onDone: () => void }> = ({ initialCode, onDone }) => {
   const [ticket, setTicket] = useState<ResetTicket | null>(() => loadResetTicket());
   const [code, setCode] = useState(initialCode);
   const [status, setStatus] = useState<'pending' | 'approved' | 'denied' | 'done' | null>(null);

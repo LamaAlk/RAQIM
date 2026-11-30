@@ -24,6 +24,7 @@ import type { StatsViewSection } from './StatsView';
 import { useCloudSession } from '../cloud/CloudSession';
 import { FlagGlyph } from './social/ui';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
+import { DEDICATION } from './social/WelcomeGate';
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -368,9 +369,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                   </>
                 )}
                 <div className="px-2 pt-1.5 pb-0.5 text-center text-[11px] leading-relaxed text-[#7A7266] dark:text-[#9A9285]">
-                  <p>صدقة جارية لي ولوالديّ ووالديهما</p>
-                  <p>نسأل الله الإخلاص والقبول، وأن يكون شاهدًا لنا، ويجعل أثرنا طيبًا وأجرنا باقيًا.</p>
-                  <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
+                  <p style={{ textAlign: 'justify' }}>{DEDICATION}</p>
+                                    <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
                 </div>
               </div>
             </>
@@ -380,9 +380,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         <Divider />
 
         {/* 3. Global navigation */}
-        <span className="text-[10px] font-alexandria font-bold tracking-tight text-[#964112] dark:text-[#C5A572] leading-tight text-center py-0.5">
-          {activePageName}
-        </span>
 
         <button
           type="button"
@@ -394,25 +391,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         >
           <Plus className="w-3 h-3 stroke-[2.2]" />
         </button>
-
-        {isLibraryActive && (
-          <div className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 mt-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">
-            {librarySubItems.map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => onSelectInputs(sub.id)}
-                data-tip={sub.label}
-                data-tip-pos="right"
-                aria-label={sub.label}
-                aria-pressed={inputsSubTab === sub.id}
-                className={subBtn(inputsSubTab === sub.id)}
-              >
-                {sub.icon}
-              </button>
-            ))}
-          </div>
-        )}
 
         {isMarqumActive && (
           <div className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 mt-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">

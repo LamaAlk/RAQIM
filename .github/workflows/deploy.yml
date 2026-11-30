@@ -1,5 +1,8 @@
-# main → builds and deploys https://lamaalk.github.io/RAQIM/
-# dev  → builds and type-checks only (no deploy), to catch errors before going live
+# Two versions:
+#   main (الأساسية) → https://lamaalk.github.io/RAQIM/
+#   dev  (التعديل)   → https://lamaalk.github.io/RAQIM/dev/
+# A push to dev builds and type-checks, keeps the build on the "preview" branch,
+# then asks main's workflow to redeploy the site with that build under /dev/.
 name: Build & Deploy to GitHub Pages
 
 on:
@@ -8,7 +11,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # only used to keep dev test builds on the "preview" branch
+  contents: write # keeps dev builds on the "preview" branch
+  actions: write # lets a dev build ask main to redeploy
   pages: write
   id-token: write
 
@@ -44,6 +48,24 @@ jobs:
           git add index.html
           git commit -q -m "Test build of dev ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview
+      - name: Ask main to redeploy with this build under /dev/
+        if: github.ref == 'refs/heads/dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main -R "${{ github.repository }}"
+      - name: Add the editing version under /dev/
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if git ls-remote --exit-code origin preview >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin preview
+            mkdir -p dist/dev
+            git show FETCH_HEAD:index.html > dist/dev/index.html
+            cp -r dist/icons dist/dev/ 2>/dev/null || true
+            sed 's/"name": "RAQIM | lama"/"name": "RAQIM | lama — تعديل"/' dist/manifest.webmanifest > dist/dev/manifest.webmanifest || true
+            # mark it clearly as the editing version
+            sed -i 's|<title>RAQIM \| lama</title>|<title>RAQIM \| lama · تعديل</title>|' dist/dev/index.html
+            sed -i 's|</body>|<div style="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1E5A2A;color:#fff;font:600 10px/1.6 sans-serif;padding:1px 10px;border-radius:999px;pointer-events:none;opacity:.85">نسخة التعديل</div></body>|' dist/dev/index.html
+          fi
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@v3

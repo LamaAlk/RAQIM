@@ -1,98 +1,210 @@
+/**
+ * Top bar — Lama's design: the page name first (green calligraphy), then the three page marks
+ * with a green line under the open page, then the page's main sections.
+ *   مكتبة:  آيه Flow · قرآن · سبحة · ذكر
+ *   مرقوم:  (name and marks only)
+ *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
+ * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
+ */
 import React from 'react';
-import { ActiveTab, OutputsSubTab } from '../types';
+import { ActiveTab, InputsSubTab, OutputsSubTab } from '../types';
+import { requestSahifaAction, SahifaBarAction } from '../utils/libraryRequest';
+import nameLibrary from '../assets/brand/nav/name-library.svg?raw';
+import nameMarqum from '../assets/brand/nav/name-marqum.svg?raw';
+import nameSahifa from '../assets/brand/nav/name-sahifa.svg?raw';
+import markLibrary from '../assets/brand/nav/mark-library.svg?raw';
+import markMarqum from '../assets/brand/nav/mark-marqum.svg?raw';
+import markSahifa from '../assets/brand/nav/mark-sahifa.svg?raw';
+import wAyahFlow from '../assets/brand/nav/w-ayahflow.svg?raw';
+import wQuran from '../assets/brand/nav/w-quran.svg?raw';
+import wMisbaha from '../assets/brand/nav/w-misbaha.svg?raw';
+import wDhikr from '../assets/brand/nav/w-dhikr.svg?raw';
+import wNote from '../assets/brand/nav/w-note.svg?raw';
+import wStickers from '../assets/brand/nav/w-stickers.svg?raw';
+import wImages from '../assets/brand/nav/w-images.svg?raw';
+import wText from '../assets/brand/nav/w-text.svg?raw';
+
+const ART_W = 7370;
+const ART_H = 491;
+/** Bar height on screen (px); the width follows her proportions. */
+const BAR_H = 38;
+
+type Box = [number, number, number, number];
+const place = ([x0, y0, x1, y1]: Box): React.CSSProperties => ({
+  left: `${(x0 / ART_W) * 100}%`,
+  top: `${(y0 / ART_H) * 100}%`,
+  width: `${((x1 - x0) / ART_W) * 100}%`,
+  height: `${((y1 - y0) / ART_H) * 100}%`,
+});
+/** A larger, easier tap area around a piece of art. */
+const grow = ([x0, y0, x1, y1]: Box, by = 70): Box => [x0 - by, Math.max(0, y0 - by), x1 + by, Math.min(ART_H, y1 + by)];
+
+/** Where `inner` sits inside `outer`, in percent of `outer`. */
+const inside = (outer: Box, inner: Box): React.CSSProperties => {
+  const w = outer[2] - outer[0];
+  const h = outer[3] - outer[1];
+  return {
+    left: `${((inner[0] - outer[0]) / w) * 100}%`,
+    top: `${((inner[1] - outer[1]) / h) * 100}%`,
+    width: `${((inner[2] - inner[0]) / w) * 100}%`,
+    height: `${((inner[3] - inner[1]) / h) * 100}%`,
+  };
+};
+
+const Art: React.FC<{ svg: string; className?: string }> = ({ svg, className }) => (
+  <span
+    aria-hidden="true"
+    className={`block w-full h-full [&>svg]:w-full [&>svg]:h-full ${className || ''}`}
+    dangerouslySetInnerHTML={{ __html: svg }}
+  />
+);
+
+type Page = 'library' | 'marqum' | 'sahifa';
+
+const NAMES: Record<Page, { svg: string; box: Box; label: string }> = {
+  library: { svg: nameLibrary, box: [6384, 140, 7042, 359], label: 'مكتبة' },
+  marqum: { svg: nameMarqum, box: [6369, 121, 7098, 391], label: 'مرقوم' },
+  sahifa: { svg: nameSahifa, box: [6327, 148, 7021, 368], label: 'صحيفة' },
+};
+
+const MARKS: Array<{ id: Page; svg: string; box: Box; line: Box; label: string }> = [
+  { id: 'library', svg: markLibrary, box: [5849, 148, 6025, 342], line: [5805, 463, 6072, 484], label: 'المكتبة' },
+  { id: 'marqum', svg: markMarqum, box: [5482, 123, 5643, 330], line: [5420, 463, 5687, 484], label: 'مرقوم' },
+  { id: 'sahifa', svg: markSahifa, box: [5117, 108, 5261, 339], line: [5075, 463, 5342, 484], label: 'الصحيفة' },
+];
+
+type LibraryPick = 'ayah_flow' | 'quran' | 'misbaha' | 'dhikr';
+const LIBRARY_SECTIONS: Array<{ id: LibraryPick; svg: string; box: Box; label: string }> = [
+  { id: 'ayah_flow', svg: wAyahFlow, box: [3383, 108, 3701, 358], label: 'آيه Flow' },
+  { id: 'quran', svg: wQuran, box: [2339, 166, 2628, 364], label: 'قرآن' },
+  { id: 'misbaha', svg: wMisbaha, box: [1312, 181, 1652, 342], label: 'سبحة' },
+  { id: 'dhikr', svg: wDhikr, box: [400, 178, 706, 359], label: 'ذكر' },
+];
+
+const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label: string }> = [
+  { id: 'note', svg: wNote, box: [3319, 114, 3965, 368], label: 'إضافة مذكرة' },
+  { id: 'stickers', svg: wStickers, box: [2163, 155, 2932, 320], label: 'إضافة ملصق' },
+  { id: 'images', svg: wImages, box: [1268, 121, 1741, 365], label: 'إضافة صور' },
+  { id: 'text', svg: wText, box: [389, 121, 854, 351], label: 'إضافة نص' },
+];
 
 interface RaqimNavPillProps {
   activeTab: ActiveTab;
   outputsSubTab: OutputsSubTab;
+  inputsSubTab?: InputsSubTab;
   onSelectMarqum: () => void;
   onSelectSahifa: () => void;
   onSelectLibrary: () => void;
+  /** Open one of the library's sections. */
+  onSelectLibrarySection?: (section: LibraryPick) => void;
   isImmersive: boolean;
 }
 
 export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
   activeTab,
   outputsSubTab,
+  inputsSubTab,
   onSelectMarqum,
   onSelectSahifa,
   onSelectLibrary,
+  onSelectLibrarySection,
   isImmersive,
 }) => {
   if (isImmersive) return null;
 
-  const isMarqum = activeTab === 'outputs' && outputsSubTab === 'stats';
-  const isLibrary = activeTab === 'inputs';
-  const isSahifa = !isMarqum && !isLibrary;
+  const page: Page =
+    activeTab === 'inputs' ? 'library' : activeTab === 'outputs' && outputsSubTab === 'stats' ? 'marqum' : 'sahifa';
+  const go: Record<Page, () => void> = { library: onSelectLibrary, marqum: onSelectMarqum, sahifa: onSelectSahifa };
+  const activeMark = MARKS.find((m) => m.id === page)!;
+  const name = NAMES[page];
+
+  const itemClass =
+    'absolute flex items-center justify-center cursor-pointer rounded-full transition-opacity hover:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#13501B]/40';
 
   return (
     <div
-      dir="rtl"
-      className="fixed top-1 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center max-w-[calc(100vw-68px)]"
+      dir="ltr"
+      className="fixed top-1 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center"
+      style={{ width: `min(${(ART_W / ART_H) * BAR_H}px, calc(100vw - 96px))` }}
     >
       <nav
-        className="nav-pill pointer-events-auto"
         aria-label="التنقل الرئيسي"
+        className="raqim-topbar relative w-full pointer-events-auto rounded-full bg-[#F5F2ED] dark:bg-[#1C1A17] shadow-[0_4px_16px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] border border-[#D1D1D1]/45 dark:border-[#C5A572]/20"
+        style={{ aspectRatio: `${ART_W} / ${ART_H}` }}
       >
-        <div className="nav-icons">
-          {/* 1. مرقوم */}
-          <button
-            type="button"
-            onClick={onSelectMarqum}
-            className={`nav-btn ${isMarqum ? 'active' : ''}`}
-            data-title="مرقوم"
-            aria-label="مرقوم"
-            aria-current={isMarqum ? 'page' : undefined}
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="3" y="13" width="4.5" height="8" rx="1.2" />
-              <rect x="9.75" y="8.5" width="4.5" height="12.5" rx="1.2" />
-              <rect x="16.5" y="4" width="4.5" height="17" rx="1.2" />
-            </svg>
-          </button>
+        {/* 1. Page name */}
+        <span
+          role="heading"
+          aria-level={1}
+          aria-label={name.label}
+          className="absolute text-[#4D553F] dark:text-[#A9B88F]"
+          style={place(name.box)}
+        >
+          <Art svg={name.svg} />
+        </span>
 
-          {/* 2. صحيفة */}
+        {/* 2. Page marks, with the green line under the open page */}
+        {MARKS.map((m) => (
           <button
+            key={m.id}
             type="button"
-            onClick={onSelectSahifa}
-            className={`nav-btn ${isSahifa ? 'active' : ''}`}
-            data-title="صحيفة"
-            aria-label="صحيفة"
-            aria-current={isSahifa ? 'page' : undefined}
+            onClick={go[m.id]}
+            aria-label={m.label}
+            aria-current={page === m.id ? 'page' : undefined}
+            title={m.label}
+            className={`${itemClass} text-[#3A3A3A] dark:text-[#EAE4DA]`}
+            style={place(grow(m.box, 60))}
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="3" y="7" width="4.5" height="10.5" rx="1.2" />
-              <rect x="9.75" y="10.5" width="4.5" height="10.5" rx="1.2" />
-              <rect x="16.5" y="3.5" width="4.5" height="10.5" rx="1.2" />
-            </svg>
+            <span className="absolute" style={inside(grow(m.box, 60), m.box)}>
+              <Art svg={m.svg} />
+            </span>
           </button>
+        ))}
+        <span
+          aria-hidden="true"
+          className="absolute rounded-[1px] bg-[#13501B] dark:bg-[#8FC79D] transition-[left] duration-300 ease-out"
+          style={place(activeMark.line)}
+        />
 
-          {/* 3. المكتبة */}
-          <button
-            type="button"
-            onClick={onSelectLibrary}
-            className={`nav-btn ${isLibrary ? 'active' : ''}`}
-            data-title="المكتبة"
-            aria-label="المكتبة"
-            aria-current={isLibrary ? 'page' : undefined}
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect
-                x="4.8"
-                y="4"
-                width="4"
-                height="17"
-                rx="1.1"
-                transform="rotate(14 6.8 12.5)"
-              />
-              <rect x="11.5" y="4" width="4" height="17" rx="1.1" />
-              <rect x="16.8" y="4" width="4" height="17" rx="1.1" />
-            </svg>
-          </button>
-        </div>
+        {/* 3. The page's main sections */}
+        {page === 'library' &&
+          LIBRARY_SECTIONS.map((s) => {
+            const on =
+              (s.id === 'quran' && inputsSubTab === 'quran') || (s.id === 'misbaha' && inputsSubTab === 'misbaha');
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onSelectLibrarySection?.(s.id)}
+                aria-label={s.label}
+                aria-pressed={on}
+                title={s.label}
+                className={`${itemClass} ${on ? 'text-[#1A1917] dark:text-[#F3EFE6]' : 'text-[#5C5C5C] dark:text-[#CFC8BC]'}`}
+                style={place(grow(s.box))}
+              >
+                <span className="absolute" style={inside(grow(s.box), s.box)}>
+                  <Art svg={s.svg} />
+                </span>
+              </button>
+            );
+          })}
 
-        <div className="nav-labels">
-          <span className="brand-title">رقيم</span>
-        </div>
+        {page === 'sahifa' &&
+          SAHIFA_SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => requestSahifaAction(s.id)}
+              aria-label={s.label}
+              title={s.label}
+              className={`${itemClass} text-[#5C5C5C] dark:text-[#CFC8BC]`}
+              style={place(grow(s.box))}
+            >
+              <span className="absolute" style={inside(grow(s.box), s.box)}>
+                <Art svg={s.svg} />
+              </span>
+            </button>
+          ))}
       </nav>
     </div>
   );

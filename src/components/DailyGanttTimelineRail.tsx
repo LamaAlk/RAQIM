@@ -352,6 +352,15 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
 
   // Exact pixel math: 1 row = 1 hour (ROW_HEIGHT_PX = 68px)
   const clampedNeedleHour = Math.max(0, Math.min(23.98, ((currentHourDec % 24) + 24) % 24));
+
+  // The sahifa dial's «إضافة مهام» opens the add form at the current hour.
+  const openAddRef = useRef<() => void>(() => {});
+  openAddRef.current = () => openAddFormAt(clampedNeedleHour);
+  useEffect(() => {
+    const onAdd = () => openAddRef.current();
+    window.addEventListener('raqim:add-task', onAdd);
+    return () => window.removeEventListener('raqim:add-task', onAdd);
+  }, []);
   const needleTopPx = clampedNeedleHour * ROW_HEIGHT_PX;
   const totalGridHeightPx = TIMELINE_HOURS.length * ROW_HEIGHT_PX;
 
