@@ -565,19 +565,6 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
               </button>
             ))}
 
-            {photoCategory === 'sticker' && (
-              <select
-                value={stickerCategory}
-                onChange={(e) => setStickerCategory(e.target.value as StickerCategory)}
-                className="h-7 px-2 rounded-xl bg-white dark:bg-[#1D1C24] text-[11px] font-alexandria focus:outline-none"
-              >
-                {STICKER_CATEGORIES.map((sc) => (
-                  <option key={sc.id} value={sc.id}>
-                    {sc.label}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

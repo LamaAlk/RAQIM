@@ -2619,7 +2619,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                       src={dst.imageDataUrl}
                                       alt=""
                                       className="w-3.5 h-3.5 object-contain"
-                                      title={getStickerCategoryLabel(dst.category)}
+                                      title={undefined}
                                     />
                                   ))}
                                 {cell.hasAdhkar && (
@@ -3720,9 +3720,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         alt=""
                         className="w-12 h-12 object-contain"
                       />
-                      <span className="text-[10px] font-alexandria font-bold truncate w-full text-center">
-                        {getStickerCategoryLabel(st.category)}
-                      </span>
                       {st.authorName && (
                         <span className="text-[9px] opacity-70 truncate w-full text-center">
                           من: {st.authorName}

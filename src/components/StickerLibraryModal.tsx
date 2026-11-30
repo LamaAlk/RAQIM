@@ -270,7 +270,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
       const batchPayload = stagedItems.slice(0, MAX_BATCH).map((item, idx) => ({
         title: (batchTitlePrefix.trim()
           ? `${batchTitlePrefix.trim()} ${stagedItems.length > 1 ? idx + 1 : ''}`
-          : item.title || getStickerCategoryLabel(uploadCategory)
+          : item.title || ''
         ).trim(),
         category: uploadCategory,
         imageDataUrl: item.previewDataUrl,
@@ -383,37 +383,12 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
                   <span>قص الخلفية وإضافة مجموعة ستيكرات (بحد أقصى 10)</span>
                 </div>
                 <div className="text-[11px] opacity-75">
-                  اختر حتى 10 صور مرة واحدة ليتم قص الخلفية تلقائياً وإضافتها للتصنيف المختار
+                  اختر حتى 10 صور مرة واحدة ليتم قص الخلفية تلقائياً وإضافتها للستيكرات
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-lg bg-[#FFFFFF] dark:bg-[#1D1C24] font-mono text-xs font-bold">
                 {stagedItems.length} / {MAX_BATCH}
               </span>
-            </div>
-
-            {/* Category Selection for Batch */}
-            <div className="space-y-1">
-              <div className="text-[11px] font-alexandria font-bold">تصنيف المجموعة</div>
-              <div className="flex flex-wrap gap-1.5">
-                {STICKER_CATEGORIES.map((cat) => {
-                  const active = uploadCategory === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setUploadCategory(cat.id)}
-                      style={
-                        active ? { backgroundColor: cat.bg, color: dk(cat.bg) } : undefined
-                      }
-                      className={`px-2.5 py-1 rounded-xl text-xs font-alexandria cursor-pointer transition-all ${
-                        active ? 'font-bold scale-[1.02]' : 'bg-[#FFFFFF] dark:bg-[#1D1C24] opacity-80'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
             {/* File Pickers (Multi up to 10 OR Extract Sheet) */}
@@ -545,53 +520,13 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
                   <span>
                     {publishingBatch
                       ? 'جاري نشر المجموعة...'
-                      : `اعتماد وإضافة (${stagedItems.length}) إلى تصنيف «${getStickerCategoryLabel(uploadCategory)}»`}
+                      : `اعتماد وإضافة (${stagedItems.length}) إلى الستيكرات`}
                   </span>
                 </button>
               </div>
             )}
           </div>
         )}
-
-        {/* 7 Category Filter Tabs */}
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveCategory('all')}
-            style={
-              activeCategory === 'all'
-                ? { backgroundColor: '#E6E2F0', color: dk('#E6E2F0') }
-                : undefined
-            }
-            className={`px-2.5 py-1 rounded-xl text-xs font-alexandria cursor-pointer ${
-              activeCategory === 'all'
-                ? 'font-bold'
-                : 'bg-[#F4F4F6] dark:bg-[#24232D] opacity-80 hover:opacity-100'
-            }`}
-          >
-            الكل ({libraryStickers.length})
-          </button>
-
-          {STICKER_CATEGORIES.map((cat) => {
-            const count = libraryStickers.filter((s) => s.category === cat.id).length;
-            const active = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveCategory(cat.id)}
-                style={active ? { backgroundColor: cat.bg, color: dk(cat.bg) } : undefined}
-                className={`px-2.5 py-1 rounded-xl text-xs font-alexandria cursor-pointer transition-all ${
-                  active
-                    ? 'font-bold'
-                    : 'bg-[#F4F4F6] dark:bg-[#24232D] opacity-80 hover:opacity-100'
-                }`}
-              >
-                {cat.label} ({count})
-              </button>
-            );
-          })}
-        </div>
 
         {libraryFeedback && (
           <div
@@ -607,12 +542,12 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
           <div className="bg-[#F4F4F6] dark:bg-[#24232D] rounded-2xl p-8 text-center space-y-2">
             <Sticker className="w-7 h-7 mx-auto opacity-50" />
             <div className="text-xs font-alexandria font-bold">
-              لا توجد ستيكرات في هذا التصنيف بعد
+              لا توجد ستيكرات بعد
             </div>
             <p className="text-[11px] opacity-75">
               {canCurateLibrary
                 ? 'اضغط على «إضافة للمكتبة (حتى 10)» لرفع ستيكرات وقص خلفيتها تلقائياً'
-                : 'سيتم نشر ملصقات هذا التصنيف من مشرف مكتبة رقيم قريباً'}
+                : 'سيتم نشر ملصقات من مشرفة مكتبة رقيم قريباً'}
             </p>
           </div>
         ) : (
@@ -643,7 +578,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
                     />
                   </div>
                   <span className="text-[10px] font-alexandria truncate w-full text-center">
-                    {stk.title || getStickerCategoryLabel(stk.category)}
+                    {stk.title || ''}
                   </span>
                 </button>
               );
@@ -666,7 +601,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
                     {selectedSticker.title || 'ستيكر جاهز للإهداء والوضع'}
                   </div>
                   <div className="text-[10px] opacity-75">
-                    التصنيف: {getStickerCategoryLabel(selectedSticker.category)} · خصوصية العرض:{' '}
+                    خصوصية العرض:{' '}
                     {myStickersViewPrivacy === 'only_me'
                       ? 'أنا فقط'
                       : myStickersViewPrivacy === 'friends'
