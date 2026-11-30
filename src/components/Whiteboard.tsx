@@ -12,6 +12,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Library, Plus, Trash2 } from 'lucide-react';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
+import { renderPushpin } from '../utils/pushpinRender';
 
 const PIN_COLORS = ['#C0392B', '#E3B23C', '#2E86C1', '#27AE60', '#F4F1EA', '#1A1917'];
 const THREAD_COLORS = ['#D9D6D0', '#C0392B', '#E3B23C', '#2E86C1', '#27AE60', '#1A1917'];
@@ -27,83 +28,37 @@ const mix = (hex: string, k: number) => {
 };
 
 /**
- * A real push-pin seen from above: a flat cap, a waisted neck, a wide domed base, and the steel
- * needle in the board. It leans a little away from the board's middle (more near the corners), so
- * the cap sits off the needle and the needle shows — as a pin pushed in by hand. Soft, light shine.
- * `lean` is how far it leans (0..1) and toward where (x, y).
+ * A real push-pin: Lama's half-profile turned around its axis, lit, and seen from above at its
+ * lean, with its own soft shadow on the board (drawn once per look, then kept).
+ * `lean` is how far it leans (0..1) and toward where (x, y). `lying` lays it down on its side.
  */
-const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?: number; lifted?: boolean }> = ({
+const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?: number; lifted?: boolean; lying?: number }> = ({
   color,
   lean = { x: 0, y: 0 },
-  size = 30,
+  size = 18,
   lifted,
+  lying,
 }) => {
   const L = Math.min(1, Math.hypot(lean.x, lean.y));
-  const ang = (Math.atan2(lean.y, lean.x) * 180) / Math.PI;
-  const tilt = 0.16 + L * 0.3; // every pin leans a little (pushed in by hand), more near the edges
-  const up = lifted ? 6 : 0; // lifted off the board while carried
-  // along the lean, measured from the needle's point (0, 0): base, then neck, then cap
-  const baseD = 5 + 6 * tilt; // the needle shows between the board and the base
-  const capD = baseD + 3 + 13 * tilt; // the waisted neck up to the cap (foreshortened from above)
-  const sq = Math.cos(tilt * 1.4); // circles seen at a slant turn into ellipses
-  const id = React.useId().replace(/:/g, '');
-  const S = size * 2.6;
+  const angle = lying ?? Math.atan2(lean.y || 0.0001, lean.x || 0.0001);
+  const tilt = lying != null ? 1.47 : 0.14 + L * 0.34; // radians: every pin leans a little, more near the edges
+  const box = Math.round(size * 5.4);
+  const src = React.useMemo(() => renderPushpin(color, tilt, angle, size, box), [color, tilt, angle, size, box]);
   return (
-    <svg width={S} height={S} viewBox="-30 -30 60 60" style={{ overflow: 'visible', display: 'block' }} aria-hidden="true">
-      <defs>
-        <radialGradient id={`c${id}`} cx="35%" cy="32%" r="75%">
-          <stop offset="0%" stopColor={mix(color, 0.45)} />
-          <stop offset="45%" stopColor={color} />
-          <stop offset="100%" stopColor={mix(color, -0.42)} />
-        </radialGradient>
-        <radialGradient id={`b${id}`} cx="38%" cy="34%" r="80%">
-          <stop offset="0%" stopColor={mix(color, 0.3)} />
-          <stop offset="55%" stopColor={mix(color, -0.08)} />
-          <stop offset="100%" stopColor={mix(color, -0.5)} />
-        </radialGradient>
-        <linearGradient id={`n${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={mix(color, 0.2)} />
-          <stop offset="50%" stopColor={color} />
-          <stop offset="100%" stopColor={mix(color, -0.45)} />
-        </linearGradient>
-        <filter id={`s${id}`} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation={1.4 + up * 0.35 + tilt * 2} />
-        </filter>
-      </defs>
-      {/* shadow on the board: falls down-right (light from the top-left), longer as the pin leans or lifts */}
-      <g transform={`translate(${3 + up * 0.7}, ${4 + up * 0.9})`} opacity={lifted ? 0.32 : 0.42}>
-        <g transform={`rotate(${ang})`}>
-          <ellipse cx={baseD + 2 + tilt * 6} cy={0} rx={8 + tilt * 6} ry={7 * sq} fill="#000" filter={`url(#s${id})`} />
-        </g>
-      </g>
-      <g transform={`translate(0, ${-up}) rotate(${ang})`}>
-        {/* the steel needle, showing where the pin leans */}
-        <line x1={0} y1={0} x2={baseD} y2={0} stroke="#9AA0A6" strokeWidth={1.4} strokeLinecap="round" />
-        <line x1={0.6} y1={-0.4} x2={baseD} y2={-0.4} stroke="#E6E9EC" strokeWidth={0.5} strokeLinecap="round" />
-        {/* the domed base */}
-        <ellipse cx={baseD} cy={0} rx={8.4} ry={8.4 * sq} fill={`url(#b${id})`} />
-        {/* the waisted neck up to the cap */}
-        <path
-          d={`M ${baseD} -3.6 C ${(baseD + capD) / 2} -2.2, ${(baseD + capD) / 2} -2.2, ${capD} -3 L ${capD} 3 C ${(baseD + capD) / 2} 2.2, ${(baseD + capD) / 2} 2.2, ${baseD} 3.6 Z`}
-          fill={`url(#n${id})`}
-        />
-        {/* the cap: a flat disc with its rim showing on the far side */}
-        <ellipse cx={capD + 1.4 * tilt + 0.4} cy={0} rx={7.4} ry={7.4 * sq} fill={mix(color, -0.4)} />
-        <ellipse cx={capD} cy={0} rx={7.2} ry={7.2 * sq} fill={`url(#c${id})`} />
-      </g>
-      {/* a soft, light shine (always from the top-left, whatever the lean) */}
-      <g transform={`translate(0, ${-up})`}>
-        <ellipse
-          cx={Math.cos((ang * Math.PI) / 180) * capD - 2.2}
-          cy={Math.sin((ang * Math.PI) / 180) * capD - 2.4}
-          rx={2.2}
-          ry={1.3}
-          fill="#fff"
-          opacity={0.5}
-          transform={`rotate(-30 ${Math.cos((ang * Math.PI) / 180) * capD - 2.2} ${Math.sin((ang * Math.PI) / 180) * capD - 2.4})`}
-        />
-      </g>
-    </svg>
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      width={box}
+      height={box}
+      className="block select-none pointer-events-none"
+      style={{
+        // carried: it lifts toward you a little
+        transform: lifted ? 'translate(-3px, -6px) scale(1.06)' : undefined,
+        filter: lifted ? 'drop-shadow(5px 9px 6px rgba(0,0,0,0.35))' : undefined,
+        transition: 'transform 120ms ease',
+      }}
+    />
   );
 };
 
@@ -470,15 +425,11 @@ export const Whiteboard: React.FC<{
           </span>
         )}
 
-        {/* the dish: always two pins */}
+        {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
         <div
           data-wb="dish"
-          className="absolute left-3 bottom-3 w-[112px] h-[58px] rounded-full flex items-center justify-center gap-0"
-          style={{
-            background: 'radial-gradient(ellipse at 50% 35%, #5A4A3C 0%, #3A2E25 70%, #2A211B 100%)',
-            boxShadow: 'inset 0 3px 6px rgba(0,0,0,0.55), 0 2px 3px rgba(255,255,255,0.06)',
-            zIndex: 7,
-          }}
+          className="absolute left-2 bottom-1 flex flex-col -space-y-[62px]"
+          style={{ zIndex: 7 }}
           title="اسحبي دبوس — يطلع غيره مكانه"
         >
           {[0, 1].map((i) => (
@@ -492,9 +443,9 @@ export const Whiteboard: React.FC<{
                 setMoving({ kind: 'new', id: String(i), x: q.x, y: q.y, moved: false });
                 ref.current?.setPointerCapture?.(e.pointerId);
               }}
-              className="cursor-grab active:cursor-grabbing"
+              className="cursor-grab active:cursor-grabbing -ml-[40px]"
             >
-              <PushPin color={pinColor} lean={{ x: i ? 0.5 : -0.5, y: 0.3 }} size={19} />
+              <PushPin color={pinColor} lying={0} size={16} />
             </button>
           ))}
         </div>

@@ -122,6 +122,18 @@ export const DeskPan: React.FC<{
         {(atFar || dragX !== null) && farSide}
       </div>
 
+      {/* a button on the edge slides the desk too (besides dragging it) */}
+      <button
+        type="button"
+        onClick={() => setAtFar((v) => !v)}
+        aria-label={atFar ? 'رجوع إلى الصحيفة' : 'الجزء الثاني من الطاولة: الكتب واللوح'}
+        title={atFar ? 'رجوع إلى الصحيفة' : 'الكتب واللوح'}
+        className={`absolute top-1/2 -translate-y-1/2 z-[40] h-16 w-4 flex items-center justify-center bg-[#1A1917]/70 hover:bg-[#1A1917]/85 text-[#F3EFE6] cursor-pointer ${
+          atFar ? 'right-0 rounded-l-md' : 'left-0 rounded-r-md'
+        }`}
+      >
+        <span aria-hidden="true" className="text-[12px] leading-none">{atFar ? '›' : '‹'}</span>
+      </button>
     </div>
   );
 };
