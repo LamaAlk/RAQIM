@@ -151,7 +151,7 @@ export const SahifaDial: React.FC<{
 
   const pickNow = (tool: string) => {
     const r = rootRef.current?.getBoundingClientRect();
-    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 8 : 120 });
+    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 2 : 120 });
   };
   const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);

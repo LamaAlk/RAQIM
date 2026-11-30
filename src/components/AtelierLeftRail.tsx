@@ -1037,7 +1037,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             >
               <X className="w-3 h-3" />
             </button>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {PANEL_ROWS.map((row) => (
                 <section
                   key={row.id}
@@ -1055,7 +1055,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                       {row.paperWord}
                     </span>
                   </div>
-                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1.5">
+                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1">
                     <span aria-hidden="true" />
                     {panelSurface(row.cover[0], row.cover[1])}
                     {panelSurface(row.paper[0], row.paper[1])}
