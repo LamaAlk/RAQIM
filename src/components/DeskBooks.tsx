@@ -187,7 +187,7 @@ export const DeskBooks: React.FC<{
     const c = 2 * Math.sqrt(k * mass) * 0.62; // under-damped: it accelerates, then settles
     let last = performance.now();
     const step = (now: number) => {
-      let dt = Math.min(0.032, (now - last) / 1000);
+      let dt = Math.min(0.1, (now - last) / 1000); // real time, even on a slow device
       last = now;
       // integrate in small sub-steps for stability
       while (dt > 0) {
