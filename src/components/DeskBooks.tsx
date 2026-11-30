@@ -263,18 +263,21 @@ export const DeskBooks: React.FC<{
     const fy = rs.y * H + (w / 2) * Math.sin(rad);
     const bw = 2 * w * Math.abs(Math.cos(rad)) + h * Math.abs(Math.sin(rad));
     const bh = 2 * w * Math.abs(Math.sin(rad)) + h * Math.abs(Math.cos(rad));
-    const UI = 56; // the bars above and below the book
-    const z = Math.min(1, (room.w - 40) / bw, (room.h - 2 * UI - 16) / bh);
+    // room kept free above (the page's top bar + the book's own bar) and below (page turning)
+    const TOP = 104;
+    const BOTTOM = 52;
+    const z = Math.min(1, (room.w - 40) / bw, (room.h - TOP - BOTTOM) / bh);
     const p = Math.max(0, Math.min(1, swing));
     const s = 1 + (z - 1) * p;
-    return { s, tx: -fx * z * p, ty: -fy * z * p };
+    const cy = (TOP - BOTTOM) / 2; // centre of the free room, below the screen centre
+    return { s, tx: -fx * z * p, ty: (cy - fy * z) * p };
   })();
   const uiOn = !!open && !closingId && swing > 0.6;
 
   return (
     <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden">
       <p
-        className="absolute top-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
+        className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
         style={{ opacity: open ? 0 : 1 }}
       >
         اسحب الكتاب اللي فوق على جنب ينزل تحت الكومة · ضغطتين تفتحه
@@ -368,7 +371,7 @@ export const DeskBooks: React.FC<{
       {/* Screen-space controls, above and below the open book — never over it */}
       {open && (
         <div
-          className="absolute top-2 inset-x-0 z-30 flex flex-col items-center gap-1.5 transition-opacity duration-300"
+          className="absolute top-[58px] inset-x-0 z-30 flex flex-wrap items-center justify-center gap-2 px-4 transition-opacity duration-300"
           style={{ opacity: uiOn ? 1 : 0, pointerEvents: uiOn ? 'auto' : 'none' }}
           onPointerDown={(e) => e.stopPropagation()}
         >
