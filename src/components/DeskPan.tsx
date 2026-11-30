@@ -3,7 +3,6 @@
  * other part on the left, where the three desk books lie. Desktop sizes only.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const SNAP_SHARE = 0.25;
 
@@ -108,18 +107,6 @@ export const DeskPan: React.FC<{
         {(atFar || dragX !== null) && farSide}
       </div>
 
-      {/* Edge tab to slide without dragging */}
-      <button
-        type="button"
-        onClick={() => setAtFar((v) => !v)}
-        aria-label={atFar ? 'رجوع إلى الصحيفة' : 'الجزء الثاني من الطاولة: الكتب'}
-        title={atFar ? 'رجوع إلى الصحيفة' : 'الكتب على الطاولة'}
-        className={`absolute top-1/2 -translate-y-1/2 z-[40] h-16 w-4 flex items-center justify-center bg-[#1A1917]/70 hover:bg-[#1A1917]/85 text-[#F3EFE6] cursor-pointer transition-[left,right] ${
-          atFar ? 'right-0 rounded-l-md' : 'left-0 rounded-r-md'
-        }`}
-      >
-        {atFar ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}
-      </button>
     </div>
   );
 };

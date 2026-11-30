@@ -221,7 +221,7 @@ export const RibbonsPanel: React.FC<{
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
       if (boxRef.current?.contains(t)) return;
-      if (t.closest?.('[aria-label="خامات الصحيفة"]')) return;
+      if (t.closest?.('[data-sahifa-dial]')) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

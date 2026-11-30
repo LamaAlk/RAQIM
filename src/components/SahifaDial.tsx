@@ -293,6 +293,7 @@ export const SahifaDial: React.FC<{
       dir="rtl"
       role="toolbar"
       aria-label={name}
+      data-sahifa-dial=""
       className={`relative select-none ${className}`}
       style={{ width: SIZE, height: SIZE, ...move.style }}
       {...move.handlers}
@@ -368,7 +369,7 @@ export const SahifaDial: React.FC<{
         aria-label={`طي ${name}`}
         title="طي"
         className="absolute rounded-full flex items-center justify-center text-center text-[#F3EFE6] font-alexandria font-medium leading-tight cursor-pointer focus:outline-none"
-        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 10 }}
+        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 11.5 }}
       >
         {centreLabel}
       </button>
@@ -390,7 +391,7 @@ export const SahifaDial: React.FC<{
             role="menuitem"
             tabIndex={menuOpen ? 0 : -1}
             onClick={() => run(a)}
-            className={`w-full flex items-center gap-2 px-2 py-1 rounded-lg text-right text-[10px] leading-[1.35] whitespace-nowrap cursor-pointer hover:bg-white/10 ${
+            className={`w-full flex items-center gap-2 px-2 py-1 rounded-lg text-right text-[12px] leading-[1.35] whitespace-nowrap cursor-pointer hover:bg-white/10 ${
               a.active ? 'text-[#C5A572]' : ''
             }`}
           >

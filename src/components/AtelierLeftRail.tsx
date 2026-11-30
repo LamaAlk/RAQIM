@@ -872,7 +872,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       const t = e.target as Node;
       if (matPanelRef.current?.contains(t)) return;
       // the materials dial itself re-opens or moves the panel
-      if ((t as HTMLElement).closest?.('[aria-label="خامات الصحيفة"]')) return;
+      if ((t as HTMLElement).closest?.('[data-sahifa-dial]')) return;
       setMatPanel(null);
     };
     const onKey = (e: KeyboardEvent) => {
