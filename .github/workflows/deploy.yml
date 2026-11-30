@@ -62,9 +62,10 @@ jobs:
             git show FETCH_HEAD:index.html > dist/dev/index.html
             cp -r dist/icons dist/dev/ 2>/dev/null || true
             sed 's/"name": "RAQIM | lama"/"name": "RAQIM | lama — تعديل"/' dist/manifest.webmanifest > dist/dev/manifest.webmanifest || true
-            # mark it clearly as the editing version
-            sed -i 's|<title>RAQIM \| lama</title>|<title>RAQIM \| lama · تعديل</title>|' dist/dev/index.html
-            sed -i 's|</body>|<div style="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1E5A2A;color:#fff;font:600 10px/1.6 sans-serif;padding:1px 10px;border-radius:999px;pointer-events:none;opacity:.85">نسخة التعديل</div></body>|' dist/dev/index.html
+            # mark it clearly as the editing version (appended, so the app's own code is never touched)
+            cat >> dist/dev/index.html <<'MARK'
+          <script>document.title="RAQIM | lama · تعديل";(function(){var b=document.createElement("div");b.textContent="نسخة التعديل";b.setAttribute("aria-hidden","true");b.style.cssText="position:fixed;bottom:6px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1E5A2A;color:#fff;font:600 10px/1.6 sans-serif;padding:1px 10px;border-radius:999px;pointer-events:none;opacity:.85";document.body.appendChild(b);})();</script>
+          MARK
           fi
       - uses: actions/configure-pages@v5
         if: github.ref == 'refs/heads/main'
