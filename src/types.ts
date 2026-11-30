@@ -572,6 +572,7 @@ export interface CalendarStylePreferences {
   /** The plans strap: her own picture for the band, and a sideways nudge (px). */
   plansStrapBandImageUrl?: string;
   plansStrapOffsetPx?: number;
+  plansStrapYPx?: number;
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
   plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';

@@ -121,7 +121,8 @@ export const NotebookRibbons: React.FC<{
             className={`notebook-ribbon group ${home ? 'is-home' : ''}`}
             style={{
               left: `${slot(i)}%`,
-              height: `${BAND_SHARE * ((b.scalePct ?? 100) / 100) * 100}%`,
+              // her own picture is a whole strap (head, body and end); the leather is the band alone
+              height: `${(b.imageUrl ? 0.57 : BAND_SHARE) * ((b.scalePct ?? 100) / 100) * 100}%`,
               top: -45 + (b.yNudgePx ?? 0),
             }}
           >
@@ -143,7 +144,8 @@ export const NotebookRibbons: React.FC<{
               <span
                 aria-hidden="true"
                 className="absolute inset-x-0 top-[6px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none text-[12px] font-alexandria font-bold leading-none whitespace-nowrap text-[#E9E6E1] [text-shadow:0_1px_0_rgba(40,8,6,0.55),0_-1px_0_rgba(255,255,255,0.25)]"
-                style={{ writingMode: 'vertical-rl' }}
+                // written along the strap (turned on its side), like «الخطط» on the plans strap
+                style={{ writingMode: 'vertical-rl', textOrientation: 'sideways' }}
               >
                 {b.label}
               </span>

@@ -1729,6 +1729,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   heightShare={0.57 * (ribbonScale / 100)}
                   bandImageUrl={calPrefs?.plansStrapBandImageUrl}
                   offsetPx={calPrefs?.plansStrapOffsetPx}
+                  yPx={calPrefs?.plansStrapYPx}
                   onPull={() => {
                     playPaperRustleSound(soundOn);
                     if (onOpenPlansManager) {

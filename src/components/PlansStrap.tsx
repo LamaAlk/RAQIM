@@ -29,8 +29,9 @@ export const PlansStrap: React.FC<{
   /** Her own picture for the band, and a sideways nudge (px). */
   bandImageUrl?: string;
   offsetPx?: number;
+  yPx?: number;
   onPull: () => void;
-}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, onPull }) => {
+}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, yPx = 0, onPull }) => {
   const { pull, showName, handlers } = useStrapPull(onPull, disabled);
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
   // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
@@ -53,6 +54,7 @@ export const PlansStrap: React.FC<{
         height: `${heightShare * 100}%`,
         aspectRatio: `${ART_W} / ${ART_H}`,
         marginLeft: offsetPx || undefined,
+        marginTop: yPx || undefined,
         translate: pull ? `0 ${-pull}px` : undefined,
         touchAction: 'none',
       }}

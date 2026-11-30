@@ -336,12 +336,20 @@ export const RibbonsPanel: React.FC<{
               onChange={(v) => onUpdateCalPrefs?.({ plansRibbonScalePct: v })}
             />
             <Slider
-              name="المكان"
+              name="X"
               value={calPrefs?.plansStrapOffsetPx ?? 0}
               min={-80}
               max={80}
               unit="px"
               onChange={(v) => onUpdateCalPrefs?.({ plansStrapOffsetPx: v })}
+            />
+            <Slider
+              name="Y"
+              value={calPrefs?.plansStrapYPx ?? 0}
+              min={-30}
+              max={30}
+              unit="px"
+              onChange={(v) => onUpdateCalPrefs?.({ plansStrapYPx: v })}
             />
           </div>
         </div>
@@ -432,7 +440,7 @@ export const RibbonsPanel: React.FC<{
                       onChange={(v) => patch(b.id, { scalePct: v })}
                     />
                     <Slider
-                      name="يمين/يسار"
+                      name="X"
                       value={b.xPct ?? defaultSlot(i, placed.length)}
                       min={4}
                       max={96}
@@ -440,7 +448,7 @@ export const RibbonsPanel: React.FC<{
                       onChange={(v) => patch(b.id, { xPct: v })}
                     />
                     <Slider
-                      name="فوق/تحت"
+                      name="Y"
                       value={b.yNudgePx ?? 0}
                       min={-30}
                       max={30}
