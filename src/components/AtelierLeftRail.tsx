@@ -132,7 +132,7 @@ const DESIGN_CATEGORY_SECTIONS: Record<
   ],
   calendar: [
     { target: 'calendar_paper', title: 'ورقة التقويم', surface4k: 'calendar' },
-    { target: 'workspace', title: 'غلاف التقويم (اللوح خلفه)', surface4k: 'workspace' },
+    { target: 'workspace', title: 'لبّاد التقويم (اللوح خلفه)', surface4k: 'workspace' },
   ],
   timeline: [
     { target: 'timeline_frame', title: 'مادة اللوح' },
@@ -1119,7 +1119,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             onClick={onClear}
             title={`إزالة ال${label}`}
             aria-label={`إزالة ال${label}`}
-            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center cursor-pointer"
           >
             <X className="w-2.5 h-2.5" />
           </button>
@@ -1221,7 +1221,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
     { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
     // the calendar's cover is the big board it lies on (behind the calendar and the desk books)
-    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
+    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', coverWord: 'لبّاد', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
   ];
 
   const materialsPanel =
