@@ -575,6 +575,8 @@ export interface CalendarStylePreferences {
   plansStrapYPx?: number;
   /** Clear vector layers (lines / dots / squares) laid over a surface's picture, by surface. */
   patternOverlays?: Partial<Record<string, 'lines' | 'dots' | 'grid'>>;
+  /** Pictures she added to the backgrounds library («+»), next to the ready ones. */
+  userCoverLibrary?: Array<{ id: string; url: string }>;
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
   plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';

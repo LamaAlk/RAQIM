@@ -55,8 +55,9 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   );
 };
 
-/** The tall book is bound at its top and opens upward, like a pad; the others open sideways. */
-const opensUp = (shape: DeskBookShape) => shape === 'portrait';
+/** A book opens on its long side: the wide book is bound at its top and opens upward; the tall
+ *  and the square books open sideways. */
+const opensUp = (shape: DeskBookShape) => shape === 'landscape';
 
 /** Width ÷ height of each book. All three share the sahifa notebook's height. */
 const SHAPE: Record<DeskBookShape, { ratio: number; label: string }> = {
@@ -178,7 +179,7 @@ export const DeskBooks: React.FC<{
   booksRef.current = books;
   useEffect(() => {
     const on = (e: Event) => {
-      const { bookId, item } = (e as CustomEvent<DeskBookMaterialDrop>).detail;
+      const { bookId, item, url } = (e as CustomEvent<DeskBookMaterialDrop>).detail;
       const list = booksRef.current;
       const b = list.find((x) => x.id === bookId);
       if (!b) return;
@@ -187,7 +188,9 @@ export const DeskBooks: React.FC<{
         item.kind === 'pattern'
           ? { ...b, coverPattern: item.id === 'none' ? undefined : (item.id as DeskBook['coverPattern']) }
           : item.kind === 'cover'
-          ? { ...b, coverPicture: item.id, coverImageUrl: undefined, coverTexture: undefined }
+          ? url
+            ? { ...b, coverImageUrl: url, coverPicture: undefined, coverTexture: undefined } // one of her own pictures
+            : { ...b, coverPicture: item.id, coverImageUrl: undefined, coverTexture: undefined }
           : { ...b, coverTexture: item.id, coverPicture: undefined, coverImageUrl: undefined };
       playSettle(soundOn);
       onChange(list.map((x) => (x.id === bookId ? next : x)));

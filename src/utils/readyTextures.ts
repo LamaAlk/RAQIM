@@ -96,4 +96,4 @@ export const requestMaterials = (detail: MaterialsRequest) =>
 export type MaterialItem = { kind: 'cover' | 'texture' | 'pattern'; id: string };
 /** A swatch dropped on one of the desk books (handled by the desk books themselves). */
 export const DESK_BOOK_MATERIAL_EVENT = 'raqim:desk-book-material';
-export type DeskBookMaterialDrop = { bookId: string; item: MaterialItem };
+export type DeskBookMaterialDrop = { bookId: string; item: MaterialItem; /** her own picture */ url?: string };

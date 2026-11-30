@@ -85,6 +85,7 @@ import {
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { DeskCornerButtons } from './DeskCornerButtons';
+import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -2922,7 +2923,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <>
             {materialsFolderAt && (
-              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
+              <MaterialsFolder
+                anchor={materialsFolderAt}
+                onClose={() => setMaterialsFolderAt(null)}
+                userCovers={calPrefs.userCoverLibrary}
+                onAddUserCover={(f) =>
+                  void compressPicture(f).then((url) =>
+                    updateCalPrefs({
+                      userCoverLibrary: [{ id: `u_${Date.now().toString(36)}`, url }, ...(calPrefs.userCoverLibrary || [])].slice(
+                        0,
+                        USER_LIBRARY_MAX
+                      ),
+                    })
+                  )
+                }
+              />
             )}
             {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">

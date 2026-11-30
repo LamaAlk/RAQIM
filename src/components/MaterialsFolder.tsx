@@ -73,7 +73,11 @@ const swatchStyle = (it: (typeof ITEMS)[number]): React.CSSProperties =>
 export const MaterialsFolder: React.FC<{
   anchor: { left: number; top: number };
   onClose: () => void;
-}> = ({ anchor, onClose }) => {
+  /** Her own pictures in the library, and adding one («+»). */
+  userCovers?: Array<{ id: string; url: string }>;
+  onAddUserCover?: (f: File) => void;
+}> = ({ anchor, onClose, userCovers = [], onAddUserCover }) => {
+  const own = userCovers.map((c) => ({ kind: 'cover' as const, id: c.id, label: 'صورتك', thumb: c.url }));
   const boxRef = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ item: (typeof ITEMS)[number]; x: number; y: number; over: DropTarget | null } | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -98,11 +102,14 @@ export const MaterialsFolder: React.FC<{
 
   const apply = (item: MaterialItem, to: DropTarget) => {
     if (to.kind === 'book') {
+      const mine = userCovers.find((c) => c.id === item.id);
       window.dispatchEvent(
-        new CustomEvent<DeskBookMaterialDrop>(DESK_BOOK_MATERIAL_EVENT, { detail: { bookId: to.bookId, item } })
+        new CustomEvent<DeskBookMaterialDrop>(DESK_BOOK_MATERIAL_EVENT, {
+          detail: { bookId: to.bookId, item: { kind: item.kind, id: item.id }, url: mine?.url },
+        })
       );
     } else {
-      requestMaterials({ action: 'drop', target: to.target, item });
+      requestMaterials({ action: 'drop', target: to.target, item: { kind: item.kind, id: item.id } });
     }
     setDone(`صار على ${to.label}`);
     window.setTimeout(() => setDone(null), 1600);
@@ -184,7 +191,29 @@ export const MaterialsFolder: React.FC<{
         <div className="rounded-xl bg-white dark:bg-[#141311] p-2 space-y-2">
           <div>
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">صور</span>
-            <div className="grid grid-cols-5 gap-1.5">{ITEMS.filter((i) => i.kind === 'cover').map(sw)}</div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {onAddUserCover && (
+                <label
+                  title="إضافة صورة للمكتبة"
+                  aria-label="إضافة صورة لمكتبة الخلفيات"
+                  className="relative w-12 h-12 rounded-lg border border-dashed border-[#8B6F47]/60 flex items-center justify-center text-[#8B6F47] text-[20px] leading-none cursor-pointer hover:bg-[#8B6F47]/10"
+                >
+                  +
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) onAddUserCover(f);
+                    }}
+                  />
+                </label>
+              )}
+              {own.map(sw)}
+              {ITEMS.filter((i) => i.kind === 'cover').map(sw)}
+            </div>
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">ملمس</span>

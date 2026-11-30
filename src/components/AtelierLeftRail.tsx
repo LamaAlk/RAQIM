@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
+import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
 import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
 import {
@@ -528,9 +529,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       // a picture or a texture replaces what the surface wore before
       clearSurfaceMaterials(t, { keepPattern: true });
       if (r.item.kind === 'cover') {
-        const c = readyCoverById(r.item.id);
+        const own = (calPrefs.userCoverLibrary || []).find((x) => x.id === r.item.id);
+        const c = own ? { url: own.url } : readyCoverById(r.item.id);
         if (!c) return;
-        void urlToDataUrl(c.url).then((d) => {
+        void (own ? Promise.resolve(own.url) : urlToDataUrl(c.url)).then((d) => {
           if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d });
           else getTargetBgConfig(t).setImage(d);
         });
@@ -883,6 +885,15 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       window.removeEventListener('keydown', onKey);
     };
   }, [matPanel]);
+
+  /** «+» in a backgrounds library: her own picture joins the library (kept light). */
+  const addToUserLibrary = (f: File) =>
+    void compressPicture(f).then((url) => {
+      const list = calPrefs.userCoverLibrary || [];
+      onUpdateCalPrefs({
+        userCoverLibrary: [{ id: `u_${Date.now().toString(36)}`, url }, ...list].slice(0, USER_LIBRARY_MAX),
+      });
+    });
 
   /** Take off everything a surface wears: picture, texture, 4K picture (and its clear layer). */
   const clearSurfaceMaterials = (t: MaterialTarget | SahifaBgTarget, opts: { keepPattern?: boolean } = {}) => {
@@ -2042,6 +2053,47 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                               مكتبة خلفيات الغلاف
                             </span>
                             <div className="grid grid-cols-6 gap-1">
+                              {/* «+»: add her own picture to the library */}
+                              <label
+                                title="إضافة صورة للمكتبة"
+                                aria-label="إضافة صورة لمكتبة الخلفيات"
+                                className="relative aspect-[3/4] rounded-md cursor-pointer border border-dashed border-[#8B6F47]/60 flex items-center justify-center text-[#8B6F47] hover:bg-[#8B6F47]/10 overflow-hidden"
+                              >
+                                <Plus className="w-4 h-4" />
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (f) addToUserLibrary(f);
+                                  }}
+                                />
+                              </label>
+                              {(calPrefs.userCoverLibrary || []).map((c) => (
+                                <div key={c.id} className="relative group aspect-[3/4]">
+                                  <button
+                                    type="button"
+                                    onClick={() => commitCoverChange({ coverCustomImageUrl: c.url })}
+                                    title="صورتك"
+                                    aria-label="خلفية غلاف من صورك"
+                                    className="w-full h-full rounded-md overflow-hidden cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26] hover:ring-1 hover:ring-[#8B6F47]"
+                                    style={{ backgroundImage: `url(${c.url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateCalPrefs({ userCoverLibrary: (calPrefs.userCoverLibrary || []).filter((x) => x.id !== c.id) })
+                                    }
+                                    aria-label="شيلي الصورة من المكتبة"
+                                    title="شيلي الصورة من المكتبة"
+                                    className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
                               {READY_COVERS.map((c) => (
                                 <button
                                   key={c.id}

@@ -1637,8 +1637,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             maxResolution={pbrTextureResolution}
             zIndexClass="z-[9]"
           />
-          <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
         )}
+        <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
         {/* Right Stitched Leather Spine (RTL Companion Book — Binding on Right, Opening Edge on Left) */}
         {!spineHidden && (
           <>
@@ -1889,8 +1889,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 maxResolution={pbrTextureResolution}
                 zIndexClass="z-[2]"
               />
-              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
             )}
+            <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
             {notebook.coverTintHex && (
               <div
                 style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
@@ -1971,8 +1971,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[2]"
                 />
-                <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               )}
+              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               {notebook.coverTintHex && (
                 <div
                   style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
@@ -2064,8 +2064,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[9]"
                 />
-                <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               )}
+              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               {/* Right Stitched Side Binding / Leather Spine (RTL Orientation: Spine on Right, Opening Edge on Left) */}
               {!spineHidden && (
                 <>
