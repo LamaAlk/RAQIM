@@ -1,5 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
+import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
+import {
+  MATERIALS_EVENT,
+  MaterialsRequest,
+  MaterialTarget,
+  READY_COVERS,
+  READY_TEXTURES,
+  readyCoverById,
+  readyTextureById,
+  readyTextureFile,
+  urlToDataUrl,
+} from '../utils/readyTextures';
 import {
   Archive,
   ArrowDown,
@@ -427,6 +439,105 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     window.addEventListener('pointerdown', handleOutside);
     return () => window.removeEventListener('pointerdown', handleOutside);
   }, [activeFlyout, openDrawer]);
+
+  // ── The material dial on the desk talks to this editor through a window event ──
+  const SURFACE_OF: Record<MaterialTarget, TactileSurfaceId> = {
+    cover: 'cover',
+    paper: 'notebook',
+    workspace: 'workspace',
+    timeline_frame: 'cover',
+    timeline_paper: 'timeline',
+    calendar_paper: 'calendar',
+  };
+  const CATEGORY_OF: Record<MaterialTarget, DesignCategoryTab> = {
+    cover: 'notebook',
+    paper: 'notebook',
+    workspace: 'calendar',
+    timeline_frame: 'timeline',
+    timeline_paper: 'timeline',
+    calendar_paper: 'calendar',
+  };
+  const colorOfTarget = (t: MaterialTarget) =>
+    t === 'workspace'
+      ? calPrefs.workspaceBgHex || '#E6E1D9'
+      : t === 'cover'
+      ? notebook?.coverTintHex || '#5A3921'
+      : t === 'paper'
+      ? paperTintHex
+      : t === 'timeline_frame'
+      ? calPrefs.timelineFrameBgHex || '#2B1E16'
+      : t === 'timeline_paper'
+      ? calPrefs.timelinePaperBgHex || '#FFFFFF'
+      : calPrefs.calendarBgHex || '#FFFFFF';
+  const setColorOfTarget = (t: MaterialTarget, hex: string) => {
+    if (t === 'workspace') onUpdateCalPrefs({ workspaceBgHex: hex });
+    else if (t === 'cover') commitCoverChange({ coverTintHex: hex });
+    else if (t === 'paper') onUpdateNotebook({ paperTintHex: hex });
+    else if (t === 'timeline_frame') onUpdateCalPrefs({ timelineFrameBgHex: hex });
+    else if (t === 'timeline_paper') onUpdateCalPrefs({ timelinePaperBgHex: hex });
+    else onUpdateCalPrefs({ calendarBgHex: hex });
+  };
+  const pickFile = (onFile: (f: File) => void) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (f) onFile(f);
+    };
+    input.click();
+  };
+  const materialsRef = useRef<(r: MaterialsRequest) => void>(() => {});
+  materialsRef.current = (r) => {
+    if (r.action === 'save-preset') {
+      handleSaveCurrentAtelierPreset();
+      return;
+    }
+    if (r.action === 'apply-preset') {
+      const preset = savedPresets.find((p) => p.id === r.presetId);
+      if (preset && onApplyAtelierPreset) onApplyAtelierPreset(preset);
+      return;
+    }
+    if (r.action === 'ready-cover') {
+      const c = readyCoverById(r.coverId);
+      if (c) void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d }));
+      return;
+    }
+    if (r.action === 'presets') {
+      setActiveFlyout(null);
+      setOpenDrawer('design');
+      return;
+    }
+    const t = r.target;
+    if (r.action === 'image') pickFile((f) => void handleAddGalleryImageForTarget(t, f, SURFACE_OF[t]));
+    else if (r.action === 'texture') pickFile((f) => void handleTextureOverlayFileSelect(t, f));
+    else if (r.action === 'ready-texture') {
+      const tex = readyTextureById(r.textureId);
+      if (tex && onLoad4kTexture) void readyTextureFile(tex).then((f) => onLoad4kTexture(SURFACE_OF[t], f));
+    } else if (r.action === 'clear') {
+      getTargetBgConfig(t).setImage(undefined);
+      if (onClear4kTexture && uncompressed4kTextures?.[SURFACE_OF[t]]) onClear4kTexture(SURFACE_OF[t]);
+    } else if (r.action === 'color') {
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = colorOfTarget(t);
+      input.style.cssText = 'position:fixed;left:50%;top:40%;width:1px;height:1px;opacity:0;';
+      document.body.appendChild(input);
+      input.addEventListener('input', () => setColorOfTarget(t, input.value));
+      input.addEventListener('change', () => input.remove());
+      input.addEventListener('blur', () => window.setTimeout(() => input.remove(), 300));
+      input.click();
+    } else if (r.action === 'more') {
+      setActiveFlyout(null);
+      setDesignCategory(CATEGORY_OF[t]);
+      setOpenDrawer('design');
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => materialsRef.current((e as CustomEvent<MaterialsRequest>).detail);
+    window.addEventListener(MATERIALS_EVENT, on);
+    return () => window.removeEventListener(MATERIALS_EVENT, on);
+  }, []);
 
   const toggleFlyout = (group: Exclude<RailFlyoutGroup, null>) => {
     setOpenDrawer(null);
@@ -1558,6 +1669,28 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                           </div>
                         </div>
 
+                        {/* Ready cover pictures (from Lama) */}
+                        {section.target === 'cover' && (
+                          <div className="space-y-1">
+                            <span className="block text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                              مكتبة خلفيات الغلاف
+                            </span>
+                            <div className="grid grid-cols-6 gap-1">
+                              {READY_COVERS.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d }))}
+                                  title={c.label}
+                                  aria-label={`خلفية غلاف جاهزة: ${c.label}`}
+                                  className="aspect-[3/4] rounded-md overflow-hidden cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26] hover:ring-1 hover:ring-[#8B6F47]"
+                                  style={{ backgroundImage: `url(${c.url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {/* Extra Controls for التجليدة الجانبية للدفتر */}
                         {section.target === 'spine' && (
                           <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2 space-y-2 border border-[#ECE8E0] dark:border-[#2A2722]">
@@ -1646,6 +1779,32 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                   </button>
                                 ))}
                               </div>
+                              {PLATE_TEMPLATE_GROUPS.map(({ group, items }) => (
+                                <div key={group} className="space-y-1 pt-1">
+                                  <span className="block text-[9.5px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                                    {group === 'بطاقات' ? 'بطاقات جاهزة' : group}
+                                  </span>
+                                  <div className="grid grid-cols-5 gap-1">
+                                    {items.map((tpl) => (
+                                      <button
+                                        key={tpl.id}
+                                        type="button"
+                                        onClick={() => commitCoverChange({ plateShape: tpl.id })}
+                                        title={tpl.label}
+                                        aria-label={`بطاقة جاهزة: ${tpl.label}`}
+                                        aria-pressed={activePlateShape === tpl.id}
+                                        className={`h-10 rounded-md cursor-pointer flex items-center justify-center p-0.5 border ${
+                                          activePlateShape === tpl.id
+                                            ? 'border-[#633D22] ring-1 ring-[#633D22] dark:border-[#C5A572]'
+                                            : 'border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#191816]'
+                                        }`}
+                                      >
+                                        <img src={tpl.url} alt="" className="max-w-full max-h-full object-contain" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
@@ -2391,6 +2550,34 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         {res.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Ready-made textures (from Lama) for the chosen surface */}
+                <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
+                  <span className="block text-[10px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                    مكتبة الملمس الجاهزة
+                  </span>
+                  <div className="grid grid-cols-5 gap-1">
+                    {READY_TEXTURES.map((t) => {
+                      const on = activeLocalTex?.name === `${t.id}.webp`;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            if (onLoad4kTexture) void readyTextureFile(t).then((f) => onLoad4kTexture(pbrUploadSurface, f));
+                          }}
+                          title={t.label}
+                          aria-label={`ملمس جاهز: ${t.label}`}
+                          aria-pressed={on}
+                          className={`aspect-square rounded-md overflow-hidden cursor-pointer border ${
+                            on ? 'border-[#8B6F47] ring-1 ring-[#8B6F47] dark:border-[#C5A572]' : 'border-[#E5E1D8] dark:border-[#2C2A26]'
+                          }`}
+                          style={{ backgroundImage: `url(${t.shade})`, backgroundSize: 'cover' }}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
 

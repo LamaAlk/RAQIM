@@ -69,7 +69,23 @@ import {
 } from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
-import { SahifaDial } from './SahifaDial';
+import { SahifaDial, SahifaDialAction } from './SahifaDial';
+import { MaterialTarget, READY_COVERS, READY_TEXTURES, requestMaterials } from '../utils/readyTextures';
+import {
+  BookMarked as MatCoverIcon,
+  FileText as MatPaperIcon,
+  LayoutPanelLeft as MatBoardIcon,
+  CalendarDays as MatCalendarIcon,
+  Table2 as MatDeskIcon,
+  Bookmark as MatPresetIcon,
+  Palette as MatFoldedIcon,
+  ImagePlus as MatImageIcon,
+  Layers as MatTextureIcon,
+  Droplet as MatColorIcon,
+  Eraser as MatClearIcon,
+  SlidersHorizontal as MatMoreIcon,
+  Save as MatSaveIcon,
+} from 'lucide-react';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -2025,6 +2041,81 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           >
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+            <>
+            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles) */}
+            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
+              <SahifaDial
+                name="خامات الصحيفة"
+                idleLabel="خامات"
+                storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
+                FoldedIcon={MatFoldedIcon}
+                items={[
+                  { id: 'cover', label: 'الغلاف', Icon: MatCoverIcon },
+                  { id: 'paper', label: 'الورق', Icon: MatPaperIcon },
+                  { id: 'workspace', label: 'الطاولة', Icon: MatDeskIcon },
+                  { id: 'timeline', label: 'اللوح', Icon: MatBoardIcon },
+                  { id: 'calendar', label: 'التقويم', Icon: MatCalendarIcon },
+                  { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
+                ]}
+                menus={(() => {
+                  const basic = (t: MaterialTarget, what: string): SahifaDialAction[] => [
+                    { id: `${t}-image`, label: `صورة ${what} من جهازك`, icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: t }) },
+                    { id: `${t}-texture`, label: 'ملمس من جهازك', icon: <MatTextureIcon />, onClick: () => requestMaterials({ action: 'texture', target: t }) },
+                    { id: `${t}-color`, label: 'اللون', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: t }) },
+                    { id: `${t}-clear`, label: 'إزالة الصورة', icon: <MatClearIcon />, onClick: () => requestMaterials({ action: 'clear', target: t }) },
+                    { id: `${t}-more`, label: 'إعدادات أكثر…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'more', target: t }) },
+                  ];
+                  const ready = (t: MaterialTarget): SahifaDialAction[] =>
+                    READY_TEXTURES.map((tex) => ({
+                      id: `${t}-ready-${tex.id}`,
+                      label: `ملمس جاهز: ${tex.label}`,
+                      icon: (
+                        <span
+                          className="block w-3.5 h-3.5 rounded-sm"
+                          style={{ backgroundImage: `url(${tex.shade})`, backgroundSize: 'cover' }}
+                        />
+                      ),
+                      onClick: () => requestMaterials({ action: 'ready-texture', target: t, textureId: tex.id }),
+                    }));
+                  const presets = (calPrefs.savedAtelierPresets || []).slice(0, 6);
+                  return {
+                    cover: [
+                      ...basic('cover', 'الغلاف'),
+                      ...READY_COVERS.map((c) => ({
+                        id: `cover-pic-${c.id}`,
+                        label: `خلفية جاهزة: ${c.label}`,
+                        icon: (
+                          <span className="block w-3.5 h-3.5 rounded-sm" style={{ backgroundImage: `url(${c.url})`, backgroundSize: 'cover' }} />
+                        ),
+                        onClick: () => requestMaterials({ action: 'ready-cover', coverId: c.id }),
+                      })),
+                      ...ready('cover'),
+                    ],
+                    paper: basic('paper', 'الورق'),
+                    workspace: [...basic('workspace', 'الطاولة'), ...ready('workspace')],
+                    timeline: [
+                      { id: 'tf-image', label: 'صورة مادة اللوح', icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: 'timeline_frame' }) },
+                      { id: 'tf-color', label: 'لون مادة اللوح', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: 'timeline_frame' }) },
+                      { id: 'tp-image', label: 'صورة ورق اللوح', icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: 'timeline_paper' }) },
+                      { id: 'tp-color', label: 'لون ورق اللوح', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: 'timeline_paper' }) },
+                      { id: 'tl-more', label: 'إعدادات أكثر…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'more', target: 'timeline_paper' }) },
+                    ],
+                    calendar: basic('calendar_paper', 'ورقة التقويم'),
+                    presets: [
+                      { id: 'save', label: 'حفظ النمط الحالي', icon: <MatSaveIcon />, onClick: () => requestMaterials({ action: 'save-preset' }) },
+                      ...presets.map((p) => ({
+                        id: `p-${p.id}`,
+                        label: p.name,
+                        icon: <span className="block w-3 h-3 rounded-full" style={{ background: p.accentHex || '#964112' }} />,
+                        onClick: () => requestMaterials({ action: 'apply-preset', presetId: p.id }),
+                      })),
+                      { id: 'all', label: 'كل الأنماط…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'presets' }) },
+                    ],
+                  };
+                })()}
+              />
+            </div>
+
             <div className="hidden sm:block absolute top-2 left-[150px] z-[35]">
               <SahifaDial
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
@@ -2127,6 +2218,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 })()}
               />
             </div>
+            </>
           )}
 
           {ganttMode !== 'plans_tool' && (

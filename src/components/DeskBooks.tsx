@@ -8,6 +8,40 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
 import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
+import { READY_COVERS, READY_TEXTURES, readyCoverById, readyTextureById } from '../utils/readyTextures';
+import { compressImageDataUrl } from '../cloud/cloud';
+
+/** Each desk book has its own material unless she chose another. */
+const DEFAULT_MATERIAL: Record<string, Pick<DeskBook, 'coverPicture' | 'coverTexture'>> = {
+  'desk-square': { coverTexture: 'grain-1' },
+  'desk-portrait': { coverTexture: 'fur-2' },
+  'desk-landscape': { coverPicture: 'cow-1' },
+};
+const materialOf = (b: DeskBook) =>
+  b.coverPicture || b.coverTexture || b.coverImageUrl ? b : { ...b, ...DEFAULT_MATERIAL[b.id] };
+
+/** Cover look: colour, then a picture, then a lit texture blended over it. */
+export const coverStyle = (b: DeskBook): React.CSSProperties => {
+  const m = materialOf(b);
+  const pic = m.coverImageUrl || readyCoverById(m.coverPicture)?.url;
+  return {
+    backgroundColor: b.color,
+    backgroundImage: pic ? `url(${pic})` : `linear-gradient(135deg, ${b.color}, ${b.color}DD)`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+  };
+};
+const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
+  const tex = readyTextureById(materialOf(book).coverTexture);
+  if (!tex) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute inset-0 rounded-[inherit] pointer-events-none"
+      style={{ backgroundImage: `url(${tex.shade})`, backgroundSize: '320px', mixBlendMode: 'soft-light', opacity: 0.95 }}
+    />
+  );
+};
 
 /** Width ÷ height of each book. All three share the sahifa notebook's height. */
 const SHAPE: Record<DeskBookShape, { ratio: number; label: string }> = {
@@ -177,13 +211,14 @@ export const DeskBooks: React.FC<{
                   zIndex: isLeaving ? 0 : 10 - layer,
                   transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
                   transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22,1,0.36,1)',
-                  background: `linear-gradient(135deg, ${b.color}, ${b.color}DD)`,
+                  ...coverStyle(b),
                   boxShadow: dragging
                     ? '0 26px 40px -14px rgba(0,0,0,0.45)'
                     : '0 10px 22px -10px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.15)',
                   touchAction: 'none',
                 }}
               >
+                <CoverTexture book={b} />
                 {/* pages showing at the edge */}
                 <span
                   aria-hidden="true"
@@ -191,7 +226,7 @@ export const DeskBooks: React.FC<{
                 />
                 {/* spine */}
                 <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[14px] rounded-l-[6px] bg-black/20" />
-                <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center">
+                <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
                   <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">
                     {b.title}
                   </span>
@@ -280,7 +315,7 @@ const OpenDeskBook: React.FC<{
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={`صفحة ${i + 1}`}
       placeholder={i === 0 ? 'اكتب هنا…' : ''}
-      className={`resize-none border-0 outline-none p-4 text-[13px] leading-[26px] text-[#2A2520] bg-[#FBF8F1] ${
+      className={`relative z-[1] resize-none border-0 outline-none p-4 text-[13px] leading-[26px] text-[#2A2520] bg-[#FBF8F1] ${
         side === 'right' ? 'rounded-r-[4px]' : 'rounded-l-[4px]'
       }`}
       style={{
@@ -315,13 +350,16 @@ const OpenDeskBook: React.FC<{
         </button>
       </div>
 
+      <MaterialPicker book={book} onChange={onChange} />
+
       <div
         dir="rtl"
-        className="flex rounded-[6px] p-[6px]"
-        style={{ background: book.color, boxShadow: '0 22px 40px -16px rgba(0,0,0,0.45)' }}
+        className="relative flex rounded-[6px] p-[6px] overflow-hidden"
+        style={{ ...coverStyle(book), boxShadow: '0 22px 40px -16px rgba(0,0,0,0.45)' }}
       >
+        <CoverTexture book={book} />
         {page(spread * 2, 'right')}
-        <span aria-hidden="true" className="w-[2px] bg-black/25" />
+        <span aria-hidden="true" className="relative z-[1] w-[2px] bg-black/25" />
         {page(spread * 2 + 1, 'left')}
       </div>
 
@@ -347,6 +385,85 @@ const OpenDeskBook: React.FC<{
           {spread >= lastSpread ? <Plus className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
         </button>
       </div>
+    </div>
+  );
+};
+
+/** Pick this book's own cover material. */
+const MaterialPicker: React.FC<{ book: DeskBook; onChange: (b: DeskBook) => void }> = ({ book, onChange }) => {
+  const m = materialOf(book);
+  const set = (patch: Partial<DeskBook>) =>
+    onChange({ ...book, coverPicture: undefined, coverTexture: undefined, coverImageUrl: undefined, ...patch });
+  const chip = 'w-6 h-6 rounded-md cursor-pointer border shrink-0 bg-cover bg-center';
+  const ring = (on: boolean) => (on ? 'border-[#C5A572] ring-2 ring-[#C5A572]/60' : 'border-white/60');
+  return (
+    <div
+      dir="rtl"
+      role="group"
+      aria-label="خامة غلاف الكتاب"
+      className="flex items-center gap-1 px-2 py-1 rounded-full bg-black/55 backdrop-blur-sm max-w-[95%] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <label className={`${chip} ${ring(false)} relative overflow-hidden`} title="لون الغلاف" style={{ background: book.color }}>
+        <input
+          type="color"
+          value={book.color}
+          onChange={(e) => onChange({ ...book, color: e.target.value })}
+          className="absolute inset-0 opacity-0 cursor-pointer"
+          aria-label="لون الغلاف"
+        />
+      </label>
+      <span className="w-px h-4 bg-white/25 mx-0.5" />
+      {READY_COVERS.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => set({ coverPicture: c.id })}
+          title={c.label}
+          aria-label={`خلفية: ${c.label}`}
+          aria-pressed={m.coverPicture === c.id}
+          className={`${chip} ${ring(m.coverPicture === c.id)}`}
+          style={{ backgroundImage: `url(${c.url})` }}
+        />
+      ))}
+      <span className="w-px h-4 bg-white/25 mx-0.5" />
+      {READY_TEXTURES.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => set({ coverTexture: t.id })}
+          title={t.label}
+          aria-label={`ملمس: ${t.label}`}
+          aria-pressed={m.coverTexture === t.id}
+          className={`${chip} ${ring(m.coverTexture === t.id)}`}
+          style={{ backgroundImage: `url(${t.shade})`, backgroundColor: book.color, backgroundBlendMode: 'soft-light' }}
+        />
+      ))}
+      <span className="w-px h-4 bg-white/25 mx-0.5" />
+      <label
+        className={`${chip} ${ring(!!m.coverImageUrl)} flex items-center justify-center text-white text-[13px] leading-none`}
+        title="صورة من جهازك"
+        style={m.coverImageUrl ? { backgroundImage: `url(${m.coverImageUrl})` } : undefined}
+      >
+        {!m.coverImageUrl && '+'}
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label="صورة غلاف من جهازك"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            const fr = new FileReader();
+            fr.onload = async () => {
+              const raw = String(fr.result || '');
+              const small = await compressImageDataUrl(raw, 900, 0.8).catch(() => raw);
+              set({ coverImageUrl: small });
+            };
+            fr.readAsDataURL(f);
+          }}
+        />
+      </label>
     </div>
   );
 };

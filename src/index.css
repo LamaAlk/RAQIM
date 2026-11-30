@@ -1927,21 +1927,22 @@
 /* «الخطط» bookmark strap lying in the gutter between the pages (default) */
 .notebook-plans-strap {
   position: absolute;
-  left: 50%;
-  top: -22px;
+  /* a little left of the spine and higher, as if the book really closed on it */
+  left: calc(50% - 26px);
+  top: -40px;
   z-index: 25;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(-2.5deg);
   transform-origin: 50% 0;
   filter: drop-shadow(0 3px 3px rgba(40, 10, 8, 0.32)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
   transition: transform 0.25s ease, filter 0.2s ease, clip-path 0.35s ease;
   clip-path: inset(-12px -40px -12px -40px);
 }
 .notebook-plans-strap:hover {
-  transform: translateX(-50%) translateY(-3px) rotate(0.6deg);
+  transform: translateX(-50%) translateY(-3px) rotate(-1.5deg);
 }
 .notebook-plans-strap:focus-visible {
   outline: 2px solid #d4af5a;
@@ -2445,4 +2446,9 @@
 /* Inside the scrolling rail, tooltips are drawn by RailTooltips (fixed) so they are not clipped. */
 .rail-scroll [data-tip]::after {
   display: none !important;
+}
+
+/* Ready name cards on the cover: the picture is the card */
+.cover-label-template {
+  filter: drop-shadow(0 3px 5px rgba(24, 16, 8, 0.32)) drop-shadow(0 1px 1px rgba(24, 16, 8, 0.25));
 }
