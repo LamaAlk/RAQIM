@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { UNDO_EVENT, UNDO_STATE_EVENT } from './utils/undo';
 import { ActiveTab, AppState, CommunitySticker, GanttMode, InputsSubTab, OutputsSubTab } from './types';
 import { loadSavedState, saveState } from './utils/storage';
 import { createEmptyTemplateState } from './utils/sampleWeekData';
@@ -322,6 +323,12 @@ export default function App() {
     });
   }, []);
 
+  // «تراجع»: earlier states, newest last. A burst of changes (typing, dragging a slider) is one step.
+  const undoStack = useRef<AppState[]>([]);
+  const lastUndoPush = useRef(0);
+  const announceUndo = () =>
+    window.dispatchEvent(new CustomEvent(UNDO_STATE_EVENT, { detail: { canUndo: undoStack.current.length > 0 } }));
+
   const handleUpdateState = useCallback((updater: (prev: AppState) => AppState) => {
     if (perspectiveRef.current) {
       setNewUserPreviewState((prev) => updater(prev));
@@ -330,9 +337,43 @@ export default function App() {
 
     setState((prev) => {
       const updated = updater(prev);
+      if (updated !== prev) {
+        const now = Date.now();
+        if (now - lastUndoPush.current > 900) {
+          undoStack.current.push(prev);
+          if (undoStack.current.length > 40) undoStack.current.shift();
+          window.setTimeout(announceUndo, 0);
+        }
+        lastUndoPush.current = now;
+      }
       saveState(updated);
       return updated;
     });
+  }, []);
+
+  useEffect(() => {
+    const undo = () => {
+      const back = undoStack.current.pop();
+      if (!back) return;
+      lastUndoPush.current = 0;
+      setState(back);
+      saveState(back);
+      announceUndo();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const t = e.target as HTMLElement | null;
+      // inside a text field the browser's own undo works on the text
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener(UNDO_EVENT, undo);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener(UNDO_EVENT, undo);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const handleToggleTheme = useCallback(() => {
@@ -436,6 +477,8 @@ export default function App() {
 
   // ── account sync callbacks ──
   const handleReplaceStateFromCloud = useCallback((next: AppState) => {
+    undoStack.current = []; // another account's data: nothing to take back
+    announceUndo();
     setPerspective('lama');
     setState(next);
     saveState(next);
@@ -502,6 +545,8 @@ export default function App() {
   const handleSignedOut = useCallback(() => {
     // The data stays in the account; this device's copy is cleared for the next person.
     const fresh = createEmptyTemplateState();
+    undoStack.current = [];
+    announceUndo();
     setState(fresh);
     saveState(fresh);
     setShowProfileModal(false);

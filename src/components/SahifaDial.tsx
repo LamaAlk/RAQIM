@@ -166,6 +166,9 @@ export const SahifaDial: React.FC<{
   /** Where the open/folded state is remembered. */
   storageKey?: string;
   className?: string;
+  /** Shrink to its small round button (e.g. while the desk shows its far part); a tap opens it
+   *  there for now without changing the remembered state. */
+  compact?: boolean;
 }> = ({
   activeTool,
   menus,
@@ -176,10 +179,14 @@ export const SahifaDial: React.FC<{
   FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,
   className = '',
+  compact = false,
 }) => {
   const ITEMS = items;
   const STEP = 360 / ITEMS.length;
-  const [open, setOpen] = useState(() => readOpen(storageKey));
+  const [savedOpen, setOpen] = useState(() => readOpen(storageKey));
+  const [openHere, setOpenHere] = useState(false);
+  useEffect(() => setOpenHere(false), [compact]);
+  const open = compact ? openHere : savedOpen;
   const [hover, setHover] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -214,6 +221,10 @@ export const SahifaDial: React.FC<{
 
   const toggleFold = () => {
     setMenuOpen(false);
+    if (compact) {
+      setOpenHere((v) => !v);
+      return;
+    }
     setOpen((v) => {
       try {
         localStorage.setItem(storageKey, v ? '0' : '1');

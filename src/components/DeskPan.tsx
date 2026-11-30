@@ -12,7 +12,9 @@ export const DeskPan: React.FC<{
   /** What lies on the far (left) part of the desk. */
   farSide: React.ReactNode;
   children: React.ReactNode;
-}> = ({ enabled, farSide, children }) => {
+  /** Told when the desk slides to its far part (true) or back (false). */
+  onSideChange?: (atFar: boolean) => void;
+}> = ({ enabled, farSide, children, onSideChange }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [atFar, setAtFar] = useState(false);
@@ -31,6 +33,9 @@ export const DeskPan: React.FC<{
   useEffect(() => {
     if (!enabled) setAtFar(false);
   }, [enabled]);
+  useEffect(() => {
+    onSideChange?.(atFar);
+  }, [atFar, onSideChange]);
 
   if (!enabled) return <>{children}</>;
 

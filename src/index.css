@@ -2519,3 +2519,35 @@
 .notebook-ribbons.on-cover {
   transform: translateZ(4px);
 }
+
+/* ── The app holds still under the finger ──
+   The page itself never scrolls, bounces or pulls to refresh (each panel scrolls on its own);
+   pressing on the app does not select words or bring up the blue selection handles, and pictures
+   are not dragged out as ghosts. Text fields and the notebook's writing stay selectable. */
+html,
+body {
+  overscroll-behavior: none;
+  overflow: hidden;
+  height: 100%;
+}
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+input,
+textarea,
+select,
+[contenteditable='true'],
+[contenteditable=''],
+.allow-select,
+.allow-select * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img {
+  -webkit-user-drag: none;
+}

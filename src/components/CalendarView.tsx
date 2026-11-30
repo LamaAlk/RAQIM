@@ -82,6 +82,8 @@ import {
   FolderOpen as MatFolderIcon,
 } from 'lucide-react';
 import { MaterialsFolder } from './MaterialsFolder';
+import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
+import { DeskCornerButtons } from './DeskCornerButtons';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -298,6 +300,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [editingSticker, setEditingSticker] = useState<CalendarSticker | null>(null);
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
+  const [deskAtFar, setDeskAtFar] = useState(false);
+  // the timeline board can be folded away by the arrow on its left edge (remembered)
+  const [timelineFolded, setTimelineFoldedRaw] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('RAQIM_TIMELINE_FOLDED_V1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setTimelineFolded = (fn: (v: boolean) => boolean) =>
+    setTimelineFoldedRaw((v) => {
+      const next = fn(v);
+      try {
+        localStorage.setItem('RAQIM_TIMELINE_FOLDED_V1', next ? '1' : '0');
+      } catch {
+        /* storage may be unavailable */
+      }
+      return next;
+    });
   const [syncedHourDec, setSyncedHourDec] = useState<number>(() => {
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
@@ -1939,8 +1960,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className="w-full sm:w-[var(--tl-w,235px)] shrink-0 transition-transform duration-150"
+          className={`relative w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+            timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
+          }`}
         >
+          {/* The arrow in the middle of the board's left edge: folds the timeline board away and back */}
+          <button
+            type="button"
+            onClick={() => setTimelineFolded((v) => !v)}
+            aria-label={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            aria-expanded={!timelineFolded}
+            title={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            className="hidden sm:flex absolute top-1/2 -translate-y-1/2 -left-[11px] z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer"
+          >
+            {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
+          </button>
+          <div
+            className={`h-full transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
+            aria-hidden={timelineFolded || undefined}
+          >
           <DailyGanttTimelineRail
             project={effectiveProject}
             projects={projects}
@@ -1968,6 +2006,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onUpdateProjectNotebook={handleUpdateProjectNotebook}
             onOpenManualEntry={onOpenManualEntry}
           />
+          </div>
         </div>
 
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
@@ -2033,6 +2072,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
+            onSideChange={setDeskAtFar}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             farSide={
               <DeskBooks
@@ -2043,153 +2083,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               />
             }
           >
-          {/* The sahifa's round tool dial — the free top corner of the desk */}
-          {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
-            <>
-            {materialsFolderAt && (
-              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
-            )}
-            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
-            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
-              <SahifaDial
-                name="خامات الصحيفة"
-                idleLabel="خامات"
-                storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
-                FoldedIcon={MatFoldedIcon}
-                onPick={{
-                  // the notebook, timeline board, calendar and desk share one materials panel
-                  surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  ribbons: (anchor) => requestRibbonsPanel(anchor),
-                  folder: (anchor) => setMaterialsFolderAt(anchor),
-                }}
-                items={[
-                  { id: 'surfaces', label: 'الخامات', Icon: MatCoverIcon },
-                  { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
-                  { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
-                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
-                ]}
-                menus={(() => {
-                  const presets = (calPrefs.savedAtelierPresets || []).slice(0, 6);
-                  return {
-                    presets: [
-                      { id: 'save', label: 'حفظ النمط الحالي', icon: <MatSaveIcon />, onClick: () => requestMaterials({ action: 'save-preset' }) },
-                      ...presets.map((p) => ({
-                        id: `p-${p.id}`,
-                        label: p.name,
-                        icon: <span className="block w-3 h-3 rounded-full" style={{ background: p.accentHex || '#964112' }} />,
-                        onClick: () => requestMaterials({ action: 'apply-preset', presetId: p.id }),
-                      })),
-                      { id: 'all', label: 'كل الأنماط…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'presets' }) },
-                    ],
-                  };
-                })()}
-              />
-            </div>
-
-            <div className="hidden sm:block absolute top-2 left-[150px] z-[35]">
-              <SahifaDial
-                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
-                menus={(() => {
-                  const openBook = () => {
-                    if (notebookIsClosed) setNotebookIsClosed(false);
-                  };
-                  const pickTool = (t: 'type' | 'draw' | 'eraser') => {
-                    openBook();
-                    setNotebookActiveTool(t);
-                  };
-                  return {
-                    text: [
-                      { id: 'type', label: 'كتابة نص في الدفتر', icon: <DialTypeIcon />, active: notebookActiveTool === 'type', onClick: () => pickTool('type') },
-                      {
-                        id: 'dir',
-                        label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار',
-                        icon: <DialDirIcon />,
-                        onClick: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
-                      },
-                    ],
-                    image: [
-                      {
-                        id: 'photo',
-                        label: 'صورة من جهازك إلى الدفتر',
-                        icon: <DialImageIcon />,
-                        onClick: () => {
-                          openBook();
-                          nbPhotoInputRef.current?.click();
-                        },
-                      },
-                    ],
-                    sticker: [
-                      {
-                        id: 'page',
-                        label: 'ملصق على صفحة الدفتر',
-                        icon: <Sticker />,
-                        onClick: () => {
-                          openBook();
-                          window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
-                        },
-                      },
-                      {
-                        id: 'library',
-                        label: 'ملصقات التقويم',
-                        icon: <Sticker />,
-                        onClick: () => {
-                          setStickerTargetRecipientUid(undefined);
-                          setShowStickerLibraryModal(true);
-                        },
-                      },
-                      {
-                        id: 'new',
-                        label: 'تصميم ملصق جديد',
-                        icon: <DialNewStickerIcon />,
-                        onClick: () => {
-                          setEditingSticker(null);
-                          setShowStickerModal(true);
-                        },
-                      },
-                      {
-                        id: 'upload',
-                        label: 'ملصق من صورة',
-                        icon: <DialUploadIcon />,
-                        onClick: () => {
-                          openBook();
-                          nbStickerInputRef.current?.click();
-                        },
-                      },
-                      {
-                        id: 'arrange',
-                        label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم',
-                        icon: <DialArrangeIcon />,
-                        active: isEditingStickers,
-                        onClick: () => {
-                          setIsEditingStickers((v) => !v);
-                          setActiveStickerId(null);
-                        },
-                      },
-                    ],
-                    tasks: [
-                      { id: 'event', label: 'مهمة في اللوح الزمني', icon: <DialEventIcon />, onClick: () => window.dispatchEvent(new CustomEvent('raqim:add-task')) },
-                      {
-                        id: 'note',
-                        label: 'ملاحظة لاصقة',
-                        icon: <DialNoteIcon />,
-                        onClick: () => {
-                          openBook();
-                          handleAddStickyNoteToNotebook();
-                        },
-                      },
-                      { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
-                    ],
-                    draw: [
-                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
-                      { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
-                      { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
-                    ],
-                  };
-                })()}
-              />
-            </div>
-            </>
-          )}
 
           {ganttMode !== 'plans_tool' && (
             <>
@@ -3053,6 +2946,162 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </>
           )}
           </DeskPan>
+          {/* The sahifa's round dials — they stay put while the desk slides, and shrink to small
+              round buttons in the corner while the far part of the desk (the books) is shown */}
+          {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+            <>
+            {materialsFolderAt && (
+              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
+            )}
+            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
+            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
+              <SahifaDial
+                compact={deskAtFar}
+                name="خامات الصحيفة"
+                idleLabel="خامات"
+                storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
+                FoldedIcon={MatFoldedIcon}
+                onPick={{
+                  // the notebook, timeline board, calendar and desk share one materials panel
+                  surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  ribbons: (anchor) => requestRibbonsPanel(anchor),
+                  folder: (anchor) => setMaterialsFolderAt(anchor),
+                }}
+                items={[
+                  { id: 'surfaces', label: 'الخامات', Icon: MatCoverIcon },
+                  { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
+                  { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
+                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
+                ]}
+                menus={(() => {
+                  const presets = (calPrefs.savedAtelierPresets || []).slice(0, 6);
+                  return {
+                    presets: [
+                      { id: 'save', label: 'حفظ النمط الحالي', icon: <MatSaveIcon />, onClick: () => requestMaterials({ action: 'save-preset' }) },
+                      ...presets.map((p) => ({
+                        id: `p-${p.id}`,
+                        label: p.name,
+                        icon: <span className="block w-3 h-3 rounded-full" style={{ background: p.accentHex || '#964112' }} />,
+                        onClick: () => requestMaterials({ action: 'apply-preset', presetId: p.id }),
+                      })),
+                      { id: 'all', label: 'كل الأنماط…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'presets' }) },
+                    ],
+                  };
+                })()}
+              />
+            </div>
+
+            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[150px]'}`}>
+              <SahifaDial
+                compact={deskAtFar}
+                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
+                menus={(() => {
+                  const openBook = () => {
+                    if (notebookIsClosed) setNotebookIsClosed(false);
+                  };
+                  const pickTool = (t: 'type' | 'draw' | 'eraser') => {
+                    openBook();
+                    setNotebookActiveTool(t);
+                  };
+                  return {
+                    text: [
+                      { id: 'type', label: 'كتابة نص في الدفتر', icon: <DialTypeIcon />, active: notebookActiveTool === 'type', onClick: () => pickTool('type') },
+                      {
+                        id: 'dir',
+                        label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار',
+                        icon: <DialDirIcon />,
+                        onClick: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
+                      },
+                    ],
+                    image: [
+                      {
+                        id: 'photo',
+                        label: 'صورة من جهازك إلى الدفتر',
+                        icon: <DialImageIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbPhotoInputRef.current?.click();
+                        },
+                      },
+                    ],
+                    sticker: [
+                      {
+                        id: 'page',
+                        label: 'ملصق على صفحة الدفتر',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          openBook();
+                          window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
+                        },
+                      },
+                      {
+                        id: 'library',
+                        label: 'ملصقات التقويم',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          setStickerTargetRecipientUid(undefined);
+                          setShowStickerLibraryModal(true);
+                        },
+                      },
+                      {
+                        id: 'new',
+                        label: 'تصميم ملصق جديد',
+                        icon: <DialNewStickerIcon />,
+                        onClick: () => {
+                          setEditingSticker(null);
+                          setShowStickerModal(true);
+                        },
+                      },
+                      {
+                        id: 'upload',
+                        label: 'ملصق من صورة',
+                        icon: <DialUploadIcon />,
+                        onClick: () => {
+                          openBook();
+                          nbStickerInputRef.current?.click();
+                        },
+                      },
+                      {
+                        id: 'arrange',
+                        label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم',
+                        icon: <DialArrangeIcon />,
+                        active: isEditingStickers,
+                        onClick: () => {
+                          setIsEditingStickers((v) => !v);
+                          setActiveStickerId(null);
+                        },
+                      },
+                    ],
+                    tasks: [
+                      { id: 'event', label: 'مهمة في اللوح الزمني', icon: <DialEventIcon />, onClick: () => window.dispatchEvent(new CustomEvent('raqim:add-task')) },
+                      {
+                        id: 'note',
+                        label: 'ملاحظة لاصقة',
+                        icon: <DialNoteIcon />,
+                        onClick: () => {
+                          openBook();
+                          handleAddStickyNoteToNotebook();
+                        },
+                      },
+                      { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
+                    ],
+                    draw: [
+                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
+                      { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
+                      { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
+                    ],
+                  };
+                })()}
+              />
+            </div>
+            {/* Full screen and undo, next to the dials */}
+            <div
+              className={`hidden sm:flex absolute top-2 z-[35] flex-col gap-1.5 ${deskAtFar ? 'left-[120px]' : 'left-[274px]'}`}
+            >
+              <DeskCornerButtons />
+            </div>
+            </>
+          )}
 
           {ganttMode === 'plans_tool' && (
             <div dir="rtl" className="relative z-10 h-full w-full rounded-2xl overflow-hidden flex flex-col">
