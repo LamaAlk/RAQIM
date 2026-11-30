@@ -13,6 +13,7 @@ import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
 import { requestLibrarySection } from './utils/libraryRequest';
+import { TarteelMode, TarteelOverlay } from './components/TarteelOverlay';
 import { AppLeftRail } from './components/AppLeftRail';
 import { PageRailSlotProvider } from './components/PageRail';
 import { InputsPage } from './components/InputsPage';
@@ -84,6 +85,7 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
   const [showHalls, setShowHalls] = useState<boolean>(false);
+  const [tarteelMode, setTarteelMode] = useState<TarteelMode | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState<boolean>(false);
   const [showManualModal, setShowManualModal] = useState<boolean>(false);
   const [manualModalDate, setManualModalDate] = useState<string | null>(null);
@@ -624,7 +626,10 @@ export default function App() {
         onSelectLibrarySection={(section) => {
           setIsImmersive(false);
           setActiveTab('inputs');
-          if (section === 'quran' || section === 'misbaha') {
+          if (section === 'voice_quran' || section === 'voice_misbaha') {
+            // Beta: مُعِين التَّرْتِيل
+            setTarteelMode(section === 'voice_quran' ? 'quran' : 'dhikr');
+          } else if (section === 'quran' || section === 'misbaha') {
             setInputsSubTab(section);
           } else {
             setInputsSubTab('duas');
@@ -670,6 +675,8 @@ export default function App() {
       />
 
       <NotificationsModal isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
+
+      <TarteelOverlay mode={tarteelMode} onClose={() => setTarteelMode(null)} />
 
       <HallsModal
         isOpen={showHalls}
