@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Clock,
   FastForward,
+  Pencil,
   Plus,
   RotateCw,
   Trash2,
@@ -212,6 +213,20 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
   const displaySubtitle =
     notebook?.coverSubtitle || project?.description || 'من الفكرة إلى الأثر';
 
+  // the pencil beside the notebook icon: edit the title and the line under it
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [headerDraft, setHeaderDraft] = useState({ title: '', sub: '' });
+  const saveHeader = () => {
+    if (project && notebook) {
+      onUpdateProjectNotebook(project.id, {
+        ...notebook,
+        coverTitle: headerDraft.title.trim() || undefined,
+        coverSubtitle: headerDraft.sub.trim() || undefined,
+      });
+    }
+    setEditingHeader(false);
+  };
+
   const dayTimelineEntries: DailyTimelineEntry[] = useMemo(() => {
     return notebook?.timelineEntriesByDate?.[selectedDateStr] || [];
   }, [notebook, selectedDateStr]);
@@ -415,7 +430,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
         } as React.CSSProperties
       }
       data-material-surface="timeline_frame"
-      className="timeline-leather-outer relative w-full h-[calc(100vh-40px)] shrink-0 overflow-hidden"
+      className="timeline-leather-outer relative w-full h-[calc(100vh-90px)] shrink-0 overflow-hidden"
     >
       {/* Layer 1: Board Background (خلفية اللوح) PBR Relief */}
       {!calPrefs?.alphaOverlays?.timeline_frame?.imageUrl && (
@@ -543,7 +558,64 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                 )}
               </div>
 
+              {/* Pencil: edit what is written here (the title and the line under it) */}
+              {notebook && project && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeaderDraft({ title: notebook.coverTitle || project.name || '', sub: displaySubtitle });
+                    setEditingHeader((v) => !v);
+                  }}
+                  aria-label="تعديل المكتوب"
+                  aria-pressed={editingHeader}
+                  title="تعديل المكتوب"
+                  className={`shrink-0 w-5 h-5 mt-1.5 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                    editingHeader
+                      ? 'bg-[#1A1917] text-white dark:bg-[#C5A572] dark:text-[#141311]'
+                      : 'text-[#57534E] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#24211D]'
+                  }`}
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              )}
+
               {/* Project Title & Switcher */}
+              {editingHeader && notebook && project ? (
+                <div className="flex-1 min-w-0 space-y-1">
+                  {(['title', 'sub'] as const).map((k) => (
+                    <input
+                      key={k}
+                      value={headerDraft[k]}
+                      autoFocus={k === 'title'}
+                      onChange={(e) => setHeaderDraft((d) => ({ ...d, [k]: e.target.value.slice(0, 60) }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveHeader();
+                        if (e.key === 'Escape') setEditingHeader(false);
+                      }}
+                      aria-label={k === 'title' ? 'العنوان' : 'السطر اللي تحته'}
+                      className={`w-full h-6 px-1.5 rounded bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] outline-none focus:border-[#C5A572] font-alexandria ${
+                        k === 'title' ? 'text-[11px] font-bold' : 'text-[9px]'
+                      }`}
+                    />
+                  ))}
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={saveHeader}
+                      className="h-5 px-2 rounded bg-[#1A1917] text-white dark:bg-[#C5A572] dark:text-[#141311] text-[9px] font-alexandria cursor-pointer"
+                    >
+                      حفظ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingHeader(false)}
+                      className="h-5 px-2 rounded bg-[#EFEDE8] dark:bg-[#24211D] text-[9px] font-alexandria cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <div className="flex-1 min-w-0">
                 <div className="text-[8px] font-alexandria text-[#8C877D] dark:text-[#8E887E] truncate">
                   اللوحة · المشروع المفتوح
@@ -555,7 +627,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                   className="w-full flex items-center justify-between gap-0.5 text-right cursor-pointer group"
                 >
                   <span className="text-[11px] font-bold font-alexandria text-[#1A1917] dark:text-[#F3EFE6] truncate">
-                    {project?.name || 'استوديو التصميم'}
+                    {notebook?.coverTitle || project?.name || 'استوديو التصميم'}
                   </span>
                   {projects.length > 0 && (
                     <ChevronDown className="w-3 h-3 text-[#57534E] shrink-0 group-hover:translate-y-0.5 transition-transform" />
@@ -566,6 +638,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                   {displaySubtitle}
                 </div>
               </div>
+              )}
             </div>
 
             {showProjectMenu && projects.length > 0 && (

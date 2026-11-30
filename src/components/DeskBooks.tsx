@@ -55,9 +55,9 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   );
 };
 
-/** A book opens on its long side: the wide book is bound at its top and opens upward; the tall
- *  and the square books open sideways. */
-const opensUp = (shape: DeskBookShape) => shape === 'landscape';
+/** The rule: a book opens on its long side — the tall book is bound at its top and opens upward;
+ *  the wide (and the square) book is bound on its left and opens to the left. */
+const opensUp = (shape: DeskBookShape) => shape === 'portrait';
 
 /** Width ÷ height of each book. All three share the sahifa notebook's height. */
 const SHAPE: Record<DeskBookShape, { ratio: number; label: string }> = {
@@ -304,8 +304,8 @@ export const DeskBooks: React.FC<{
     const sin = Math.sin(rad);
     // spread centre: the spine — half a cover right of the book's centre (or above it, for the tall
     // book that opens upward) — in the book's tilt
-    const fx = rs.x * H + (up ? (h / 2) * sin : (w / 2) * cos);
-    const fy = rs.y * H + (up ? -(h / 2) * cos : (w / 2) * sin);
+    const fx = rs.x * H + (up ? (h / 2) * sin : -(w / 2) * cos);
+    const fy = rs.y * H + (up ? -(h / 2) * cos : -(w / 2) * sin);
     const sw = up ? w : 2 * w; // the open spread
     const sh = up ? 2 * h : h;
     const bw = sw * Math.abs(cos) + sh * Math.abs(sin);
@@ -391,7 +391,7 @@ export const DeskBooks: React.FC<{
                   touchAction: 'none',
                   // the cover hinges on the spine: look at it from straight above the spine
                   perspective: isOpen ? Math.round(size.h * 3.2) : undefined,
-                  perspectiveOrigin: isOpen ? (opensUp(b.shape) ? '50% 0px' : `${size.w}px 50%`) : undefined,
+                  perspectiveOrigin: isOpen ? (opensUp(b.shape) ? '50% 0px' : '0px 50%') : undefined,
                 }}
               >
                 <CoverTexture book={b} />
@@ -405,7 +405,7 @@ export const DeskBooks: React.FC<{
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 bottom-1.5 -left-[3px] w-[5px] rounded-l-sm bg-[repeating-linear-gradient(to_bottom,#F4EFE6_0_2px,#D9D1C3_2px_3px)]"
+                    className="absolute top-1.5 bottom-1.5 -right-[3px] w-[5px] rounded-r-sm bg-[repeating-linear-gradient(to_bottom,#F4EFE6_0_2px,#D9D1C3_2px_3px)]"
                   />
                 )}
                 {isOpen ? (
@@ -469,7 +469,7 @@ const CoverFace: React.FC<{ book: DeskBook; showOpen: boolean; onOpen: () => voi
     {opensUp(book.shape) ? (
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[14px] rounded-t-[6px] bg-black/20" />
     ) : (
-      <span aria-hidden="true" className="absolute top-0 bottom-0 right-0 w-[14px] rounded-r-[6px] bg-black/20" />
+      <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[14px] rounded-l-[6px] bg-black/20" />
     )}
     <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
       <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">{book.title}</span>
@@ -524,9 +524,6 @@ const OpenInPlace: React.FC<{
   const a = Math.max(0, Math.min(1, x)) * Math.PI; // cover angle from the page block
   const lift = Math.sin(a); // 0 lying flat … 1 standing up
   // Where the cover's shadow falls on the paper/table: under its footprint, spreading as it rises.
-  const foot0 = w - w * Math.cos(a);
-  const shadowL = Math.min(foot0, w);
-  const shadowW = Math.abs(w - foot0);
   const G = 6; // board margin around the paper
   const rightIdx = spread * 2; // RTL: the first page of the spread is on the right
   const leftIdx = spread * 2 + 1;
@@ -620,64 +617,62 @@ const OpenInPlace: React.FC<{
     );
   }
 
+  // Bound on the left: the cover swings over its left edge and lies to the left of the book.
+  // Book frame: the closed book is [0, w]; the open cover lies on [-w, 0].
+  const footX = w * Math.cos(a); // the cover's far edge, projected on the table
+  const shL = Math.min(0, footX);
+  const shW = Math.abs(footX);
   return (
     <>
-      {/* left page, lying on the back cover */}
+      {/* the page lying on the back cover (the right page: first in an Arabic spread) */}
       <textarea
-        value={pages[leftIdx] || ''}
-        onChange={(e) => setPage(leftIdx, e.target.value)}
+        value={pages[rightIdx] || ''}
+        onChange={(e) => setPage(rightIdx, e.target.value)}
         onPointerDown={(e) => e.stopPropagation()}
-        aria-label={`صفحة ${leftIdx + 1}`}
+        aria-label={`صفحة ${rightIdx + 1}`}
+        placeholder={rightIdx === 0 ? 'اكتب هنا…' : ''}
         tabIndex={settled ? 0 : -1}
-        className={`absolute resize-none border-0 outline-none rounded-l-[4px] ${PAGE_TEXT}`}
-        style={{
-          left: G,
-          top: G,
-          width: w - G,
-          height: h - 2 * G,
-          ...PAPER,
-          boxShadow: 'inset -14px 0 16px -12px rgba(0,0,0,0.22)',
-        }}
+        className={`absolute resize-none border-0 outline-none rounded-r-[4px] ${PAGE_TEXT}`}
+        style={{ left: 0, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset 14px 0 16px -12px rgba(0,0,0,0.22)' }}
       />
 
       {/* the cover's shadow: soft and wide while it is lifted, sharp once it lies flat */}
-      {shadowW > 0.5 && (
+      {shW > 0.5 && (
         <span
           aria-hidden="true"
           className="absolute pointer-events-none rounded-[6px]"
           style={{
-            left: shadowL + (foot0 > w ? 4 : 0),
-            width: Math.max(0, shadowW - (foot0 > w ? 8 : 0)),
+            left: shL + (footX < 0 ? 4 : 0),
+            width: Math.max(0, shW - (footX < 0 ? 8 : 0)),
             top: 8 + 6 * lift,
             height: h - 6 + 4 * lift,
             background: 'rgba(20,12,6,1)',
-            opacity: (0.34 - 0.2 * lift) * Math.min(1, shadowW / 30),
+            opacity: (0.34 - 0.2 * lift) * Math.min(1, shW / 30),
             filter: `blur(${3 + 18 * lift}px)`,
-            transform: `translate(${(foot0 > w ? 1 : -1) * 10 * lift}px, ${10 * lift}px)`,
+            transform: `translate(${(footX < 0 ? -1 : 1) * 10 * lift}px, ${10 * lift}px)`,
           }}
         />
       )}
 
-      {/* once the cover lies on the table, the right page is a real page to write on */}
+      {/* once the cover lies on the table, its inside is a real page to write on */}
       {settled && (
         <div
-          className="absolute rounded-r-[6px]"
-          style={{ left: w, top: 0, width: w, height: h, ...coverStyle(book) }}
+          className="absolute rounded-l-[6px]"
+          style={{ left: -w, top: 0, width: w, height: h, ...coverStyle(book) }}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <CoverTexture book={book} />
           <textarea
-            value={pages[rightIdx] || ''}
-            onChange={(e) => setPage(rightIdx, e.target.value)}
-            aria-label={`صفحة ${rightIdx + 1}`}
-            placeholder={rightIdx === 0 ? 'اكتب هنا…' : ''}
-            className={`absolute resize-none border-0 outline-none rounded-r-[4px] ${PAGE_TEXT}`}
-            style={{ left: 0, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset 14px 0 16px -12px rgba(0,0,0,0.22)' }}
+            value={pages[leftIdx] || ''}
+            onChange={(e) => setPage(leftIdx, e.target.value)}
+            aria-label={`صفحة ${leftIdx + 1}`}
+            className={`absolute resize-none border-0 outline-none rounded-l-[4px] ${PAGE_TEXT}`}
+            style={{ left: G, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset -14px 0 16px -12px rgba(0,0,0,0.22)' }}
           />
         </div>
       )}
 
-      {/* the front cover, hinged on the spine */}
+      {/* the front cover, hinged on the left edge */}
       {!settled && (
         <div
           aria-hidden="true"
@@ -687,31 +682,28 @@ const OpenInPlace: React.FC<{
             top: 0,
             width: w,
             height: h,
-            transformOrigin: 'right center',
+            transformOrigin: 'left center',
             transformStyle: 'preserve-3d',
-            transform: `rotateY(${x * 180}deg)`,
+            transform: `rotateY(${-x * 180}deg)`,
           }}
         >
           {/* outside: the cover with its title; it darkens as it turns away from the light */}
-          <div
-            className="absolute inset-0 rounded-[6px] overflow-hidden"
-            style={{ ...coverStyle(book), backfaceVisibility: 'hidden' }}
-          >
+          <div className="absolute inset-0 rounded-[6px] overflow-hidden" style={{ ...coverStyle(book), backfaceVisibility: 'hidden' }}>
             <CoverTexture book={book} />
             <CoverFace book={book} showOpen={false} onOpen={() => undefined} />
             <span className="absolute inset-0 bg-black" style={{ opacity: 0.28 * lift }} />
           </div>
-          {/* inside: the board with the first page of the spread */}
+          {/* inside: the board with the other page of the spread */}
           <div
             className="absolute inset-0 rounded-[6px] overflow-hidden"
             style={{ ...coverStyle(book), backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
           >
             <CoverTexture book={book} />
             <div
-              className={`absolute rounded-r-[4px] ${PAGE_TEXT}`}
-              style={{ left: 0, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset 14px 0 16px -12px rgba(0,0,0,0.22)' }}
+              className={`absolute rounded-l-[4px] ${PAGE_TEXT}`}
+              style={{ left: G, top: G, width: w - G, height: h - 2 * G, ...PAPER, boxShadow: 'inset -14px 0 16px -12px rgba(0,0,0,0.22)' }}
             >
-              {pages[rightIdx] || ''}
+              {pages[leftIdx] || ''}
             </div>
             <span className="absolute inset-0 bg-black" style={{ opacity: 0.22 * lift }} />
           </div>
