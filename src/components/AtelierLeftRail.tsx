@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CharmArt, RIBBON_CHARMS } from './RibbonCharm';
 import {
   Archive,
   ArrowDown,
@@ -314,6 +315,19 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const [ribbonShapeBusy, setRibbonShapeBusy] = useState<boolean>(false);
   const ribbonShapeInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const [charmBusy, setCharmBusy] = useState<boolean>(false);
+  const charmInputRef = useRef<HTMLInputElement>(null);
+  const handleUploadRibbonCharm = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setCharmBusy(true);
+      const processed = await processCustomRibbonShapeFile(file, 44);
+      onUpdateCalPrefs({ plansRibbonCharm: 'custom', plansRibbonCharmImageUrl: processed.dataUrl });
+    } finally {
+      setCharmBusy(false);
+    }
+  };
 
   const handleUploadCustomRibbonShape = async (file: File | undefined) => {
     if (!file) return;
@@ -1945,10 +1959,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         ? 'custom'
                         : calPrefs.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
                         ? calPrefs.plansRibbonShape
-                        : 'classic';
+                        : 'leather';
                     const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
                     const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
-                    const ribbonColorHex = calPrefs.plansRibbonColorHex || '#B32020';
+                    const ribbonColorHex =
+                      calPrefs.plansRibbonColorHex || (activeRibbonShape === 'leather' ? '#5E3820' : '#B32020');
+                    const activeCharm = calPrefs.plansRibbonCharm ?? 'none';
 
                     return (
                       <section className="space-y-2 pt-1">
@@ -1965,7 +1981,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                 onUpdateCalPrefs({
                                   plansRibbonColorHex: e.target.value,
                                   ...(activeRibbonShape === 'custom'
-                                    ? { plansRibbonShape: 'classic' }
+                                    ? { plansRibbonShape: 'leather' }
                                     : {}),
                                 })
                               }
@@ -1978,14 +1994,14 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                 type="button"
                                 onClick={() =>
                                   onUpdateCalPrefs({
-                                    plansRibbonShape: 'classic',
+                                    plansRibbonShape: 'leather',
                                     plansRibbonColorHex: undefined,
                                     plansRibbonCustomImageUrl: undefined,
                                     plansRibbonScalePct: 100,
                                     plansRibbonShowLabel: true,
                                   })
                                 }
-                                title="استعادة الشريط الأحمر الافتراضي"
+                                title="استعادة الشريط الجلدي الافتراضي"
                                 className="w-5 h-5 rounded bg-[#F2EFE9] dark:bg-[#24211D] text-[#57534E] dark:text-[#B8B2A6] flex items-center justify-center cursor-pointer hover:opacity-80"
                               >
                                 <RotateCcw className="w-3 h-3" />
@@ -1996,9 +2012,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                         <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2.5 space-y-2.5 border border-[#ECE8E0] dark:border-[#2A2722]">
                           {/* Built-in Ribbon Shapes */}
-                          <div className="grid grid-cols-4 gap-1">
+                          <div className="grid grid-cols-5 gap-1">
                             {(
                               [
+                                { id: 'leather', label: 'جلدي' },
                                 { id: 'classic', label: 'كلاسيكي' },
                                 { id: 'pointed', label: 'مدبب' },
                                 { id: 'notched', label: 'مقصوص' },
@@ -2018,6 +2035,72 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                 {sh.label}
                               </button>
                             ))}
+                          </div>
+
+                          {/* Decoration hung on the end of the strap */}
+                          <div className="space-y-1.5 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
+                            <div className="text-[10px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
+                              زينة على طرف الشريط
+                            </div>
+                            <div className="grid grid-cols-6 gap-1">
+                              {RIBBON_CHARMS.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => onUpdateCalPrefs({ plansRibbonCharm: c.id })}
+                                  title={c.label}
+                                  aria-label={`زينة: ${c.label}`}
+                                  aria-pressed={activeCharm === c.id}
+                                  className={`h-8 rounded-md flex items-center justify-center cursor-pointer border transition-colors ${
+                                    activeCharm === c.id
+                                      ? 'border-[#8B6F47] bg-[#8B6F47]/10 dark:border-[#C5A572] dark:bg-[#C5A572]/10'
+                                      : 'border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#191816]'
+                                  }`}
+                                >
+                                  {c.id === 'none' ? (
+                                    <span className="text-[9px] text-[#8A8378]">بدون</span>
+                                  ) : (
+                                    <CharmArt id={c.id} size={14} />
+                                  )}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  calPrefs.plansRibbonCharmImageUrl
+                                    ? onUpdateCalPrefs({ plansRibbonCharm: 'custom' })
+                                    : charmInputRef.current?.click()
+                                }
+                                onDoubleClick={() => charmInputRef.current?.click()}
+                                title={calPrefs.plansRibbonCharmImageUrl ? 'زينتك (ضغطتين لتغييرها)' : 'رفع زينة من صورة'}
+                                aria-label="زينة من صورتك"
+                                aria-pressed={activeCharm === 'custom'}
+                                className={`h-8 rounded-md flex items-center justify-center cursor-pointer border border-dashed transition-colors ${
+                                  activeCharm === 'custom'
+                                    ? 'border-[#8B6F47] bg-[#8B6F47]/10 dark:border-[#C5A572]'
+                                    : 'border-[#C9C2B5] dark:border-[#3A352F] bg-[#FFFFFF] dark:bg-[#191816]'
+                                }`}
+                              >
+                                {calPrefs.plansRibbonCharmImageUrl ? (
+                                  <img src={calPrefs.plansRibbonCharmImageUrl} alt="" className="max-h-6 max-w-full object-contain" />
+                                ) : charmBusy ? (
+                                  <RefreshCw className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Upload className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                            <input
+                              ref={charmInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleUploadRibbonCharm(f);
+                                e.target.value = '';
+                              }}
+                            />
                           </div>
 
                           {/* Upload Custom Shape with Automatic Background Removal & Cropping */}

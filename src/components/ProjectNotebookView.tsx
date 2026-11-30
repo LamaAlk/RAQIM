@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RibbonCharm } from './RibbonCharm';
 import {
   ChevronLeft,
   ChevronRight,
@@ -1643,7 +1644,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 ? 'custom'
                 : calPrefs?.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
                 ? calPrefs.plansRibbonShape
-                : 'classic';
+                : 'leather';
             const ribbonScale = Math.max(60, Math.min(160, calPrefs?.plansRibbonScalePct ?? 100));
             const ribbonShowLabel = calPrefs?.plansRibbonShowLabel ?? true;
             const customRibbonHex = calPrefs?.plansRibbonColorHex;
@@ -1668,6 +1669,16 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   ribbonShape === 'custom'
                     ? {
                         top: isPlansOpen && !isClosedCover ? '-10px' : `${customShapeTopPx}px`,
+                      }
+                    : ribbonShape === 'leather'
+                    ? {
+                        // in the middle: over the spine when open, over the cover when closed
+                        left: isClosedCover ? '25%' : '50%',
+                        ...(customRibbonHex
+                          ? {
+                              background: `repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px), radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,0.16), transparent 60%), linear-gradient(180deg, ${customRibbonHex} 0%, ${customRibbonHex}cc 100%)`,
+                            }
+                          : {}),
                       }
                     : customRibbonHex
                     ? {
@@ -1701,6 +1712,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                     الخطط
                   </span>
                 )}
+                <RibbonCharm
+                  charm={calPrefs?.plansRibbonCharm}
+                  imageUrl={calPrefs?.plansRibbonCharmImageUrl}
+                  scale={ribbonScale / 100}
+                />
               </button>
             );
           })()}
