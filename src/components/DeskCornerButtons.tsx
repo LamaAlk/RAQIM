@@ -1,6 +1,7 @@
 /** Two small round buttons at the end of the top bar: full screen, and undo. */
 import React, { useEffect, useState } from 'react';
-import { BookOpenText, Maximize2, Minimize2, Undo2 } from 'lucide-react';
+import { BookOpenText, Lock, LockOpen, Maximize2, Minimize2, Undo2 } from 'lucide-react';
+import { FS_LOCK_EVENT, isFullscreenLocked, setFullscreenLocked } from '../utils/fullscreenLock';
 import { openGuide } from './AppGuide';
 import { canFullscreen, isFullscreen, toggleFullscreen } from '../utils/fullscreen';
 import { UNDO_STATE_EVENT, UndoStateDetail, requestUndo } from '../utils/undo';
@@ -15,6 +16,12 @@ export const DeskCornerButtons: React.FC<{ variant?: 'desk' | 'bar' }> = ({ vari
   const cls = variant === 'bar' ? barBtn : btn;
   const [full, setFull] = useState(() => (typeof document !== 'undefined' ? isFullscreen() : false));
   const [canUndo, setCanUndo] = useState(false);
+  const [locked, setLocked] = useState(() => (typeof window !== 'undefined' ? isFullscreenLocked() : false));
+  useEffect(() => {
+    const onLock = (e: Event) => setLocked(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener(FS_LOCK_EVENT, onLock);
+    return () => window.removeEventListener(FS_LOCK_EVENT, onLock);
+  }, []);
   useEffect(() => {
     const onFs = () => setFull(isFullscreen());
     const onUndo = (e: Event) => setCanUndo(Boolean((e as CustomEvent<UndoStateDetail>).detail?.canUndo));
@@ -37,12 +44,28 @@ export const DeskCornerButtons: React.FC<{ variant?: 'desk' | 'bar' }> = ({ vari
       {canFullscreen() && (
         <button
           type="button"
-          onClick={() => void toggleFullscreen()}
+          onClick={() => {
+            // while locked, this button does not leave full screen
+            if (locked && full) return;
+            void toggleFullscreen();
+          }}
           aria-label={full ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}
           title={full ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}
           className={cls}
         >
           {full ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+        </button>
+      )}
+      {canFullscreen() && variant === 'bar' && (
+        <button
+          type="button"
+          onClick={() => void setFullscreenLocked(!locked)}
+          aria-pressed={locked}
+          aria-label={locked ? 'فك تقييد ملء الشاشة' : 'تقييد ملء الشاشة'}
+          title={locked ? 'فك تقييد ملء الشاشة' : 'تقييد ملء الشاشة: ما يطلع منه إلا إذا فكيتيه'}
+          className={`${cls} ${locked ? '!bg-[#13501B] !text-white dark:!bg-[#8FC79D] dark:!text-[#141311]' : ''}`}
+        >
+          {locked ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
         </button>
       )}
       <button
