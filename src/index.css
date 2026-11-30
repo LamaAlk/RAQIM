@@ -2551,3 +2551,13 @@ select,
 img {
   -webkit-user-drag: none;
 }
+
+/* «دليل رقيم»: pages slide in like a turned leaf */
+@keyframes raqim-guide-next {
+  from { opacity: 0; transform: translateX(-6%) rotateY(8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes raqim-guide-back {
+  from { opacity: 0; transform: translateX(6%) rotateY(-8deg); }
+  to { opacity: 1; transform: none; }
+}
