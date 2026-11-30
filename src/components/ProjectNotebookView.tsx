@@ -299,7 +299,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         return;
       }
 
-      // dir === 'prev': return to previous Plans spread, or back to the regular notebook page before Plans
+      // dir === 'prev': the previous Plans spread. Flipping never leaves the plans for the regular
+      // notebook pages — only the plans strap does that.
       if (safePlansPageIdx > 0) {
         playPaperRustleSound(soundOn);
         setPlansFlipDir('prev');
@@ -307,16 +308,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         window.setTimeout(() => {
           setPlansFlipDir((cur) => (cur === 'prev' ? null : cur));
         }, 540);
-      } else if (onSetPlansOpen) {
-        playPaperRustleSound(soundOn);
-        setPlansFlipDir('prev');
-        onSetPlansOpen(false);
-        window.setTimeout(() => {
-          setPlansFlipDir((cur) => (cur === 'prev' ? null : cur));
-        }, 540);
       }
     },
-    [safePlansPageIdx, totalPlansSpreads, soundOn, onSetPlansOpen]
+    [safePlansPageIdx, totalPlansSpreads, soundOn]
   );
 
   const openAddPlanInline = () => {
@@ -882,7 +876,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       const inkCls = 'text-[#2C241D] dark:text-[#F4EFE6]';
       const mutedInkCls = 'text-[#6E5F50] dark:text-[#B8AA99]';
       const canFlipNext = safePlansPageIdx < totalPlansSpreads - 1;
-      const canFlipPrev = safePlansPageIdx > 0 || Boolean(onSetPlansOpen);
+      const canFlipPrev = safePlansPageIdx > 0;
 
       return (
         <div
