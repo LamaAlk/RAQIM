@@ -57,7 +57,8 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
 
 /** The rule: a book opens on its long side — the tall book is bound at its top and opens upward;
  *  the wide (and the square) book is bound on its left and opens to the left. */
-const ruleDir = (shape: DeskBookShape): 'up' | 'left' => (shape === 'portrait' ? 'up' : 'left');
+// every book opens from right to left (its cover turns over to the left) unless she picks another way
+const ruleDir = (_shape: DeskBookShape): 'up' | 'left' => 'left';
 /** Which way this book opens: her choice, or the rule. */
 const openDirOf = (b: DeskBook) => b.openDir ?? ruleDir(b.shape);
 const opensUpBook = (b: DeskBook) => openDirOf(b) === 'up';

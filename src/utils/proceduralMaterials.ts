@@ -4,8 +4,8 @@
  * light and shade, and the same tile is used as a relief so the app's light plays over it.
  */
 
-export type ProceduralKind = 'fur' | 'nap' | 'leather';
-export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد' };
+export type ProceduralKind = 'fur' | 'nap' | 'leather' | 'paper';
+export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد', paper: 'ورق' };
 
 /** The ones offered in the materials folder: each kind in cream, mid and dark tones. */
 export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; tone: string }> = [
@@ -18,11 +18,15 @@ export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; ton
   { kind: 'leather', hex: '#DCC8A4', tone: 'كريمي' },
   { kind: 'leather', hex: '#6B3E22', tone: 'بني' },
   { kind: 'leather', hex: '#1E1B19', tone: 'أسود' },
+  { kind: 'paper', hex: '#FBF7EE', tone: 'عاجي' },
+  { kind: 'paper', hex: '#F1E6D0', tone: 'كريمي' },
+  { kind: 'paper', hex: '#C9A878', tone: 'كرافت' },
+  { kind: 'paper', hex: '#E4E2DD', tone: 'رمادي فاتح' },
 ];
 
 export const proceduralId = (kind: ProceduralKind, hex: string) => `gen:${kind}:${hex}`;
 export const parseProceduralId = (id: string): { kind: ProceduralKind; hex: string } | null => {
-  const m = /^gen:(fur|nap|leather):(#[0-9a-f]{6})$/i.exec(id);
+  const m = /^gen:(fur|nap|leather|paper):(#[0-9a-f]{6})$/i.exec(id);
   return m ? { kind: m[1] as ProceduralKind, hex: m[2] } : null;
 };
 
@@ -196,6 +200,61 @@ const drawLeather = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand
   addGrain(ctx, S, 12, rand);
 };
 
+/** Fine paper: a calm, slightly cloudy sheet with cotton fibres and a few flecks — like good
+ *  handmade or cotton paper, never a stucco. */
+const drawPaper = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
+  ctx.fillStyle = hex;
+  ctx.fillRect(0, 0, S, S);
+  // a soft, uneven cloud in the sheet (how the pulp settled)
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 30 + rand() * 130;
+    const light = rand() > 0.5;
+    wrap(S, x, y, r, (X, Y) => {
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, r);
+      g.addColorStop(0, shade(hex, light ? 0.06 : -0.05, 0.55));
+      g.addColorStop(1, shade(hex, 0, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(X - r, Y - r, r * 2, r * 2);
+    });
+  }
+  // cotton fibres: fine, short, curling a little, barely there
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const a = rand() * Math.PI * 2;
+    const len = 5 + rand() * 16;
+    const bend = (rand() - 0.5) * 8;
+    const col = shade(hex, rand() > 0.5 ? 0.08 : -0.09, 0.05 + rand() * 0.08);
+    const w = 0.35 + rand() * 0.45;
+    wrap(S, x, y, len + 6, (X, Y) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(X, Y);
+      ctx.quadraticCurveTo(
+        X + Math.cos(a) * len * 0.5 + Math.cos(a + Math.PI / 2) * bend,
+        Y + Math.sin(a) * len * 0.5 + Math.sin(a + Math.PI / 2) * bend,
+        X + Math.cos(a) * len,
+        Y + Math.sin(a) * len
+      );
+      ctx.stroke();
+    });
+  }
+  // a few flecks
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    ctx.fillStyle = shade(hex, -0.25 - rand() * 0.2, 0.12 + rand() * 0.18);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.4 + rand() * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  addGrain(ctx, S, 5, rand);
+};
+
 const cache = new Map<string, string>();
 
 /** The material as a picture (JPEG data URL), drawn once and kept. */
@@ -211,6 +270,7 @@ export const generateProcedural = (kind: ProceduralKind, hex: string, size = 512
   const rand = rng(hexRgb(hex).reduce((a, v) => a * 31 + v, kind.length * 7919));
   if (kind === 'fur') drawFur(ctx, size, hex, rand);
   else if (kind === 'nap') drawNap(ctx, size, hex, rand);
+  else if (kind === 'paper') drawPaper(ctx, size, hex, rand);
   else drawLeather(ctx, size, hex, rand);
   const url = c.toDataURL('image/jpeg', 0.9);
   cache.set(key, url);

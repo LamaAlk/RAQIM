@@ -1594,7 +1594,7 @@
 
 .pbr-relief-calendar {
   background-image: var(--pbr-map-calendar, none);
-  background-size: 460px 460px;
+  background-size: 512px 512px;
   background-repeat: repeat;
   mix-blend-mode: soft-light;
   opacity: var(--pbr-opacity-calendar, 0.82);

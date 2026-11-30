@@ -86,6 +86,7 @@ import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
+import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { Whiteboard } from './Whiteboard';
@@ -863,7 +864,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const bundle = buildTactilePbrMapBundle(pbrSettings);
       const root = document.documentElement;
       root.style.setProperty('--pbr-map-workspace', `url("${bundle.workspace}")`);
-      root.style.setProperty('--pbr-map-calendar', `url("${bundle.calendar}")`);
+      // the calendar's paper: a fine cotton sheet (neutral grey, laid soft-light over its colour)
+      // instead of the old stucco-like grain
+      root.style.setProperty('--pbr-map-calendar', `url("${generateProcedural('paper', '#808080')}")`);
+      void bundle.calendar;
       root.style.setProperty('--pbr-map-cover', `url("${bundle.cover}")`);
       root.style.setProperty('--pbr-map-notebook', `url("${bundle.notebook}")`);
     };
