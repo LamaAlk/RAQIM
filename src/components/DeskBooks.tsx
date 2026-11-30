@@ -327,7 +327,7 @@ const OpenDeskBook: React.FC<{
   }, [book.pages, spread]);
   // Each page has the book's shape at the notebook's height; shrink both pages together only if needed.
   const ratio = SHAPE[book.shape].ratio;
-  const fit = Math.min(1, (room.w - 48) / (2 * height * ratio + 14), (room.h - 96) / height);
+  const fit = Math.min(1, (room.w - 48) / (2 * height * ratio + 14), (room.h - 150) / height);
   const ph = Math.round(height * fit);
   const pw = Math.round(height * ratio * fit);
   const lastSpread = Math.max(0, Math.ceil(pages.length / 2) - 1);
