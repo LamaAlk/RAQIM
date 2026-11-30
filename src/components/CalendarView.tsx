@@ -2959,7 +2959,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               />
             </div>
 
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[150px]'}`}>
+            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[108px]' : 'left-[180px]'}`}>
               <SahifaDial
                 compact={deskAtFar}
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
@@ -3062,9 +3062,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 })()}
               />
             </div>
-            {/* Full screen and undo, next to the dials */}
+            {/* Top-left corner, in order: the materials dial, then full screen (undo under it), then the
+                tools dial */}
             <div
-              className={`hidden sm:flex absolute top-2 z-[35] flex-col gap-1.5 ${deskAtFar ? 'left-[120px]' : 'left-[274px]'}`}
+              className={`hidden sm:flex absolute z-[35] flex-col gap-1.5 ${
+                deskAtFar ? 'top-[14px] left-[68px]' : 'top-[50px] left-[140px]'
+              }`}
             >
               <DeskCornerButtons />
             </div>
