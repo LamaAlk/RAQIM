@@ -10,6 +10,12 @@ import { Brush, ImagePlus, LayoutGrid, ListTodo, Sticker, Type } from 'lucide-re
 
 export type SahifaDialTool = 'text' | 'image' | 'sticker' | 'tasks' | 'draw';
 
+export interface SahifaDialItem {
+  id: string;
+  label: string;
+  Icon: React.FC<{ className?: string; strokeWidth?: number }>;
+}
+
 export interface SahifaDialAction {
   id: string;
   label: string;
@@ -29,14 +35,13 @@ const ACCENT = '#C5A572';
 const TURN_MS = 420;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const ITEMS: Array<{ id: SahifaDialTool; label: string; Icon: React.FC<{ className?: string; strokeWidth?: number }> }> = [
+const TOOL_ITEMS: SahifaDialItem[] = [
   { id: 'text', label: 'نص', Icon: Type },
   { id: 'image', label: 'صور', Icon: ImagePlus },
   { id: 'sticker', label: 'ملصقات', Icon: Sticker },
   { id: 'tasks', label: 'مهام', Icon: ListTodo },
   { id: 'draw', label: 'رسم', Icon: Brush },
 ];
-const STEP = 360 / ITEMS.length;
 
 /** Point at an angle measured clockwise from the top. */
 const pt = (r: number, deg: number) => {
@@ -44,7 +49,7 @@ const pt = (r: number, deg: number) => {
   return [C + r * Math.sin(a), C - r * Math.cos(a)] as const;
 };
 
-const wedge = (deg: number) => {
+const wedge = (deg: number, STEP: number) => {
   const a0 = deg - STEP / 2;
   const a1 = deg + STEP / 2;
   const [x0, y0] = pt(R_OUT, a0);
@@ -55,16 +60,16 @@ const wedge = (deg: number) => {
 };
 
 /** The fixed mark at the top of the dial — the chosen tool turns into it. */
-const TOP_RIM = (() => {
+const topRim = (STEP: number) => {
   const r = R_OUT + 0.5;
   const [x0, y0] = pt(r, -STEP / 2 + 7);
   const [x1, y1] = pt(r, STEP / 2 - 7);
   return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;
-})();
+};
 
-const readOpen = () => {
+const readOpen = (key: string) => {
   try {
-    return localStorage.getItem(OPEN_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
@@ -72,14 +77,34 @@ const readOpen = () => {
 
 export const SahifaDial: React.FC<{
   /** The tool that is switched on right now (e.g. drawing), shown in gold. */
-  activeTool?: SahifaDialTool | null;
-  /** The actions shown in the menu of each tool. */
-  menus: Record<SahifaDialTool, SahifaDialAction[]>;
+  activeTool?: string | null;
+  /** The actions shown in the menu of each item. */
+  menus: Record<string, SahifaDialAction[]>;
+  /** Items around the dial (defaults to the sahifa tools). */
+  items?: SahifaDialItem[];
+  /** Name of the dial (for screen readers) and the word in its centre when nothing is chosen. */
+  name?: string;
+  idleLabel?: string;
+  /** Icon of the folded dial. */
+  FoldedIcon?: React.FC<{ className?: string }>;
+  /** Where the open/folded state is remembered. */
+  storageKey?: string;
   className?: string;
-}> = ({ activeTool, menus, className = '' }) => {
-  const [open, setOpen] = useState(readOpen);
-  const [hover, setHover] = useState<SahifaDialTool | null>(null);
-  const [chosen, setChosen] = useState<SahifaDialTool | null>(null);
+}> = ({
+  activeTool,
+  menus,
+  items = TOOL_ITEMS,
+  name = 'أدوات الصحيفة',
+  idleLabel = 'أدوات',
+  FoldedIcon = LayoutGrid,
+  storageKey = OPEN_KEY,
+  className = '',
+}) => {
+  const ITEMS = items;
+  const STEP = 360 / ITEMS.length;
+  const [open, setOpen] = useState(() => readOpen(storageKey));
+  const [hover, setHover] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rotation, setRotation] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -113,7 +138,7 @@ export const SahifaDial: React.FC<{
     setMenuOpen(false);
     setOpen((v) => {
       try {
-        localStorage.setItem(OPEN_KEY, v ? '0' : '1');
+        localStorage.setItem(storageKey, v ? '0' : '1');
       } catch {
         /* storage may be unavailable */
       }
@@ -121,7 +146,7 @@ export const SahifaDial: React.FC<{
     });
   };
 
-  const choose = (tool: SahifaDialTool, index: number) => {
+  const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     if (chosen === tool) {
       setMenuOpen((v) => !v);
@@ -144,18 +169,18 @@ export const SahifaDial: React.FC<{
   };
 
   const shown = hover ?? chosen ?? null;
-  const centreLabel = shown ? ITEMS.find((i) => i.id === shown)?.label : 'أدوات';
+  const centreLabel = shown ? ITEMS.find((i) => i.id === shown)?.label : idleLabel;
 
   if (!open) {
     return (
       <button
         type="button"
         onClick={toggleFold}
-        aria-label="فتح أدوات الصحيفة"
-        title="أدوات الصحيفة"
+        aria-label={`فتح ${name}`}
+        title={name}
         className={`w-11 h-11 rounded-full bg-[#141311] text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
       >
-        <LayoutGrid className="w-4 h-4" />
+        <FoldedIcon className="w-4 h-4" />
       </button>
     );
   }
@@ -167,7 +192,7 @@ export const SahifaDial: React.FC<{
       ref={rootRef}
       dir="rtl"
       role="toolbar"
-      aria-label="أدوات الصحيفة"
+      aria-label={name}
       className={`relative select-none ${className}`}
       style={{ width: SIZE, height: SIZE }}
       onMouseLeave={() => setHover(null)}
@@ -188,7 +213,7 @@ export const SahifaDial: React.FC<{
           {ITEMS.map((it, i) => (
             <path
               key={it.id}
-              d={wedge(i * STEP)}
+              d={wedge(i * STEP, STEP)}
               fill={hover === it.id || chosen === it.id ? 'rgba(255,255,255,0.10)' : 'transparent'}
             />
           ))}
@@ -233,13 +258,13 @@ export const SahifaDial: React.FC<{
         className="absolute inset-0 pointer-events-none"
         aria-hidden="true"
       >
-        {chosen && <path d={TOP_RIM} stroke={ACCENT} strokeWidth={3} fill="none" strokeLinecap="round" />}
+        {chosen && <path d={topRim(STEP)} stroke={ACCENT} strokeWidth={3} fill="none" strokeLinecap="round" />}
         <circle cx={C} cy={C} r={R_IN} fill="#2A2724" />
       </svg>
       <button
         type="button"
         onClick={toggleFold}
-        aria-label="طي أدوات الصحيفة"
+        aria-label={`طي ${name}`}
         title="طي"
         className="absolute rounded-full flex items-center justify-center text-center text-[#F3EFE6] font-alexandria font-medium leading-tight cursor-pointer focus:outline-none"
         style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 10 }}
