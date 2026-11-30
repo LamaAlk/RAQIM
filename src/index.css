@@ -1955,6 +1955,11 @@
   filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2))
     drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }
+/* open book on its regular pages: only the strap's head shows above the book */
+.notebook-plans-strap.is-tucked {
+  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+}
 /* closed book: the strap comes out from between the pages, a little inside the spine;
    only the part above the book shows (the rest is inside the closed cover) */
 .notebook-plans-strap.is-closed {
@@ -2492,30 +2497,21 @@
   filter: drop-shadow(0 3px 5px rgba(24, 16, 8, 0.32)) drop-shadow(0 1px 1px rgba(24, 16, 8, 0.25));
 }
 
-/* «إضافة شريط»: satin ribbons hanging out of the bottom of the notebook */
+/* «إضافة شريط»: leather straps tucked into the notebook (same cut-out as the plans strap).
+   Away from their section only the head shows above the book; at home the body lies over the page. */
 .notebook-ribbon {
-  position: relative;
-  pointer-events: auto;
-  border: 0;
-  padding: 0;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0, rgba(255, 255, 255, 0.18) 35%, rgba(255, 255, 255, 0.05) 55%, rgba(0, 0, 0, 0.25) 100%),
-    var(--ribbon, #8e2a2a);
-  /* the forked (V-cut) end */
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
-  filter: drop-shadow(0 3px 2px rgba(20, 8, 4, 0.35));
+  position: absolute;
+  top: -45px;
+  transform: translateX(-50%) rotate(0.6deg);
   transform-origin: 50% 0;
-  transform: rotate(0.6deg);
-  transition: height 0.25s ease, transform 0.25s ease;
+  clip-path: inset(-14px -30px calc(100% - 47px) -30px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+  transition: clip-path 0.4s ease, filter 0.3s ease, transform 0.25s ease;
 }
 .notebook-ribbon:hover {
-  transform: rotate(-1.2deg) translateY(2px);
+  transform: translateX(-50%) translateY(-3px) rotate(0.2deg);
 }
-.notebook-ribbon:focus-visible {
-  outline: 2px solid #d4af5a;
-  outline-offset: 2px;
-}
-/* the ribbon of the page that is open lies a little tucked in */
-.notebook-ribbon[aria-current='page'] {
-  filter: drop-shadow(0 0 4px rgba(255, 214, 160, 0.7)) drop-shadow(0 3px 2px rgba(20, 8, 4, 0.35));
+.notebook-ribbon.is-home {
+  clip-path: inset(-14px -30px -30px -30px);
+  filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }

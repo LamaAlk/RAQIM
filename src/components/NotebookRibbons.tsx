@@ -1,10 +1,12 @@
 /**
- * «إضافة شريط»: satin ribbons that hang out of the bottom of the notebook.
- * A thin ribbon marks a page; a wider one with a name starts a section.
- * Tap a ribbon to open the book at its page; double-tap a section ribbon to rename it;
- * the small × (on hover) takes a ribbon out.
+ * «إضافة شريط»: leather straps, cut from the same picture as the plans strap, tucked into the book.
+ * A section strap carries the section's name on its head; a page strap has a plain head.
+ * Everywhere else only the head shows above the book, like a tab; the strap's body lies over the
+ * pages only inside its own section (or on its own page).
+ * Tap a head to open the book there; double-tap a section head to rename it; × (on hover) removes it.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import bandUrl from '../assets/brand/plans-strap-band.webp';
 import { NotebookBookmark } from '../types';
 
 export const NOTEBOOK_RIBBON_EVENT = 'raqim:notebook-ribbon';
@@ -12,8 +14,20 @@ export type NotebookRibbonAction = 'page' | 'section' | 'remove';
 export const requestNotebookRibbon = (action: NotebookRibbonAction) =>
   window.dispatchEvent(new CustomEvent<NotebookRibbonAction>(NOTEBOOK_RIBBON_EVENT, { detail: action }));
 
-/** Satin colours, taken in turn. */
+/** Leather colours, taken in turn (the strap picture is red; the others are turned from it). */
 export const RIBBON_COLORS = ['#8E2A2A', '#2F5D50', '#B08A3E', '#2E4A7A', '#6B4A8A', '#9A5B2E'];
+const TINT: Record<string, string> = {
+  '#8E2A2A': 'none',
+  '#2F5D50': 'hue-rotate(140deg) saturate(0.55) brightness(0.85)',
+  '#B08A3E': 'hue-rotate(38deg) saturate(0.9) brightness(1.15)',
+  '#2E4A7A': 'hue-rotate(215deg) saturate(0.7) brightness(0.9)',
+  '#6B4A8A': 'hue-rotate(270deg) saturate(0.55) brightness(0.9)',
+  '#9A5B2E': 'hue-rotate(20deg) saturate(0.85)',
+};
+/** Same proportions as the plans strap: the band is 424 of the 640-tall art, which is 0.57 of the book. */
+const BAND_SHARE = 0.57 * (424 / 640);
+/** How much of the head shows above the book (px). */
+const HEAD_PX = 47;
 
 const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 export const nextSectionName = (list: NotebookBookmark[]) =>
@@ -46,21 +60,29 @@ export const NotebookRibbons: React.FC<{
     if (editing) inputRef.current?.select();
   }, [editing]);
 
-  // in book order; ribbons of pages that no longer exist are left out
+  // in book order; straps of pages that no longer exist are left out
   const placed = bookmarks
     .map((b) => ({ b, idx: spreadIds.indexOf(b.spreadId) }))
     .filter((x) => x.idx >= 0)
     .sort((a, z) => a.idx - z.idx);
   if (!placed.length) return null;
+  const activeIdx = activeSpreadId ? spreadIds.indexOf(activeSpreadId) : -1;
+  const sections = placed.filter((p) => p.b.kind === 'section');
+  /** Is the open spread inside this strap's section (or on its page)? */
+  const isHome = (p: (typeof placed)[number]) => {
+    if (p.b.kind === 'page') return p.idx === activeIdx;
+    const next = sections.find((q) => q.idx > p.idx);
+    return activeIdx >= p.idx && (next ? activeIdx < next.idx : true);
+  };
 
-  // Spread along the bottom edge, first pages on the right (an Arabic book), clear of the spine.
+  // Heads along the top edge, first ones on the right (an Arabic book), clear of the plans strap
+  // in the middle: right page 90% → 60%, then the left page 40% → 10% (from the left edge).
   const n = placed.length;
-  const slots = placed.map((_, i) => {
-    const t = n === 1 ? 0.5 : i / (n - 1);
-    // right page: 88% → 58%, left page: 42% → 12% (from the left edge)
-    const fromLeft = n === 1 ? 72 : t <= 0.5 ? 88 - t * 2 * 30 : 42 - (t - 0.5) * 2 * 30;
-    return fromLeft;
-  });
+  const step = Math.min(7.5, 60 / Math.max(1, n));
+  const slot = (i: number) => {
+    const onRight = Math.ceil(n / 2);
+    return i < onRight ? 90 - i * step : 40 - (i - onRight) * step;
+  };
 
   const commitName = (id: string) => {
     const name = draft.trim().slice(0, 24);
@@ -69,18 +91,25 @@ export const NotebookRibbons: React.FC<{
   };
 
   return (
-    <div className="notebook-ribbons absolute inset-x-0 bottom-0 h-0 z-[24]" dir="rtl">
-      {placed.map(({ b, idx }, i) => {
+    <div className="notebook-ribbons absolute inset-0 z-[24] pointer-events-none" dir="rtl">
+      {placed.map((p, i) => {
+        const { b, idx } = p;
         const section = b.kind === 'section';
-        const here = b.spreadId === activeSpreadId;
-        const w = section ? 22 : 13;
-        const h = section ? 74 : 46;
+        const home = isHome(p);
         return (
           <div
             key={b.id}
-            className="group absolute top-0 pointer-events-auto"
-            style={{ left: `${slots[i]}%`, width: w, marginLeft: -w / 2 }}
+            className={`notebook-ribbon group ${home ? 'is-home' : ''}`}
+            style={{ left: `${slot(i)}%`, height: `${BAND_SHARE * 100}%` }}
           >
+            <img
+              src={bandUrl}
+              alt=""
+              draggable={false}
+              className="block h-full w-auto select-none pointer-events-none"
+              style={{ filter: TINT[b.color] || 'none' }}
+            />
+            {/* the head: the part above the book, with the section's name on it */}
             <button
               type="button"
               onClick={() => onJump(idx)}
@@ -91,19 +120,13 @@ export const NotebookRibbons: React.FC<{
               }}
               title={section ? `${b.label} — ضغطة تفتحه، ضغطتين تغيّر اسمه` : `صفحة ${toAr(idx * 2 + 1)}`}
               aria-label={section ? `القسم: ${b.label}` : `شريط على صفحة ${idx * 2 + 1}`}
-              aria-current={here ? 'page' : undefined}
-              className="notebook-ribbon block cursor-pointer"
-              style={
-                {
-                  width: w,
-                  height: here ? h - 8 : h,
-                  '--ribbon': b.color,
-                } as React.CSSProperties
-              }
+              aria-current={home ? 'page' : undefined}
+              className="absolute inset-x-0 top-0 pointer-events-auto cursor-pointer flex items-center justify-center overflow-hidden"
+              style={{ height: HEAD_PX - 4 }}
             >
               {section && (
                 <span
-                  className="absolute inset-x-0 top-[6px] bottom-[14px] flex items-start justify-center text-[9.5px] font-alexandria font-semibold text-white/95 leading-none overflow-hidden"
+                  className="text-[9px] font-alexandria font-bold text-[#FFF6EA] leading-none whitespace-nowrap drop-shadow-[0_1px_1px_rgba(20,6,4,0.8)]"
                   style={{ writingMode: 'vertical-rl' }}
                 >
                   {b.label}
@@ -115,7 +138,7 @@ export const NotebookRibbons: React.FC<{
               onClick={() => onChange(bookmarks.filter((x) => x.id !== b.id))}
               aria-label={section ? `إزالة القسم ${b.label}` : 'إزالة الشريط'}
               title="إزالة"
-              className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+              className="absolute -top-3 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer pointer-events-auto"
             >
               ×
             </button>
@@ -130,8 +153,8 @@ export const NotebookRibbons: React.FC<{
                   if (e.key === 'Escape') setEditing(null);
                 }}
                 aria-label="اسم القسم"
-                className="absolute top-[calc(100%+6px)] left-1/2 -translate-x-1/2 w-28 h-7 px-2 rounded-full bg-white dark:bg-[#24211D] text-[11px] text-center font-alexandria outline-none border border-[#C5A572] shadow-lg"
-                style={{ top: h + 6 }}
+                className="absolute left-1/2 -translate-x-1/2 w-28 h-7 px-2 rounded-full bg-white dark:bg-[#24211D] text-[11px] text-center font-alexandria outline-none border border-[#C5A572] shadow-lg pointer-events-auto"
+                style={{ top: -40 }}
               />
             )}
           </div>

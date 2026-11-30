@@ -39,7 +39,9 @@ export const PlansStrap: React.FC<{
       aria-pressed={active}
       aria-label="الخطط — فتح قسم الخطط داخل الدفتر"
       title="الخطط"
-      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : ''} ${
+      // On the regular pages only its head shows above the book (a marker); the strap's body and
+      // its heart lie over the pages only while the plans pages are open.
+      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : active ? '' : 'is-tucked'} ${
         disabled ? 'pointer-events-none' : ''
       }`}
       style={{ height: `${heightShare * 100}%`, aspectRatio: `${ART_W} / ${ART_H}` }}
@@ -52,7 +54,7 @@ export const PlansStrap: React.FC<{
         style={{ height: pct(BAND_H) }}
       />
       {/* where the strap bends over the top edge of the pages: a fold shadow and a lit lip */}
-      {!closed && (
+      {!closed && active && (
         <span
           aria-hidden="true"
           className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
