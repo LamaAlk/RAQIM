@@ -80,6 +80,7 @@ import { AyahFlowCanvas, AyahFlowCanvasHandle } from './AyahFlowCanvas';
 import { VerseCardsPanel } from './VerseCardsPanel';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
 import { PageRail } from './PageRail';
+import { LIBRARY_SECTION_EVENT, LibrarySectionRequest, takePendingLibrarySection } from '../utils/libraryRequest';
 
 type VersePlayMode = 'play' | 'repeat' | 'shuffle_cards' | 'rotate_reciter';
 
@@ -383,7 +384,16 @@ export const DuasView: React.FC<DuasViewProps> = ({
     filteredVerses: [],
   });
 
-  const [librarySection, setLibrarySection] = useState<LibrarySection>('duas');
+  const [librarySection, setLibrarySection] = useState<LibrarySection>(() => takePendingLibrarySection() ?? 'duas');
+  // The top bar asks for a section (آيه Flow / ذكر).
+  React.useEffect(() => {
+    const onReq = (e: Event) => {
+      takePendingLibrarySection();
+      setLibrarySection((e as CustomEvent<LibrarySectionRequest>).detail);
+    };
+    window.addEventListener(LIBRARY_SECTION_EVENT, onReq);
+    return () => window.removeEventListener(LIBRARY_SECTION_EVENT, onReq);
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [viewMode, setViewMode] = useState<'explore' | 'groups' | 'grid' | 'reader'>('explore');
@@ -1431,7 +1441,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
       label: 'أدعية',
       icon: <DuaHandsTabIcon className="w-3.5 h-3.5 shrink-0" />,
     },
-    { id: 'dhikr', label: 'الأوراد', icon: <MisbahaTabIcon className="w-3.5 h-3.5 shrink-0" /> },
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
   ];
 
@@ -2469,23 +2478,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
         <div className="flex flex-col items-center gap-1.5 w-full px-0.5 pb-1.5 mb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
           {(
             [
-              {
-                id: 'quran',
-                label: 'القرآن',
-                icon: <BookOpen className="w-4 h-4" />,
-                active: false,
-                onClick: () => window.dispatchEvent(new Event('raqim:open-quran')),
-              },
-              {
-                id: 'flow',
-                label: 'الآيات وآيه فلو',
-                icon: <GitBranch className="w-4 h-4" />,
-                active: librarySection === 'ayah_flow' || librarySection === 'verses',
-                onClick: () => {
-                  setLibrarySection('ayah_flow');
-                  setShowSearchPopover(false);
-                },
-              },
               {
                 id: 'reciters',
                 label: 'القرّاء والتلاوة',

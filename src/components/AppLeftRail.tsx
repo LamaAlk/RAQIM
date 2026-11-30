@@ -380,9 +380,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         <Divider />
 
         {/* 3. Global navigation */}
-        <span className="text-[10px] font-alexandria font-bold tracking-tight text-[#964112] dark:text-[#C5A572] leading-tight text-center py-0.5">
-          {activePageName}
-        </span>
 
         <button
           type="button"
@@ -394,25 +391,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         >
           <Plus className="w-3 h-3 stroke-[2.2]" />
         </button>
-
-        {isLibraryActive && (
-          <div className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 mt-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">
-            {librarySubItems.map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => onSelectInputs(sub.id)}
-                data-tip={sub.label}
-                data-tip-pos="right"
-                aria-label={sub.label}
-                aria-pressed={inputsSubTab === sub.id}
-                className={subBtn(inputsSubTab === sub.id)}
-              >
-                {sub.icon}
-              </button>
-            ))}
-          </div>
-        )}
 
         {isMarqumActive && (
           <div className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 mt-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">

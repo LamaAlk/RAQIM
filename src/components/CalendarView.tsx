@@ -70,6 +70,7 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial } from './SahifaDial';
+import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import {
   ArrowLeftRight as DialDirIcon,
   BookPlus as DialBookIcon,
@@ -1156,6 +1157,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     handlePatchActiveNotebook({ spreads: nextSpreads });
     playPaperRustleSound(notebookSoundOn);
   };
+
+  // The top bar's sahifa sections: + مذكرة, + Stickers, + صور, + نص
+  const sahifaBarRef = useRef<(a: SahifaBarAction) => void>(() => {});
+  sahifaBarRef.current = (a) => {
+    if (a !== 'stickers' && notebookIsClosed) setNotebookIsClosed(false);
+    if (a === 'note') handleAddStickyNoteToNotebook();
+    else if (a === 'images') nbPhotoInputRef.current?.click();
+    else if (a === 'text') setNotebookActiveTool('type');
+    else {
+      setStickerTargetRecipientUid(undefined);
+      setShowStickerLibraryModal(true);
+    }
+  };
+  useEffect(() => {
+    const onAction = (e: Event) => sahifaBarRef.current((e as CustomEvent<SahifaBarAction>).detail);
+    window.addEventListener(SAHIFA_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(SAHIFA_ACTION_EVENT, onAction);
+  }, []);
 
   const handleToggleBookmarkInNotebook = () => {
     const spreads = activeNotebook.spreads || [];
