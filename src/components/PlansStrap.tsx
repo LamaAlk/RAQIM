@@ -48,6 +48,21 @@ export const PlansStrap: React.FC<{
         className="absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none pointer-events-none"
         style={{ height: pct(BAND_H) }}
       />
+      {/* where the strap bends over the top edge of the pages: a fold shadow and a lit lip */}
+      {!closed && (
+        <span
+          aria-hidden="true"
+          className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
+          style={{
+            top: 47,
+            width: `${(67 / ART_W) * 100}%`,
+            height: 12,
+            background:
+              'linear-gradient(to bottom, rgba(255,220,200,0.28) 0, rgba(255,220,200,0) 3px, rgba(30,6,4,0.38) 4px, rgba(30,6,4,0.12) 8px, transparent 12px)',
+            borderRadius: 2,
+          }}
+        />
+      )}
       {charm === 'tag' && (
         <img
           src={heartUrl}

@@ -80,6 +80,8 @@ export const DEFAULT_DESK_BOOKS: DeskBook[] = [
 ];
 
 const SEND_AWAY_PX = 110;
+const OPEN_MS = 760;
+const OPEN_EASE = 'cubic-bezier(0.45, 0.05, 0.25, 1)';
 
 export const DeskBooks: React.FC<{
   books: DeskBook[] | undefined;
@@ -96,6 +98,7 @@ export const DeskBooks: React.FC<{
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<string | null>(null);
   const start = useRef<{ x: number; y: number; id: string } | null>(null);
 
   const top = books[0];
@@ -204,6 +207,8 @@ export const DeskBooks: React.FC<{
                 }}
                 className={`absolute rounded-[6px] ${isTop ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 style={{
+                  // the opened book is lifted out of the pile (it is drawn by the opening view)
+                  visibility: openId === b.id ? 'hidden' : 'visible',
                   width: size.w,
                   height: size.h,
                   left: -size.w / 2,
@@ -253,8 +258,13 @@ export const DeskBooks: React.FC<{
           isDark={isDark}
           height={H}
           soundOn={soundOn}
+          closing={closingId === open.id}
           onClose={() => {
             playPaperRustleSound(soundOn);
+            setClosingId(open.id);
+          }}
+          onClosed={() => {
+            setClosingId(null);
             setOpenId(null);
           }}
           onChange={(next) => onChange(books.map((b) => (b.id === next.id ? next : b)))}
@@ -271,9 +281,34 @@ const OpenDeskBook: React.FC<{
   /** The notebook's height; the open pages use it, shrunk only if they would not fit. */
   height: number;
   soundOn: boolean;
+  /** Being closed: the cover swings back, then onClosed. */
+  closing: boolean;
   onClose: () => void;
+  onClosed: () => void;
   onChange: (b: DeskBook) => void;
-}> = ({ book, height, soundOn, onClose, onChange }) => {
+}> = ({ book, height, soundOn, closing, onClose, onClosed, onChange }) => {
+  // Physical opening: the closed book lies where the pile was; its cover swings over on the spine.
+  const [isOpen, setIsOpen] = useState(false);
+  const [leafGone, setLeafGone] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => setIsOpen(true)));
+    const t = window.setTimeout(() => setLeafGone(true), OPEN_MS + 40);
+    return () => {
+      cancelAnimationFrame(r);
+      window.clearTimeout(t);
+    };
+  }, []);
+  useEffect(() => {
+    if (!closing) return;
+    setLeafGone(false);
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => setIsOpen(false)));
+    const t = window.setTimeout(onClosed, OPEN_MS + 60);
+    return () => {
+      cancelAnimationFrame(r);
+      window.clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing]);
   const boxRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<{ w: number; h: number }>({ w: 900, h: 600 });
   useEffect(() => {
@@ -330,40 +365,97 @@ const OpenDeskBook: React.FC<{
   return (
     <div
       ref={boxRef}
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/10"
+      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 transition-colors duration-500"
+      style={{ backgroundColor: isOpen && !closing ? 'rgba(0,0,0,0.10)' : 'rgba(0,0,0,0)' }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center gap-2">
-        <input
-          value={book.title}
-          onChange={(e) => onChange({ ...book, title: e.target.value.slice(0, 40) })}
-          aria-label="اسم الكتاب"
-          className="h-7 px-3 rounded-full bg-white/90 dark:bg-[#24211D] text-[12px] font-alexandria font-bold text-center text-[#1A1917] dark:text-[#F3EFE6] border border-[#E5E1D8] dark:border-[#2C2A26] outline-none"
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="إغلاق الكتاب"
-          className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26]"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
+      <div
+        className="flex flex-col items-center gap-2 transition-opacity duration-300"
+        style={{ opacity: isOpen && !closing ? 1 : 0, pointerEvents: isOpen && !closing ? 'auto' : 'none' }}
+      >
+        <div className="flex items-center gap-2">
+          <input
+            value={book.title}
+            onChange={(e) => onChange({ ...book, title: e.target.value.slice(0, 40) })}
+            aria-label="اسم الكتاب"
+            className="h-7 px-3 rounded-full bg-white/90 dark:bg-[#24211D] text-[12px] font-alexandria font-bold text-center text-[#1A1917] dark:text-[#F3EFE6] border border-[#E5E1D8] dark:border-[#2C2A26] outline-none"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق الكتاب"
+            className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <MaterialPicker book={book} onChange={onChange} />
       </div>
 
-      <MaterialPicker book={book} onChange={onChange} />
+      {/* The book: closed it shows only its cover (left half); the cover swings over on the spine */}
+      <div style={{ perspective: 1800 }}>
+        <div
+          dir="rtl"
+          className="relative flex rounded-[6px] p-[6px]"
+          style={{
+            ...coverStyle(book),
+            boxShadow: '0 22px 40px -16px rgba(0,0,0,0.45)',
+            transformStyle: 'preserve-3d',
+            clipPath: isOpen ? 'inset(-60px -60px -60px -60px)' : 'inset(-60px calc(50% - 1px) -60px -60px)',
+            transform: isOpen ? 'translateX(0)' : `translateX(${pw / 2 + 4}px)`,
+            transition: `transform ${OPEN_MS}ms ${OPEN_EASE}, clip-path ${OPEN_MS}ms ${OPEN_EASE}`,
+          }}
+        >
+          <CoverTexture book={book} />
+          {page(spread * 2, 'right')}
+          <span aria-hidden="true" className="relative z-[1] w-[2px] bg-black/25" />
+          {page(spread * 2 + 1, 'left')}
+
+          {/* the front cover, hinged on the spine */}
+          {!leafGone && (
+            <div
+              aria-hidden="true"
+              className="absolute z-[5] pointer-events-none"
+              style={{
+                left: 6,
+                top: 6,
+                width: pw,
+                height: ph,
+                transformOrigin: 'right center',
+                transformStyle: 'preserve-3d',
+                transform: isOpen ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                transition: `transform ${OPEN_MS}ms ${OPEN_EASE}`,
+              }}
+            >
+              <div
+                className="absolute inset-[-6px] rounded-l-[6px] overflow-hidden"
+                style={{ ...coverStyle(book), backfaceVisibility: 'hidden', boxShadow: 'inset -10px 0 14px -8px rgba(0,0,0,0.35)' }}
+              >
+                <CoverTexture book={book} />
+                <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-[#F4EFE6] font-alexandria font-bold text-[18px] [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+                  {book.title}
+                </span>
+              </div>
+              <div
+                className="absolute inset-0 rounded-r-[4px]"
+                style={{
+                  backfaceVisibility: 'hidden',
+                  transform: 'rotateY(180deg)',
+                  background: '#FBF8F1',
+                  backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 25px, rgba(120,100,80,0.18) 25px 26px)',
+                  backgroundPosition: '0 14px',
+                  boxShadow: 'inset 12px 0 16px -10px rgba(0,0,0,0.18)',
+                }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       <div
-        dir="rtl"
-        className="relative flex rounded-[6px] p-[6px] overflow-hidden"
-        style={{ ...coverStyle(book), boxShadow: '0 22px 40px -16px rgba(0,0,0,0.45)' }}
+        className="flex items-center gap-2 text-[11px] text-[#57534E] dark:text-[#CFC8BC] transition-opacity duration-300"
+        style={{ opacity: isOpen && !closing ? 1 : 0, pointerEvents: isOpen && !closing ? 'auto' : 'none' }}
       >
-        <CoverTexture book={book} />
-        {page(spread * 2, 'right')}
-        <span aria-hidden="true" className="relative z-[1] w-[2px] bg-black/25" />
-        {page(spread * 2 + 1, 'left')}
-      </div>
-
-      <div className="flex items-center gap-2 text-[11px] text-[#57534E] dark:text-[#CFC8BC]">
         <button
           type="button"
           onClick={() => goTo(spread - 1)}

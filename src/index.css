@@ -1935,7 +1935,7 @@
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translateX(-50%) rotate(-2.5deg);
+  transform: translateX(-50%) rotate(-0.8deg);
   transform-origin: 50% 0;
   /* light from above: a soft shadow stretched down onto the pages, plus a tight contact shadow */
   filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28))
@@ -1944,7 +1944,7 @@
   clip-path: inset(-12px -40px -40px -40px);
 }
 .notebook-plans-strap:hover {
-  transform: translateX(-50%) translateY(-3px) rotate(-1.5deg);
+  transform: translateX(-50%) translateY(-3px) rotate(-0.4deg);
 }
 .notebook-plans-strap:focus-visible {
   outline: 2px solid #d4af5a;
