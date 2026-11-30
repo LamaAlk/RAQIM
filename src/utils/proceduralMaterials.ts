@@ -112,11 +112,11 @@ const drawNap = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: ()
   for (let i = 0; i < 26; i++) {
     const x = rand() * S;
     const y = rand() * S;
-    const r = 60 + rand() * 140;
+    const r = 70 + rand() * 160;
     const light = rand() > 0.5;
     wrap(S, x, y, r, (X, Y) => {
       const g = ctx.createRadialGradient(X, Y, 0, X, Y, r);
-      g.addColorStop(0, shade(hex, light ? 0.16 : -0.18, 0.5));
+      g.addColorStop(0, shade(hex, light ? 0.2 : -0.22, 0.7));
       g.addColorStop(1, shade(hex, 0, 0));
       ctx.fillStyle = g;
       ctx.fillRect(X - r, Y - r, r * 2, r * 2);
@@ -154,25 +154,25 @@ const drawLeather = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand
     const rot = rand() * Math.PI;
     wrap(S, x, y, r + 2, (X, Y) => {
       const g = ctx.createRadialGradient(X - r * 0.25, Y - r * 0.3, 0, X, Y, r);
-      g.addColorStop(0, shade(hex, 0.12, 0.85));
-      g.addColorStop(0.7, shade(hex, -0.02, 0.6));
-      g.addColorStop(1, shade(hex, -0.3, 0));
+      g.addColorStop(0, shade(hex, 0.14, 0.9));
+      g.addColorStop(0.65, shade(hex, -0.04, 0.65));
+      g.addColorStop(1, shade(hex, -0.34, 0));
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(X, Y, r, r * (0.7 + rand() * 0.3), rot, 0, Math.PI * 2);
       ctx.fill();
     });
   }
-  // creases
+  // creases: fine and few, so they read as grain, not scratches
   ctx.lineCap = 'round';
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = rand() * S;
     const y = rand() * S;
     const a = rand() * Math.PI * 2;
     const len = 30 + rand() * 90;
     wrap(S, x, y, len, (X, Y) => {
-      ctx.strokeStyle = shade(hex, -0.4, 0.18);
-      ctx.lineWidth = 0.8 + rand() * 0.8;
+      ctx.strokeStyle = shade(hex, -0.35, 0.09);
+      ctx.lineWidth = 0.6 + rand() * 0.5;
       ctx.beginPath();
       ctx.moveTo(X, Y);
       ctx.bezierCurveTo(

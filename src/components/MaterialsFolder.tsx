@@ -190,7 +190,13 @@ export const MaterialsFolder: React.FC<{
         role="dialog"
         aria-label="ملف الخامات"
         className="fixed z-[80] w-[316px] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26]"
-        style={{ left: Math.max(8, Math.min(anchor.left, window.innerWidth - 324)), top: anchor.top }}
+        style={{
+          left: Math.max(8, Math.min(anchor.left, window.innerWidth - 324)),
+          top: anchor.top,
+          maxHeight: `calc(100vh - ${anchor.top + 10}px)`,
+          overflowY: 'auto',
+          scrollbarWidth: 'none',
+        }}
       >
         <div className="flex items-center justify-between mb-1.5">
           <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572]">ملف الخامات</h3>
