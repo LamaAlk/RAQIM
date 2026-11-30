@@ -44,7 +44,7 @@ export const DeskPan: React.FC<{
   // drags that start on something to use (the notebook, the calendar's paper, a book, a dial,
   // a button or a field) stay theirs.
   const KEEP =
-    'button,input,textarea,select,a,label,[contenteditable="true"],[role="button"],[role="dialog"],[role="menu"],.notebook,.book-scene,[data-material-surface="calendar_paper"],[data-desk-book],[data-sahifa-dial]';
+    'button,input,textarea,select,a,label,[contenteditable="true"],[role="button"],[role="dialog"],[role="menu"],.notebook,.book-scene,[data-material-surface="calendar_paper"],[data-desk-book],[data-sahifa-dial],[data-wb]';
   const isEmptyDesk = (e: React.PointerEvent) => {
     const t = e.target as HTMLElement;
     if (t === e.currentTarget || t.dataset.deskSurface === 'true') return true;
@@ -53,21 +53,30 @@ export const DeskPan: React.FC<{
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !isEmptyDesk(e)) return;
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {
-      /* not a live pointer */
-    }
-    start.current = { x: e.clientX, base: atFar ? width : 0 };
-    setDragX(start.current.base);
+    // the slide starts only once the finger really moves sideways, so a tap stays a tap
+    start.current = { x: e.clientX, base: atFar ? width : 0, id: e.pointerId, live: false } as typeof start.current;
   };
   const onMove = (e: React.PointerEvent) => {
     if (!start.current) return;
+    const st = start.current as { x: number; base: number; id?: number; live?: boolean };
+    if (!st.live) {
+      if (Math.abs(e.clientX - st.x) < 8) return;
+      st.live = true;
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* not a live pointer */
+      }
+    }
     const next = Math.max(0, Math.min(width, start.current.base + (e.clientX - start.current.x)));
     setDragX(next);
   };
   const onUp = () => {
     if (!start.current) return;
+    if (!(start.current as { live?: boolean }).live) {
+      start.current = null;
+      return;
+    }
     const base = start.current.base;
     const x = dragX ?? base;
     start.current = null;
