@@ -85,7 +85,7 @@ export type MaterialsRequest =
   | { action: 'ready-cover'; coverId: string }
   | { action: 'panel'; focus: MaterialsPanelRow; anchor?: { left: number; top: number; right?: number; dialTop?: number } }
   | { action: 'drop'; target: MaterialTarget; item: MaterialItem }
-  | { action: 'save-preset' }
+  | { action: 'save-preset'; kind?: 'full' | 'notebook' | 'page' | 'stickers' }
   | { action: 'apply-preset'; presetId: string }
   | { action: 'presets' };
 export const requestMaterials = (detail: MaterialsRequest) =>

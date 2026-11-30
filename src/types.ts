@@ -488,6 +488,11 @@ export interface SavedAtelierPreset {
   name: string;
   createdAt: number;
   accentHex: string;
+  /** What it keeps (the look only, never the writing):
+   *  'full' a whole notebook's look (default) · 'notebook' its outside (cover, spine, name card)
+   *  · 'page' the page look (paper, ink, layers) · 'stickers' the stickers of a spread. */
+  kind?: 'full' | 'notebook' | 'page' | 'stickers';
+  stickers?: { left: NotebookPageSticker[]; right: NotebookPageSticker[] };
   calPrefs: Omit<CalendarStylePreferences, 'savedAtelierPresets'>;
   notebookStyle: Partial<
     Omit<

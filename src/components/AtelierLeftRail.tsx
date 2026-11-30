@@ -363,6 +363,49 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
   const savedPresets: SavedAtelierPreset[] = calPrefs.savedAtelierPresets || [];
 
+  const KIND_WORD = { full: 'دفتر كامل', notebook: 'دفتر', page: 'صفحة', stickers: 'ستيكرات' } as const;
+  const NOTEBOOK_KEYS = [
+    'cover', 'coverTintHex', 'patternEnabled', 'patternScalePct', 'frameWidthPx', 'sideGlowPct', 'shadowSoftnessPx',
+    'shadowSpreadPx', 'plateStyle', 'plateOffsetPct', 'plateCentered', 'coverCustomImageUrl', 'coverImageScalePct',
+    'coverImageFit', 'spineHidden', 'spineBgHex', 'spineWidthPx', 'spineStitchStyle', 'spineStitchHex', 'spineImageUrl',
+    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex',
+    'plateCustomImageUrl', 'plateImageScalePct', 'plateImageFit',
+  ] as const;
+  const PAGE_KEYS = [
+    'paperStyle', 'paperTintHex', 'inkColorHex', 'fontCss', 'fontSizePx', 'paperCustomImageUrl', 'paperImageScalePct',
+    'paperImageFit', 'paperImageOpacity',
+  ] as const;
+  /** Save the look of a part of the notebook to the library (never its writing). */
+  const saveLibraryItem = (kind: 'notebook' | 'page' | 'stickers') => {
+    if (!notebook) return;
+    const count = savedPresets.filter((p) => (p.kind || 'full') === kind).length + 1;
+    const pick = (keys: readonly string[]) =>
+      Object.fromEntries(keys.map((k) => [k, (notebook as unknown as Record<string, unknown>)[k]]).filter(([, v]) => v !== undefined));
+    const target = kind === 'page' ? 'paper' : 'cover';
+    const sp = notebook.spreads?.[notebook.activeSpreadIndex ?? 0];
+    const preset: SavedAtelierPreset = {
+      id: `preset_${Date.now()}`,
+      name: `${KIND_WORD[kind]} ${toArNum(count)}`,
+      createdAt: Date.now(),
+      accentHex: notebook.coverTintHex || '#964112',
+      kind,
+      // only this part's own layers travel with it
+      calPrefs: (kind === 'stickers'
+        ? {}
+        : {
+            alphaOverlays: calPrefs.alphaOverlays?.[target] ? { [target]: calPrefs.alphaOverlays[target] } : undefined,
+            patternOverlays: calPrefs.patternOverlays?.[target] ? { [target]: calPrefs.patternOverlays[target] } : undefined,
+          }) as SavedAtelierPreset['calPrefs'],
+      notebookStyle: kind === 'notebook' ? pick(NOTEBOOK_KEYS) : kind === 'page' ? pick(PAGE_KEYS) : {},
+      ...(kind === 'stickers'
+        ? { stickers: { left: sp?.leftStickers || [], right: sp?.rightStickers || [] } }
+        : {}),
+    };
+    onUpdateCalPrefs({ savedAtelierPresets: [preset, ...savedPresets].slice(0, 30) });
+    setPresetJustSaved(true);
+    window.setTimeout(() => setPresetJustSaved(false), 1800);
+  };
+
   const handleSaveCurrentAtelierPreset = () => {
     const { savedAtelierPresets: _ignored, ...cleanCalPrefs } = calPrefs;
     const nbStyle: SavedAtelierPreset['notebookStyle'] = notebook
@@ -414,6 +457,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     const finalName = presetNameInput.trim() || `نمط ${toArNum(nextIndex)}`;
     const newPreset: SavedAtelierPreset = {
       id: `preset_${Date.now()}`,
+      kind: 'full',
       name: finalName,
       createdAt: Date.now(),
       accentHex: presetAccentHex || notebook?.coverTintHex || '#964112',
@@ -422,7 +466,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     };
 
     onUpdateCalPrefs({
-      savedAtelierPresets: [newPreset, ...savedPresets].slice(0, 12),
+      savedAtelierPresets: [newPreset, ...savedPresets].slice(0, 30),
     });
     setPresetNameInput('');
     setPresetJustSaved(true);
@@ -502,7 +546,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const materialsRef = useRef<(r: MaterialsRequest) => void>(() => {});
   materialsRef.current = (r) => {
     if (r.action === 'save-preset') {
-      handleSaveCurrentAtelierPreset();
+      if (r.kind && r.kind !== 'full') saveLibraryItem(r.kind);
+      else handleSaveCurrentAtelierPreset();
       return;
     }
     if (r.action === 'apply-preset') {
