@@ -1504,8 +1504,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     );
   };
 
+  // Page size: the height is fixed; the width follows the chosen ratio (height ÷ width).
+  const pageRatio = calPrefs?.notebookPageRatio ?? 1.5;
   const dropStyle = {
     '--book-drop-y': notebookLowered ? '25vh' : '0px',
+    '--nb-ratio': String(pageRatio),
   } as React.CSSProperties;
 
   return (
@@ -1532,6 +1535,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               }
             : bgCoverStyle),
           ...(pbrPhysics ? { boxShadow: pbrPhysics.coverShadow } : undefined),
+          ['--nb-ratio' as string]: String(pageRatio),
         }}
         className={`hidden sm:block rounded-l-[7px] rounded-r-[3px] cover-${bgCover} closed-book-page-edge overflow-hidden cursor-pointer hover:-translate-y-1 transition-transform ${
           hoverClosed ? 'pointer-events-none' : 'pointer-events-auto'

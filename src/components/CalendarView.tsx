@@ -2001,7 +2001,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
-            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
+            <div className="hidden sm:block absolute top-2 left-[150px] z-[35]">
               <SahifaDial
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
                 menus={(() => {

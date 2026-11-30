@@ -502,6 +502,8 @@ export interface CalendarStylePreferences {
   timelineOffsetX?: number; // -220..220 px
   timelineOffsetY?: number; // -160..160 px
   calendarWidthVw?: number; // 20..70 (خلفية التقويم مستقلة)
+  /** مقاس صفحة الدفتر: الارتفاع ثابت، والعرض = الارتفاع ÷ هذه النسبة (1 = مربع، 1.5، 2) */
+  notebookPageRatio?: 1 | 1.5 | 2;
   calendarHeightVh?: number; // 30..85 (خلفية التقويم مستقلة)
   dayCellWidthPx?: number; // 28..130 px (عرض المربع الواحد)
   dayCellHeightPx?: number; // 28..130 px (طول المربع الواحد)
