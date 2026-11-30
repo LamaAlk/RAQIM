@@ -43,7 +43,11 @@ export const DeskPan: React.FC<{
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !isEmptyDesk(e)) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* not a live pointer */
+    }
     start.current = { x: e.clientX, base: atFar ? width : 0 };
     setDragX(start.current.base);
   };

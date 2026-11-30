@@ -50,7 +50,11 @@ export const DeskBooks: React.FC<{
   const onDown = (e: React.PointerEvent, id: string) => {
     if (id !== top.id) return;
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* not a live pointer */
+    }
     start.current = { x: e.clientX, y: e.clientY, id };
     setDrag({ id, dx: 0, dy: 0 });
   };
