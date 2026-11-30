@@ -3,7 +3,7 @@
  * with a green line under the open page, then the page's main sections.
  *   مكتبة:  آيه Flow · قرآن · سبحة · ذكر
  *   مرقوم:  (name and marks only)
- *   صحيفة: + مذكرة · + Stickers · + صور · + نص
+ *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
  */
 import React from 'react';
@@ -83,7 +83,7 @@ const LIBRARY_SECTIONS: Array<{ id: LibraryPick; svg: string; box: Box; label: s
 
 const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label: string }> = [
   { id: 'note', svg: wNote, box: [3319, 114, 3965, 368], label: 'إضافة مذكرة' },
-  { id: 'stickers', svg: wStickers, box: [2226, 155, 2869, 320], label: 'إضافة ملصق' },
+  { id: 'stickers', svg: wStickers, box: [2163, 155, 2932, 320], label: 'إضافة ملصق' },
   { id: 'images', svg: wImages, box: [1268, 121, 1741, 365], label: 'إضافة صور' },
   { id: 'text', svg: wText, box: [389, 121, 854, 351], label: 'إضافة نص' },
 ];
