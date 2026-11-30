@@ -22,7 +22,7 @@ type DropTarget = { kind: 'surface'; target: MaterialTarget; label: string } | {
 const LABEL: Record<MaterialTarget, string> = {
   cover: 'غلاف الدفتر',
   paper: 'ورق الدفتر',
-  workspace: 'الطاولة',
+  workspace: 'غلاف التقويم',
   timeline_frame: 'غلاف اللوح الزمني',
   timeline_paper: 'ورق اللوح الزمني',
   calendar_frame: 'غلاف لوح التقويم',
