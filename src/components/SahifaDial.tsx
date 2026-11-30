@@ -80,6 +80,8 @@ export const SahifaDial: React.FC<{
   activeTool?: string | null;
   /** The actions shown in the menu of each item. */
   menus: Record<string, SahifaDialAction[]>;
+  /** Items that open their own panel instead of a menu; gets the point just under the dial. */
+  onPick?: Record<string, (anchor: { left: number; top: number }) => void>;
   /** Items around the dial (defaults to the sahifa tools). */
   items?: SahifaDialItem[];
   /** Name of the dial (for screen readers) and the word in its centre when nothing is chosen. */
@@ -93,6 +95,7 @@ export const SahifaDial: React.FC<{
 }> = ({
   activeTool,
   menus,
+  onPick,
   items = TOOL_ITEMS,
   name = 'أدوات الصحيفة',
   idleLabel = 'أدوات',
@@ -146,10 +149,16 @@ export const SahifaDial: React.FC<{
     });
   };
 
+  const pickNow = (tool: string) => {
+    const r = rootRef.current?.getBoundingClientRect();
+    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 8 : 120 });
+  };
   const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    const direct = !!onPick?.[tool];
     if (chosen === tool) {
-      setMenuOpen((v) => !v);
+      if (direct) pickNow(tool);
+      else setMenuOpen((v) => !v);
       return;
     }
     // Turn the shortest way until this tool sits under the top mark.
@@ -160,7 +169,10 @@ export const SahifaDial: React.FC<{
     setRotation(rotation + delta);
     setChosen(tool);
     setMenuOpen(false);
-    timerRef.current = window.setTimeout(() => setMenuOpen(true), Math.abs(delta) < 1 ? 0 : TURN_MS);
+    timerRef.current = window.setTimeout(
+      () => (direct ? pickNow(tool) : setMenuOpen(true)),
+      Math.abs(delta) < 1 ? 0 : TURN_MS
+    );
   };
 
   const run = (action: SahifaDialAction) => {

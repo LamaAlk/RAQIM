@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
 import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
 import {
   MATERIALS_EVENT,
+  MaterialsPanelRow,
   MaterialsRequest,
   MaterialTarget,
   READY_COVERS,
@@ -127,10 +129,11 @@ const DESIGN_CATEGORY_SECTIONS: Record<
   ],
   calendar: [
     { target: 'calendar_paper', title: 'ورقة التقويم', surface4k: 'calendar' },
+    { target: 'calendar_frame', title: 'غلاف لوح التقويم' },
     { target: 'workspace', title: 'خلفية اللوح خلف التقويم', surface4k: 'workspace' },
   ],
   timeline: [
-    { target: 'timeline_frame', title: 'مادة اللوح', surface4k: 'cover' },
+    { target: 'timeline_frame', title: 'مادة اللوح' },
     { target: 'timeline_paper', title: 'ورق اللوح', surface4k: 'timeline' },
   ],
   other: [
@@ -321,6 +324,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const [applyToAllFlag, setApplyToAllFlag] = useState<boolean>(false);
   const [hashtagInput, setHashtagInput] = useState<string>('');
   const [uploadingBgKey, setUploadingBgKey] = useState<string | null>(null);
+  const [matPanel, setMatPanel] = useState<{ focus: MaterialsPanelRow; left: number; top: number } | null>(null);
   const [presetNameInput, setPresetNameInput] = useState<string>('');
   const [presetAccentHex, setPresetAccentHex] = useState<string>('#964112');
   const [presetJustSaved, setPresetJustSaved] = useState<boolean>(false);
@@ -441,12 +445,14 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   }, [activeFlyout, openDrawer]);
 
   // ── The material dial on the desk talks to this editor through a window event ──
-  const SURFACE_OF: Record<MaterialTarget, TactileSurfaceId> = {
+  // (the timeline board and the calendar board have no 4K surface of their own)
+  const SURFACE_OF: Record<MaterialTarget, TactileSurfaceId | undefined> = {
     cover: 'cover',
     paper: 'notebook',
     workspace: 'workspace',
-    timeline_frame: 'cover',
+    timeline_frame: undefined,
     timeline_paper: 'timeline',
+    calendar_frame: undefined,
     calendar_paper: 'calendar',
   };
   const CATEGORY_OF: Record<MaterialTarget, DesignCategoryTab> = {
@@ -455,6 +461,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     workspace: 'calendar',
     timeline_frame: 'timeline',
     timeline_paper: 'timeline',
+    calendar_frame: 'calendar',
     calendar_paper: 'calendar',
   };
   const colorOfTarget = (t: MaterialTarget) =>
@@ -468,6 +475,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ? calPrefs.timelineFrameBgHex || '#2B1E16'
       : t === 'timeline_paper'
       ? calPrefs.timelinePaperBgHex || '#FFFFFF'
+      : t === 'calendar_frame'
+      ? calPrefs.calendarFrameBgHex || '#2B1E16'
       : calPrefs.calendarBgHex || '#FFFFFF';
   const setColorOfTarget = (t: MaterialTarget, hex: string) => {
     if (t === 'workspace') onUpdateCalPrefs({ workspaceBgHex: hex });
@@ -475,6 +484,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     else if (t === 'paper') onUpdateNotebook({ paperTintHex: hex });
     else if (t === 'timeline_frame') onUpdateCalPrefs({ timelineFrameBgHex: hex });
     else if (t === 'timeline_paper') onUpdateCalPrefs({ timelinePaperBgHex: hex });
+    else if (t === 'calendar_frame') onUpdateCalPrefs({ calendarFrameBgHex: hex });
     else onUpdateCalPrefs({ calendarBgHex: hex });
   };
   const pickFile = (onFile: (f: File) => void) => {
@@ -503,20 +513,27 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       if (c) void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d }));
       return;
     }
+    if (r.action === 'panel') {
+      setActiveFlyout(null);
+      setMatPanel({ focus: r.focus, left: r.anchor?.left ?? 64, top: r.anchor?.top ?? 120 });
+      return;
+    }
     if (r.action === 'presets') {
       setActiveFlyout(null);
       setOpenDrawer('design');
       return;
     }
     const t = r.target;
-    if (r.action === 'image') pickFile((f) => void handleAddGalleryImageForTarget(t, f, SURFACE_OF[t]));
+    const surf = SURFACE_OF[t];
+    if (r.action === 'image') pickFile((f) => void handleAddGalleryImageForTarget(t, f, surf));
     else if (r.action === 'texture') pickFile((f) => void handleTextureOverlayFileSelect(t, f));
     else if (r.action === 'ready-texture') {
       const tex = readyTextureById(r.textureId);
-      if (tex && onLoad4kTexture) void readyTextureFile(tex).then((f) => onLoad4kTexture(SURFACE_OF[t], f));
+      if (tex && onLoad4kTexture && surf) void readyTextureFile(tex).then((f) => onLoad4kTexture(surf, f));
+      else if (tex) void readyTextureFile(tex).then((f) => handleTextureOverlayFileSelect(t, f));
     } else if (r.action === 'clear') {
       getTargetBgConfig(t).setImage(undefined);
-      if (onClear4kTexture && uncompressed4kTextures?.[SURFACE_OF[t]]) onClear4kTexture(SURFACE_OF[t]);
+      if (onClear4kTexture && surf && uncompressed4kTextures?.[surf]) onClear4kTexture(surf);
     } else if (r.action === 'color') {
       const input = document.createElement('input');
       input.type = 'color';
@@ -700,6 +717,17 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           setFit: (fit: 'cover' | 'contain' | 'repeat') => commitCoverChange({ plateImageFit: fit }),
           setOpacity: undefined as ((val: number) => void) | undefined,
         };
+      case 'calendar_frame':
+        return {
+          imageUrl: calPrefs.calendarFrameImageUrl,
+          scalePct: calPrefs.calendarFrameImageScalePct ?? 100,
+          fit: (calPrefs.calendarFrameImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
+          opacity: undefined as number | undefined,
+          setImage: (url: string | undefined) => onUpdateCalPrefs({ calendarFrameImageUrl: url }),
+          setScale: (val: number) => onUpdateCalPrefs({ calendarFrameImageScalePct: val }),
+          setFit: (fit: 'cover' | 'contain' | 'repeat') => onUpdateCalPrefs({ calendarFrameImageFit: fit }),
+          setOpacity: undefined as ((val: number) => void) | undefined,
+        };
       case 'calendar_paper':
       default:
         return {
@@ -796,6 +824,250 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     onUpdateCalPrefs({ alphaOverlays: nextMap });
   };
 
+  // ── The materials panel (opened from the materials dial on the desk) ──
+  // One look at everything: notebook, timeline board and calendar board — each with its cover and its
+  // paper, and for each a picture and a light-and-shadow texture with fit and size.
+  const matPanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!matPanel) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (matPanelRef.current?.contains(t)) return;
+      // the materials dial itself re-opens or moves the panel
+      if ((t as HTMLElement).closest?.('[aria-label="خامات الصحيفة"]')) return;
+      setMatPanel(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMatPanel(null);
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [matPanel]);
+
+  const PANEL_FITS = [
+    { id: 'contain', label: 'احتوائي', icon: <Scan className="w-3.5 h-3.5" /> },
+    { id: 'repeat', label: 'متكرر', icon: <Repeat className="w-3.5 h-3.5" /> },
+    { id: 'cover', label: 'تغطية', icon: <Maximize className="w-3.5 h-3.5" /> },
+  ] as const;
+  type PanelFit = 'cover' | 'contain' | 'repeat';
+
+  const panelControls = (
+    fit: PanelFit,
+    scale: number,
+    setFit: (f: PanelFit) => void,
+    setScale: (n: number) => void,
+    off: boolean
+  ) => (
+    <div
+      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] p-1.5 space-y-1 transition-opacity ${
+        off ? 'opacity-45 pointer-events-none' : ''
+      }`}
+      aria-disabled={off}
+    >
+      <div className="grid grid-cols-3 gap-1">
+        {PANEL_FITS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setFit(f.id)}
+            title={f.label}
+            aria-label={f.label}
+            aria-pressed={fit === f.id}
+            className={`h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+              fit === f.id
+                ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
+                : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
+            }`}
+          >
+            {f.icon}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between text-[9px] leading-tight">
+        <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">تصغير / تكبير الصورة</span>
+        <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{scale}%</span>
+      </div>
+      <input
+        type="range"
+        min={25}
+        max={220}
+        step={5}
+        value={scale}
+        onChange={(e) => setScale(Number(e.target.value))}
+        aria-label="تصغير / تكبير الصورة"
+        className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+      />
+    </div>
+  );
+
+  const panelSlot = (
+    label: string,
+    url: string | undefined,
+    busy: boolean,
+    onFile: (f: File) => void,
+    onClear: () => void
+  ) => (
+    <div className="shrink-0 flex flex-col items-start gap-0.5">
+      <span className="text-[10.5px] font-alexandria font-semibold text-[#1A1917] dark:text-[#EAE5DC] leading-none">{label}</span>
+      <div className="relative group w-[52px] h-[52px] rounded-lg overflow-hidden">
+        <label
+          title={url ? `تغيير ال${label}` : `رفع ${label}`}
+          className={`w-full h-full flex items-center justify-center cursor-pointer ${
+            url ? 'bg-[#24211D]' : 'bg-[#D6D4D0] dark:bg-[#2D2A25] hover:opacity-90'
+          }`}
+        >
+          {busy ? (
+            <span className="text-[10px] font-mono font-bold text-[#FFFFFF]">...</span>
+          ) : url ? (
+            <img src={url} alt={label} className="w-full h-full object-cover" />
+          ) : (
+            <Plus className="w-5 h-5 text-[#FFFFFF]" />
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) onFile(f);
+            }}
+          />
+        </label>
+        {url && (
+          <button
+            type="button"
+            onClick={onClear}
+            title={`إزالة ال${label}`}
+            aria-label={`إزالة ال${label}`}
+            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+          >
+            <X className="w-2.5 h-2.5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  /** One surface (a cover or a paper): a picture row and a texture row. */
+  const panelSurface = (target: SahifaBgTarget, surface4k?: TactileSurfaceId) => {
+    const cfg = getTargetBgConfig(target);
+    const overlay = calPrefs.alphaOverlays?.[target];
+    const active4k = surface4k ? uncompressed4kTextures?.[surface4k] : undefined;
+    const picture = active4k?.url || cfg.imageUrl;
+    const drop4k = () => {
+      if (surface4k && active4k && onClear4kTexture) onClear4kTexture(surface4k);
+    };
+    return (
+      <div className="flex-1 min-w-0 divide-y divide-[#D9D5CD] dark:divide-[#2A2722]">
+        <div className="pb-1.5 flex items-start gap-2">
+          {panelSlot(
+            'صورة',
+            picture,
+            uploadingBgKey === `bg_${target}`,
+            (f) => {
+              // a 4K picture ignores fit and size, so the panel keeps its own picture
+              drop4k();
+              void handleAddGalleryImageForTarget(target, f);
+            },
+            () => {
+              cfg.setImage(undefined);
+              drop4k();
+            }
+          )}
+          {panelControls(cfg.fit, cfg.scalePct, cfg.setFit, cfg.setScale, !cfg.imageUrl)}
+        </div>
+        <div className="pt-1.5 flex items-start gap-2">
+          {panelSlot(
+            'ملمس',
+            overlay?.imageUrl,
+            uploadingBgKey === `tex_${target}`,
+            (f) => void handleTextureOverlayFileSelect(target, f),
+            () => clearTextureOverlay(target)
+          )}
+          {panelControls(
+            overlay?.fit || 'cover',
+            overlay?.scalePct ?? 100,
+            (fit) => updateTextureOverlayField(target, { fit }),
+            (scalePct) => updateTextureOverlayField(target, { scalePct }),
+            !overlay?.imageUrl
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const PANEL_ROWS: Array<{
+    id: MaterialsPanelRow;
+    title: string;
+    paperWord: string;
+    cover: [SahifaBgTarget, TactileSurfaceId | undefined];
+    paper: [SahifaBgTarget, TactileSurfaceId | undefined];
+  }> = [
+    { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
+    { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
+    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['calendar_frame', undefined], paper: ['calendar_paper', 'calendar'] },
+  ];
+
+  const materialsPanel =
+    matPanel && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={matPanelRef}
+            dir="rtl"
+            role="dialog"
+            aria-label="خامات الصحيفة"
+            className="raqim-materials-panel fixed z-[80] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{
+              left: Math.max(8, Math.min(matPanel.left, window.innerWidth - 728)),
+              top: matPanel.top,
+              width: Math.min(720, window.innerWidth - 16),
+              maxHeight: `calc(100vh - ${matPanel.top + 10}px)`,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setMatPanel(null)}
+              aria-label="إغلاق الخامات"
+              className="absolute top-2 left-2 w-6 h-6 rounded-full bg-white/80 dark:bg-[#24211D] flex items-center justify-center cursor-pointer text-[#57534E] dark:text-[#CFC8BC] hover:bg-white"
+            >
+              <X className="w-3 h-3" />
+            </button>
+            <div className="space-y-2">
+              {PANEL_ROWS.map((row) => (
+                <section
+                  key={row.id}
+                  aria-label={row.title}
+                  className={`rounded-xl transition-shadow ${
+                    matPanel.focus === row.id ? 'ring-2 ring-[#C5A572]/70' : ''
+                  }`}
+                >
+                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 px-2 pt-1 pb-1 items-end">
+                    <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
+                      {row.title}
+                    </h3>
+                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">غلاف</span>
+                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
+                      {row.paperWord}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] p-2">
+                    <span aria-hidden="true" />
+                    {panelSurface(row.cover[0], row.cover[1])}
+                    {panelSurface(row.paper[0], row.paper[1])}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   const groupBtnClass = (active: boolean) =>
     `w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
       active
@@ -838,6 +1110,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       ref={containerRef}
       className="relative w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-2 z-30"
     >
+      {materialsPanel}
       {/* Text, drawing, images, stickers, tasks and new notebooks now live on the round dial in the sahifa. */}
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav

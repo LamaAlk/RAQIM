@@ -75,11 +75,15 @@ export type MaterialTarget =
   | 'workspace'
   | 'timeline_frame'
   | 'timeline_paper'
+  | 'calendar_frame'
   | 'calendar_paper';
+/** A row of the materials panel. */
+export type MaterialsPanelRow = 'notebook' | 'timeline' | 'calendar';
 export type MaterialsRequest =
   | { action: 'image' | 'texture' | 'color' | 'clear' | 'more'; target: MaterialTarget }
   | { action: 'ready-texture'; target: MaterialTarget; textureId: string }
   | { action: 'ready-cover'; coverId: string }
+  | { action: 'panel'; focus: MaterialsPanelRow; anchor?: { left: number; top: number } }
   | { action: 'save-preset' }
   | { action: 'apply-preset'; presetId: string }
   | { action: 'presets' };

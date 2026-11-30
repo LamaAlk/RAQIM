@@ -438,6 +438,7 @@ export type AlphaOverlayTargetId =
   | 'paper'
   | 'timeline_paper'
   | 'timeline_frame'
+  | 'calendar_frame'
   | 'spine'
   | 'cover_plate';
 
@@ -483,6 +484,11 @@ export interface CalendarStylePreferences {
   calendarBgImageFit?: 'cover' | 'contain' | 'repeat';
   calendarBgImageOpacity?: number; // 0.1..1
   timelineFrameBgHex?: string;
+  /** The calendar's board around its paper (shown only once she gives it a picture or a texture). */
+  calendarFrameBgHex?: string;
+  calendarFrameImageUrl?: string;
+  calendarFrameImageScalePct?: number; // 25..220
+  calendarFrameImageFit?: 'cover' | 'contain' | 'repeat';
   timelineFrameImageUrl?: string;
   timelineFrameImageScalePct?: number; // 25..220
   timelineFrameImageFit?: 'cover' | 'contain' | 'repeat';

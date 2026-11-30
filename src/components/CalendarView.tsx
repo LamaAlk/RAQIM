@@ -867,6 +867,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const activeCoverType: NotebookCoverType = activeProjectRef?.notebook?.cover || 'cowhide';
   const activeCoverColorImg =
     uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
+  const calendarHasFrame = Boolean(calPrefs.calendarFrameImageUrl || calPrefs.alphaOverlays?.calendar_frame?.imageUrl);
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;
   const companionCoverType: NotebookCoverType =
@@ -2049,6 +2050,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 idleLabel="خامات"
                 storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
                 FoldedIcon={MatFoldedIcon}
+                onPick={{
+                  // cover, paper, the timeline board and the calendar open the materials panel
+                  cover: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  paper: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  timeline: (anchor) => requestMaterials({ action: 'panel', focus: 'timeline', anchor }),
+                  calendar: (anchor) => requestMaterials({ action: 'panel', focus: 'calendar', anchor }),
+                }}
                 items={[
                   { id: 'cover', label: 'الغلاف', Icon: MatCoverIcon },
                   { id: 'paper', label: 'الورق', Icon: MatPaperIcon },
@@ -2435,6 +2443,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     </div>
                   );
                 })}
+                {/* The calendar's board (its «cover»): shown once it has a picture or a texture; the paper then sits on it */}
+                {calendarHasFrame && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-0"
+                    style={{
+                      backgroundColor: calPrefs.calendarFrameBgHex || '#2B1E16',
+                      ...getCustomBackgroundImageStyle(
+                        calPrefs.calendarFrameImageUrl,
+                        calPrefs.calendarFrameImageScalePct ?? 100,
+                        calPrefs.calendarFrameImageFit || 'cover'
+                      ),
+                    }}
+                  >
+                    <SeamlessAlphaPbrLayer
+                      config={calPrefs.alphaOverlays?.calendar_frame}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      roughnessIntensity={pbrSettings.grainIntensity}
+                      isDark={isDark}
+                      maxResolution={pbrTextureResolution}
+                      zIndexClass="z-[1]"
+                    />
+                  </div>
+                )}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute z-0 overflow-hidden ${
+                    calendarHasFrame ? 'inset-[8px] rounded-[2px] shadow-[0_1px_3px_rgba(0,0,0,0.35)]' : 'inset-0'
+                  }`}
+                  style={
+                    calendarHasFrame
+                      ? { background: !isDark && calPrefs.calendarBgHex ? calPrefs.calendarBgHex : isDark ? '#1E1C19' : '#FFFFFF' }
+                      : undefined
+                  }
+                >
                 {(uncompressed4kTextures.calendar?.url || calPrefs.calendarBgImageUrl) && (
                   <div
                     aria-hidden="true"
@@ -2473,6 +2516,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[1]"
                 />
+                </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
                   {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
