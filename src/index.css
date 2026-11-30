@@ -2515,3 +2515,7 @@
   clip-path: inset(-14px -30px -30px -30px);
   filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }
+/* closed book: the straps lie over the cover, lifted just above it */
+.notebook-ribbons.on-cover {
+  transform: translateZ(4px);
+}

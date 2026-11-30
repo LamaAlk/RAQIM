@@ -1,8 +1,9 @@
 /**
  * «إضافة شريط»: leather straps, cut from the same picture as the plans strap, tucked into the book.
  * A section strap carries the section's name on its head; a page strap has a plain head.
- * Everywhere else only the head shows above the book, like a tab; the strap's body lies over the
- * pages only inside its own section (or on its own page).
+ * Inside the book only the head shows above the pages, like a tab; the strap's body (with the
+ * name written along it) lies over the pages only in its own section (or on its own page).
+ * On the closed book every strap lies over the cover, full length, with its name.
  * Tap a head to open the book there; double-tap a section head to rename it; × (on hover) removes it.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -43,7 +44,9 @@ export const NotebookRibbons: React.FC<{
   onRenamed?: () => void;
   onJump: (spreadIndex: number) => void;
   onChange: (next: NotebookBookmark[]) => void;
-}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange }) => {
+  /** The book is closed: the straps lie over its cover (the right half). */
+  onCover?: boolean;
+}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange, onCover = false }) => {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,6 +83,7 @@ export const NotebookRibbons: React.FC<{
   const n = placed.length;
   const step = Math.min(7.5, 60 / Math.max(1, n));
   const slot = (i: number) => {
+    if (onCover) return 92 - i * Math.min(7, 34 / Math.max(1, n)); // across the cover, 92% → 58%
     const onRight = Math.ceil(n / 2);
     return i < onRight ? 90 - i * step : 40 - (i - onRight) * step;
   };
@@ -91,11 +95,14 @@ export const NotebookRibbons: React.FC<{
   };
 
   return (
-    <div className="notebook-ribbons absolute inset-0 z-[24] pointer-events-none" dir="rtl">
+    <div
+      className={`notebook-ribbons absolute inset-0 z-[24] pointer-events-none ${onCover ? 'on-cover' : ''}`}
+      dir="rtl"
+    >
       {placed.map((p, i) => {
         const { b, idx } = p;
         const section = b.kind === 'section';
-        const home = isHome(p);
+        const home = onCover || isHome(p);
         return (
           <div
             key={b.id}
@@ -124,15 +131,17 @@ export const NotebookRibbons: React.FC<{
               className="absolute inset-x-0 top-0 pointer-events-auto cursor-pointer flex items-center justify-center overflow-hidden"
               style={{ height: HEAD_PX - 4 }}
             >
-              {section && (
-                <span
-                  className="text-[9px] font-alexandria font-bold text-[#FFF6EA] leading-none whitespace-nowrap drop-shadow-[0_1px_1px_rgba(20,6,4,0.8)]"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  {b.label}
-                </span>
-              )}
             </button>
+            {/* the name, written along the strap from its head down its body */}
+            {section && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-[8px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none text-[10px] font-alexandria font-bold text-[#FFF6EA] leading-none whitespace-nowrap drop-shadow-[0_1px_1px_rgba(20,6,4,0.8)]"
+                style={{ writingMode: 'vertical-rl' }}
+              >
+                {b.label}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => onChange(bookmarks.filter((x) => x.id !== b.id))}

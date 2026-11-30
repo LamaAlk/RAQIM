@@ -1798,14 +1798,16 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           })()}
 
           {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
-          {!isClosedCover && !isPlansOpen && (notebook?.bookmarks?.length ?? 0) > 0 && (
+          {!isPlansOpen && !hoverClosed && (notebook?.bookmarks?.length ?? 0) > 0 && (
             <NotebookRibbons
+              onCover={isClosedCover}
               bookmarks={notebook?.bookmarks || []}
               spreadIds={spreads.map((sp) => sp.id)}
               activeSpreadId={currentSpread?.id}
               renameId={ribbonToName}
               onRenamed={() => setRibbonToName(null)}
               onJump={(i) => {
+                if (isClosedCover) onSetClosedCover(false); // from the cover: open the book there
                 if (i === activeSpreadIdx) return;
                 playPaperRustleSound(soundOn);
                 commitNotebook((cur) => ({ ...cur, activeSpreadIndex: i }));
