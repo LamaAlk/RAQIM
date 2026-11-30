@@ -235,7 +235,7 @@ export const AppGuide: React.FC = () => {
               <p
                 key={i}
                 className="font-alexandria text-[#3F3A33] dark:text-[#D9D4CA] leading-[1.75]"
-                style={{ fontSize: '1.85cqw' }}
+                style={{ fontSize: '2.1cqw' }}
               >
                 {l}
               </p>
