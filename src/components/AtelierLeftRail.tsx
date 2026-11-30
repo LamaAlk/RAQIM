@@ -2600,6 +2600,48 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   </button>
                 </div>
 
+                {/* Notebook size — the height stays fixed, the width follows the ratio */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">مقاس الدفتر</div>
+                  <p className="text-[9.5px] leading-relaxed opacity-75">
+                    الارتفاع ثابت، والعرض يتغيّر بالنسبة (العرض : الارتفاع).
+                  </p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { r: 1, label: '1:1', hint: 'الارتفاع = العرض' },
+                        { r: 1.5, label: '1:1.5', hint: 'الارتفاع مرة ونصف العرض' },
+                        { r: 2, label: '1:2', hint: 'الارتفاع ضعف العرض' },
+                      ] as const
+                    ).map((o) => {
+                      const on = (calPrefs.notebookPageRatio ?? 1.5) === o.r;
+                      return (
+                        <button
+                          key={o.r}
+                          type="button"
+                          onClick={() => onUpdateCalPrefs({ notebookPageRatio: o.r })}
+                          data-tip={o.hint}
+                          data-tip-pos="top"
+                          aria-label={`${o.label} — ${o.hint}`}
+                          aria-pressed={on}
+                          className={`h-12 rounded-md border flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
+                            on
+                              ? 'border-[#8B6F47] bg-[#8B6F47]/10 dark:border-[#C5A572] dark:bg-[#C5A572]/10'
+                              : 'border-[#E5E1D8] dark:border-[#2C2A26] hover:border-[#C5A572]'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="block border border-current rounded-[1px] opacity-70"
+                            style={{ height: 18, width: Math.round(18 / o.r) }}
+                          />
+                          <span dir="ltr" className="text-[9.5px] font-mono font-bold">{o.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Timeline Dimensions */}
                 <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
                   <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">

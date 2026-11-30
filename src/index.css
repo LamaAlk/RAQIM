@@ -2129,13 +2129,24 @@
     z-index: 10;
   }
 
+  /* Notebook size: the page height is fixed (30px taller than before);
+     page width = height ÷ --nb-ratio (1 → 1:1, 1.5 → 1:1.5, 2 → 1:2).
+     The desk is calc(100vh - 40px) tall, so 80% of it is written out in vh. */
+  .desk-back-cover-open,
+  .desk-back-cover-closed,
+  .desk-open-book,
+  .desk-closed-book {
+    --nb-h: calc(min(0.8 * (100vh - 40px), 68vh) + 30px);
+    --nb-page-w: calc(var(--nb-h) / var(--nb-ratio, 1.5));
+  }
+
   .desk-back-cover-open,
   .desk-back-cover-closed {
     position: absolute;
     left: clamp(46px, 3.4vw, 60px);
     bottom: clamp(32px, 5vh, 58px);
-    width: min(calc((100% - 80px) / 2), 30vw, 585px);
-    height: min(80%, 68vh);
+    width: min(calc((100% - 80px) / 2), var(--nb-page-w));
+    height: var(--nb-h);
     transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
     z-index: 15;
   }
@@ -2145,8 +2156,8 @@
     position: absolute;
     left: clamp(54px, 4vw, 70px);
     bottom: 10px;
-    width: min(calc(100% - 80px), 60vw, 1170px);
-    height: min(80%, 68vh);
+    width: min(calc(100% - 80px), calc(2 * var(--nb-page-w)));
+    height: var(--nb-h);
     transform: translateY(var(--book-drop-y, 0px));
     transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 20;

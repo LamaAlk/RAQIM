@@ -502,6 +502,8 @@ export interface CalendarStylePreferences {
   timelineOffsetX?: number; // -220..220 px
   timelineOffsetY?: number; // -160..160 px
   calendarWidthVw?: number; // 20..70 (خلفية التقويم مستقلة)
+  /** مقاس صفحة الدفتر: الارتفاع ثابت، والعرض = الارتفاع ÷ هذه النسبة (1 = مربع، 1.5، 2) */
+  notebookPageRatio?: 1 | 1.5 | 2;
   calendarHeightVh?: number; // 30..85 (خلفية التقويم مستقلة)
   dayCellWidthPx?: number; // 28..130 px (عرض المربع الواحد)
   dayCellHeightPx?: number; // 28..130 px (طول المربع الواحد)
@@ -624,9 +626,24 @@ export interface AppState {
   theme?: 'light' | 'dark';
   /** Ids of public lists / notebook styles (published by the admin) already added to this account. */
   publicLibrarySeen?: string[];
+  /** The three books on the far side of the sahifa desk (top of the pile first). */
+  deskBooks?: DeskBook[];
 }
 
 export type ActiveTab = 'inputs' | 'outputs';
 export type InputsSubTab = 'quran' | 'misbaha' | 'duas';
 export type OutputsSubTab = 'goals' | 'stats' | 'calendar' | 'community';
 export type GanttMode = 'monthly' | 'weekly' | 'daily' | 'plan' | 'yearly' | 'plans_tool';
+
+/** A free book on the far side of the sahifa desk. */
+export type DeskBookShape = 'square' | 'portrait' | 'landscape';
+export interface DeskBook {
+  id: string;
+  shape: DeskBookShape;
+  title: string;
+  color: string;
+  /** Text of each page, in order. */
+  pages: string[];
+  /** The spread last opened (0 = pages 1–2). */
+  spread?: number;
+}

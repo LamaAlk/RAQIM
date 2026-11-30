@@ -1,7 +1,7 @@
 /**
  * Top bar — Lama's design: the page name first (green calligraphy), then the three page marks
  * with a green line under the open page, then the page's main sections.
- *   مكتبة:  آيه Flow · قرآن · سبحة · ذكر
+ *   مكتبة:  آيه Flow · قرآن · القرآن بصوتك (تجريبي) · سبحة · المسبحة الصوتية (تحت التدريب) · ذكر
  *   مرقوم:  (name and marks only)
  *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
@@ -73,12 +73,22 @@ const MARKS: Array<{ id: Page; svg: string; box: Box; line: Box; label: string }
   { id: 'sahifa', svg: markSahifa, box: [5117, 108, 5261, 339], line: [5075, 463, 5342, 484], label: 'الصحيفة' },
 ];
 
-type LibraryPick = 'ayah_flow' | 'quran' | 'misbaha' | 'dhikr';
-const LIBRARY_SECTIONS: Array<{ id: LibraryPick; svg: string; box: Box; label: string }> = [
-  { id: 'ayah_flow', svg: wAyahFlow, box: [3383, 108, 3701, 358], label: 'آيه Flow' },
-  { id: 'quran', svg: wQuran, box: [2339, 166, 2628, 364], label: 'قرآن' },
-  { id: 'misbaha', svg: wMisbaha, box: [1312, 181, 1652, 342], label: 'سبحة' },
-  { id: 'dhikr', svg: wDhikr, box: [400, 178, 706, 359], label: 'ذكر' },
+type LibraryPick = 'ayah_flow' | 'quran' | 'voice_quran' | 'misbaha' | 'voice_misbaha' | 'dhikr';
+/** Library sections, right to left. Art items use her lettering; the two beta items are grey text. */
+const LIBRARY_SECTIONS: Array<{
+  id: LibraryPick;
+  svg?: string;
+  text?: string;
+  note?: string;
+  box: Box;
+  label: string;
+}> = [
+  { id: 'ayah_flow', svg: wAyahFlow, box: [4432, 108, 4750, 358], label: 'آيه Flow' },
+  { id: 'quran', svg: wQuran, box: [3842, 166, 4131, 364], label: 'قرآن' },
+  { id: 'voice_quran', text: 'القرآن بصوتك', box: [2761, 120, 3541, 370], label: 'القرآن بصوتك — تجريبي' },
+  { id: 'misbaha', svg: wMisbaha, box: [2120, 181, 2460, 342], label: 'سبحة' },
+  { id: 'voice_misbaha', text: 'المسبحة الصوتية', note: 'تحت التدريب', box: [859, 95, 1819, 395], label: 'المسبحة الصوتية — تحت التدريب' },
+  { id: 'dhikr', svg: wDhikr, box: [252, 178, 558, 359], label: 'ذكر' },
 ];
 
 const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label: string }> = [
@@ -130,7 +140,7 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
       <nav
         aria-label="التنقل الرئيسي"
         className="raqim-topbar relative w-full pointer-events-auto rounded-full bg-[#F5F2ED] dark:bg-[#1C1A17] shadow-[0_4px_16px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] border border-[#D1D1D1]/45 dark:border-[#C5A572]/20"
-        style={{ aspectRatio: `${ART_W} / ${ART_H}` }}
+        style={{ aspectRatio: `${ART_W} / ${ART_H}`, containerType: 'inline-size' }}
       >
         {/* 1. Page name */}
         <span
@@ -179,11 +189,30 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
                 aria-label={s.label}
                 aria-pressed={on}
                 title={s.label}
-                className={`${itemClass} ${on ? 'text-[#1A1917] dark:text-[#F3EFE6]' : 'text-[#5C5C5C] dark:text-[#CFC8BC]'}`}
+                className={`${itemClass} ${
+                  s.text
+                    ? 'text-[#A8A29E] dark:text-[#78716C]'
+                    : on
+                      ? 'text-[#1A1917] dark:text-[#F3EFE6]'
+                      : 'text-[#5C5C5C] dark:text-[#CFC8BC]'
+                }`}
                 style={place(grow(s.box))}
               >
-                <span className="absolute" style={inside(grow(s.box), s.box)}>
-                  <Art svg={s.svg} />
+                <span className="absolute flex flex-col items-center justify-center" style={inside(grow(s.box), s.box)}>
+                  {s.svg ? (
+                    <Art svg={s.svg} />
+                  ) : (
+                    <>
+                      <span className="font-alexandria font-bold leading-none whitespace-nowrap" style={{ fontSize: '1.62cqw' }}>
+                        {s.text}
+                      </span>
+                      {s.note && (
+                        <span className="font-alexandria font-medium leading-none whitespace-nowrap mt-[0.35cqw]" style={{ fontSize: '1.02cqw' }}>
+                          {s.note}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </span>
               </button>
             );

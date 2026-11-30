@@ -20,10 +20,10 @@ export interface SahifaDialAction {
 
 const OPEN_KEY = 'RAQIM_SAHIFA_DIAL_OPEN_V1';
 
-const SIZE = 124;
+const SIZE = 116;
 const C = SIZE / 2;
-const R_OUT = 60;
-const R_IN = 26;
+const R_OUT = 56;
+const R_IN = 24;
 const R_ICON = (R_OUT + R_IN) / 2 + 1;
 const ACCENT = '#C5A572';
 const TURN_MS = 420;
