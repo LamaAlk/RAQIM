@@ -2041,6 +2041,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           >
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+            <>
             {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles) */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
@@ -2217,6 +2218,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 })()}
               />
             </div>
+            </>
           )}
 
           {ganttMode !== 'plans_tool' && (
