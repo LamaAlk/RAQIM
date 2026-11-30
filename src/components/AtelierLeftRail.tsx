@@ -699,6 +699,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     onSelectProject(projects[nextIdx].id);
   };
 
+  // The sahifa dial can open the notebook stickers drawer.
+  useEffect(() => {
+    const onOpen = () => openEditorDrawer('stickers');
+    window.addEventListener('raqim:open-notebook-stickers', onOpen);
+    return () => window.removeEventListener('raqim:open-notebook-stickers', onOpen);
+  });
+
   const isEditorOpen = openDrawer !== null;
 
   return (
@@ -956,19 +963,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => openEditorDrawer('stickers')}
-              data-tip="ملصقات"
-              data-tip-pos="top"
-              aria-label="ملصقات"
-              className={flyoutItemClass(openDrawer === 'stickers')}
-            >
-              <Sticker className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
           <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
             <div className="grid grid-cols-4 gap-1">
               <button
@@ -1153,46 +1147,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onOpenCalendarStickerLibrary();
-                setActiveFlyout(null);
-              }}
-              data-tip="ستيكرات الصحيفة"
-              data-tip-pos="top"
-              aria-label="ستيكرات الصحيفة"
-              className={flyoutItemClass(false)}
-            >
-              <Sticker className="w-3.5 h-3.5" />
-            </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onOpenFreeStickerModal();
-                setActiveFlyout(null);
-              }}
-              data-tip="صورة حرة"
-              data-tip-pos="top"
-              aria-label="صورة حرة"
-              className={flyoutItemClass(false)}
-            >
-              <ImagePlus className="w-3.5 h-3.5" />
-            </button>
 
-            {calendarStickersCount > 0 && (
-              <button
-                type="button"
-                onClick={onToggleEditCalendarStickers}
-                data-tip={`تحريك الملصقات (${toArNum(calendarStickersCount)})`}
-                data-tip-pos="top"
-                aria-label="تحريك الملصقات"
-                className={flyoutItemClass(isEditingStickers)}
-              >
-                {isEditingStickers ? <Lock className="w-3.5 h-3.5" /> : <Move className="w-3.5 h-3.5" />}
-              </button>
-            )}
 
             {onNavigateOutputsTab && (
               <button

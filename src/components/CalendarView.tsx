@@ -2016,8 +2016,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     ],
                     sticker: [
                       {
+                        id: 'page',
+                        label: 'ملصق على صفحة الدفتر',
+                        icon: <Sticker />,
+                        onClick: () => {
+                          openBook();
+                          window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
+                        },
+                      },
+                      {
                         id: 'library',
-                        label: 'قائمة الملصقات',
+                        label: 'ملصقات التقويم',
                         icon: <Sticker />,
                         onClick: () => {
                           setStickerTargetRecipientUid(undefined);
