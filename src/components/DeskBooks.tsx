@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
 import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
+import { PatternLayer } from './PatternLayer';
 import {
   DESK_BOOK_MATERIAL_EVENT,
   DeskBookMaterialDrop,
@@ -40,13 +41,17 @@ export const coverStyle = (b: DeskBook): React.CSSProperties => {
 };
 const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   const tex = readyTextureById(materialOf(book).coverTexture);
-  if (!tex) return null;
   return (
-    <span
-      aria-hidden="true"
-      className="absolute inset-0 rounded-[inherit] pointer-events-none"
-      style={{ backgroundImage: `url(${tex.shade})`, backgroundSize: '320px', mixBlendMode: 'soft-light', opacity: 0.95 }}
-    />
+    <>
+      {tex && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-[inherit] pointer-events-none"
+          style={{ backgroundImage: `url(${tex.shade})`, backgroundSize: '320px', mixBlendMode: 'soft-light', opacity: 0.95 }}
+        />
+      )}
+      <PatternLayer kind={book.coverPattern} className="rounded-[inherit]" />
+    </>
   );
 };
 
@@ -177,10 +182,13 @@ export const DeskBooks: React.FC<{
       const list = booksRef.current;
       const b = list.find((x) => x.id === bookId);
       if (!b) return;
+      // a picture or a texture replaces what the book wore; a clear layer lies over it
       const next: DeskBook =
-        item.kind === 'cover'
-          ? { ...b, coverPicture: item.id, coverImageUrl: undefined, coverTexture: materialOf(b).coverTexture }
-          : { ...b, coverTexture: item.id, coverPicture: materialOf(b).coverPicture, coverImageUrl: b.coverImageUrl };
+        item.kind === 'pattern'
+          ? { ...b, coverPattern: item.id === 'none' ? undefined : (item.id as DeskBook['coverPattern']) }
+          : item.kind === 'cover'
+          ? { ...b, coverPicture: item.id, coverImageUrl: undefined, coverTexture: undefined }
+          : { ...b, coverTexture: item.id, coverPicture: undefined, coverImageUrl: undefined };
       playSettle(soundOn);
       onChange(list.map((x) => (x.id === bookId ? next : x)));
     };

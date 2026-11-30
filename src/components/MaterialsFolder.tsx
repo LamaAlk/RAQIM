@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { PATTERNS, patternBackground } from './PatternLayer';
 import {
   DESK_BOOK_MATERIAL_EVENT,
   DeskBookMaterialDrop,
@@ -53,7 +54,21 @@ const surfaceAt = (x: number, y: number): DropTarget | null => {
 const ITEMS: Array<MaterialItem & { label: string; thumb: string }> = [
   ...READY_COVERS.map((c) => ({ kind: 'cover' as const, id: c.id, label: c.label, thumb: c.url })),
   ...READY_TEXTURES.map((t) => ({ kind: 'texture' as const, id: t.id, label: t.label, thumb: t.shade })),
+  // clear vector layers that lie over any picture, and «بدون» to take a layer off
+  ...PATTERNS.map((p) => ({ kind: 'pattern' as const, id: p.id, label: p.label, thumb: '' })),
+  { kind: 'pattern' as const, id: 'none', label: 'بدون طبقة', thumb: '' },
 ];
+
+/** How a swatch looks: a picture, a texture on leather brown, or a clear layer on paper. */
+const swatchStyle = (it: (typeof ITEMS)[number]): React.CSSProperties =>
+  it.kind === 'pattern'
+    ? it.id === 'none'
+      ? { backgroundColor: '#FBF8F1', backgroundImage: 'linear-gradient(135deg, transparent 46%, #C0392B 46%, #C0392B 54%, transparent 54%)' }
+      : { backgroundColor: '#FBF8F1', ...patternBackground(it.id as 'lines' | 'dots' | 'grid'), backgroundSize: '9px 9px' }
+    : {
+        backgroundImage: `url(${it.thumb})`,
+        ...(it.kind === 'texture' ? { backgroundColor: '#8B6F47', backgroundBlendMode: 'soft-light' } : {}),
+      };
 
 export const MaterialsFolder: React.FC<{
   anchor: { left: number; top: number };
@@ -131,15 +146,12 @@ export const MaterialsFolder: React.FC<{
       onPointerUp={onUp}
       onPointerCancel={onUp}
       title={`${it.label} — اسحبيها على ما تبين يلبسها`}
-      aria-label={`${it.kind === 'cover' ? 'خلفية' : 'ملمس'}: ${it.label}`}
+      aria-label={`${it.kind === 'cover' ? 'خلفية' : it.kind === 'texture' ? 'ملمس' : 'طبقة'}: ${it.label}`}
       className="group flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing touch-none"
     >
       <span
         className="block w-12 h-12 rounded-lg ring-1 ring-black/10 group-hover:ring-2 group-hover:ring-[#C5A572] bg-cover bg-center shadow-sm"
-        style={{
-          backgroundImage: `url(${it.thumb})`,
-          ...(it.kind === 'texture' ? { backgroundColor: '#8B6F47', backgroundBlendMode: 'soft-light' } : {}),
-        }}
+        style={swatchStyle(it)}
       />
       <span className="text-[9px] leading-none text-[#57534E] dark:text-[#B8B2A6] whitespace-nowrap">{it.label}</span>
     </button>
@@ -167,7 +179,7 @@ export const MaterialsFolder: React.FC<{
           </button>
         </div>
         <p className="text-[10px] text-[#6E675C] dark:text-[#A69E91] mb-2 leading-snug">
-          اسحبي الخامة وافلتيها على الغلاف أو الورق أو التقويم أو اللوح أو الطاولة أو أحد الكتب.
+          اسحبي الخامة وافلتيها على الغلاف أو الورق أو التقويم أو اللوح أو أحد الكتب. الصورة والملمس يحلّون محل القديم.
         </p>
         <div className="rounded-xl bg-white dark:bg-[#141311] p-2 space-y-2">
           <div>
@@ -177,6 +189,12 @@ export const MaterialsFolder: React.FC<{
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">ملمس</span>
             <div className="grid grid-cols-5 gap-1.5">{ITEMS.filter((i) => i.kind === 'texture').map(sw)}</div>
+          </div>
+          <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
+            <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">
+              طبقات شفافة <span className="font-normal text-[#8A8378]">(فوق أي صورة)</span>
+            </span>
+            <div className="grid grid-cols-5 gap-1.5">{ITEMS.filter((i) => i.kind === 'pattern').map(sw)}</div>
           </div>
         </div>
         {done && (
@@ -198,8 +216,7 @@ export const MaterialsFolder: React.FC<{
               ghost.over ? 'ring-[#C5A572]' : 'ring-white/70'
             }`}
             style={{
-              backgroundImage: `url(${ghost.item.thumb})`,
-              ...(ghost.item.kind === 'texture' ? { backgroundColor: '#8B6F47', backgroundBlendMode: 'soft-light' } : {}),
+              ...swatchStyle(ghost.item),
               transform: 'rotate(-4deg) scale(1.05)',
               opacity: 0.92,
             }}

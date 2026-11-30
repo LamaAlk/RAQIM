@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PatternLayer } from './PatternLayer';
 import {
   Award,
   BookOpen,
@@ -2064,6 +2065,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             maxResolution={pbrTextureResolution}
             zIndexClass="z-[1]"
           />
+          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
           <div
             aria-hidden="true"
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
@@ -2340,6 +2342,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[1]"
                 />
+                <PatternLayer kind={calPrefs.patternOverlays?.calendar_paper} />
                 </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">

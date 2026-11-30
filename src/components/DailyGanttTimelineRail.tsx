@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PatternLayer } from './PatternLayer';
 import {
   Camera,
   Check,
@@ -431,6 +432,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
         maxResolution={calPrefs?.pbrTextureResolution === 2048 ? 2048 : 1500}
         zIndexClass="z-[1]"
       />
+      <PatternLayer kind={calPrefs?.patternOverlays?.timeline_frame} />
       <div className="timeline-leather-stitch relative z-[2]">
         {/* Layer 2: Paper Background (خلفية الورقة البيضاء) — all data sits directly on this layer */}
         <div
@@ -492,6 +494,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
             maxResolution={calPrefs?.pbrTextureResolution === 2048 ? 2048 : 1500}
             zIndexClass="z-[1]"
           />
+          <PatternLayer kind={calPrefs?.patternOverlays?.timeline_paper} />
           <input
             ref={slotPhotoInputRef}
             type="file"

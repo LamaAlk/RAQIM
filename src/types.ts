@@ -573,6 +573,8 @@ export interface CalendarStylePreferences {
   plansStrapBandImageUrl?: string;
   plansStrapOffsetPx?: number;
   plansStrapYPx?: number;
+  /** Clear vector layers (lines / dots / squares) laid over a surface's picture, by surface. */
+  patternOverlays?: Partial<Record<string, 'lines' | 'dots' | 'grid'>>;
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
   plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
@@ -696,4 +698,6 @@ export interface DeskBook {
   coverPicture?: string;
   coverTexture?: string;
   coverImageUrl?: string;
+  /** A clear vector layer over the cover. */
+  coverPattern?: 'lines' | 'dots' | 'grid';
 }
