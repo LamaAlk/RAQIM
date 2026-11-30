@@ -40,12 +40,12 @@ const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?:
 }) => {
   const L = Math.min(1, Math.hypot(lean.x, lean.y));
   const ang = (Math.atan2(lean.y, lean.x) * 180) / Math.PI;
-  const tilt = 0.28 + L * 0.42; // every pin leans a little (pushed in by hand), more near the edges
+  const tilt = 0.16 + L * 0.3; // every pin leans a little (pushed in by hand), more near the edges
   const up = lifted ? 6 : 0; // lifted off the board while carried
   // along the lean, measured from the needle's point (0, 0): base, then neck, then cap
-  const baseD = 6 + 9 * tilt; // the needle shows between the board and the base
-  const capD = baseD + 6 + 16 * tilt; // a long waisted neck up to the cap
-  const sq = Math.cos(tilt * 1.1); // circles seen at a slant turn into ellipses
+  const baseD = 5 + 6 * tilt; // the needle shows between the board and the base
+  const capD = baseD + 3 + 13 * tilt; // the waisted neck up to the cap (foreshortened from above)
+  const sq = Math.cos(tilt * 1.4); // circles seen at a slant turn into ellipses
   const id = React.useId().replace(/:/g, '');
   const S = size * 2.6;
   return (
