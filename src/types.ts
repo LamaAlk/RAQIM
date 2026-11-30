@@ -203,6 +203,10 @@ export interface NotebookBookmark {
   xPct?: number;
   /** Raise (−) or lower (+) the strap, px. */
   yNudgePx?: number;
+  /** Her own colour for the strap, its shine and the depth of its shadow (0..100). */
+  colorHex?: string;
+  glossPct?: number;
+  depthPct?: number;
   /** Where its body shows: on the cover only; the cover and the section's first page; or the cover
    *  and every page of the section (default). */
   show?: 'cover' | 'cover-first' | 'cover-all';
@@ -578,6 +582,9 @@ export interface CalendarStylePreferences {
   plansStrapBandImageUrl?: string;
   plansStrapOffsetPx?: number;
   plansStrapYPx?: number;
+  plansStrapColorHex?: string;
+  plansStrapGlossPct?: number;
+  plansStrapDepthPct?: number;
   /** Clear vector layers (lines / dots / squares) laid over a surface's picture, by surface. */
   patternOverlays?: Partial<Record<string, 'lines' | 'dots' | 'grid'>>;
   /** Pictures she added to the backgrounds library («+»), next to the ready ones. */

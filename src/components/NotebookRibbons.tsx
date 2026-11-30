@@ -11,6 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import bandUrl from '../assets/brand/strap-band-plain.webp';
 import { NotebookBookmark } from '../types';
 import { StrapName, useStrapPull } from './StrapPull';
+import { StrapTint, strapImgFilter, strapShadow } from './StrapLook';
 
 export const NOTEBOOK_RIBBON_EVENT = 'raqim:notebook-ribbon';
 /** Opens the straps manager (from the materials dial). */
@@ -124,6 +125,7 @@ export const NotebookRibbons: React.FC<{
               // her own picture is a whole strap (head, body and end); the leather is the band alone
               height: `${(b.imageUrl ? 0.57 : BAND_SHARE) * ((b.scalePct ?? 100) / 100) * 100}%`,
               top: -45 + (b.yNudgePx ?? 0),
+              filter: strapShadow(b.depthPct, home),
               // raised by Y: more of the head shows above the book, so it never looks cut off
               ['--strap-head' as string]: `${Math.max(8, 47 - (b.yNudgePx ?? 0))}px`,
             } as React.CSSProperties}
@@ -133,8 +135,9 @@ export const NotebookRibbons: React.FC<{
               alt=""
               draggable={false}
               className="block h-full w-auto select-none pointer-events-none"
-              style={{ filter: b.imageUrl ? 'none' : TINT[b.color] || 'none' }}
+              style={{ filter: strapImgFilter(b.colorHex, b.imageUrl ? 'none' : TINT[b.color] || 'none') }}
             />
+            <StrapTint src={b.imageUrl || bandUrl} colorHex={b.colorHex} glossPct={b.glossPct} className="inset-0" />
             {/* the head: tap says its name, pull it up to open the book there */}
             <StrapHead
               name={section ? b.label || 'قسم' : `صفحة ${toAr(idx * 2 + 1)}`}

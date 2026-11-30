@@ -1,0 +1,58 @@
+/**
+ * A strap's colour and 3D: any colour laid over the leather (keeping its grain), a shine running
+ * down it, and how deep its shadow falls on the book.
+ */
+import React from 'react';
+
+/** Colour + shine laid over a strap picture, cut to the picture's own shape. */
+export const StrapTint: React.FC<{ src: string; colorHex?: string; glossPct?: number; style?: React.CSSProperties; className?: string }> = ({
+  src,
+  colorHex,
+  glossPct = 30,
+  style,
+  className = '',
+}) => {
+  const mask: React.CSSProperties = {
+    WebkitMaskImage: `url("${src}")`,
+    maskImage: `url("${src}")`,
+    WebkitMaskSize: '100% 100%',
+    maskSize: '100% 100%',
+    WebkitMaskRepeat: 'no-repeat',
+    maskRepeat: 'no-repeat',
+  };
+  const g = Math.max(0, Math.min(100, glossPct)) / 100;
+  return (
+    <>
+      {colorHex && (
+        <span
+          aria-hidden="true"
+          className={`absolute pointer-events-none ${className}`}
+          style={{ ...style, ...mask, backgroundColor: colorHex, mixBlendMode: 'multiply' }}
+        />
+      )}
+      {g > 0 && (
+        <span
+          aria-hidden="true"
+          className={`absolute pointer-events-none ${className}`}
+          style={{
+            ...style,
+            ...mask,
+            backgroundImage: `linear-gradient(90deg, rgba(0,0,0,${0.18 * g}) 0%, rgba(255,255,255,${0.5 * g}) 32%, rgba(255,255,255,0) 55%, rgba(0,0,0,${0.22 * g}) 100%)`,
+            mixBlendMode: 'soft-light',
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+/** With a colour of her own, the leather is first turned grey so the colour shows true. */
+export const strapImgFilter = (colorHex?: string, fallback = 'none') =>
+  colorHex ? 'grayscale(1) brightness(1.35) contrast(1.05)' : fallback;
+
+/** The strap's shadow on the book, from its depth (0 flat … 100 deep). */
+export const strapShadow = (depthPct = 50, lying = false) => {
+  const d = Math.max(0, Math.min(100, depthPct)) / 100;
+  const near = `drop-shadow(0 ${1 + 3 * d}px ${1 + 3 * d}px rgba(40,10,8,${0.12 + 0.3 * d}))`;
+  return lying ? `drop-shadow(1px ${4 + 16 * d}px ${3 + 12 * d}px rgba(35,12,8,${0.08 + 0.2 * d})) ${near}` : near;
+};
