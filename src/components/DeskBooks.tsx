@@ -366,11 +366,11 @@ export const DeskBooks: React.FC<{
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
             // on the shelf: small, standing side by side at the bottom
-            const SHELF_K = 0.3;
+            const SHELF_K = 0.18;
             const onShelf = shelved && !openId;
             const rest = onShelf
               ? {
-                  x: (layer - 1) * H * 0.42,
+                  x: (layer - 1) * H * 0.3,
                   y: room.h / 2 - 24 - (size.h * SHELF_K) / 2,
                   r: (layer - 1) * 1.5,
                 }

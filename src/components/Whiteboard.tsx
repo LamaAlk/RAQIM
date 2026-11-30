@@ -238,7 +238,9 @@ export const Whiteboard: React.FC<{
         onClick={onBoardClick}
         onPointerMove={onBoardMove}
         onPointerUp={onBoardUp}
-        className="absolute left-[3%] right-[3%] top-[54px] bottom-[34px] rounded-[14px] overflow-hidden"
+        className={`absolute left-[3%] right-[3%] top-[54px] rounded-[14px] overflow-hidden transition-[bottom] duration-500 ${
+          shelved ? 'bottom-[118px]' : 'bottom-[34px]'
+        }`}
         style={{
           backgroundColor: '#22201F',
           backgroundImage: felt.current ? `url(${felt.current})` : undefined,
@@ -410,7 +412,7 @@ export const Whiteboard: React.FC<{
       </div>
 
       {/* the board's bar: colours, cards, remove, books on the shelf */}
-      <div className="absolute top-[14px] left-[3%] right-[3%] flex items-center justify-between gap-2 pointer-events-auto" data-wb="bar">
+      <div className="absolute top-[14px] left-[190px] right-[3%] flex items-center justify-between gap-2 pointer-events-auto" data-wb="bar">
         <div className="flex items-center gap-1.5 rounded-full bg-[#1A1917]/80 px-2 py-1">
           <span className="text-[10px] font-alexandria text-[#F3EFE6]/80 ml-1">
             {sel?.kind === 'thread' ? 'لون الخيط' : sel?.kind === 'card' ? 'لون البطاقة' : sel?.kind === 'pin' ? 'لون الدبوس' : 'الدبوس'}
