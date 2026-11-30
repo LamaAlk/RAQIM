@@ -3,22 +3,40 @@
  * Drag the top book aside and let go: it slides to the bottom of the pile and the next one comes up.
  * Double-click (or «فتح») opens the top book to write in it.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
+import { playPaperRustleSound } from './ProjectNotebookView';
+import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
 
-/** Book sizes on the desk (px). Height ÷ width: square 1, tall 1.5, wide ⅔. */
-const SIZE: Record<DeskBookShape, { w: number; h: number; label: string }> = {
-  square: { w: 250, h: 250, label: 'مربّع' },
-  portrait: { w: 210, h: 315, label: 'مستطيل بالطول' },
-  landscape: { w: 330, h: 220, label: 'مستطيل بالعرض' },
+/** Width ÷ height of each book. All three share the sahifa notebook's height. */
+const SHAPE: Record<DeskBookShape, { ratio: number; label: string }> = {
+  square: { ratio: 1, label: 'مربّع' },
+  portrait: { ratio: 1 / 1.5, label: 'مستطيل بالطول' },
+  landscape: { ratio: 1.5, label: 'مستطيل بالعرض' },
 };
 
-/** Where each layer of the pile rests (a slightly untidy stack). */
+/** The sahifa notebook's height on this screen (same formula as .desk-open-book in index.css). */
+const notebookHeight = () =>
+  typeof window === 'undefined'
+    ? 480
+    : Math.min(0.8 * (window.innerHeight - 40), 0.68 * window.innerHeight) + 30;
+
+const useNotebookHeight = () => {
+  const [h, setH] = useState(notebookHeight);
+  useEffect(() => {
+    const on = () => setH(notebookHeight());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return h;
+};
+
+/** Where each layer of the pile rests (a slightly untidy stack), as a share of the book height. */
 const REST = [
-  { x: 0, y: 0, r: -2 },
-  { x: 16, y: 10, r: 3 },
-  { x: -14, y: 18, r: -5 },
+  { x: 0, y: 0, r: -1.5 },
+  { x: 0.035, y: 0.02, r: 2 },
+  { x: -0.03, y: 0.04, r: -3 },
 ];
 
 export const DEFAULT_DESK_BOOKS: DeskBook[] = [
@@ -33,8 +51,14 @@ export const DeskBooks: React.FC<{
   books: DeskBook[] | undefined;
   onChange: (books: DeskBook[]) => void;
   isDark: boolean;
-}> = ({ books: booksProp, onChange, isDark }) => {
+  /** Paper and leather sounds (follows the notebook's sound setting). */
+  soundOn?: boolean;
+}> = ({ books: booksProp, onChange, isDark, soundOn = true }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
+  const H = useNotebookHeight();
+  const sizeOf = (shape: DeskBookShape) => ({ w: Math.round(H * SHAPE[shape].ratio), h: Math.round(H) });
+  const rub = useRef<RubHandle | null>(null);
+  const lastMove = useRef<{ x: number; y: number; t: number } | null>(null);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -56,11 +80,21 @@ export const DeskBooks: React.FC<{
       /* not a live pointer */
     }
     start.current = { x: e.clientX, y: e.clientY, id };
+    lastMove.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+    rub.current?.stop();
+    rub.current = startRub(soundOn);
     setDrag({ id, dx: 0, dy: 0 });
   };
   const onMove = (e: React.PointerEvent) => {
     if (!start.current) return;
     e.stopPropagation();
+    const now = performance.now();
+    if (lastMove.current) {
+      const dt = Math.max(1, now - lastMove.current.t);
+      const speed = Math.hypot(e.clientX - lastMove.current.x, e.clientY - lastMove.current.y) / dt;
+      rub.current?.update(speed);
+    }
+    lastMove.current = { x: e.clientX, y: e.clientY, t: now };
     setDrag({ id: start.current.id, dx: e.clientX - start.current.x, dy: e.clientY - start.current.y });
   };
   const onUp = (e: React.PointerEvent) => {
@@ -68,18 +102,32 @@ export const DeskBooks: React.FC<{
     e.stopPropagation();
     const d = drag;
     start.current = null;
+    lastMove.current = null;
     setDrag(null);
     if (d && Math.hypot(d.dx, d.dy) > SEND_AWAY_PX) {
       // slide under the pile: drop its layer first, then move it to the end
+      rub.current?.update(1.2);
       setLeaving(d.id);
       window.setTimeout(() => {
+        rub.current?.stop();
+        rub.current = null;
+        playSettle(soundOn);
         sendTopToBottom();
         setLeaving(null);
-      }, 260);
+      }, 300);
+    } else {
+      rub.current?.stop();
+      rub.current = null;
     }
   };
 
+  useEffect(() => () => rub.current?.stop(), []);
+
   const open = books.find((b) => b.id === openId) || null;
+  const openBook = (id: string) => {
+    playPaperRustleSound(soundOn);
+    setOpenId(id);
+  };
 
   return (
     <div dir="rtl" className="absolute inset-0 select-none">
@@ -93,8 +141,9 @@ export const DeskBooks: React.FC<{
           .map((b, layer) => ({ b, layer }))
           .reverse() // draw the bottom first
           .map(({ b, layer }) => {
-            const size = SIZE[b.shape];
-            const rest = REST[Math.min(layer, REST.length - 1)];
+            const size = sizeOf(b.shape);
+            const restShare = REST[Math.min(layer, REST.length - 1)];
+            const rest = { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
             const isTop = layer === 0;
             const dragging = drag?.id === b.id;
             const isLeaving = leaving === b.id;
@@ -110,11 +159,14 @@ export const DeskBooks: React.FC<{
                 onPointerMove={onMove}
                 onPointerUp={onUp}
                 onPointerCancel={onUp}
-                onDoubleClick={() => isTop && setOpenId(b.id)}
+                onDoubleClick={() => isTop && openBook(b.id)}
                 onKeyDown={(e) => {
                   if (!isTop) return;
-                  if (e.key === 'Enter') setOpenId(b.id);
-                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') sendTopToBottom();
+                  if (e.key === 'Enter') openBook(b.id);
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    playSettle(soundOn);
+                    sendTopToBottom();
+                  }
                 }}
                 className={`absolute rounded-[6px] ${isTop ? 'cursor-grab active:cursor-grabbing' : ''}`}
                 style={{
@@ -140,17 +192,17 @@ export const DeskBooks: React.FC<{
                 {/* spine */}
                 <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[14px] rounded-l-[6px] bg-black/20" />
                 <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center">
-                  <span className="block text-[#F4EFE6] font-alexandria font-bold text-[15px] leading-snug drop-shadow-sm">
+                  <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">
                     {b.title}
                   </span>
-                  <span className="block mt-1 text-[#F4EFE6]/70 text-[10px]">{size.label}</span>
+                  <span className="block mt-1 text-[#F4EFE6]/70 text-[11px]">{SHAPE[b.shape].label}</span>
                 </span>
                 {isTop && !dragging && (
                   <button
                     type="button"
                     onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setOpenId(b.id)}
-                    className="absolute bottom-2 left-1/2 -translate-x-1/2 h-6 px-3 rounded-full bg-[#F4EFE6]/90 text-[#1A1917] text-[10px] font-alexandria font-semibold cursor-pointer hover:bg-white"
+                    onClick={() => openBook(b.id)}
+                    className="absolute bottom-3 left-1/2 -translate-x-1/2 h-6 px-3 rounded-full bg-[#F4EFE6]/90 text-[#1A1917] text-[10px] font-alexandria font-semibold cursor-pointer hover:bg-white"
                   >
                     فتح
                   </button>
@@ -164,7 +216,12 @@ export const DeskBooks: React.FC<{
         <OpenDeskBook
           book={open}
           isDark={isDark}
-          onClose={() => setOpenId(null)}
+          height={H}
+          soundOn={soundOn}
+          onClose={() => {
+            playPaperRustleSound(soundOn);
+            setOpenId(null);
+          }}
           onChange={(next) => onChange(books.map((b) => (b.id === next.id ? next : b)))}
         />
       )}
@@ -176,20 +233,33 @@ export const DeskBooks: React.FC<{
 const OpenDeskBook: React.FC<{
   book: DeskBook;
   isDark: boolean;
+  /** The notebook's height; the open pages use it, shrunk only if they would not fit. */
+  height: number;
+  soundOn: boolean;
   onClose: () => void;
   onChange: (b: DeskBook) => void;
-}> = ({ book, onClose, onChange }) => {
+}> = ({ book, height, soundOn, onClose, onChange }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<{ w: number; h: number }>({ w: 900, h: 600 });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setRoom({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setRoom({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
   const spread = book.spread ?? 0;
   const pages = useMemo(() => {
     const p = [...book.pages];
     while (p.length < (spread + 1) * 2) p.push('');
     return p;
   }, [book.pages, spread]);
-  const size = SIZE[book.shape];
-  // open pages: a bit larger than the closed book, same proportions
-  const scale = book.shape === 'landscape' ? 1.05 : 1.25;
-  const pw = Math.round(size.w * scale);
-  const ph = Math.round(size.h * scale);
+  // Each page has the book's shape at the notebook's height; shrink both pages together only if needed.
+  const ratio = SHAPE[book.shape].ratio;
+  const fit = Math.min(1, (room.w - 48) / (2 * height * ratio + 14), (room.h - 96) / height);
+  const ph = Math.round(height * fit);
+  const pw = Math.round(height * ratio * fit);
   const lastSpread = Math.max(0, Math.ceil(pages.length / 2) - 1);
 
   const setPage = (i: number, text: string) => {
@@ -197,7 +267,10 @@ const OpenDeskBook: React.FC<{
     next[i] = text;
     onChange({ ...book, pages: next, spread });
   };
-  const goTo = (s: number) => onChange({ ...book, pages, spread: Math.max(0, s) });
+  const goTo = (s: number) => {
+    playPaperRustleSound(soundOn);
+    onChange({ ...book, pages, spread: Math.max(0, s) });
+  };
 
   const page = (i: number, side: 'right' | 'left') => (
     <textarea
@@ -221,6 +294,7 @@ const OpenDeskBook: React.FC<{
 
   return (
     <div
+      ref={boxRef}
       className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/10"
       onPointerDown={(e) => e.stopPropagation()}
     >

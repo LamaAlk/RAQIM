@@ -2018,6 +2018,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <DeskBooks
                 books={state.deskBooks}
                 isDark={isDark}
+                soundOn={notebookSoundOn}
                 onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
               />
             }
