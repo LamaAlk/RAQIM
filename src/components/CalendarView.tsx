@@ -82,6 +82,7 @@ import {
   FolderOpen as MatFolderIcon,
 } from 'lucide-react';
 import { MaterialsFolder } from './MaterialsFolder';
+import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { DeskCornerButtons } from './DeskCornerButtons';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
@@ -300,6 +301,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   const [deskAtFar, setDeskAtFar] = useState(false);
+  // the timeline board can be folded away by the arrow on its left edge (remembered)
+  const [timelineFolded, setTimelineFoldedRaw] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('RAQIM_TIMELINE_FOLDED_V1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setTimelineFolded = (fn: (v: boolean) => boolean) =>
+    setTimelineFoldedRaw((v) => {
+      const next = fn(v);
+      try {
+        localStorage.setItem('RAQIM_TIMELINE_FOLDED_V1', next ? '1' : '0');
+      } catch {
+        /* storage may be unavailable */
+      }
+      return next;
+    });
   const [syncedHourDec, setSyncedHourDec] = useState<number>(() => {
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
@@ -1941,8 +1960,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className="w-full sm:w-[var(--tl-w,235px)] shrink-0 transition-transform duration-150"
+          className={`relative w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+            timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
+          }`}
         >
+          {/* The arrow in the middle of the board's left edge: folds the timeline board away and back */}
+          <button
+            type="button"
+            onClick={() => setTimelineFolded((v) => !v)}
+            aria-label={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            aria-expanded={!timelineFolded}
+            title={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            className="hidden sm:flex absolute top-1/2 -translate-y-1/2 -left-[11px] z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer"
+          >
+            {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
+          </button>
+          <div
+            className={`h-full transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
+            aria-hidden={timelineFolded || undefined}
+          >
           <DailyGanttTimelineRail
             project={effectiveProject}
             projects={projects}
@@ -1970,6 +2006,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onUpdateProjectNotebook={handleUpdateProjectNotebook}
             onOpenManualEntry={onOpenManualEntry}
           />
+          </div>
         </div>
 
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
