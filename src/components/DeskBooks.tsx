@@ -9,6 +9,7 @@ import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
 import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
 import { PatternLayer } from './PatternLayer';
+import { generateProcedural } from '../utils/proceduralMaterials';
 import {
   DESK_BOOK_MATERIAL_EVENT,
   DeskBookMaterialDrop,
@@ -19,14 +20,14 @@ import {
 } from '../utils/readyTextures';
 import { compressImageDataUrl } from '../cloud/cloud';
 
-/** Each desk book has its own material unless she chose another. */
-const DEFAULT_MATERIAL: Record<string, Pick<DeskBook, 'coverPicture' | 'coverTexture'>> = {
-  'desk-square': { coverTexture: 'grain-1' },
-  'desk-portrait': { coverTexture: 'fur-2' },
-  'desk-landscape': { coverPicture: 'cow-1' },
+/** The books are bound in cloth, in Lama's palette (unless she lays another material on one). */
+export const BOOK_CLOTH_COLORS: Record<string, string> = {
+  'desk-square': '#745745', // Grounded
+  'desk-portrait': '#573E3E', // Carnelian
+  'desk-landscape': '#6D6C62', // Thunderous
 };
-const materialOf = (b: DeskBook) =>
-  b.coverPicture || b.coverTexture || b.coverImageUrl ? b : { ...b, ...DEFAULT_MATERIAL[b.id] };
+const materialOf = (b: DeskBook) => b;
+const clothOf = (b: DeskBook) => !b.coverPicture && !b.coverTexture && !b.coverImageUrl;
 
 /** Cover look: colour, then a picture, then a lit texture blended over it. */
 export const coverStyle = (b: DeskBook): React.CSSProperties => {
@@ -43,6 +44,14 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   const tex = readyTextureById(materialOf(book).coverTexture);
   return (
     <>
+      {clothOf(book) && (
+        // book cloth: the weave laid over the book's colour
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-[inherit] pointer-events-none"
+          style={{ backgroundImage: `url(${generateProcedural('cloth', '#808080', 256)})`, backgroundSize: '128px', mixBlendMode: 'overlay', opacity: 0.85 }}
+        />
+      )}
       {tex && (
         <span
           aria-hidden="true"
@@ -95,9 +104,9 @@ const REST = [
 ];
 
 export const DEFAULT_DESK_BOOKS: DeskBook[] = [
-  { id: 'desk-square', shape: 'square', title: 'كتاب مربّع', color: '#6B4F3A', pages: ['', ''] },
-  { id: 'desk-portrait', shape: 'portrait', title: 'كتاب طولي', color: '#2F4A3A', pages: ['', ''] },
-  { id: 'desk-landscape', shape: 'landscape', title: 'كتاب عرضي', color: '#3A4A6B', pages: ['', ''] },
+  { id: 'desk-square', shape: 'square', title: 'كتاب مربّع', color: BOOK_CLOTH_COLORS['desk-square'], pages: ['', ''] },
+  { id: 'desk-portrait', shape: 'portrait', title: 'كتاب طولي', color: BOOK_CLOTH_COLORS['desk-portrait'], pages: ['', ''] },
+  { id: 'desk-landscape', shape: 'landscape', title: 'كتاب عرضي', color: BOOK_CLOTH_COLORS['desk-landscape'], pages: ['', ''] },
 ];
 
 const SEND_AWAY_PX = 110;
@@ -113,6 +122,24 @@ export const DeskBooks: React.FC<{
   onUnshelve?: () => void;
 }> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
+  useEffect(() => {
+    if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;
+    onChange(
+      booksProp.map((b) =>
+        b.clothV === 1
+          ? b
+          : {
+              ...b,
+              coverPicture: undefined,
+              coverTexture: undefined,
+              coverImageUrl: undefined,
+              color: BOOK_CLOTH_COLORS[b.id] || b.color,
+              clothV: 1,
+            }
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booksProp]);
   const H = useNotebookHeight();
   const sizeOf = (shape: DeskBookShape) => ({ w: Math.round(H * SHAPE[shape].ratio), h: Math.round(H) });
   const rub = useRef<RubHandle | null>(null);
@@ -282,14 +309,23 @@ export const DeskBooks: React.FC<{
     setClosingId(null);
     runSwing(1, massOf(b));
   };
-  const closeBook = () => {
+  const closeBook = (then?: () => void) => {
     if (!open || closingId) return;
     playPaperRustleSound(soundOn);
     setClosingId(open.id);
     runSwing(0, massOf(open), () => {
       setClosingId(null);
       setOpenId(null);
+      then?.();
     });
+  };
+  /** Pull the open book up: it closes and goes to the back of the pile. */
+  const upStart = useRef<{ y: number; x: number } | null>(null);
+  const sendBack = () => {
+    const list = booksRef.current;
+    if (list.length < 2) return;
+    playSettle(soundOn);
+    onChange([...list.slice(1), list[0]]);
   };
   useEffect(() => {
     if (!openId) return;
@@ -333,16 +369,6 @@ export const DeskBooks: React.FC<{
 
   return (
     <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none">
-      {/* the shelf the books go on when put away */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-[6%] bottom-[10px] h-[14px] rounded-[3px] transition-opacity duration-500"
-        style={{
-          opacity: shelved && !open ? 1 : 0,
-          background: 'linear-gradient(180deg,#8A6440 0%,#6E4D2F 55%,#4A3220 100%)',
-          boxShadow: '0 8px 14px -6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,235,200,0.35)',
-        }}
-      />
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
         style={{ opacity: open || shelved ? 0 : 1 }}
@@ -366,14 +392,15 @@ export const DeskBooks: React.FC<{
           .map(({ b, layer }) => {
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
-            // on the shelf: small, standing side by side at the bottom
-            const SHELF_K = 0.18;
+            // pushed aside: smaller, stacked neatly (parallel) on the left of the board
+            const SHELF_K = 0.36;
             const onShelf = shelved && !openId;
+            const n = books.length;
             const rest = onShelf
               ? {
-                  x: (layer - 1) * H * 0.3,
-                  y: room.h / 2 - 24 - (size.h * SHELF_K) / 2,
-                  r: (layer - 1) * 1.5,
+                  x: -room.w / 2 + (H * SHELF_K * 1.5) / 2 + 28 + (n - 1 - layer) * 5,
+                  y: -(n - 1 - layer) * 7,
+                  r: 0,
                 }
               : { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
             const isTop = layer === 0;
@@ -391,9 +418,22 @@ export const DeskBooks: React.FC<{
                 role={canTouch ? 'button' : undefined}
                 tabIndex={canTouch ? 0 : -1}
                 aria-label={canTouch ? `${b.title} — اسحبه على جنب أو اضغط مرتين لفتحه` : b.title}
-                onPointerDown={(e) => canTouch && onDown(e, b.id)}
+                onPointerDown={(e) => {
+                  if (canTouch) onDown(e, b.id);
+                  else if (isOpen && !closingId && !(e.target as HTMLElement).closest?.('textarea,input,button,[contenteditable]')) upStart.current = { x: e.clientX, y: e.clientY };
+                }}
                 onPointerMove={onMove}
-                onPointerUp={onUp}
+                onPointerUp={(e) => {
+                  if (isOpen && upStart.current) {
+                    const dy = e.clientY - upStart.current.y;
+                    const dx = e.clientX - upStart.current.x;
+                    upStart.current = null;
+                    // pulled up: close it and send it to the back
+                    if (dy < -70 && Math.abs(dy) > Math.abs(dx)) closeBook(sendBack);
+                    return;
+                  }
+                  onUp(e);
+                }}
                 onPointerCancel={onUp}
                 onDoubleClick={() => canTouch && openBook(b.id)}
                 onClick={() => onShelf && onUnshelve?.()}
@@ -405,7 +445,7 @@ export const DeskBooks: React.FC<{
                     sendTopToBottom();
                   }
                 }}
-                title={onShelf ? 'رجّعي الكتب للطاولة' : undefined}
+                title={onShelf ? 'رجّعي الكتب مكانها' : undefined}
                 className={`absolute rounded-[6px] pointer-events-auto ${canTouch ? 'cursor-grab active:cursor-grabbing' : onShelf ? 'cursor-pointer' : ''}`}
                 style={{
                   width: size.w,
@@ -487,14 +527,13 @@ export const DeskBooks: React.FC<{
             />
             <button
               type="button"
-              onClick={closeBook}
+              onClick={() => closeBook()}
               aria-label="إغلاق الكتاب"
               className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#24211D] flex items-center justify-center cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <MaterialPicker book={open} onChange={(next) => onChange(books.map((b) => (b.id === next.id ? next : b)))} />
         </div>
       )}
       {open && (

@@ -4,8 +4,8 @@
  * light and shade, and the same tile is used as a relief so the app's light plays over it.
  */
 
-export type ProceduralKind = 'fur' | 'nap' | 'leather' | 'paper';
-export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد', paper: 'ورق' };
+export type ProceduralKind = 'fur' | 'nap' | 'leather' | 'paper' | 'cloth';
+export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد', paper: 'ورق', cloth: 'قماش' };
 
 /** The ones offered in the materials folder: each kind in cream, mid and dark tones. */
 export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; tone: string }> = [
@@ -26,7 +26,7 @@ export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; ton
 
 export const proceduralId = (kind: ProceduralKind, hex: string) => `gen:${kind}:${hex}`;
 export const parseProceduralId = (id: string): { kind: ProceduralKind; hex: string } | null => {
-  const m = /^gen:(fur|nap|leather|paper):(#[0-9a-f]{6})$/i.exec(id);
+  const m = /^gen:(fur|nap|leather|paper|cloth):(#[0-9a-f]{6})$/i.exec(id);
   return m ? { kind: m[1] as ProceduralKind, hex: m[2] } : null;
 };
 
@@ -255,6 +255,37 @@ const drawPaper = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: 
   addGrain(ctx, S, 5, rand);
 };
 
+/** Book cloth: a fine plain weave — threads over and under, each a little uneven, with slubs. */
+const drawCloth = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
+  ctx.fillStyle = hex;
+  ctx.fillRect(0, 0, S, S);
+  const step = 4; // thread spacing
+  for (let y = 0; y < S; y += step) {
+    for (let x = 0; x < S; x += step) {
+      const over = ((x / step) + (y / step)) % 2 === 0;
+      const k = (rand() - 0.5) * 0.1;
+      // the thread on top catches light along its length; the one under sits in shade
+      const g = over ? ctx.createLinearGradient(x, y, x, y + step) : ctx.createLinearGradient(x, y, x + step, y);
+      g.addColorStop(0, shade(hex, -0.14 + k, 1));
+      g.addColorStop(0.5, shade(hex, 0.1 + k, 1));
+      g.addColorStop(1, shade(hex, -0.16 + k, 1));
+      ctx.fillStyle = g;
+      ctx.fillRect(x + 0.3, y + 0.3, step - 0.6, step - 0.6);
+    }
+  }
+  // slubs: a few thicker bits along the weft
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * S;
+    const y = Math.floor(rand() * (S / step)) * step;
+    const len = 8 + rand() * 26;
+    wrap(S, x, y, len, (X, Y) => {
+      ctx.fillStyle = shade(hex, (rand() - 0.4) * 0.22, 0.55);
+      ctx.fillRect(X, Y + 0.6, len, step - 1.2);
+    });
+  }
+  addGrain(ctx, S, 8, rand);
+};
+
 const cache = new Map<string, string>();
 
 /** The material as a picture (JPEG data URL), drawn once and kept. */
@@ -271,6 +302,7 @@ export const generateProcedural = (kind: ProceduralKind, hex: string, size = 512
   if (kind === 'fur') drawFur(ctx, size, hex, rand);
   else if (kind === 'nap') drawNap(ctx, size, hex, rand);
   else if (kind === 'paper') drawPaper(ctx, size, hex, rand);
+  else if (kind === 'cloth') drawCloth(ctx, size, hex, rand);
   else drawLeather(ctx, size, hex, rand);
   const url = c.toDataURL('image/jpeg', 0.9);
   cache.set(key, url);
