@@ -84,7 +84,7 @@ import {
 } from 'lucide-react';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
-import { FileText as LibPageIcon } from 'lucide-react';
+import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
@@ -1098,6 +1098,42 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const handlePatchActiveNotebook = (patch: Partial<ProjectNotebookData>) => {
     handleUpdateProjectNotebook(effectiveProject.id, { ...activeNotebook, ...patch });
+  };
+
+  /** «تصفير التصميم»: every look back to the start — the notebook, its paper and straps, the
+   *  calendar, the timeline board, the desk and the desk books. The writing, pages, plans, saved
+   *  looks (the library) and her own pictures stay. One tap on undo brings the design back. */
+  const handleResetDesign = () => {
+    if (!window.confirm('تصفير التصميم؟ يرجع شكل الدفتر والتقويم واللوح والطاولة والكتب للأصل. الكتابة والمحفوظات تبقى، وتقدرين ترجعين بزر التراجع.')) return;
+    updateCalPrefs({
+      ...DEFAULT_CAL_PREFS,
+      savedAtelierPresets: calPrefs.savedAtelierPresets,
+      userCoverLibrary: calPrefs.userCoverLibrary,
+      alphaOverlays: {},
+      patternOverlays: {},
+    } as Partial<CalendarStylePreferences>);
+    const base = createDefaultNotebookForProject(effectiveProject, selectedDateStr);
+    handleUpdateProjectNotebook(effectiveProject.id, {
+      ...base,
+      // the notebook's own content stays
+      spreads: activeNotebook.spreads,
+      activeSpreadIndex: activeNotebook.activeSpreadIndex,
+      timelineEntriesByDate: activeNotebook.timelineEntriesByDate,
+      coverTitle: activeNotebook.coverTitle ?? base.coverTitle,
+      coverSubtitle: activeNotebook.coverSubtitle ?? base.coverSubtitle,
+      defaultStartHour: activeNotebook.defaultStartHour ?? base.defaultStartHour,
+      // straps keep their sections, lose their looks
+      bookmarks: (activeNotebook.bookmarks || []).map(
+        ({ imageUrl: _i, colorHex: _c, glossPct: _g, depthPct: _d, scalePct: _s, xPct: _x, yNudgePx: _y, ...b }) => b
+      ),
+    });
+    (Object.keys(uncompressed4kTextures) as TactileSurfaceId[]).forEach((k) => handleClear4kTexture(k));
+    onUpdateState?.((prev) => ({
+      ...prev,
+      deskBooks: prev.deskBooks?.map(
+        ({ coverPicture: _p, coverTexture: _t, coverImageUrl: _u, coverPattern: _q, ...b }) => b
+      ),
+    }));
   };
 
   const handleApplyAtelierPreset = (preset: SavedAtelierPreset) => {
@@ -2987,11 +3023,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
                   ribbons: (anchor) => requestRibbonsPanel(anchor),
                   folder: (anchor) => setMaterialsFolderAt(anchor),
+                  reset: () => handleResetDesign(),
                 }}
                 items={[
                   { id: 'surfaces', label: 'الخامات', Icon: MatCoverIcon },
                   { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
                   { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
+                  { id: 'reset', label: 'تصفير التصميم', Icon: ResetDesignIcon },
                 ]}
                 menus={{}}
               />
