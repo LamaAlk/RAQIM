@@ -40,11 +40,8 @@ export const TarteelOverlay: React.FC<{ mode: TarteelMode | null; onClose: () =>
     let tries = 0;
     const tick = () => {
       const doc = frameRef.current?.contentDocument;
-      const btn = doc
-        ? Array.from(doc.querySelectorAll<HTMLButtonElement>('button[role="tab"]')).find(
-            (b) => b.textContent?.trim() === want
-          )
-        : undefined;
+      const tabs = doc ? (Array.from(doc.querySelectorAll('button[role="tab"]')) as HTMLButtonElement[]) : [];
+      const btn = tabs.find((b) => b.textContent?.trim() === want);
       if (btn) {
         if (btn.getAttribute('aria-selected') !== 'true') btn.click();
         return;
