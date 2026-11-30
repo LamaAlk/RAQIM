@@ -1957,14 +1957,14 @@
 }
 /* open book on its regular pages: only the strap's head shows above the book */
 .notebook-plans-strap.is-tucked {
-  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  clip-path: inset(-12px -40px calc(100% - var(--strap-head, 47px)) -40px);
   filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
 }
 /* closed book: the strap comes out from between the pages, a little inside the spine;
    only the part above the book shows (the rest is inside the closed cover) */
 .notebook-plans-strap.is-closed {
   left: calc(50% - 34px);
-  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  clip-path: inset(-12px -40px calc(100% - var(--strap-head, 47px)) -40px);
   filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
 }
 .notebook-plans-strap.is-closed:hover {
@@ -2504,7 +2504,7 @@
   top: -45px;
   transform: translateX(-50%) rotate(0.6deg);
   transform-origin: 50% 0;
-  clip-path: inset(-14px -30px calc(100% - 47px) -30px);
+  clip-path: inset(-14px -30px calc(100% - var(--strap-head, 47px)) -30px);
   filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
   transition: clip-path 0.4s ease, filter 0.3s ease, transform 0.25s ease;
 }

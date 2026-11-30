@@ -55,6 +55,8 @@ export const PlansStrap: React.FC<{
         aspectRatio: `${ART_W} / ${ART_H}`,
         marginLeft: offsetPx || undefined,
         marginTop: yPx || undefined,
+        // raised by Y: more of the head shows above the book, so it never looks cut off
+        ['--strap-head' as string]: `${Math.max(8, 47 - yPx)}px`,
         translate: pull ? `0 ${-pull}px` : undefined,
         touchAction: 'none',
       }}
@@ -73,7 +75,7 @@ export const PlansStrap: React.FC<{
           aria-hidden="true"
           className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
           style={{
-            top: 47,
+            top: 47 - yPx,
             width: `${(67 / ART_W) * 100}%`,
             height: 12,
             background:
