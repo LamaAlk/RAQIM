@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RibbonCharm } from './RibbonCharm';
+import { PlansStrap } from './PlansStrap';
 import {
   ChevronLeft,
   ChevronRight,
@@ -1644,12 +1645,35 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 ? 'custom'
                 : calPrefs?.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
                 ? calPrefs.plansRibbonShape
-                : 'leather';
+                : 'gutter';
             const ribbonScale = Math.max(60, Math.min(160, calPrefs?.plansRibbonScalePct ?? 100));
             const ribbonShowLabel = calPrefs?.plansRibbonShowLabel ?? true;
             const customRibbonHex = calPrefs?.plansRibbonColorHex;
             const customShapeHeightPx = Math.round(44 * (ribbonScale / 100));
             const customShapeTopPx = -Math.round(customShapeHeightPx * 0.8);
+
+            if (ribbonShape === 'gutter') {
+              return (
+                <PlansStrap
+                  active={isPlansOpen && !isClosedCover}
+                  closed={isClosedCover}
+                  disabled={hoverClosed}
+                  charm={calPrefs?.plansRibbonCharm ?? 'tag'}
+                  charmImageUrl={calPrefs?.plansRibbonCharmImageUrl}
+                  heightShare={0.57 * (ribbonScale / 100)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playPaperRustleSound(soundOn);
+                    if (isClosedCover) {
+                      onSetClosedCover(false);
+                      onSetPlansOpen(true);
+                    } else {
+                      onSetPlansOpen(!isPlansOpen);
+                    }
+                  }}
+                />
+              );
+            }
 
             return (
               <button

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CharmArt, RIBBON_CHARMS } from './RibbonCharm';
+import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
 import {
   Archive,
   ArrowDown,
@@ -1959,12 +1959,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         ? 'custom'
                         : calPrefs.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
                         ? calPrefs.plansRibbonShape
-                        : 'leather';
+                        : 'gutter';
                     const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
                     const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
                     const ribbonColorHex =
                       calPrefs.plansRibbonColorHex || (activeRibbonShape === 'leather' ? '#5E3820' : '#B32020');
-                    const activeCharm = calPrefs.plansRibbonCharm ?? 'none';
+                    const activeCharm = calPrefs.plansRibbonCharm ?? (activeRibbonShape === 'gutter' ? 'tag' : 'none');
 
                     return (
                       <section className="space-y-2 pt-1">
@@ -1994,14 +1994,15 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                 type="button"
                                 onClick={() =>
                                   onUpdateCalPrefs({
-                                    plansRibbonShape: 'leather',
+                                    plansRibbonShape: 'gutter',
+                                    plansRibbonCharm: undefined,
                                     plansRibbonColorHex: undefined,
                                     plansRibbonCustomImageUrl: undefined,
                                     plansRibbonScalePct: 100,
                                     plansRibbonShowLabel: true,
                                   })
                                 }
-                                title="استعادة الشريط الجلدي الافتراضي"
+                                title="استعادة الشريط الافتراضي (بين الأوراق)"
                                 className="w-5 h-5 rounded bg-[#F2EFE9] dark:bg-[#24211D] text-[#57534E] dark:text-[#B8B2A6] flex items-center justify-center cursor-pointer hover:opacity-80"
                               >
                                 <RotateCcw className="w-3 h-3" />
@@ -2012,9 +2013,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                         <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2.5 space-y-2.5 border border-[#ECE8E0] dark:border-[#2A2722]">
                           {/* Built-in Ribbon Shapes */}
-                          <div className="grid grid-cols-5 gap-1">
+                          <div className="grid grid-cols-3 gap-1">
                             {(
                               [
+                                { id: 'gutter', label: 'بين الأوراق' },
                                 { id: 'leather', label: 'جلدي' },
                                 { id: 'classic', label: 'كلاسيكي' },
                                 { id: 'pointed', label: 'مدبب' },
@@ -2042,7 +2044,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                             <div className="text-[10px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
                               زينة على طرف الشريط
                             </div>
-                            <div className="grid grid-cols-6 gap-1">
+                            <div className="grid grid-cols-7 gap-1">
                               {RIBBON_CHARMS.map((c) => (
                                 <button
                                   key={c.id}
@@ -2057,11 +2059,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                                       : 'border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#191816]'
                                   }`}
                                 >
-                                  {c.id === 'none' ? (
-                                    <span className="text-[9px] text-[#8A8378]">بدون</span>
-                                  ) : (
-                                    <CharmArt id={c.id} size={14} />
-                                  )}
+                                  <CharmThumb id={c.id} />
                                 </button>
                               ))}
                               <button

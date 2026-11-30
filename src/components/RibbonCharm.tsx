@@ -3,11 +3,13 @@
  * Built-in charms are drawn here; «custom» uses an image the user uploaded.
  */
 import React from 'react';
+import heartTagUrl from '../assets/brand/plans-strap-heart.webp';
 
-export type RibbonCharmId = 'none' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
+export type RibbonCharmId = 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
 
 export const RIBBON_CHARMS: Array<{ id: Exclude<RibbonCharmId, 'custom'>; label: string }> = [
   { id: 'none', label: 'بدون' },
+  { id: 'tag', label: 'القلب الجلدي' },
   { id: 'tassel', label: 'شُرّابة' },
   { id: 'star', label: 'نجمة' },
   { id: 'heart', label: 'قلب' },
@@ -17,7 +19,17 @@ export const RIBBON_CHARMS: Array<{ id: Exclude<RibbonCharmId, 'custom'>; label:
 const GOLD = '#C9A24A';
 const GOLD_DARK = '#8A6A22';
 
-export const CharmArt: React.FC<{ id: Exclude<RibbonCharmId, 'none' | 'custom'>; size?: number }> = ({ id, size = 22 }) => {
+/** Small preview of a charm for the settings grid. */
+export const CharmThumb: React.FC<{ id: Exclude<RibbonCharmId, 'custom'> }> = ({ id }) =>
+  id === 'none' ? (
+    <span className="text-[9px] text-[#8A8378]">بدون</span>
+  ) : id === 'tag' ? (
+    <img src={heartTagUrl} alt="" className="h-6 w-auto object-contain" />
+  ) : (
+    <CharmArt id={id} size={14} />
+  );
+
+export const CharmArt: React.FC<{ id: Exclude<RibbonCharmId, 'none' | 'custom' | 'tag'>; size?: number }> = ({ id, size = 22 }) => {
   if (id === 'tassel')
     return (
       <svg width={size} height={size * 1.4} viewBox="0 0 20 28" aria-hidden="true">
@@ -74,9 +86,11 @@ export const RibbonCharm: React.FC<{ charm?: RibbonCharmId; imageUrl?: string; s
     >
       {charm === 'custom' && imageUrl ? (
         <img src={imageUrl} alt="" style={{ height: size * 1.3, width: 'auto', maxWidth: size * 2.4 }} className="object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]" />
+      ) : charm === 'tag' ? (
+        <img src={heartTagUrl} alt="" style={{ height: size * 1.6, width: 'auto' }} className="object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]" />
       ) : (
         <span className="drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]">
-          <CharmArt id={charm as Exclude<RibbonCharmId, 'none' | 'custom'>} size={size} />
+          <CharmArt id={charm as Exclude<RibbonCharmId, 'none' | 'custom' | 'tag'>} size={size} />
         </span>
       )}
       {/* ring joining the charm to the strap */}

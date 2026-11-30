@@ -1,0 +1,80 @@
+/**
+ * «الخطط» as a leather bookmark strap lying in the gutter between the pages:
+ * its loop shows above the book, the strap runs down the gutter, and its end carries a decoration
+ * (Lama's red leather heart by default, or a built-in charm, or her own image, or nothing).
+ * Tapping the strap opens the Plans section, like the old tab did.
+ */
+import React from 'react';
+import bandUrl from '../assets/brand/plans-strap-band.webp';
+import heartUrl from '../assets/brand/plans-strap-heart.webp';
+import { CharmArt, RibbonCharmId } from './RibbonCharm';
+
+/** Source artwork: 216 × 640; the band is 424 tall, the heart tag starts at 418. */
+const ART_W = 216;
+const ART_H = 640;
+const BAND_H = 424;
+const END_TOP = 418;
+const HEART_H = 222;
+
+export const PlansStrap: React.FC<{
+  active: boolean;
+  /** Fold the strap down to just its loop (closed book, or the book is being hovered closed). */
+  closed: boolean;
+  disabled?: boolean;
+  charm?: RibbonCharmId;
+  charmImageUrl?: string;
+  /** Height of the whole strap as a share of the notebook height. */
+  heightShare?: number;
+  onClick: (e: React.MouseEvent) => void;
+}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, onClick }) => {
+  const pct = (n: number) => `${(n / ART_H) * 100}%`;
+  return (
+    <button
+      type="button"
+      dir="rtl"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label="الخطط — فتح قسم الخطط داخل الدفتر"
+      title="الخطط"
+      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : ''} ${
+        disabled ? 'pointer-events-none' : ''
+      }`}
+      style={{ height: `${heightShare * 100}%`, aspectRatio: `${ART_W} / ${ART_H}` }}
+    >
+      <img
+        src={bandUrl}
+        alt=""
+        draggable={false}
+        className="absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none pointer-events-none"
+        style={{ height: pct(BAND_H) }}
+      />
+      {charm === 'tag' && (
+        <img
+          src={heartUrl}
+          alt=""
+          draggable={false}
+          className="absolute left-1/2 -translate-x-1/2 w-auto select-none pointer-events-none"
+          style={{ top: pct(END_TOP), height: pct(HEART_H) }}
+        />
+      )}
+      {charm === 'custom' && charmImageUrl && (
+        <span
+          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+          style={{ top: pct(END_TOP - 6) }}
+        >
+          <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
+          <img src={charmImageUrl} alt="" draggable={false} className="w-auto object-contain -mt-[2px]" style={{ height: 'calc(var(--nb-h, 365px) * 0.15)' }} />
+        </span>
+      )}
+      {charm !== 'tag' && charm !== 'custom' && charm !== 'none' && (
+        <span
+          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none [&_svg]:w-full [&_svg]:h-auto"
+          style={{ top: pct(END_TOP - 6), width: '58%' }}
+        >
+          <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
+          <CharmArt id={charm as Exclude<RibbonCharmId, 'none' | 'custom' | 'tag'>} size={40} />
+        </span>
+      )}
+    </button>
+  );
+};

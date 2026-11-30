@@ -182,7 +182,7 @@ export interface DailyTimelineEntry {
   remotePostId?: string;
 }
 
-export type PlansRibbonShape = 'leather' | 'classic' | 'pointed' | 'notched' | 'rounded' | 'custom';
+export type PlansRibbonShape = 'gutter' | 'leather' | 'classic' | 'pointed' | 'notched' | 'rounded' | 'custom';
 
 export interface ProjectNotebookData {
   cover: NotebookCoverType;
@@ -532,7 +532,7 @@ export interface CalendarStylePreferences {
   plansRibbonScalePct?: number; // 60..160
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
-  plansRibbonCharm?: 'none' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
+  plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
   plansRibbonCharmImageUrl?: string;
 }
 
