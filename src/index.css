@@ -1927,15 +1927,16 @@
 /* «الخطط» bookmark strap lying in the gutter between the pages (default) */
 .notebook-plans-strap {
   position: absolute;
-  /* a little left of the spine and higher, as if the book really closed on it */
-  left: calc(50% - 10px);
+  /* starts a little left of the spine and higher, as if the book really closed on it;
+     it hangs at a slight slant so the heart's tip lands right on the gutter line */
+  left: calc(50% - 5px);
   top: -45px;
   z-index: 25;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translateX(-50%) rotate(-0.8deg);
+  transform: translateX(-50%) rotate(-1deg);
   transform-origin: 50% 0;
   /* light from above: a soft shadow stretched down onto the pages, plus a tight contact shadow */
   filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28))
@@ -1944,7 +1945,7 @@
   clip-path: inset(-12px -40px -40px -40px);
 }
 .notebook-plans-strap:hover {
-  transform: translateX(-50%) translateY(-3px) rotate(-0.4deg);
+  transform: translateX(-50%) translateY(-3px) rotate(-1deg);
 }
 .notebook-plans-strap:focus-visible {
   outline: 2px solid #d4af5a;

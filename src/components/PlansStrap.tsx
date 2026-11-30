@@ -28,6 +28,9 @@ export const PlansStrap: React.FC<{
   onClick: (e: React.MouseEvent) => void;
 }> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, onClick }) => {
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
+  // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
+  // so the clear parts around it never block the pages.
+  const hit = disabled ? 'pointer-events-none' : 'pointer-events-auto';
   return (
     <button
       type="button"
@@ -45,7 +48,7 @@ export const PlansStrap: React.FC<{
         src={bandUrl}
         alt=""
         draggable={false}
-        className="absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none pointer-events-none"
+        className={`absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none ${hit}`}
         style={{ height: pct(BAND_H) }}
       />
       {/* where the strap bends over the top edge of the pages: a fold shadow and a lit lip */}
@@ -68,13 +71,13 @@ export const PlansStrap: React.FC<{
           src={heartUrl}
           alt=""
           draggable={false}
-          className="absolute left-1/2 -translate-x-1/2 w-auto select-none pointer-events-none"
+          className={`absolute left-1/2 -translate-x-1/2 w-auto select-none ${hit}`}
           style={{ top: pct(END_TOP), height: pct(HEART_H) }}
         />
       )}
       {charm === 'custom' && charmImageUrl && (
         <span
-          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${hit}`}
           style={{ top: pct(END_TOP - 6) }}
         >
           <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
@@ -83,7 +86,7 @@ export const PlansStrap: React.FC<{
       )}
       {charm !== 'tag' && charm !== 'custom' && charm !== 'none' && (
         <span
-          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none [&_svg]:w-full [&_svg]:h-auto"
+          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center [&_svg]:w-full [&_svg]:h-auto ${hit}`}
           style={{ top: pct(END_TOP - 6), width: '58%' }}
         >
           <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
