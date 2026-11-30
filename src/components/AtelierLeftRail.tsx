@@ -129,8 +129,7 @@ const DESIGN_CATEGORY_SECTIONS: Record<
   ],
   calendar: [
     { target: 'calendar_paper', title: 'ورقة التقويم', surface4k: 'calendar' },
-    { target: 'calendar_frame', title: 'غلاف لوح التقويم' },
-    { target: 'workspace', title: 'خلفية اللوح خلف التقويم', surface4k: 'workspace' },
+    { target: 'workspace', title: 'غلاف التقويم (اللوح خلفه)', surface4k: 'workspace' },
   ],
   timeline: [
     { target: 'timeline_frame', title: 'مادة اللوح' },
@@ -1038,8 +1037,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   }> = [
     { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
     { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
-    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['calendar_frame', undefined], paper: ['calendar_paper', 'calendar'] },
-    { id: 'workspace', title: 'الطاولة', paperWord: '', coverWord: 'الخلفية', cover: ['workspace', 'workspace'] },
+    // the calendar's cover is the big board it lies on (behind the calendar and the desk books)
+    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
   ];
 
   const materialsPanel =
