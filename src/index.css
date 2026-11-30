@@ -1954,9 +1954,15 @@
   filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2))
     drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }
-/* closed book: only the loop shows above it */
+/* closed book: the strap comes out from between the pages, a little inside the spine;
+   only the part above the book shows (the rest is inside the closed cover) */
 .notebook-plans-strap.is-closed {
-  clip-path: inset(-12px -40px 70% -40px);
+  left: calc(50% - 34px);
+  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+}
+.notebook-plans-strap.is-closed:hover {
+  transform: translateX(-50%) translateY(-4px) rotate(-0.4deg);
 }
 
 /* Leather strap (default): in the middle, rising from inside the book, «الخطط» across it,
