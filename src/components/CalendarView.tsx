@@ -2048,7 +2048,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
           </button>
           <div
-            className={`h-full transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
+            // the board holds to the bottom of the screen (with the page's bottom margin), in full screen or not
+            className={`h-full sm:flex sm:flex-col sm:justify-end transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
             aria-hidden={timelineFolded || undefined}
           >
           <DailyGanttTimelineRail
