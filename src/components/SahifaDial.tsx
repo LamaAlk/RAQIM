@@ -35,7 +35,7 @@ const ACCENT = '#C5A572';
 const TURN_MS = 420;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const TOOL_ITEMS: SahifaDialItem[] = [
+export const TOOL_ITEMS: SahifaDialItem[] = [
   { id: 'text', label: 'نص', Icon: Type },
   { id: 'image', label: 'صور', Icon: ImagePlus },
   { id: 'sticker', label: 'ملصقات', Icon: Sticker },

@@ -69,7 +69,9 @@ import {
 } from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
-import { SahifaDial, SahifaDialAction } from './SahifaDial';
+import { SahifaDial, SahifaDialAction, TOOL_ITEMS } from './SahifaDial';
+import { BookmarkPlus as DialRibbonIcon, BookmarkMinus as DialRibbonOffIcon, Rows3 as DialSectionIcon } from 'lucide-react';
+import { requestNotebookRibbon } from './NotebookRibbons';
 import { MaterialTarget, READY_COVERS, READY_TEXTURES, requestMaterials } from '../utils/readyTextures';
 import {
   BookMarked as MatCoverIcon,
@@ -2135,6 +2137,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
             <div className="hidden sm:block absolute top-2 left-[150px] z-[35]">
               <SahifaDial
+                items={[...TOOL_ITEMS, { id: 'ribbon', label: 'شريط', Icon: DialRibbonIcon }]}
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
                 menus={(() => {
                   const openBook = () => {
@@ -2230,6 +2233,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
                       { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
                       { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
+                    ],
+                    ribbon: [
+                      {
+                        id: 'mark',
+                        label: 'علّمي هالصفحة بشريط',
+                        icon: <DialRibbonIcon />,
+                        onClick: () => {
+                          openBook();
+                          requestNotebookRibbon('page');
+                        },
+                      },
+                      {
+                        id: 'section',
+                        label: 'قسم جديد يبدأ من هالصفحة',
+                        icon: <DialSectionIcon />,
+                        onClick: () => {
+                          openBook();
+                          requestNotebookRibbon('section');
+                        },
+                      },
+                      {
+                        id: 'remove',
+                        label: 'شيلي شريط هالصفحة',
+                        icon: <DialRibbonOffIcon />,
+                        onClick: () => requestNotebookRibbon('remove'),
+                      },
                     ],
                   };
                 })()}

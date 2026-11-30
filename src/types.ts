@@ -184,7 +184,20 @@ export interface DailyTimelineEntry {
 
 export type PlansRibbonShape = 'gutter' | 'leather' | 'classic' | 'pointed' | 'notched' | 'rounded' | 'custom';
 
+/** A ribbon that marks a page, or starts a section, and hangs out of the book. */
+export interface NotebookBookmark {
+  id: string;
+  /** The spread it marks (by id, so it stays put when pages are added). */
+  spreadId: string;
+  kind: 'page' | 'section';
+  /** Section name (sections only). */
+  label?: string;
+  color: string;
+}
+
 export interface ProjectNotebookData {
+  /** Ribbons that mark pages or start sections («إضافة شريط»). */
+  bookmarks?: NotebookBookmark[];
   cover: NotebookCoverType;
   paperStyle: NotebookPaperStyle;
   deskBg?: NotebookDeskBg;

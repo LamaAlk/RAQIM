@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
+import {
+  NOTEBOOK_RIBBON_EVENT,
+  NotebookRibbonAction,
+  NotebookRibbons,
+  RIBBON_COLORS,
+  nextSectionName,
+} from './NotebookRibbons';
 import { plateFontPx, plateTemplateById } from '../utils/plateTemplates';
 import {
   ChevronLeft,
@@ -530,6 +537,49 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     },
     [project, notebook, onUpdateProjectNotebook]
   );
+
+  // ── Ribbons («إضافة شريط»): mark this page, or start a section here ──
+  const [ribbonToName, setRibbonToName] = useState<string | null>(null);
+  const ribbonActionRef = useRef<(a: NotebookRibbonAction) => void>(() => {});
+  ribbonActionRef.current = (action) => {
+    if (!notebook || !currentSpread) return;
+    const list = notebook.bookmarks || [];
+    const here = list.filter((b) => b.spreadId === currentSpread.id);
+    if (action === 'remove') {
+      if (!here.length) return;
+      playPaperRustleSound(soundOn);
+      commitNotebook((cur) => ({ ...cur, bookmarks: (cur.bookmarks || []).filter((b) => b.spreadId !== currentSpread.id) }));
+      return;
+    }
+    const same = here.find((b) => b.kind === action);
+    if (same) {
+      // already marked: a section just opens its name
+      if (action === 'section') setRibbonToName(same.id);
+      return;
+    }
+    const id = `rb_${Date.now().toString(36)}`;
+    const color = RIBBON_COLORS[list.length % RIBBON_COLORS.length];
+    playPaperRustleSound(soundOn);
+    commitNotebook((cur) => ({
+      ...cur,
+      bookmarks: [
+        ...(cur.bookmarks || []),
+        {
+          id,
+          spreadId: currentSpread.id,
+          kind: action,
+          color,
+          ...(action === 'section' ? { label: nextSectionName(cur.bookmarks || []) } : {}),
+        },
+      ],
+    }));
+    if (action === 'section') setRibbonToName(id);
+  };
+  useEffect(() => {
+    const on = (e: Event) => ribbonActionRef.current((e as CustomEvent<NotebookRibbonAction>).detail);
+    window.addEventListener(NOTEBOOK_RIBBON_EVENT, on);
+    return () => window.removeEventListener(NOTEBOOK_RIBBON_EVENT, on);
+  }, []);
 
   const loadedSpreadKey = `${project?.id || 'none'}_${currentSpread?.id || 'none'}`;
   useEffect(() => {
@@ -1746,6 +1796,23 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               </button>
             );
           })()}
+
+          {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
+          {!isClosedCover && !isPlansOpen && (notebook?.bookmarks?.length ?? 0) > 0 && (
+            <NotebookRibbons
+              bookmarks={notebook?.bookmarks || []}
+              spreadIds={spreads.map((sp) => sp.id)}
+              activeSpreadId={currentSpread?.id}
+              renameId={ribbonToName}
+              onRenamed={() => setRibbonToName(null)}
+              onJump={(i) => {
+                if (i === activeSpreadIdx) return;
+                playPaperRustleSound(soundOn);
+                commitNotebook((cur) => ({ ...cur, activeSpreadIndex: i }));
+              }}
+              onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+            />
+          )}
 
           {/* LEFT HALF: Hardcover Rim + Multi-Layer Paper Stack + Arched Left Page (03:00 / 04:00) */}
           <div
