@@ -129,41 +129,74 @@ const Slider: React.FC<{
   </label>
 );
 
-/** The picture slot of a strap: shows its picture (or the leather band), tap to change, × to go back. */
+/** The picture of a strap: its picture (or the leather band), a clear «صورة» button that opens
+ *  the photo album / files, and «إزالة» to go back to the leather. Works with a finger too
+ *  (the file input is not display:none, which some phones refuse to open). */
 const PictureSlot: React.FC<{ src: string; filter?: string; custom: boolean; onPick: (d: string) => void; onClear: () => void }> = ({
   src,
   filter,
   custom,
   onPick,
   onClear,
-}) => (
-  <div className="relative group shrink-0 w-9 h-[60px] rounded-md bg-[#EFEDE8] dark:bg-[#24211D] flex items-center justify-center overflow-hidden">
-    <label title="صورة للشريط" className="w-full h-full flex items-center justify-center cursor-pointer">
-      <img src={src} alt="" className="h-[54px] w-auto object-contain" style={{ filter }} />
-      <input
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void readStrapImage(f).then(onPick);
-        }}
-      />
-    </label>
-    {custom && (
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label="رجّعي الشريط الجلدي"
-        title="رجّعي الشريط الجلدي"
-        className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+}) => {
+  const [busy, setBusy] = useState(false);
+  const pick = (f: File) => {
+    setBusy(true);
+    void readStrapImage(f)
+      .then(onPick)
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="shrink-0 w-[54px] flex flex-col items-center gap-1">
+      <label
+        title="صورة للشريط من الألبوم"
+        className="relative w-[54px] h-[60px] rounded-md bg-[#EFEDE8] dark:bg-[#24211D] flex items-center justify-center overflow-hidden cursor-pointer"
       >
-        <X className="w-2.5 h-2.5" />
-      </button>
-    )}
-  </div>
-);
+        {busy ? (
+          <span className="text-[10px] font-mono text-[#57534E]">...</span>
+        ) : (
+          <img src={src} alt="" className="h-[54px] w-auto object-contain" style={{ filter }} />
+        )}
+        <input
+          type="file"
+          accept="image/*"
+          aria-label="صورة للشريط من الألبوم"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) pick(f);
+          }}
+        />
+      </label>
+      {custom ? (
+        <button
+          type="button"
+          onClick={onClear}
+          className="w-full h-5 rounded bg-[#EFEDE8] dark:bg-[#24211D] text-[9px] font-alexandria text-[#9A2626] cursor-pointer"
+        >
+          إزالة الصورة
+        </button>
+      ) : (
+        <label className="relative w-full h-5 rounded bg-[#1A1917] text-white dark:bg-[#C5A572] dark:text-[#141311] text-[9.5px] font-alexandria font-semibold flex items-center justify-center gap-0.5 cursor-pointer overflow-hidden">
+          <Plus className="w-2.5 h-2.5" />
+          صورة
+          <input
+            type="file"
+            accept="image/*"
+            aria-label="إضافة صورة للشريط"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) pick(f);
+            }}
+          />
+        </label>
+      )}
+    </div>
+  );
+};
 
 export const RibbonsPanel: React.FC<{
   anchor: { left: number; top: number };

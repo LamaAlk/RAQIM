@@ -124,7 +124,9 @@ export const NotebookRibbons: React.FC<{
               // her own picture is a whole strap (head, body and end); the leather is the band alone
               height: `${(b.imageUrl ? 0.57 : BAND_SHARE) * ((b.scalePct ?? 100) / 100) * 100}%`,
               top: -45 + (b.yNudgePx ?? 0),
-            }}
+              // raised by Y: more of the head shows above the book, so it never looks cut off
+              ['--strap-head' as string]: `${Math.max(8, 47 - (b.yNudgePx ?? 0))}px`,
+            } as React.CSSProperties}
           >
             <img
               src={b.imageUrl || bandUrl}
@@ -137,6 +139,7 @@ export const NotebookRibbons: React.FC<{
             <StrapHead
               name={section ? b.label || 'قسم' : `صفحة ${toAr(idx * 2 + 1)}`}
               current={home}
+              headPx={Math.max(8, HEAD_PX - (b.yNudgePx ?? 0))}
               onPull={() => onJump(idx)}
             />
             {/* the name, written along the strap from its head down its body */}
@@ -188,7 +191,12 @@ export const sectionEndSpread = (b: NotebookBookmark, startIdx: number, sectionS
 };
 
 /** A strap's head: the part above the book. It lifts as she pulls it up. */
-const StrapHead: React.FC<{ name: string; current: boolean; onPull: () => void }> = ({ name, current, onPull }) => {
+const StrapHead: React.FC<{ name: string; current: boolean; headPx: number; onPull: () => void }> = ({
+  name,
+  current,
+  headPx,
+  onPull,
+}) => {
   const { pull, showName, handlers } = useStrapPull(onPull);
   return (
     <>
@@ -199,7 +207,7 @@ const StrapHead: React.FC<{ name: string; current: boolean; onPull: () => void }
         aria-label={`${name} — اسحبيه لفوق يفتح`}
         aria-current={current ? 'page' : undefined}
         className="absolute inset-x-0 top-0 pointer-events-auto cursor-grab active:cursor-grabbing touch-none"
-        style={{ height: HEAD_PX - 4 }}
+        style={{ height: headPx - 4 }}
       />
       <StrapName show={showName} name={name} />
       {pull > 0 && <PullLift px={pull} />}
