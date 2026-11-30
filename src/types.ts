@@ -626,9 +626,24 @@ export interface AppState {
   theme?: 'light' | 'dark';
   /** Ids of public lists / notebook styles (published by the admin) already added to this account. */
   publicLibrarySeen?: string[];
+  /** The three books on the far side of the sahifa desk (top of the pile first). */
+  deskBooks?: DeskBook[];
 }
 
 export type ActiveTab = 'inputs' | 'outputs';
 export type InputsSubTab = 'quran' | 'misbaha' | 'duas';
 export type OutputsSubTab = 'goals' | 'stats' | 'calendar' | 'community';
 export type GanttMode = 'monthly' | 'weekly' | 'daily' | 'plan' | 'yearly' | 'plans_tool';
+
+/** A free book on the far side of the sahifa desk. */
+export type DeskBookShape = 'square' | 'portrait' | 'landscape';
+export interface DeskBook {
+  id: string;
+  shape: DeskBookShape;
+  title: string;
+  color: string;
+  /** Text of each page, in order. */
+  pages: string[];
+  /** The spread last opened (0 = pages 1–2). */
+  spread?: number;
+}

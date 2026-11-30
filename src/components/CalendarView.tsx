@@ -70,6 +70,8 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial } from './SahifaDial';
+import { DeskPan } from './DeskPan';
+import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import {
   ArrowLeftRight as DialDirIcon,
@@ -690,6 +692,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookActiveTool, setNotebookActiveTool] = useState<NotebookActiveTool>('type');
   const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
   const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
+  // The desk slides sideways on wide screens only (phones keep the stacked layout).
+  const [isWideScreen, setIsWideScreen] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)');
+    const on = () => setIsWideScreen(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [calendarHovered, setCalendarHovered] = useState<boolean>(false);
   const [notebookSoundOn, setNotebookSoundOn] = useState<boolean>(true);
   const [notebookTextDir, setNotebookTextDir] = useState<'rtl' | 'ltr'>('rtl');
@@ -1999,6 +2011,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
           />
 
+          {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
+          <DeskPan
+            enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
+            farSide={
+              <DeskBooks
+                books={state.deskBooks}
+                isDark={isDark}
+                onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
+              />
+            }
+          >
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <div className="hidden sm:block absolute top-2 left-[150px] z-[35]">
@@ -2929,6 +2952,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               )}
             </>
           )}
+          </DeskPan>
 
           {ganttMode === 'plans_tool' && (
             <div dir="rtl" className="relative z-10 h-full w-full rounded-2xl overflow-hidden flex flex-col">
