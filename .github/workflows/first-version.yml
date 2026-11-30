@@ -1,0 +1,25 @@
+# One-off: build the first published version (9dd472d) and keep the single HTML on a branch to look at.
+name: Build the first published version
+on:
+  push:
+    branches: ["first-version"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run build
+      - name: Keep the build on the first-version-build branch
+        run: |
+          cd dist
+          git init -q -b first-version-build
+          git add -A
+          git -c user.name=ci -c user.email=ci@local commit -q -m "Build of the first published version (9dd472d)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" first-version-build
