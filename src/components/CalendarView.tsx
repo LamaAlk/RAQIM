@@ -3036,6 +3036,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onUpdateAppState={onUpdateState || (() => {})}
                   isPlansOpen={notebookPlansOpen}
                   onSetPlansOpen={setNotebookPlansOpen}
+                  onOpenPlansManager={() => setGanttMode('plans_tool')}
                   plansSubTab={plansToolSubTab}
                   onChangePlansSubTab={setPlansToolSubTab}
                   syncedHourDec={syncedHourDec}

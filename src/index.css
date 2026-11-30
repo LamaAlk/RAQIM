@@ -1928,8 +1928,8 @@
 .notebook-plans-strap {
   position: absolute;
   /* a little left of the spine and higher, as if the book really closed on it */
-  left: calc(50% - 26px);
-  top: -40px;
+  left: calc(50% - 10px);
+  top: -45px;
   z-index: 25;
   padding: 0;
   border: 0;
@@ -1937,9 +1937,11 @@
   cursor: pointer;
   transform: translateX(-50%) rotate(-2.5deg);
   transform-origin: 50% 0;
-  filter: drop-shadow(0 3px 3px rgba(40, 10, 8, 0.32)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+  /* light from above: a soft shadow stretched down onto the pages, plus a tight contact shadow */
+  filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28))
+    drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
   transition: transform 0.25s ease, filter 0.2s ease, clip-path 0.35s ease;
-  clip-path: inset(-12px -40px -12px -40px);
+  clip-path: inset(-12px -40px -40px -40px);
 }
 .notebook-plans-strap:hover {
   transform: translateX(-50%) translateY(-3px) rotate(-1.5deg);
@@ -1949,7 +1951,8 @@
   outline-offset: 2px;
 }
 .notebook-plans-strap.is-active {
-  filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.32));
+  filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2))
+    drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }
 /* closed book: only the loop shows above it */
 .notebook-plans-strap.is-closed {
@@ -2104,6 +2107,35 @@
   font-size: 11px;
   line-height: 1.45;
   color: #2F2B26;
+}
+/* notes are coloured paper: fibre grain, soft ruling and a slightly curled corner */
+.atelier-sticky-note::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(to bottom, transparent 0 15px, rgba(90, 70, 50, 0.13) 15px 16px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), transparent 40%, rgba(0, 0, 0, 0.05) 100%);
+  background-position: 0 0, 0 6px, 0 0;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+.atelier-sticky-note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.1) 50%, rgba(255, 255, 255, 0.5) 100%);
+  border-top-left-radius: 4px;
+}
+.atelier-sticky-note > * {
+  position: relative;
 }
 .atelier-sticky-yellow { background: #FAF0AD; border-top: 7px solid #EBD976; }
 .atelier-sticky-pink   { background: #F7D8DF; border-top: 7px solid #E5B4BF; }

@@ -67,6 +67,8 @@ interface ProjectNotebookViewProps {
   appState?: AppState;
   onUpdateAppState?: (updater: (prev: AppState) => AppState) => void;
   isPlansOpen?: boolean;
+  /** The «الخطط» strap opens the plans manager page. */
+  onOpenPlansManager?: () => void;
   onSetPlansOpen?: (open: boolean) => void;
   plansSubTab?: 'tasks_projects' | 'time_city';
   onChangePlansSubTab?: (tab: 'tasks_projects' | 'time_city') => void;
@@ -247,6 +249,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   appState,
   onUpdateAppState,
   isPlansOpen = false,
+  onOpenPlansManager,
   onSetPlansOpen,
   syncedHourDec,
   calPrefs,
@@ -1665,6 +1668,10 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   onClick={(e) => {
                     e.stopPropagation();
                     playPaperRustleSound(soundOn);
+                    if (onOpenPlansManager) {
+                      onOpenPlansManager();
+                      return;
+                    }
                     if (isClosedCover) {
                       onSetClosedCover(false);
                       onSetPlansOpen(true);
