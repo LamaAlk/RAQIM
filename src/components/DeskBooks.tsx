@@ -107,7 +107,10 @@ export const DeskBooks: React.FC<{
   isDark: boolean;
   /** Paper and leather sounds (follows the notebook's sound setting). */
   soundOn?: boolean;
-}> = ({ books: booksProp, onChange, isDark, soundOn = true }) => {
+  /** The books put away on the shelf at the bottom, small, leaving the board free. */
+  shelved?: boolean;
+  onUnshelve?: () => void;
+}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   const H = useNotebookHeight();
   const sizeOf = (shape: DeskBookShape) => ({ w: Math.round(H * SHAPE[shape].ratio), h: Math.round(H) });
@@ -328,10 +331,20 @@ export const DeskBooks: React.FC<{
   const uiOn = !!open && !closingId && swing > 0.6;
 
   return (
-    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden">
+    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none">
+      {/* the shelf the books go on when put away */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-[6%] bottom-[10px] h-[14px] rounded-[3px] transition-opacity duration-500"
+        style={{
+          opacity: shelved && !open ? 1 : 0,
+          background: 'linear-gradient(180deg,#8A6440 0%,#6E4D2F 55%,#4A3220 100%)',
+          boxShadow: '0 8px 14px -6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,235,200,0.35)',
+        }}
+      />
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
-        style={{ opacity: open ? 0 : 1 }}
+        style={{ opacity: open || shelved ? 0 : 1 }}
       >
         اسحب الكتاب اللي فوق على جنب ينزل تحت الكومة · ضغطتين تفتحه
       </p>
@@ -352,14 +365,23 @@ export const DeskBooks: React.FC<{
           .map(({ b, layer }) => {
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
-            const rest = { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
+            // on the shelf: small, standing side by side at the bottom
+            const SHELF_K = 0.3;
+            const onShelf = shelved && !openId;
+            const rest = onShelf
+              ? {
+                  x: (layer - 1) * H * 0.42,
+                  y: room.h / 2 - 24 - (size.h * SHELF_K) / 2,
+                  r: (layer - 1) * 1.5,
+                }
+              : { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
             const isTop = layer === 0;
             const isOpen = openId === b.id;
             const dragging = drag?.id === b.id;
             const isLeaving = leaving === b.id;
             const dx = dragging ? drag!.dx : 0;
             const dy = dragging ? drag!.dy : 0;
-            const canTouch = isTop && !openId;
+            const canTouch = isTop && !openId && !onShelf;
             return (
               <div
                 key={b.id}
@@ -373,6 +395,7 @@ export const DeskBooks: React.FC<{
                 onPointerUp={onUp}
                 onPointerCancel={onUp}
                 onDoubleClick={() => canTouch && openBook(b.id)}
+                onClick={() => onShelf && onUnshelve?.()}
                 onKeyDown={(e) => {
                   if (!canTouch) return;
                   if (e.key === 'Enter') openBook(b.id);
@@ -381,15 +404,18 @@ export const DeskBooks: React.FC<{
                     sendTopToBottom();
                   }
                 }}
-                className={`absolute rounded-[6px] ${canTouch ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                title={onShelf ? 'رجّعي الكتب للطاولة' : undefined}
+                className={`absolute rounded-[6px] pointer-events-auto ${canTouch ? 'cursor-grab active:cursor-grabbing' : onShelf ? 'cursor-pointer' : ''}`}
                 style={{
                   width: size.w,
                   height: size.h,
                   left: -size.w / 2,
                   top: -size.h / 2,
                   zIndex: isLeaving ? 0 : isOpen ? 20 : 10 - layer,
-                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
-                  transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22,1,0.36,1)',
+                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)${
+                    onShelf ? ` scale(${SHELF_K})` : ''
+                  }`,
+                  transition: dragging ? 'none' : 'transform 520ms cubic-bezier(0.22,1,0.36,1)',
                   ...coverStyle(b),
                   boxShadow: dragging
                     ? '0 26px 40px -14px rgba(0,0,0,0.45)'

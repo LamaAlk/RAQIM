@@ -88,6 +88,7 @@ import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-re
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
+import { Whiteboard } from './Whiteboard';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import {
   ArrowLeftRight as DialDirIcon,
@@ -2149,12 +2150,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onSideChange={setDeskAtFar}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             farSide={
-              <DeskBooks
-                books={state.deskBooks}
-                isDark={isDark}
-                soundOn={notebookSoundOn}
-                onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
-              />
+              <>
+                {/* the felt pin-board under the books */}
+                <Whiteboard
+                  data={state.whiteboard}
+                  onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
+                  shelved={!!state.deskBooksShelved}
+                  onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
+                />
+                <DeskBooks
+                  books={state.deskBooks}
+                  isDark={isDark}
+                  soundOn={notebookSoundOn}
+                  shelved={!!state.deskBooksShelved}
+                  onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
+                  onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
+                />
+              </>
             }
           >
 

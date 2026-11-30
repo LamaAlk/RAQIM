@@ -690,6 +690,10 @@ export interface AppState {
   publicLibrarySeen?: string[];
   /** The three books on the far side of the sahifa desk (top of the pile first). */
   deskBooks?: DeskBook[];
+  /** The books put away small on the shelf (the pin-board free). */
+  deskBooksShelved?: boolean;
+  /** The felt pin-board under the desk books: pins, threads between them, and cards. */
+  whiteboard?: WhiteboardData;
 }
 
 export type ActiveTab = 'inputs' | 'outputs';
@@ -716,4 +720,12 @@ export interface DeskBook {
   coverPattern?: 'lines' | 'dots' | 'grid';
   /** Which way it opens; unset = by the rule (tall → up, wide/square → left). */
   openDir?: 'up' | 'left' | 'right';
+}
+
+/** The felt pin-board on the far side of the sahifa desk. Positions are shares (0..1) of the board;
+ *  a pin on a card keeps its place as a share of the card. */
+export interface WhiteboardData {
+  pins: Array<{ id: string; x: number; y: number; color: string; cardId?: string }>;
+  threads: Array<{ id: string; a: string; b: string; color: string }>;
+  cards: Array<{ id: string; x: number; y: number; w: number; h: number; text: string; color: string }>;
 }
