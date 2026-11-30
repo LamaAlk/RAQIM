@@ -262,6 +262,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   onSetPlansOpen,
   syncedHourDec,
   calPrefs,
+  onUpdateCalPrefs,
 }) => {
   const [flipState, setFlipState] = useState<'open' | 'close' | null>(null);
   const [plansPageIdx, setPlansPageIdx] = useState<number>(0);

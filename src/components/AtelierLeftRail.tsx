@@ -890,7 +890,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     off: boolean
   ) => (
     <div
-      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-1 space-y-0.5 transition-opacity ${
+      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-0.5 space-y-0.5 transition-opacity ${
         off ? 'opacity-45 pointer-events-none' : ''
       }`}
       aria-disabled={off}
@@ -904,7 +904,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             title={f.label}
             aria-label={f.label}
             aria-pressed={fit === f.id}
-            className={`h-5 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+            className={`h-[18px] rounded-md flex items-center justify-center cursor-pointer transition-colors [&>svg]:w-3 [&>svg]:h-3 ${
               fit === f.id
                 ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
                 : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
@@ -940,7 +940,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   ) => (
     <div className="shrink-0 flex items-start gap-1">
       <span className="w-7 text-[10.5px] font-alexandria font-semibold text-[#1A1917] dark:text-[#EAE5DC] leading-none pt-0.5">{label}</span>
-      <div className="relative group w-12 h-12 rounded-lg overflow-hidden">
+      <div className="relative group w-11 h-11 rounded-lg overflow-hidden">
         <label
           title={url ? `تغيير ال${label}` : `رفع ${label}`}
           className={`w-full h-full flex items-center justify-center cursor-pointer ${
