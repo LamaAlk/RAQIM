@@ -863,7 +863,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     off: boolean
   ) => (
     <div
-      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] p-1.5 space-y-1 transition-opacity ${
+      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-1 space-y-0.5 transition-opacity ${
         off ? 'opacity-45 pointer-events-none' : ''
       }`}
       aria-disabled={off}
@@ -877,7 +877,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             title={f.label}
             aria-label={f.label}
             aria-pressed={fit === f.id}
-            className={`h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+            className={`h-5 rounded-md flex items-center justify-center cursor-pointer transition-colors ${
               fit === f.id
                 ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
                 : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
@@ -911,9 +911,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     onFile: (f: File) => void,
     onClear: () => void
   ) => (
-    <div className="shrink-0 flex flex-col items-start gap-0.5">
-      <span className="text-[10.5px] font-alexandria font-semibold text-[#1A1917] dark:text-[#EAE5DC] leading-none">{label}</span>
-      <div className="relative group w-[52px] h-[52px] rounded-lg overflow-hidden">
+    <div className="shrink-0 flex items-start gap-1">
+      <span className="w-7 text-[10.5px] font-alexandria font-semibold text-[#1A1917] dark:text-[#EAE5DC] leading-none pt-0.5">{label}</span>
+      <div className="relative group w-12 h-12 rounded-lg overflow-hidden">
         <label
           title={url ? `تغيير ال${label}` : `رفع ${label}`}
           className={`w-full h-full flex items-center justify-center cursor-pointer ${
@@ -964,7 +964,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     };
     return (
       <div className="flex-1 min-w-0 divide-y divide-[#D9D5CD] dark:divide-[#2A2722]">
-        <div className="pb-1.5 flex items-start gap-2">
+        <div className="pb-1 flex items-start gap-2">
           {panelSlot(
             'صورة',
             picture,
@@ -981,7 +981,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           )}
           {panelControls(cfg.fit, cfg.scalePct, cfg.setFit, cfg.setScale, !cfg.imageUrl)}
         </div>
-        <div className="pt-1.5 flex items-start gap-2">
+        <div className="pt-1 flex items-start gap-2">
           {panelSlot(
             'ملمس',
             overlay?.imageUrl,
@@ -1021,7 +1021,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             dir="rtl"
             role="dialog"
             aria-label="خامات الصحيفة"
-            className="raqim-materials-panel fixed z-[80] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="raqim-materials-panel fixed z-[80] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm px-2.5 pt-2 pb-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{
               left: Math.max(8, Math.min(matPanel.left, window.innerWidth - 728)),
               top: matPanel.top,
@@ -1037,7 +1037,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             >
               <X className="w-3 h-3" />
             </button>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {PANEL_ROWS.map((row) => (
                 <section
                   key={row.id}
@@ -1046,7 +1046,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     matPanel.focus === row.id ? 'ring-2 ring-[#C5A572]/70' : ''
                   }`}
                 >
-                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 px-2 pt-1 pb-1 items-end">
+                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 px-2 pb-1 items-end">
                     <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
                       {row.title}
                     </h3>
@@ -1055,7 +1055,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                       {row.paperWord}
                     </span>
                   </div>
-                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] p-2">
+                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1.5">
                     <span aria-hidden="true" />
                     {panelSurface(row.cover[0], row.cover[1])}
                     {panelSurface(row.paper[0], row.paper[1])}
