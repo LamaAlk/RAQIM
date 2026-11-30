@@ -198,6 +198,42 @@ const PictureSlot: React.FC<{ src: string; filter?: string; custom: boolean; onP
   );
 };
 
+const STRAP_COLORS = ['#8E2A2A', '#2F5D50', '#B08A3E', '#2E4A7A', '#6B4A8A', '#9A5B2E', '#1A1917', '#E9E2D4'];
+/** Colour of a strap: the leather as it is, a few colours, or any colour. */
+const ColorRow: React.FC<{ value?: string; onChange: (hex: string | undefined) => void }> = ({ value, onChange }) => (
+  <div className="flex items-center gap-1">
+    <span className={`${label} w-[38px] shrink-0`}>اللون</span>
+    <button
+      type="button"
+      onClick={() => onChange(undefined)}
+      title="لون الجلد الأصلي"
+      aria-label="لون الجلد الأصلي"
+      aria-pressed={!value}
+      className={`w-4 h-4 rounded-full border cursor-pointer bg-[linear-gradient(135deg,#8E2A2A_50%,#5a1a1a_50%)] ${!value ? 'ring-2 ring-[#C5A572]' : 'border-black/10'}`}
+    />
+    {STRAP_COLORS.map((c) => (
+      <button
+        key={c}
+        type="button"
+        onClick={() => onChange(c)}
+        aria-label={`لون ${c}`}
+        aria-pressed={value === c}
+        className={`w-4 h-4 rounded-full border border-black/10 cursor-pointer ${value === c ? 'ring-2 ring-[#C5A572]' : ''}`}
+        style={{ backgroundColor: c }}
+      />
+    ))}
+    <label title="أي لون" className="relative w-4 h-4 rounded-full overflow-hidden cursor-pointer border border-black/10 bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]">
+      <input
+        type="color"
+        value={value || '#8E2A2A'}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label="أي لون"
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+      />
+    </label>
+  </div>
+);
+
 export const RibbonsPanel: React.FC<{
   anchor: { left: number; top: number };
   onClose: () => void;
@@ -221,7 +257,7 @@ export const RibbonsPanel: React.FC<{
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
       if (boxRef.current?.contains(t)) return;
-      if (t.closest?.('[aria-label="خامات الصحيفة"]')) return;
+      if (t.closest?.('[data-sahifa-dial]')) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -384,6 +420,23 @@ export const RibbonsPanel: React.FC<{
               unit="px"
               onChange={(v) => onUpdateCalPrefs?.({ plansStrapYPx: v })}
             />
+            <ColorRow value={calPrefs?.plansStrapColorHex} onChange={(c) => onUpdateCalPrefs?.({ plansStrapColorHex: c })} />
+            <Slider
+              name="العمق"
+              value={calPrefs?.plansStrapDepthPct ?? 50}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onUpdateCalPrefs?.({ plansStrapDepthPct: v })}
+            />
+            <Slider
+              name="اللمعة"
+              value={calPrefs?.plansStrapGlossPct ?? 30}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => onUpdateCalPrefs?.({ plansStrapGlossPct: v })}
+            />
           </div>
         </div>
       </section>
@@ -487,6 +540,23 @@ export const RibbonsPanel: React.FC<{
                       max={30}
                       unit="px"
                       onChange={(v) => patch(b.id, { yNudgePx: v })}
+                    />
+                    <ColorRow value={b.colorHex} onChange={(c) => patch(b.id, { colorHex: c })} />
+                    <Slider
+                      name="العمق"
+                      value={b.depthPct ?? 50}
+                      min={0}
+                      max={100}
+                      unit="%"
+                      onChange={(v) => patch(b.id, { depthPct: v })}
+                    />
+                    <Slider
+                      name="اللمعة"
+                      value={b.glossPct ?? 30}
+                      min={0}
+                      max={100}
+                      unit="%"
+                      onChange={(v) => patch(b.id, { glossPct: v })}
                     />
                     <div role="radiogroup" aria-label="وين يطلع جسم الشريط" className="grid grid-cols-3 gap-1">
                       {SHOW_OPTIONS.map((o) => {

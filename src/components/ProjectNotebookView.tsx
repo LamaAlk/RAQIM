@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PatternLayer } from './PatternLayer';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
@@ -892,19 +893,22 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
   // Companion background closed book sitting slightly behind and to the left of the main book
   const bgProject = staggeredProjects[0] || null;
-  const bgCover: NotebookCoverType = bgProject?.notebook?.cover || notebook.cover;
-  const bgCoverTint = bgProject ? bgProject.notebook?.coverTintHex : notebook.coverTintHex;
-  const bgCoverScalePct = bgProject?.notebook?.patternScalePct ?? notebook.patternScalePct ?? 100;
-  const resolvedBgPbrUrl = bgPbrCoverUrl || (bgCover === notebook.cover ? pbrCoverUrl : undefined);
-  const bgCoverStyle = bgProject?.notebook?.coverCustomImageUrl
+  // It is the same notebook, seen from behind as it moves to show its cover: it wears exactly the
+  // notebook's own materials (whatever is applied to the notebook shows on it too).
+  const bgLook: typeof bgProject = null;
+  const bgCover: NotebookCoverType = bgLook?.notebook?.cover || notebook.cover;
+  const bgCoverTint = bgLook ? bgLook.notebook?.coverTintHex : notebook.coverTintHex;
+  const bgCoverScalePct = bgLook?.notebook?.patternScalePct ?? notebook.patternScalePct ?? 100;
+  const resolvedBgPbrUrl = pbrCoverUrl; // the same notebook: its own cover picture
+  const bgCoverStyle = bgLook?.notebook?.coverCustomImageUrl
     ? getCustomBackgroundImageStyle(
-        bgProject.notebook.coverCustomImageUrl,
-        bgProject.notebook.coverImageScalePct ?? 100,
-        bgProject.notebook.coverImageFit || 'cover'
+        bgLook.notebook.coverCustomImageUrl,
+        bgLook.notebook.coverImageScalePct ?? 100,
+        bgLook.notebook.coverImageFit || 'cover'
       )
     : coverPbrPairActive && resolvedBgPbrUrl === pbrCoverUrl
     ? coverInlineTex
-    : !bgProject && notebook.coverCustomImageUrl
+    : notebook.coverCustomImageUrl
     ? coverInlineTex
     : resolvedBgPbrUrl
     ? {
@@ -988,6 +992,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             maxResolution={pbrTextureResolution}
             zIndexClass="z-[1]"
           />
+          <PatternLayer kind={calPrefs?.patternOverlays?.paper} />
 
           {/* Top Bar: Strictly Add (+), Delete (-), and Edit on Right Page; Matching Spacer on Left Page */}
           <div className="relative z-10 h-7 mb-1.5 flex items-center justify-between gap-2 shrink-0">
@@ -1360,6 +1365,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           maxResolution={pbrTextureResolution}
           zIndexClass="z-[1]"
         />
+        <PatternLayer kind={calPrefs?.patternOverlays?.paper} />
 
         {/* Delicate Vertical Margin Line on the Left of the Page separating Hour Marks */}
         <div
@@ -1632,15 +1638,16 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             zIndexClass="z-[9]"
           />
         )}
+        <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
         {/* Right Stitched Leather Spine (RTL Companion Book — Binding on Right, Opening Edge on Left) */}
         {!spineHidden && (
           <>
             <div
               style={{
-                width: `${Math.max(10, Math.min(44, bgProject?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
-                ...(bgProject?.notebook?.spineBgHex || notebook.spineBgHex
+                width: `${Math.max(10, Math.min(44, bgLook?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
+                ...(bgLook?.notebook?.spineBgHex || notebook.spineBgHex
                   ? {
-                      backgroundColor: bgProject?.notebook?.spineBgHex || notebook.spineBgHex,
+                      backgroundColor: bgLook?.notebook?.spineBgHex || notebook.spineBgHex,
                       backgroundImage:
                         'linear-gradient(270deg, rgba(20,10,5,0.34) 0%, rgba(255,245,230,0.14) 40%, rgba(20,10,5,0.4) 100%)',
                     }
@@ -1668,7 +1675,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             <div
               aria-hidden="true"
               style={{
-                right: `${Math.max(10, Math.min(44, bgProject?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
+                right: `${Math.max(10, Math.min(44, bgLook?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
               }}
               className="closed-cover-hinge-groove absolute top-0 bottom-0 w-[7px] pointer-events-none z-10"
             />
@@ -1730,6 +1737,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   bandImageUrl={calPrefs?.plansStrapBandImageUrl}
                   offsetPx={calPrefs?.plansStrapOffsetPx}
                   yPx={calPrefs?.plansStrapYPx}
+                  colorHex={calPrefs?.plansStrapColorHex}
+                  glossPct={calPrefs?.plansStrapGlossPct}
+                  depthPct={calPrefs?.plansStrapDepthPct}
                   onPull={() => {
                     playPaperRustleSound(soundOn);
                     if (onOpenPlansManager) {
@@ -1883,6 +1893,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 zIndexClass="z-[2]"
               />
             )}
+            <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
             {notebook.coverTintHex && (
               <div
                 style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
@@ -1964,6 +1975,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   zIndexClass="z-[2]"
                 />
               )}
+              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               {notebook.coverTintHex && (
                 <div
                   style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
@@ -2056,6 +2068,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   zIndexClass="z-[9]"
                 />
               )}
+              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
               {/* Right Stitched Side Binding / Leather Spine (RTL Orientation: Spine on Right, Opening Edge on Left) */}
               {!spineHidden && (
                 <>

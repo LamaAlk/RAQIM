@@ -6,6 +6,7 @@
  *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
  */
+import { DeskCornerButtons } from './DeskCornerButtons';
 import React from 'react';
 import { ActiveTab, InputsSubTab, OutputsSubTab } from '../types';
 import { requestSahifaAction, SahifaBarAction } from '../utils/libraryRequest';
@@ -135,7 +136,7 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
     <div
       dir="ltr"
       className="fixed top-1 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex justify-center"
-      style={{ width: `min(${(ART_W / ART_H) * BAR_H}px, calc(100vw - 96px))` }}
+      style={{ width: `min(${(ART_W / ART_H) * BAR_H}px, calc(100vw - 180px))` }}
     >
       <nav
         aria-label="التنقل الرئيسي"
@@ -235,6 +236,10 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
             </button>
           ))}
       </nav>
+      {/* Full screen and undo, at the bar's end */}
+      <div className="absolute right-full mr-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-auto">
+        <DeskCornerButtons variant="bar" />
+      </div>
     </div>
   );
 };

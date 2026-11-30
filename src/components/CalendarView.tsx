@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PatternLayer } from './PatternLayer';
 import {
   Award,
   BookOpen,
@@ -83,7 +84,8 @@ import {
 } from 'lucide-react';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
-import { DeskCornerButtons } from './DeskCornerButtons';
+import { FileText as LibPageIcon } from 'lucide-react';
+import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -1099,6 +1101,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleApplyAtelierPreset = (preset: SavedAtelierPreset) => {
+    const kind = preset.kind || 'full';
+    if (kind === 'stickers') {
+      // the saved stickers are laid on the open spread (new copies, the page's writing untouched)
+      const nb = activeNotebook;
+      const idx = nb.activeSpreadIndex ?? 0;
+      const fresh = (list: NotebookPageSticker[] = []) =>
+        list.map((st, i) => ({ ...st, id: `${st.id}_${Date.now().toString(36)}${i}` }));
+      const spreads = (nb.spreads || []).map((sp, i) =>
+        i === idx
+          ? {
+              ...sp,
+              leftStickers: [...(sp.leftStickers || []), ...fresh(preset.stickers?.left)],
+              rightStickers: [...(sp.rightStickers || []), ...fresh(preset.stickers?.right)],
+            }
+          : sp
+      );
+      handlePatchActiveNotebook({ spreads });
+      return;
+    }
+    if (kind === 'notebook' || kind === 'page') {
+      // only that part's look; everything else stays as it is
+      const target = kind === 'page' ? 'paper' : 'cover';
+      const layers = preset.calPrefs as Partial<CalendarStylePreferences>;
+      const alpha = { ...(calPrefs.alphaOverlays || {}) } as Record<string, unknown>;
+      const pats = { ...(calPrefs.patternOverlays || {}) } as Record<string, 'lines' | 'dots' | 'grid'>;
+      delete alpha[target];
+      delete pats[target];
+      const la = (layers.alphaOverlays as Record<string, unknown> | undefined)?.[target];
+      const lp = layers.patternOverlays?.[target];
+      if (la) alpha[target] = la;
+      if (lp) pats[target] = lp;
+      updateCalPrefs({ alphaOverlays: alpha as CalendarStylePreferences['alphaOverlays'], patternOverlays: pats });
+      if (preset.notebookStyle) handlePatchActiveNotebook(preset.notebookStyle);
+      return;
+    }
     const preservedPresets = calPrefs.savedAtelierPresets || [];
     updateCalPrefs({
       ...DEFAULT_CAL_PREFS,
@@ -2064,6 +2101,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             maxResolution={pbrTextureResolution}
             zIndexClass="z-[1]"
           />
+          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
           <div
             aria-hidden="true"
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
@@ -2340,6 +2378,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[1]"
                 />
+                <PatternLayer kind={calPrefs.patternOverlays?.calendar_paper} />
                 </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
@@ -2919,18 +2958,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <>
             {materialsFolderAt && (
-              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
+              <MaterialsFolder
+                anchor={materialsFolderAt}
+                onClose={() => setMaterialsFolderAt(null)}
+                userCovers={calPrefs.userCoverLibrary}
+                onAddUserCover={(f) =>
+                  void compressPicture(f).then((url) =>
+                    updateCalPrefs({
+                      userCoverLibrary: [{ id: `u_${Date.now().toString(36)}`, url }, ...(calPrefs.userCoverLibrary || [])].slice(
+                        0,
+                        USER_LIBRARY_MAX
+                      ),
+                    })
+                  )
+                }
+              />
             )}
-            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
+            {/* «الإعدادات»: the materials panel, the straps, and the materials folder */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
                 compact={deskAtFar}
-                name="خامات الصحيفة"
-                idleLabel="خامات"
+                name="إعدادات الصحيفة"
+                idleLabel="إعدادات"
                 storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
                 FoldedIcon={MatFoldedIcon}
                 onPick={{
-                  // the notebook, timeline board, calendar and desk share one materials panel
+                  // the notebook, timeline board and calendar share one materials panel
                   surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
                   ribbons: (anchor) => requestRibbonsPanel(anchor),
                   folder: (anchor) => setMaterialsFolderAt(anchor),
@@ -2938,28 +2991,61 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 items={[
                   { id: 'surfaces', label: 'الخامات', Icon: MatCoverIcon },
                   { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
-                  { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
                   { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
                 ]}
+                menus={{}}
+              />
+            </div>
+
+            {/* «المكتبة»: saved looks (never the writing) — a whole notebook, a notebook's outside, a
+                page, or a set of stickers. Save the current one, or lay a saved one on. */}
+            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[120px]' : 'left-[264px]'}`}>
+              <SahifaDial
+                compact={deskAtFar}
+                name="مكتبة الصحيفة"
+                idleLabel="المكتبة"
+                storageKey="RAQIM_SAHIFA_LIBRARY_DIAL_OPEN_V1"
+                FoldedIcon={MatPresetIcon}
+                items={[
+                  { id: 'full', label: 'دفتر كامل', Icon: MatPresetIcon },
+                  { id: 'notebook', label: 'دفتر', Icon: MatCoverIcon },
+                  { id: 'page', label: 'صفحة', Icon: LibPageIcon },
+                  { id: 'stickers', label: 'ستيكرات', Icon: Sticker },
+                ]}
                 menus={(() => {
-                  const presets = (calPrefs.savedAtelierPresets || []).slice(0, 6);
-                  return {
-                    presets: [
-                      { id: 'save', label: 'حفظ النمط الحالي', icon: <MatSaveIcon />, onClick: () => requestMaterials({ action: 'save-preset' }) },
-                      ...presets.map((p) => ({
+                  const all = calPrefs.savedAtelierPresets || [];
+                  const SAVE_LABEL = {
+                    full: 'احفظي شكل الدفتر كامل',
+                    notebook: 'احفظي شكل الدفتر من برا',
+                    page: 'احفظي شكل الصفحة',
+                    stickers: 'احفظي ستيكرات هالصفحة',
+                  } as const;
+                  const menuOf = (kind: 'full' | 'notebook' | 'page' | 'stickers') => [
+                    {
+                      id: 'save',
+                      label: SAVE_LABEL[kind],
+                      icon: <MatSaveIcon />,
+                      onClick: () => requestMaterials({ action: 'save-preset', kind }),
+                    },
+                    ...all
+                      .filter((p) => (p.kind || 'full') === kind)
+                      .slice(0, 6)
+                      .map((p) => ({
                         id: `p-${p.id}`,
                         label: p.name,
                         icon: <span className="block w-3 h-3 rounded-full" style={{ background: p.accentHex || '#964112' }} />,
                         onClick: () => requestMaterials({ action: 'apply-preset', presetId: p.id }),
                       })),
-                      { id: 'all', label: 'كل الأنماط…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'presets' }) },
-                    ],
-                  };
+                    ...(kind === 'full'
+                      ? [{ id: 'all', label: 'كل الأنماط…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'presets' }) }]
+                      : []),
+                  ];
+                  return { full: menuOf('full'), notebook: menuOf('notebook'), page: menuOf('page'), stickers: menuOf('stickers') };
                 })()}
               />
             </div>
 
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[150px]'}`}>
+            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[140px]'}`}>
               <SahifaDial
                 compact={deskAtFar}
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
@@ -3061,12 +3147,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   };
                 })()}
               />
-            </div>
-            {/* Full screen and undo, next to the dials */}
-            <div
-              className={`hidden sm:flex absolute top-2 z-[35] flex-col gap-1.5 ${deskAtFar ? 'left-[120px]' : 'left-[274px]'}`}
-            >
-              <DeskCornerButtons />
             </div>
             </>
           )}

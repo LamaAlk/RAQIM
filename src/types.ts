@@ -203,6 +203,10 @@ export interface NotebookBookmark {
   xPct?: number;
   /** Raise (−) or lower (+) the strap, px. */
   yNudgePx?: number;
+  /** Her own colour for the strap, its shine and the depth of its shadow (0..100). */
+  colorHex?: string;
+  glossPct?: number;
+  depthPct?: number;
   /** Where its body shows: on the cover only; the cover and the section's first page; or the cover
    *  and every page of the section (default). */
   show?: 'cover' | 'cover-first' | 'cover-all';
@@ -488,6 +492,11 @@ export interface SavedAtelierPreset {
   name: string;
   createdAt: number;
   accentHex: string;
+  /** What it keeps (the look only, never the writing):
+   *  'full' a whole notebook's look (default) · 'notebook' its outside (cover, spine, name card)
+   *  · 'page' the page look (paper, ink, layers) · 'stickers' the stickers of a spread. */
+  kind?: 'full' | 'notebook' | 'page' | 'stickers';
+  stickers?: { left: NotebookPageSticker[]; right: NotebookPageSticker[] };
   calPrefs: Omit<CalendarStylePreferences, 'savedAtelierPresets'>;
   notebookStyle: Partial<
     Omit<
@@ -573,6 +582,13 @@ export interface CalendarStylePreferences {
   plansStrapBandImageUrl?: string;
   plansStrapOffsetPx?: number;
   plansStrapYPx?: number;
+  plansStrapColorHex?: string;
+  plansStrapGlossPct?: number;
+  plansStrapDepthPct?: number;
+  /** Clear vector layers (lines / dots / squares) laid over a surface's picture, by surface. */
+  patternOverlays?: Partial<Record<string, 'lines' | 'dots' | 'grid'>>;
+  /** Pictures she added to the backgrounds library («+»), next to the ready ones. */
+  userCoverLibrary?: Array<{ id: string; url: string }>;
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
   plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';
@@ -696,4 +712,6 @@ export interface DeskBook {
   coverPicture?: string;
   coverTexture?: string;
   coverImageUrl?: string;
+  /** A clear vector layer over the cover. */
+  coverPattern?: 'lines' | 'dots' | 'grid';
 }

@@ -9,6 +9,28 @@ import bandUrl from '../assets/brand/plans-strap-band.webp';
 import heartUrl from '../assets/brand/plans-strap-heart.webp';
 import { CharmArt, RibbonCharmId } from './RibbonCharm';
 import { StrapName, useStrapPull } from './StrapPull';
+import { StrapTint, strapImgFilter, strapShadow } from './StrapLook';
+
+/** The band's colour and shine, sized like the band picture (centred, its own width). */
+const StrapBandTint: React.FC<{ src: string; colorHex?: string; glossPct?: number; heightPct: string }> = ({
+  src,
+  colorHex,
+  glossPct,
+  heightPct,
+}) => {
+  const [ratio, setRatio] = React.useState(67 / 424);
+  React.useEffect(() => {
+    const im = new Image();
+    im.onload = () => im.naturalHeight && setRatio(im.naturalWidth / im.naturalHeight);
+    im.src = src;
+  }, [src]);
+  if (!colorHex && glossPct == null) return null;
+  return (
+    <span className="absolute left-1/2 -translate-x-1/2 top-0 pointer-events-none" style={{ height: heightPct, aspectRatio: String(ratio) }}>
+      <StrapTint src={src} colorHex={colorHex} glossPct={glossPct ?? 30} className="inset-0" />
+    </span>
+  );
+};
 
 /** Source artwork: 216 × 640; the band is 424 tall, the heart tag starts at 418. */
 const ART_W = 216;
@@ -30,8 +52,11 @@ export const PlansStrap: React.FC<{
   bandImageUrl?: string;
   offsetPx?: number;
   yPx?: number;
+  colorHex?: string;
+  glossPct?: number;
+  depthPct?: number;
   onPull: () => void;
-}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, yPx = 0, onPull }) => {
+}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, yPx = 0, colorHex, glossPct, depthPct, onPull }) => {
   const { pull, showName, handlers } = useStrapPull(onPull, disabled);
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
   // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
@@ -55,6 +80,7 @@ export const PlansStrap: React.FC<{
         aspectRatio: `${ART_W} / ${ART_H}`,
         marginLeft: offsetPx || undefined,
         marginTop: yPx || undefined,
+        ...(depthPct != null ? { filter: strapShadow(depthPct, !!active) } : {}),
         // raised by Y: more of the head shows above the book, so it never looks cut off
         ['--strap-head' as string]: `${Math.max(8, 47 - yPx)}px`,
         translate: pull ? `0 ${-pull}px` : undefined,
@@ -67,8 +93,9 @@ export const PlansStrap: React.FC<{
         alt=""
         draggable={false}
         className={`absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none ${hit}`}
-        style={{ height: pct(BAND_H) }}
+        style={{ height: pct(BAND_H), filter: strapImgFilter(colorHex) }}
       />
+      <StrapBandTint src={bandImageUrl || bandUrl} colorHex={colorHex} glossPct={glossPct} heightPct={pct(BAND_H)} />
       {/* where the strap bends over the top edge of the pages: a fold shadow and a lit lip */}
       {!closed && active && (
         <span

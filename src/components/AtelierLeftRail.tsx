@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { rotateImageUrl } from '../utils/rotateImage';
+import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
 import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
 import {
@@ -53,6 +55,7 @@ import {
   RefreshCw,
   Repeat,
   RotateCcw,
+  RotateCw,
   Save,
   Scan,
   SlidersHorizontal,
@@ -360,6 +363,49 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
   const savedPresets: SavedAtelierPreset[] = calPrefs.savedAtelierPresets || [];
 
+  const KIND_WORD = { full: 'دفتر كامل', notebook: 'دفتر', page: 'صفحة', stickers: 'ستيكرات' } as const;
+  const NOTEBOOK_KEYS = [
+    'cover', 'coverTintHex', 'patternEnabled', 'patternScalePct', 'frameWidthPx', 'sideGlowPct', 'shadowSoftnessPx',
+    'shadowSpreadPx', 'plateStyle', 'plateOffsetPct', 'plateCentered', 'coverCustomImageUrl', 'coverImageScalePct',
+    'coverImageFit', 'spineHidden', 'spineBgHex', 'spineWidthPx', 'spineStitchStyle', 'spineStitchHex', 'spineImageUrl',
+    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex',
+    'plateCustomImageUrl', 'plateImageScalePct', 'plateImageFit',
+  ] as const;
+  const PAGE_KEYS = [
+    'paperStyle', 'paperTintHex', 'inkColorHex', 'fontCss', 'fontSizePx', 'paperCustomImageUrl', 'paperImageScalePct',
+    'paperImageFit', 'paperImageOpacity',
+  ] as const;
+  /** Save the look of a part of the notebook to the library (never its writing). */
+  const saveLibraryItem = (kind: 'notebook' | 'page' | 'stickers') => {
+    if (!notebook) return;
+    const count = savedPresets.filter((p) => (p.kind || 'full') === kind).length + 1;
+    const pick = (keys: readonly string[]) =>
+      Object.fromEntries(keys.map((k) => [k, (notebook as unknown as Record<string, unknown>)[k]]).filter(([, v]) => v !== undefined));
+    const target = kind === 'page' ? 'paper' : 'cover';
+    const sp = notebook.spreads?.[notebook.activeSpreadIndex ?? 0];
+    const preset: SavedAtelierPreset = {
+      id: `preset_${Date.now()}`,
+      name: `${KIND_WORD[kind]} ${toArNum(count)}`,
+      createdAt: Date.now(),
+      accentHex: notebook.coverTintHex || '#964112',
+      kind,
+      // only this part's own layers travel with it
+      calPrefs: (kind === 'stickers'
+        ? {}
+        : {
+            alphaOverlays: calPrefs.alphaOverlays?.[target] ? { [target]: calPrefs.alphaOverlays[target] } : undefined,
+            patternOverlays: calPrefs.patternOverlays?.[target] ? { [target]: calPrefs.patternOverlays[target] } : undefined,
+          }) as SavedAtelierPreset['calPrefs'],
+      notebookStyle: kind === 'notebook' ? pick(NOTEBOOK_KEYS) : kind === 'page' ? pick(PAGE_KEYS) : {},
+      ...(kind === 'stickers'
+        ? { stickers: { left: sp?.leftStickers || [], right: sp?.rightStickers || [] } }
+        : {}),
+    };
+    onUpdateCalPrefs({ savedAtelierPresets: [preset, ...savedPresets].slice(0, 30) });
+    setPresetJustSaved(true);
+    window.setTimeout(() => setPresetJustSaved(false), 1800);
+  };
+
   const handleSaveCurrentAtelierPreset = () => {
     const { savedAtelierPresets: _ignored, ...cleanCalPrefs } = calPrefs;
     const nbStyle: SavedAtelierPreset['notebookStyle'] = notebook
@@ -411,6 +457,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     const finalName = presetNameInput.trim() || `نمط ${toArNum(nextIndex)}`;
     const newPreset: SavedAtelierPreset = {
       id: `preset_${Date.now()}`,
+      kind: 'full',
       name: finalName,
       createdAt: Date.now(),
       accentHex: presetAccentHex || notebook?.coverTintHex || '#964112',
@@ -419,7 +466,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     };
 
     onUpdateCalPrefs({
-      savedAtelierPresets: [newPreset, ...savedPresets].slice(0, 12),
+      savedAtelierPresets: [newPreset, ...savedPresets].slice(0, 30),
     });
     setPresetNameInput('');
     setPresetJustSaved(true);
@@ -499,7 +546,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const materialsRef = useRef<(r: MaterialsRequest) => void>(() => {});
   materialsRef.current = (r) => {
     if (r.action === 'save-preset') {
-      handleSaveCurrentAtelierPreset();
+      if (r.kind && r.kind !== 'full') saveLibraryItem(r.kind);
+      else handleSaveCurrentAtelierPreset();
       return;
     }
     if (r.action === 'apply-preset') {
@@ -515,19 +563,28 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     if (r.action === 'drop') {
       // a swatch from the materials folder, let go on a surface
       const t = r.target;
-      const surf = SURFACE_OF[t];
+      if (r.item.kind === 'pattern') {
+        // a clear layer goes over whatever is there
+        const next = { ...(calPrefs.patternOverlays || {}) };
+        if (r.item.id === 'none') delete next[t];
+        else next[t] = r.item.id as 'lines' | 'dots' | 'grid';
+        onUpdateCalPrefs({ patternOverlays: next });
+        return;
+      }
+      // a picture or a texture replaces what the surface wore before
+      clearSurfaceMaterials(t, { keepPattern: true });
       if (r.item.kind === 'cover') {
-        const c = readyCoverById(r.item.id);
+        const own = (calPrefs.userCoverLibrary || []).find((x) => x.id === r.item.id);
+        const c = own ? { url: own.url } : readyCoverById(r.item.id);
         if (!c) return;
-        void urlToDataUrl(c.url).then((d) => {
-          // a 4K picture on that surface would hide the new one
-          if (surf && onClear4kTexture && uncompressed4kTextures?.[surf]) onClear4kTexture(surf);
+        void (own ? Promise.resolve(own.url) : urlToDataUrl(c.url)).then((d) => {
           if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d });
           else getTargetBgConfig(t).setImage(d);
         });
       } else {
         const tex = readyTextureById(r.item.id);
         if (!tex) return;
+        const surf = SURFACE_OF[t];
         if (onLoad4kTexture && surf) void readyTextureFile(tex).then((f) => onLoad4kTexture(surf, f));
         else void readyTextureFile(tex).then((f) => handleTextureOverlayFileSelect(t, f));
       }
@@ -860,7 +917,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       const t = e.target as Node;
       if (matPanelRef.current?.contains(t)) return;
       // the materials dial itself re-opens or moves the panel
-      if ((t as HTMLElement).closest?.('[aria-label="خامات الصحيفة"]')) return;
+      if ((t as HTMLElement).closest?.('[data-sahifa-dial]')) return;
       setMatPanel(null);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -874,6 +931,29 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     };
   }, [matPanel]);
 
+  /** «+» in a backgrounds library: her own picture joins the library (kept light). */
+  const addToUserLibrary = (f: File) =>
+    void compressPicture(f).then((url) => {
+      const list = calPrefs.userCoverLibrary || [];
+      onUpdateCalPrefs({
+        userCoverLibrary: [{ id: `u_${Date.now().toString(36)}`, url }, ...list].slice(0, USER_LIBRARY_MAX),
+      });
+    });
+
+  /** Take off everything a surface wears: picture, texture, 4K picture (and its clear layer). */
+  const clearSurfaceMaterials = (t: MaterialTarget | SahifaBgTarget, opts: { keepPattern?: boolean } = {}) => {
+    const target = t as SahifaBgTarget;
+    getTargetBgConfig(target).setImage(undefined);
+    if (calPrefs.alphaOverlays?.[target as keyof NonNullable<typeof calPrefs.alphaOverlays>]?.imageUrl) clearTextureOverlay(target);
+    const surf = SURFACE_OF[t as MaterialTarget];
+    if (surf && onClear4kTexture && uncompressed4kTextures?.[surf]) onClear4kTexture(surf);
+    if (!opts.keepPattern && calPrefs.patternOverlays?.[t]) {
+      const next = { ...(calPrefs.patternOverlays || {}) };
+      delete next[t];
+      onUpdateCalPrefs({ patternOverlays: next });
+    }
+  };
+
   const PANEL_FITS = [
     { id: 'contain', label: 'احتوائي', icon: <Scan className="w-3.5 h-3.5" /> },
     { id: 'repeat', label: 'متكرر', icon: <Repeat className="w-3.5 h-3.5" /> },
@@ -886,7 +966,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     scale: number,
     setFit: (f: PanelFit) => void,
     setScale: (n: number) => void,
-    off: boolean
+    off: boolean,
+    onRotate?: (dir: 1 | -1) => void
   ) => (
     <div
       className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-0.5 space-y-0.5 transition-opacity ${
@@ -894,7 +975,20 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       }`}
       aria-disabled={off}
     >
-      <div className="grid grid-cols-3 gap-1">
+      <div className={`grid gap-1 ${onRotate ? 'grid-cols-5' : 'grid-cols-3'}`}>
+        {onRotate &&
+          ([1, -1] as const).map((dir) => (
+            <button
+              key={`rot${dir}`}
+              type="button"
+              onClick={() => onRotate(dir)}
+              title={dir === 1 ? 'تدوير الصورة لليمين' : 'تدوير الصورة لليسار'}
+              aria-label={dir === 1 ? 'تدوير الصورة لليمين' : 'تدوير الصورة لليسار'}
+              className="h-[18px] rounded-md flex items-center justify-center cursor-pointer bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823] [&>svg]:w-3 [&>svg]:h-3"
+            >
+              {dir === 1 ? <RotateCw /> : <RotateCcw />}
+            </button>
+          ))}
         {PANEL_FITS.map((f) => (
           <button
             key={f.id}
@@ -1005,7 +1099,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               drop4k();
             }
           )}
-          {panelControls(cfg.fit, cfg.scalePct, cfg.setFit, cfg.setScale, !cfg.imageUrl)}
+          {panelControls(cfg.fit, cfg.scalePct, cfg.setFit, cfg.setScale, !cfg.imageUrl, (dir) => {
+            // turn the picture itself a quarter turn
+            if (cfg.imageUrl) void rotateImageUrl(cfg.imageUrl, dir).then((d) => cfg.setImage(d)).catch(() => undefined);
+          })}
         </div>
         <div className="pt-1 flex items-start gap-2">
           {panelSlot(
@@ -1020,7 +1117,15 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             overlay?.scalePct ?? 100,
             (fit) => updateTextureOverlayField(target, { fit }),
             (scalePct) => updateTextureOverlayField(target, { scalePct }),
-            !overlay?.imageUrl
+            !overlay?.imageUrl,
+            (dir) => {
+              const prevMap = calPrefs.alphaOverlays || {};
+              const cur = prevMap[target];
+              if (!cur?.imageUrl) return;
+              void rotateImageUrl(cur.imageUrl, dir)
+                .then((d) => onUpdateCalPrefs({ alphaOverlays: { ...(calPrefs.alphaOverlays || {}), [target]: { ...cur, imageUrl: d } } }))
+                .catch(() => undefined);
+            }
           )}
         </div>
       </div>
@@ -1075,9 +1180,23 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   }`}
                 >
                   <div className="grid grid-cols-[84px_1fr_1fr] gap-3 px-2 pb-1 items-end">
-                    <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
-                      {row.title}
-                    </h3>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
+                        {row.title}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearSurfaceMaterials(row.cover[0]);
+                          if (row.paper) clearSurfaceMaterials(row.paper[0]);
+                        }}
+                        title={`امسحي كل خامات ${row.title}`}
+                        aria-label={`مسح خامات ${row.title}`}
+                        className="h-5 px-1.5 rounded bg-white/80 dark:bg-[#24211D] text-[9px] font-alexandria text-[#9A2626] cursor-pointer hover:bg-white"
+                      >
+                        مسح
+                      </button>
+                    </div>
                     <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
                       {row.coverWord || 'غلاف'}
                     </span>
@@ -1979,6 +2098,47 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                               مكتبة خلفيات الغلاف
                             </span>
                             <div className="grid grid-cols-6 gap-1">
+                              {/* «+»: add her own picture to the library */}
+                              <label
+                                title="إضافة صورة للمكتبة"
+                                aria-label="إضافة صورة لمكتبة الخلفيات"
+                                className="relative aspect-[3/4] rounded-md cursor-pointer border border-dashed border-[#8B6F47]/60 flex items-center justify-center text-[#8B6F47] hover:bg-[#8B6F47]/10 overflow-hidden"
+                              >
+                                <Plus className="w-4 h-4" />
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (f) addToUserLibrary(f);
+                                  }}
+                                />
+                              </label>
+                              {(calPrefs.userCoverLibrary || []).map((c) => (
+                                <div key={c.id} className="relative group aspect-[3/4]">
+                                  <button
+                                    type="button"
+                                    onClick={() => commitCoverChange({ coverCustomImageUrl: c.url })}
+                                    title="صورتك"
+                                    aria-label="خلفية غلاف من صورك"
+                                    className="w-full h-full rounded-md overflow-hidden cursor-pointer border border-[#E5E1D8] dark:border-[#2C2A26] hover:ring-1 hover:ring-[#8B6F47]"
+                                    style={{ backgroundImage: `url(${c.url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateCalPrefs({ userCoverLibrary: (calPrefs.userCoverLibrary || []).filter((x) => x.id !== c.id) })
+                                    }
+                                    aria-label="شيلي الصورة من المكتبة"
+                                    title="شيلي الصورة من المكتبة"
+                                    className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
                               {READY_COVERS.map((c) => (
                                 <button
                                   key={c.id}
