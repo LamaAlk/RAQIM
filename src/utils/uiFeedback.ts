@@ -56,36 +56,23 @@ const audio = () => {
 /** A soft, short «tsk». */
 export const playTick = () => {
   const c = audio();
-  if (!c || !noise) return;
+  if (!c) return;
   try {
+    // one soft, delicate «tik»: a tiny high blip that fades in a breath
     const t = c.currentTime;
-    const src = c.createBufferSource();
-    src.buffer = noise;
-    // a little variation so repeated taps don't sound mechanical
-    src.playbackRate.value = 0.92 + Math.random() * 0.16;
-    const band = c.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 3400;
-    band.Q.value = 1.4;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.16, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-    src.connect(band);
-    band.connect(g);
-    g.connect(c.destination);
-    src.start(t);
-
     const osc = c.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(2300, t);
-    osc.frequency.exponentialRampToValueAtTime(1500, t + 0.025);
-    const g2 = c.createGain();
-    g2.gain.setValueAtTime(0.035, t);
-    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-    osc.connect(g2);
-    g2.connect(c.destination);
+    const f = 3000 + Math.random() * 300; // a little variation so taps don't sound mechanical
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.03);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.022, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    osc.connect(g);
+    g.connect(c.destination);
     osc.start(t);
-    osc.stop(t + 0.04);
+    osc.stop(t + 0.05);
   } catch {
     /* sound is optional */
   }

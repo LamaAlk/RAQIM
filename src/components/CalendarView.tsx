@@ -3023,7 +3023,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   // the notebook, timeline board and calendar share one materials panel
                   surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
                   ribbons: (anchor) => requestRibbonsPanel(anchor),
-                  folder: (anchor) => setMaterialsFolderAt(anchor),
+                  folder: (anchor) =>
+                    setMaterialsFolderAt({
+                      left: anchor.right != null ? anchor.right + 10 : anchor.left,
+                      top: anchor.dialTop ?? anchor.top,
+                    }),
                   reset: () => handleResetDesign(),
                 }}
                 items={[

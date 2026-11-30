@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
+import { generateProcedural, parseProceduralId, proceduralFile } from '../utils/proceduralMaterials';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
 import { PLATE_TEMPLATE_GROUPS } from '../utils/plateTemplates';
 import {
@@ -573,6 +574,21 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       }
       // a picture or a texture replaces what the surface wore before
       clearSurfaceMaterials(t, { keepPattern: true });
+      const gen = parseProceduralId(r.item.id);
+      if (r.item.kind === 'cover' && gen) {
+        // fur / nap / leather drawn by code: the picture, laid as a repeating tile, and the same
+        // tile as its relief so the light plays over the strands and the grain
+        const d = generateProcedural(gen.kind, gen.hex);
+        if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d, coverImageFit: 'repeat', coverImageScalePct: 100 });
+        else {
+          const cfg = getTargetBgConfig(t);
+          cfg.setImage(d);
+          cfg.setFit('repeat');
+          cfg.setOpacity?.(1);
+        }
+        void proceduralFile(gen.kind, gen.hex).then((f) => handleTextureOverlayFileSelect(t, f));
+        return;
+      }
       if (r.item.kind === 'cover') {
         const own = (calPrefs.userCoverLibrary || []).find((x) => x.id === r.item.id);
         const c = own ? { url: own.url } : readyCoverById(r.item.id);

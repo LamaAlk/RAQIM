@@ -137,7 +137,7 @@ export const DeskBooks: React.FC<{
     start.current = { x: e.clientX, y: e.clientY, id };
     lastMove.current = { x: e.clientX, y: e.clientY, t: performance.now() };
     rub.current?.stop();
-    rub.current = startRub(soundOn);
+    // (no rubbing sound while dragging — she asked for quiet)
     setDrag({ id, dx: 0, dy: 0 });
   };
   const onMove = (e: React.PointerEvent) => {
