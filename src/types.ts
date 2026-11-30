@@ -714,4 +714,6 @@ export interface DeskBook {
   coverImageUrl?: string;
   /** A clear vector layer over the cover. */
   coverPattern?: 'lines' | 'dots' | 'grid';
+  /** Which way it opens; unset = by the rule (tall → up, wide/square → left). */
+  openDir?: 'up' | 'left' | 'right';
 }

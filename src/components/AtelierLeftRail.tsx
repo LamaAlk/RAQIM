@@ -132,7 +132,7 @@ const DESIGN_CATEGORY_SECTIONS: Record<
   ],
   calendar: [
     { target: 'calendar_paper', title: 'ورقة التقويم', surface4k: 'calendar' },
-    { target: 'workspace', title: 'غلاف التقويم (اللوح خلفه)', surface4k: 'workspace' },
+    { target: 'workspace', title: 'لبّاد التقويم (اللوح خلفه)', surface4k: 'workspace' },
   ],
   timeline: [
     { target: 'timeline_frame', title: 'مادة اللوح' },
@@ -725,7 +725,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           imageUrl: calPrefs.workspaceBgImageUrl,
           scalePct: calPrefs.workspaceBgImageScalePct ?? 100,
           fit: (calPrefs.workspaceBgImageFit || 'cover') as 'cover' | 'contain' | 'repeat',
-          opacity: calPrefs.workspaceBgImageOpacity ?? 0.65,
+          opacity: calPrefs.workspaceBgImageOpacity ?? 1,
           setImage: (url: string | undefined) => onUpdateCalPrefs({ workspaceBgImageUrl: url }),
           setScale: (val: number) => onUpdateCalPrefs({ workspaceBgImageScalePct: val }),
           setFit: (fit: 'cover' | 'contain' | 'repeat') =>
@@ -967,7 +967,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     setFit: (f: PanelFit) => void,
     setScale: (n: number) => void,
     off: boolean,
-    onRotate?: (dir: 1 | -1) => void
+    onRotate?: (dir: 1 | -1) => void,
+    /** Opacity of the picture (0..100) or strength of the texture (10..150). */
+    strength?: { label: string; value: number; min: number; max: number; set: (n: number) => void }
   ) => (
     <div
       className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-0.5 space-y-0.5 transition-opacity ${
@@ -1007,22 +1009,75 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between text-[9px] leading-tight">
-        <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">تصغير / تكبير الصورة</span>
-        <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{scale}%</span>
+      <div className="flex gap-2">
+        <label className="flex-1 min-w-0">
+          <span className="flex items-center justify-between text-[9px] leading-tight">
+            <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">{strength ? 'الحجم' : 'تصغير / تكبير الصورة'}</span>
+            <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{scale}%</span>
+          </span>
+          <input
+            type="range"
+            min={25}
+            max={220}
+            step={5}
+            value={scale}
+            onChange={(e) => setScale(Number(e.target.value))}
+            aria-label="تصغير / تكبير الصورة"
+            className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+          />
+        </label>
+        {strength && (
+          <label className="flex-1 min-w-0">
+            <span className="flex items-center justify-between text-[9px] leading-tight">
+              <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">{strength.label}</span>
+              <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{Math.round(strength.value)}%</span>
+            </span>
+            <input
+              type="range"
+              min={strength.min}
+              max={strength.max}
+              step={5}
+              value={strength.value}
+              onChange={(e) => strength.set(Number(e.target.value))}
+              aria-label={strength.label}
+              className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
+            />
+          </label>
+        )}
       </div>
-      <input
-        type="range"
-        min={25}
-        max={220}
-        step={5}
-        value={scale}
-        onChange={(e) => setScale(Number(e.target.value))}
-        aria-label="تصغير / تكبير الصورة"
-        className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
-      />
     </div>
   );
+
+  /** Ready colours for a surface: creams, greys and blacks, and any colour. */
+  const PANEL_COLORS = ['#FBF8F1', '#F4EFE6', '#ECE3D2', '#E2D5BC', '#D6D4D0', '#B9B5AE', '#8C877F', '#57534E', '#2E2B28', '#1A1917', '#0E0D0C'];
+  const panelColors = (target: MaterialTarget) => {
+    const cur = colorOfTarget(target).toUpperCase();
+    return (
+      <span className="flex items-center gap-[3px]" role="group" aria-label="مكتبة الألوان">
+        {PANEL_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setColorOfTarget(target, c)}
+            aria-label={`لون ${c}`}
+            aria-pressed={cur === c}
+            title={c}
+            className={`w-3 h-3 rounded-full border border-black/15 cursor-pointer ${cur === c ? 'ring-2 ring-[#C5A572] ring-offset-1' : ''}`}
+            style={{ backgroundColor: c }}
+          />
+        ))}
+        <label title="أي لون" className="relative w-3 h-3 rounded-full overflow-hidden cursor-pointer border border-black/15 bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]">
+          <input
+            type="color"
+            value={/^#[0-9a-f]{6}$/i.test(cur) ? cur.toLowerCase() : '#ffffff'}
+            onChange={(e) => setColorOfTarget(target, e.target.value)}
+            aria-label="أي لون"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+        </label>
+      </span>
+    );
+  };
 
   const panelSlot = (
     label: string,
@@ -1064,7 +1119,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             onClick={onClear}
             title={`إزالة ال${label}`}
             aria-label={`إزالة ال${label}`}
-            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center cursor-pointer"
           >
             <X className="w-2.5 h-2.5" />
           </button>
@@ -1099,10 +1154,26 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               drop4k();
             }
           )}
-          {panelControls(cfg.fit, cfg.scalePct, cfg.setFit, cfg.setScale, !cfg.imageUrl, (dir) => {
-            // turn the picture itself a quarter turn
-            if (cfg.imageUrl) void rotateImageUrl(cfg.imageUrl, dir).then((d) => cfg.setImage(d)).catch(() => undefined);
-          })}
+          {panelControls(
+            cfg.fit,
+            cfg.scalePct,
+            cfg.setFit,
+            cfg.setScale,
+            !cfg.imageUrl,
+            (dir) => {
+              // turn the picture itself a quarter turn
+              if (cfg.imageUrl) void rotateImageUrl(cfg.imageUrl, dir).then((d) => cfg.setImage(d)).catch(() => undefined);
+            },
+            cfg.setOpacity
+              ? {
+                  label: 'الشفافية',
+                  value: Math.round((cfg.opacity ?? 1) * 100),
+                  min: 5,
+                  max: 100,
+                  set: (n: number) => cfg.setOpacity?.(n / 100),
+                }
+              : undefined
+          )}
         </div>
         <div className="pt-1 flex items-start gap-2">
           {panelSlot(
@@ -1125,6 +1196,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               void rotateImageUrl(cur.imageUrl, dir)
                 .then((d) => onUpdateCalPrefs({ alphaOverlays: { ...(calPrefs.alphaOverlays || {}), [target]: { ...cur, imageUrl: d } } }))
                 .catch(() => undefined);
+            },
+            {
+              label: 'القوة',
+              value: overlay?.intensity ?? 95,
+              min: 10,
+              max: 150,
+              set: (n: number) => updateTextureOverlayField(target, { intensity: n }),
             }
           )}
         </div>
@@ -1143,7 +1221,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
     { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
     // the calendar's cover is the big board it lies on (behind the calendar and the desk books)
-    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
+    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', coverWord: 'لبّاد', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
   ];
 
   const materialsPanel =
@@ -1197,11 +1275,17 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         مسح
                       </button>
                     </div>
-                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
-                      {row.coverWord || 'غلاف'}
+                    <span className="flex items-center gap-2">
+                      <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
+                        {row.coverWord || 'غلاف'}
+                      </span>
+                      {panelColors(row.cover[0] as MaterialTarget)}
                     </span>
-                    <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
-                      {row.paperWord}
+                    <span className="flex items-center gap-2">
+                      <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
+                        {row.paperWord}
+                      </span>
+                      {row.paper && panelColors(row.paper[0] as MaterialTarget)}
                     </span>
                   </div>
                   <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1">

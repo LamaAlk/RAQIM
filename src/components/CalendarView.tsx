@@ -2117,7 +2117,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         calPrefs.workspaceBgImageScalePct ?? 100,
                         calPrefs.workspaceBgImageFit || 'cover'
                       ),
-                      opacity: calPrefs.workspaceBgImageOpacity ?? 0.65,
+                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
                     }
               }
               className="pointer-events-none absolute inset-0 z-0"

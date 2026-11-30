@@ -1,5 +1,5 @@
 /**
- * Slide along the sahifa desk: drag the empty desk sideways (or use the edge tab) to see its
+ * Slide along the sahifa desk: drag the desk (or the pad behind the calendar) sideways to see its
  * other part on the left, where the three desk books lie. Desktop sizes only.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -40,9 +40,15 @@ export const DeskPan: React.FC<{
 
   const offset = dragX ?? (atFar ? width : 0);
 
+  // Any drag on the desk itself — its background or the pad behind the calendar — slides it;
+  // drags that start on something to use (the notebook, the calendar's paper, a book, a dial,
+  // a button or a field) stay theirs.
+  const KEEP =
+    'button,input,textarea,select,a,label,[contenteditable="true"],[role="button"],[role="dialog"],[role="menu"],.notebook,.book-scene,[data-material-surface="calendar_paper"],[data-desk-book],[data-sahifa-dial]';
   const isEmptyDesk = (e: React.PointerEvent) => {
     const t = e.target as HTMLElement;
-    return t === e.currentTarget || t.dataset.deskSurface === 'true';
+    if (t === e.currentTarget || t.dataset.deskSurface === 'true') return true;
+    return !t.closest?.(KEEP);
   };
 
   const onDown = (e: React.PointerEvent) => {
