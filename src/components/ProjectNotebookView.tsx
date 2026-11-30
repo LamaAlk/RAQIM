@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
+import { RibbonsPanel } from './RibbonsPanel';
+import {
+  RIBBONS_PANEL_EVENT,
+  NOTEBOOK_RIBBON_EVENT,
+  NotebookRibbonAction,
+  NotebookRibbons,
+  RIBBON_COLORS,
+  nextSectionName,
+} from './NotebookRibbons';
 import { plateFontPx, plateTemplateById } from '../utils/plateTemplates';
 import {
   ChevronLeft,
@@ -67,6 +76,8 @@ interface ProjectNotebookViewProps {
   appState?: AppState;
   onUpdateAppState?: (updater: (prev: AppState) => AppState) => void;
   isPlansOpen?: boolean;
+  /** The «الخطط» strap opens the plans manager page. */
+  onOpenPlansManager?: () => void;
   onSetPlansOpen?: (open: boolean) => void;
   plansSubTab?: 'tasks_projects' | 'time_city';
   onChangePlansSubTab?: (tab: 'tasks_projects' | 'time_city') => void;
@@ -247,9 +258,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   appState,
   onUpdateAppState,
   isPlansOpen = false,
+  onOpenPlansManager,
   onSetPlansOpen,
   syncedHourDec,
   calPrefs,
+  onUpdateCalPrefs,
 }) => {
   const [flipState, setFlipState] = useState<'open' | 'close' | null>(null);
   const [plansPageIdx, setPlansPageIdx] = useState<number>(0);
@@ -296,7 +309,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         return;
       }
 
-      // dir === 'prev': return to previous Plans spread, or back to the regular notebook page before Plans
+      // dir === 'prev': the previous Plans spread. Flipping never leaves the plans for the regular
+      // notebook pages — only the plans strap does that.
       if (safePlansPageIdx > 0) {
         playPaperRustleSound(soundOn);
         setPlansFlipDir('prev');
@@ -304,16 +318,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         window.setTimeout(() => {
           setPlansFlipDir((cur) => (cur === 'prev' ? null : cur));
         }, 540);
-      } else if (onSetPlansOpen) {
-        playPaperRustleSound(soundOn);
-        setPlansFlipDir('prev');
-        onSetPlansOpen(false);
-        window.setTimeout(() => {
-          setPlansFlipDir((cur) => (cur === 'prev' ? null : cur));
-        }, 540);
       }
     },
-    [safePlansPageIdx, totalPlansSpreads, soundOn, onSetPlansOpen]
+    [safePlansPageIdx, totalPlansSpreads, soundOn]
   );
 
   const openAddPlanInline = () => {
@@ -533,6 +540,64 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     },
     [project, notebook, onUpdateProjectNotebook]
   );
+
+  // ── Ribbons («إضافة شريط»): mark this page, or start a section here ──
+  const [ribbonToName, setRibbonToName] = useState<string | null>(null);
+  const ribbonActionRef = useRef<(a: NotebookRibbonAction) => void>(() => {});
+  ribbonActionRef.current = (action) => {
+    if (!notebook || !currentSpread) return;
+    const list = notebook.bookmarks || [];
+    const here = list.filter((b) => b.spreadId === currentSpread.id);
+    if (action === 'remove') {
+      if (!here.length) return;
+      playPaperRustleSound(soundOn);
+      commitNotebook((cur) => ({ ...cur, bookmarks: (cur.bookmarks || []).filter((b) => b.spreadId !== currentSpread.id) }));
+      return;
+    }
+    const same = here.find((b) => b.kind === action);
+    if (same) {
+      // already marked: a section just opens its name
+      if (action === 'section') setRibbonToName(same.id);
+      return;
+    }
+    const id = `rb_${Date.now().toString(36)}`;
+    const color = RIBBON_COLORS[list.length % RIBBON_COLORS.length];
+    playPaperRustleSound(soundOn);
+    commitNotebook((cur) => ({
+      ...cur,
+      bookmarks: [
+        ...(cur.bookmarks || []),
+        {
+          id,
+          spreadId: currentSpread.id,
+          kind: action,
+          color,
+          ...(action === 'section' ? { label: nextSectionName(cur.bookmarks || []) } : {}),
+        },
+      ],
+    }));
+    if (action === 'section') setRibbonToName(id);
+  };
+  // the straps manager («الأشرطة», from the materials dial)
+  const [ribbonsPanelAt, setRibbonsPanelAt] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setRibbonsPanelAt((e as CustomEvent<{ left: number; top: number }>).detail);
+    window.addEventListener(RIBBONS_PANEL_EVENT, on);
+    return () => window.removeEventListener(RIBBONS_PANEL_EVENT, on);
+  }, []);
+  const jumpToSpread = (i: number) => {
+    if (isClosedCover) onSetClosedCover(false); // from the cover: open the book there
+    if (isPlansOpen) onSetPlansOpen?.(false);
+    if (i === activeSpreadIdx) return;
+    playPaperRustleSound(soundOn);
+    commitNotebook((cur) => ({ ...cur, activeSpreadIndex: i }));
+  };
+
+  useEffect(() => {
+    const on = (e: Event) => ribbonActionRef.current((e as CustomEvent<NotebookRibbonAction>).detail);
+    window.addEventListener(NOTEBOOK_RIBBON_EVENT, on);
+    return () => window.removeEventListener(NOTEBOOK_RIBBON_EVENT, on);
+  }, []);
 
   const loadedSpreadKey = `${project?.id || 'none'}_${currentSpread?.id || 'none'}`;
   useEffect(() => {
@@ -879,7 +944,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       const inkCls = 'text-[#2C241D] dark:text-[#F4EFE6]';
       const mutedInkCls = 'text-[#6E5F50] dark:text-[#B8AA99]';
       const canFlipNext = safePlansPageIdx < totalPlansSpreads - 1;
-      const canFlipPrev = safePlansPageIdx > 0 || Boolean(onSetPlansOpen);
+      const canFlipPrev = safePlansPageIdx > 0;
 
       return (
         <div
@@ -1662,9 +1727,15 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   charm={calPrefs?.plansRibbonCharm ?? 'tag'}
                   charmImageUrl={calPrefs?.plansRibbonCharmImageUrl}
                   heightShare={0.57 * (ribbonScale / 100)}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  bandImageUrl={calPrefs?.plansStrapBandImageUrl}
+                  offsetPx={calPrefs?.plansStrapOffsetPx}
+                  yPx={calPrefs?.plansStrapYPx}
+                  onPull={() => {
                     playPaperRustleSound(soundOn);
+                    if (onOpenPlansManager) {
+                      onOpenPlansManager();
+                      return;
+                    }
                     if (isClosedCover) {
                       onSetClosedCover(false);
                       onSetPlansOpen(true);
@@ -1745,6 +1816,33 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               </button>
             );
           })()}
+
+          {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
+          {!isPlansOpen && !hoverClosed && (notebook?.bookmarks?.length ?? 0) > 0 && (
+            <NotebookRibbons
+              onCover={isClosedCover}
+              bookmarks={notebook?.bookmarks || []}
+              spreadIds={spreads.map((sp) => sp.id)}
+              activeSpreadId={currentSpread?.id}
+              renameId={ribbonToName}
+              onRenamed={() => setRibbonToName(null)}
+              onJump={jumpToSpread}
+              onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+            />
+          )}
+          {ribbonsPanelAt && notebook && (
+            <RibbonsPanel
+              anchor={ribbonsPanelAt}
+              onClose={() => setRibbonsPanelAt(null)}
+              bookmarks={notebook.bookmarks || []}
+              spreadIds={spreads.map((sp) => sp.id)}
+              activeSpreadIdx={activeSpreadIdx}
+              onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+              onJump={jumpToSpread}
+              calPrefs={calPrefs}
+              onUpdateCalPrefs={onUpdateCalPrefs}
+            />
+          )}
 
           {/* LEFT HALF: Hardcover Rim + Multi-Layer Paper Stack + Arched Left Page (03:00 / 04:00) */}
           <div

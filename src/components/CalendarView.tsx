@@ -70,22 +70,18 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, SahifaDialAction } from './SahifaDial';
+import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
+import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
 import { MaterialTarget, READY_COVERS, READY_TEXTURES, requestMaterials } from '../utils/readyTextures';
 import {
   BookMarked as MatCoverIcon,
-  FileText as MatPaperIcon,
-  LayoutPanelLeft as MatBoardIcon,
-  CalendarDays as MatCalendarIcon,
-  Table2 as MatDeskIcon,
   Bookmark as MatPresetIcon,
   Palette as MatFoldedIcon,
-  ImagePlus as MatImageIcon,
-  Layers as MatTextureIcon,
-  Droplet as MatColorIcon,
-  Eraser as MatClearIcon,
   SlidersHorizontal as MatMoreIcon,
   Save as MatSaveIcon,
+  FolderOpen as MatFolderIcon,
 } from 'lucide-react';
+import { MaterialsFolder } from './MaterialsFolder';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -301,6 +297,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const [editingSticker, setEditingSticker] = useState<CalendarSticker | null>(null);
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
+  const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   const [syncedHourDec, setSyncedHourDec] = useState<number>(() => {
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
@@ -867,6 +864,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const activeCoverType: NotebookCoverType = activeProjectRef?.notebook?.cover || 'cowhide';
   const activeCoverColorImg =
     uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
+  const calendarHasFrame = Boolean(calPrefs.calendarFrameImageUrl || calPrefs.alphaOverlays?.calendar_frame?.imageUrl);
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;
   const companionCoverType: NotebookCoverType =
@@ -1225,6 +1223,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const handleAddNewSpreadInNotebook = () => {
     const spreads = activeNotebook.spreads || [];
+    // one notebook holds at most 100 pages (50 spreads)
+    if ((spreads.length + 1) * 2 > MAX_NOTEBOOK_PAGES) {
+      window.alert(`الدفتر الواحد ما يتجاوز ${MAX_NOTEBOOK_PAGES} صفحة. ابدئي دفتر جديد.`);
+      return;
+    }
     const nextNumber = spreads.length + 1;
     const newSpread = {
       id: `sp_${effectiveProject.id}_${Date.now()}`,
@@ -1975,6 +1978,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 ? { background: calPrefs.workspaceBgHex }
                 : undefined
             }
+            data-material-surface="workspace"
             className={`w-full rounded-xl sm:rounded-xl p-2.5 sm:p-4 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
@@ -2042,65 +2046,31 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* The sahifa's round tool dial — the free top corner of the desk */}
           {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
             <>
-            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles) */}
+            {materialsFolderAt && (
+              <MaterialsFolder anchor={materialsFolderAt} onClose={() => setMaterialsFolderAt(null)} />
+            )}
+            {/* Second dial: materials (cover, paper, desk, timeline board, calendar, saved styles, materials folder) */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
                 name="خامات الصحيفة"
                 idleLabel="خامات"
                 storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
                 FoldedIcon={MatFoldedIcon}
+                onPick={{
+                  // the notebook, timeline board, calendar and desk share one materials panel
+                  surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  ribbons: (anchor) => requestRibbonsPanel(anchor),
+                  folder: (anchor) => setMaterialsFolderAt(anchor),
+                }}
                 items={[
-                  { id: 'cover', label: 'الغلاف', Icon: MatCoverIcon },
-                  { id: 'paper', label: 'الورق', Icon: MatPaperIcon },
-                  { id: 'workspace', label: 'الطاولة', Icon: MatDeskIcon },
-                  { id: 'timeline', label: 'اللوح', Icon: MatBoardIcon },
-                  { id: 'calendar', label: 'التقويم', Icon: MatCalendarIcon },
+                  { id: 'surfaces', label: 'الخامات', Icon: MatCoverIcon },
+                  { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
                   { id: 'presets', label: 'الأنماط', Icon: MatPresetIcon },
+                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
                 ]}
                 menus={(() => {
-                  const basic = (t: MaterialTarget, what: string): SahifaDialAction[] => [
-                    { id: `${t}-image`, label: `صورة ${what} من جهازك`, icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: t }) },
-                    { id: `${t}-texture`, label: 'ملمس من جهازك', icon: <MatTextureIcon />, onClick: () => requestMaterials({ action: 'texture', target: t }) },
-                    { id: `${t}-color`, label: 'اللون', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: t }) },
-                    { id: `${t}-clear`, label: 'إزالة الصورة', icon: <MatClearIcon />, onClick: () => requestMaterials({ action: 'clear', target: t }) },
-                    { id: `${t}-more`, label: 'إعدادات أكثر…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'more', target: t }) },
-                  ];
-                  const ready = (t: MaterialTarget): SahifaDialAction[] =>
-                    READY_TEXTURES.map((tex) => ({
-                      id: `${t}-ready-${tex.id}`,
-                      label: `ملمس جاهز: ${tex.label}`,
-                      icon: (
-                        <span
-                          className="block w-3.5 h-3.5 rounded-sm"
-                          style={{ backgroundImage: `url(${tex.shade})`, backgroundSize: 'cover' }}
-                        />
-                      ),
-                      onClick: () => requestMaterials({ action: 'ready-texture', target: t, textureId: tex.id }),
-                    }));
                   const presets = (calPrefs.savedAtelierPresets || []).slice(0, 6);
                   return {
-                    cover: [
-                      ...basic('cover', 'الغلاف'),
-                      ...READY_COVERS.map((c) => ({
-                        id: `cover-pic-${c.id}`,
-                        label: `خلفية جاهزة: ${c.label}`,
-                        icon: (
-                          <span className="block w-3.5 h-3.5 rounded-sm" style={{ backgroundImage: `url(${c.url})`, backgroundSize: 'cover' }} />
-                        ),
-                        onClick: () => requestMaterials({ action: 'ready-cover', coverId: c.id }),
-                      })),
-                      ...ready('cover'),
-                    ],
-                    paper: basic('paper', 'الورق'),
-                    workspace: [...basic('workspace', 'الطاولة'), ...ready('workspace')],
-                    timeline: [
-                      { id: 'tf-image', label: 'صورة مادة اللوح', icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: 'timeline_frame' }) },
-                      { id: 'tf-color', label: 'لون مادة اللوح', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: 'timeline_frame' }) },
-                      { id: 'tp-image', label: 'صورة ورق اللوح', icon: <MatImageIcon />, onClick: () => requestMaterials({ action: 'image', target: 'timeline_paper' }) },
-                      { id: 'tp-color', label: 'لون ورق اللوح', icon: <MatColorIcon />, onClick: () => requestMaterials({ action: 'color', target: 'timeline_paper' }) },
-                      { id: 'tl-more', label: 'إعدادات أكثر…', icon: <MatMoreIcon />, onClick: () => requestMaterials({ action: 'more', target: 'timeline_paper' }) },
-                    ],
-                    calendar: basic('calendar_paper', 'ورقة التقويم'),
                     presets: [
                       { id: 'save', label: 'حفظ النمط الحالي', icon: <MatSaveIcon />, onClick: () => requestMaterials({ action: 'save-preset' }) },
                       ...presets.map((p) => ({
@@ -2226,6 +2196,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               <div
                 ref={deskStageRef}
+                data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => setCalendarHovered(true)}
                 onMouseLeave={() => setCalendarHovered(false)}
@@ -2435,6 +2406,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     </div>
                   );
                 })}
+                {/* The calendar's board (its «cover»): shown once it has a picture or a texture; the paper then sits on it */}
+                {calendarHasFrame && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-0"
+                    style={{
+                      backgroundColor: calPrefs.calendarFrameBgHex || '#2B1E16',
+                      ...getCustomBackgroundImageStyle(
+                        calPrefs.calendarFrameImageUrl,
+                        calPrefs.calendarFrameImageScalePct ?? 100,
+                        calPrefs.calendarFrameImageFit || 'cover'
+                      ),
+                    }}
+                  >
+                    <SeamlessAlphaPbrLayer
+                      config={calPrefs.alphaOverlays?.calendar_frame}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      roughnessIntensity={pbrSettings.grainIntensity}
+                      isDark={isDark}
+                      maxResolution={pbrTextureResolution}
+                      zIndexClass="z-[1]"
+                    />
+                  </div>
+                )}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute z-0 overflow-hidden ${
+                    calendarHasFrame ? 'inset-[8px] rounded-[2px] shadow-[0_1px_3px_rgba(0,0,0,0.35)]' : 'inset-0'
+                  }`}
+                  style={
+                    calendarHasFrame
+                      ? { background: !isDark && calPrefs.calendarBgHex ? calPrefs.calendarBgHex : isDark ? '#1E1C19' : '#FFFFFF' }
+                      : undefined
+                  }
+                >
                 {(uncompressed4kTextures.calendar?.url || calPrefs.calendarBgImageUrl) && (
                   <div
                     aria-hidden="true"
@@ -2473,6 +2479,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   maxResolution={pbrTextureResolution}
                   zIndexClass="z-[1]"
                 />
+                </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
                   {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}

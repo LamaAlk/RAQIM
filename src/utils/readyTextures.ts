@@ -75,13 +75,24 @@ export type MaterialTarget =
   | 'workspace'
   | 'timeline_frame'
   | 'timeline_paper'
+  | 'calendar_frame'
   | 'calendar_paper';
+/** A row of the materials panel. */
+export type MaterialsPanelRow = 'notebook' | 'timeline' | 'calendar' | 'workspace';
 export type MaterialsRequest =
   | { action: 'image' | 'texture' | 'color' | 'clear' | 'more'; target: MaterialTarget }
   | { action: 'ready-texture'; target: MaterialTarget; textureId: string }
   | { action: 'ready-cover'; coverId: string }
+  | { action: 'panel'; focus: MaterialsPanelRow; anchor?: { left: number; top: number; right?: number; dialTop?: number } }
+  | { action: 'drop'; target: MaterialTarget; item: MaterialItem }
   | { action: 'save-preset' }
   | { action: 'apply-preset'; presetId: string }
   | { action: 'presets' };
 export const requestMaterials = (detail: MaterialsRequest) =>
   window.dispatchEvent(new CustomEvent(MATERIALS_EVENT, { detail }));
+
+/** A swatch from the materials folder: a ready cover picture or a ready texture. */
+export type MaterialItem = { kind: 'cover' | 'texture'; id: string };
+/** A swatch dropped on one of the desk books (handled by the desk books themselves). */
+export const DESK_BOOK_MATERIAL_EVENT = 'raqim:desk-book-material';
+export type DeskBookMaterialDrop = { bookId: string; item: MaterialItem };

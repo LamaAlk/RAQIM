@@ -35,7 +35,10 @@ const ACCENT = '#C5A572';
 const TURN_MS = 420;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const TOOL_ITEMS: SahifaDialItem[] = [
+/** Where a dial's panel opens: just under the dial, with the dial's own edges. */
+export type DialAnchor = { left: number; top: number; right?: number; dialTop?: number };
+
+export const TOOL_ITEMS: SahifaDialItem[] = [
   { id: 'text', label: 'نص', Icon: Type },
   { id: 'image', label: 'صور', Icon: ImagePlus },
   { id: 'sticker', label: 'ملصقات', Icon: Sticker },
@@ -75,11 +78,84 @@ const readOpen = (key: string) => {
   }
 };
 
+/** Drag the dial (open or folded) anywhere on the desk; the spot is remembered. */
+const useDialMove = (storageKey: string) => {
+  const posKey = `${storageKey}_POS`;
+  const [offset, setOffset] = useState<{ x: number; y: number }>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(posKey) || 'null');
+      if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) return v;
+    } catch {
+      /* nothing saved */
+    }
+    return { x: 0, y: 0 };
+  });
+  const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean; id: number } | null>(null);
+  const justMoved = useRef(false);
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    drag.current = { sx: e.clientX, sy: e.clientY, ox: offset.x, oy: offset.y, moved: false, id: e.pointerId };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.sx;
+    const dy = e.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* not a live pointer */
+      }
+    }
+    // keep at least part of the dial on the screen
+    const x = Math.max(-40, Math.min(window.innerWidth - 120, d.ox + dx));
+    const y = Math.max(-20, Math.min(window.innerHeight - 120, d.oy + dy));
+    setOffset({ x, y });
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.moved) return;
+    justMoved.current = true;
+    window.setTimeout(() => (justMoved.current = false), 0);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    setOffset((o) => {
+      try {
+        localStorage.setItem(posKey, JSON.stringify(o));
+      } catch {
+        /* storage may be unavailable */
+      }
+      return o;
+    });
+  };
+  /** A drag must not also count as a tap on what is under the finger. */
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (justMoved.current) {
+      e.stopPropagation();
+      e.preventDefault();
+      justMoved.current = false;
+    }
+  };
+  return {
+    style: { transform: offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px)` : undefined, touchAction: 'none' as const },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onClickCapture },
+  };
+};
+
 export const SahifaDial: React.FC<{
   /** The tool that is switched on right now (e.g. drawing), shown in gold. */
   activeTool?: string | null;
   /** The actions shown in the menu of each item. */
   menus: Record<string, SahifaDialAction[]>;
+  /** Items that open their own panel instead of a menu; gets the point just under the dial. */
+  onPick?: Record<string, (anchor: DialAnchor) => void>;
   /** Items around the dial (defaults to the sahifa tools). */
   items?: SahifaDialItem[];
   /** Name of the dial (for screen readers) and the word in its centre when nothing is chosen. */
@@ -93,6 +169,7 @@ export const SahifaDial: React.FC<{
 }> = ({
   activeTool,
   menus,
+  onPick,
   items = TOOL_ITEMS,
   name = 'أدوات الصحيفة',
   idleLabel = 'أدوات',
@@ -108,6 +185,7 @@ export const SahifaDial: React.FC<{
   const [menuOpen, setMenuOpen] = useState(false);
   const [rotation, setRotation] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const move = useDialMove(storageKey);
   const timerRef = useRef<number | null>(null);
 
   // Tapping anywhere else (or Esc) closes the menu.
@@ -146,10 +224,16 @@ export const SahifaDial: React.FC<{
     });
   };
 
+  const pickNow = (tool: string) => {
+    const r = rootRef.current?.getBoundingClientRect();
+    onPick?.[tool]?.({ left: r ? r.left : 64, top: r ? r.bottom + 2 : 120, right: r ? r.right : 180, dialTop: r ? r.top : 10 });
+  };
   const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    const direct = !!onPick?.[tool];
     if (chosen === tool) {
-      setMenuOpen((v) => !v);
+      if (direct) pickNow(tool);
+      else setMenuOpen((v) => !v);
       return;
     }
     // Turn the shortest way until this tool sits under the top mark.
@@ -160,7 +244,10 @@ export const SahifaDial: React.FC<{
     setRotation(rotation + delta);
     setChosen(tool);
     setMenuOpen(false);
-    timerRef.current = window.setTimeout(() => setMenuOpen(true), Math.abs(delta) < 1 ? 0 : TURN_MS);
+    timerRef.current = window.setTimeout(
+      () => (direct ? pickNow(tool) : setMenuOpen(true)),
+      Math.abs(delta) < 1 ? 0 : TURN_MS
+    );
   };
 
   const run = (action: SahifaDialAction) => {
@@ -177,7 +264,9 @@ export const SahifaDial: React.FC<{
         type="button"
         onClick={toggleFold}
         aria-label={`فتح ${name}`}
-        title={name}
+        title={`${name} — اسحبيها لتحريكها`}
+        {...move.handlers}
+        style={move.style}
         className={`w-11 h-11 rounded-full bg-[#141311] text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
       >
         <FoldedIcon className="w-4 h-4" />
@@ -194,7 +283,8 @@ export const SahifaDial: React.FC<{
       role="toolbar"
       aria-label={name}
       className={`relative select-none ${className}`}
-      style={{ width: SIZE, height: SIZE }}
+      style={{ width: SIZE, height: SIZE, ...move.style }}
+      {...move.handlers}
       onMouseLeave={() => setHover(null)}
     >
       {/* The disc, which turns */}

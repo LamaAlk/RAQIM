@@ -184,7 +184,33 @@ export interface DailyTimelineEntry {
 
 export type PlansRibbonShape = 'gutter' | 'leather' | 'classic' | 'pointed' | 'notched' | 'rounded' | 'custom';
 
+/** A ribbon that marks a page, or starts a section, and hangs out of the book. */
+export interface NotebookBookmark {
+  id: string;
+  /** The spread it marks (by id, so it stays put when pages are added). */
+  spreadId: string;
+  kind: 'page' | 'section';
+  /** Section name (sections only). */
+  label?: string;
+  color: string;
+  /** Last page of the section (page numbers from 1); unset = until the next section. */
+  toPage?: number;
+  /** Her own picture for this strap (a cut-out PNG/WebP); unset = the leather band. */
+  imageUrl?: string;
+  /** Size of the strap, % of the usual (60..160). */
+  scalePct?: number;
+  /** Where its head sits along the top of the book, % from the left; unset = placed in turn. */
+  xPct?: number;
+  /** Raise (−) or lower (+) the strap, px. */
+  yNudgePx?: number;
+  /** Where its body shows: on the cover only; the cover and the section's first page; or the cover
+   *  and every page of the section (default). */
+  show?: 'cover' | 'cover-first' | 'cover-all';
+}
+
 export interface ProjectNotebookData {
+  /** Ribbons that mark pages or start sections («إضافة شريط»). */
+  bookmarks?: NotebookBookmark[];
   cover: NotebookCoverType;
   paperStyle: NotebookPaperStyle;
   deskBg?: NotebookDeskBg;
@@ -438,6 +464,7 @@ export type AlphaOverlayTargetId =
   | 'paper'
   | 'timeline_paper'
   | 'timeline_frame'
+  | 'calendar_frame'
   | 'spine'
   | 'cover_plate';
 
@@ -483,6 +510,11 @@ export interface CalendarStylePreferences {
   calendarBgImageFit?: 'cover' | 'contain' | 'repeat';
   calendarBgImageOpacity?: number; // 0.1..1
   timelineFrameBgHex?: string;
+  /** The calendar's board around its paper (shown only once she gives it a picture or a texture). */
+  calendarFrameBgHex?: string;
+  calendarFrameImageUrl?: string;
+  calendarFrameImageScalePct?: number; // 25..220
+  calendarFrameImageFit?: 'cover' | 'contain' | 'repeat';
   timelineFrameImageUrl?: string;
   timelineFrameImageScalePct?: number; // 25..220
   timelineFrameImageFit?: 'cover' | 'contain' | 'repeat';
@@ -537,6 +569,10 @@ export interface CalendarStylePreferences {
   plansRibbonColorHex?: string;
   plansRibbonCustomImageUrl?: string;
   plansRibbonScalePct?: number; // 60..160
+  /** The plans strap: her own picture for the band, and a sideways nudge (px). */
+  plansStrapBandImageUrl?: string;
+  plansStrapOffsetPx?: number;
+  plansStrapYPx?: number;
   plansRibbonShowLabel?: boolean;
   /** Decoration hung on the end of the strap. */
   plansRibbonCharm?: 'none' | 'tag' | 'tassel' | 'star' | 'heart' | 'crescent' | 'custom';

@@ -413,6 +413,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
           ...customFrameBg,
         } as React.CSSProperties
       }
+      data-material-surface="timeline_frame"
       className="timeline-leather-outer relative w-full h-[calc(100vh-40px)] shrink-0 overflow-hidden"
     >
       {/* Layer 1: Board Background (خلفية اللوح) PBR Relief */}
@@ -440,6 +441,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
             ...(calPrefs?.fontFamily ? { fontFamily: calPrefs.fontFamily } : undefined),
             ...(!isDark && calPrefs?.calendarTextHex ? { color: calPrefs.calendarTextHex } : undefined),
           }}
+          data-material-surface="timeline_paper"
           className="timeline-sheet-panel relative flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {/* المجتمع — above the time panel (opens the halls; what it shows here comes later) */}

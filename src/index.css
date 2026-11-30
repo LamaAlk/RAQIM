@@ -1927,33 +1927,48 @@
 /* «الخطط» bookmark strap lying in the gutter between the pages (default) */
 .notebook-plans-strap {
   position: absolute;
-  /* a little left of the spine and higher, as if the book really closed on it */
-  left: calc(50% - 26px);
-  top: -40px;
+  /* starts a little left of the spine and higher, as if the book really closed on it;
+     it hangs at a slight slant so the heart's tip lands right on the gutter line */
+  left: calc(50% - 5px);
+  top: -45px;
   z-index: 25;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translateX(-50%) rotate(-2.5deg);
+  transform: translateX(-50%) rotate(-1deg);
   transform-origin: 50% 0;
-  filter: drop-shadow(0 3px 3px rgba(40, 10, 8, 0.32)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+  /* light from above: a soft shadow stretched down onto the pages, plus a tight contact shadow */
+  filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28))
+    drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
   transition: transform 0.25s ease, filter 0.2s ease, clip-path 0.35s ease;
-  clip-path: inset(-12px -40px -12px -40px);
+  clip-path: inset(-12px -40px -40px -40px);
 }
 .notebook-plans-strap:hover {
-  transform: translateX(-50%) translateY(-3px) rotate(-1.5deg);
+  transform: translateX(-50%) translateY(-3px) rotate(-1deg);
 }
 .notebook-plans-strap:focus-visible {
   outline: 2px solid #d4af5a;
   outline-offset: 2px;
 }
 .notebook-plans-strap.is-active {
-  filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.32));
+  filter: drop-shadow(0 0 6px rgba(255, 214, 160, 0.6)) drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2))
+    drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
 }
-/* closed book: only the loop shows above it */
+/* open book on its regular pages: only the strap's head shows above the book */
+.notebook-plans-strap.is-tucked {
+  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+}
+/* closed book: the strap comes out from between the pages, a little inside the spine;
+   only the part above the book shows (the rest is inside the closed cover) */
 .notebook-plans-strap.is-closed {
-  clip-path: inset(-12px -40px 70% -40px);
+  left: calc(50% - 34px);
+  clip-path: inset(-12px -40px calc(100% - 47px) -40px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+}
+.notebook-plans-strap.is-closed:hover {
+  transform: translateX(-50%) translateY(-4px) rotate(-0.4deg);
 }
 
 /* Leather strap (default): in the middle, rising from inside the book, «الخطط» across it,
@@ -2104,6 +2119,35 @@
   font-size: 11px;
   line-height: 1.45;
   color: #2F2B26;
+}
+/* notes are coloured paper: fibre grain, soft ruling and a slightly curled corner */
+.atelier-sticky-note::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(to bottom, transparent 0 15px, rgba(90, 70, 50, 0.13) 15px 16px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), transparent 40%, rgba(0, 0, 0, 0.05) 100%);
+  background-position: 0 0, 0 6px, 0 0;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+.atelier-sticky-note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.1) 50%, rgba(255, 255, 255, 0.5) 100%);
+  border-top-left-radius: 4px;
+}
+.atelier-sticky-note > * {
+  position: relative;
 }
 .atelier-sticky-yellow { background: #FAF0AD; border-top: 7px solid #EBD976; }
 .atelier-sticky-pink   { background: #F7D8DF; border-top: 7px solid #E5B4BF; }
@@ -2451,4 +2495,27 @@
 /* Ready name cards on the cover: the picture is the card */
 .cover-label-template {
   filter: drop-shadow(0 3px 5px rgba(24, 16, 8, 0.32)) drop-shadow(0 1px 1px rgba(24, 16, 8, 0.25));
+}
+
+/* «إضافة شريط»: leather straps tucked into the notebook (same cut-out as the plans strap).
+   Away from their section only the head shows above the book; at home the body lies over the page. */
+.notebook-ribbon {
+  position: absolute;
+  top: -45px;
+  transform: translateX(-50%) rotate(0.6deg);
+  transform-origin: 50% 0;
+  clip-path: inset(-14px -30px calc(100% - 47px) -30px);
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
+  transition: clip-path 0.4s ease, filter 0.3s ease, transform 0.25s ease;
+}
+.notebook-ribbon:hover {
+  transform: translateX(-50%) translateY(-3px) rotate(0.2deg);
+}
+.notebook-ribbon.is-home {
+  clip-path: inset(-14px -30px -30px -30px);
+  filter: drop-shadow(1px 13px 9px rgba(35, 12, 8, 0.2)) drop-shadow(0 3px 3px rgba(40, 10, 8, 0.28));
+}
+/* closed book: the straps lie over the cover, lifted just above it */
+.notebook-ribbons.on-cover {
+  transform: translateZ(4px);
 }

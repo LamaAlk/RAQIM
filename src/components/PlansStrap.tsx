@@ -2,12 +2,13 @@
  * «الخطط» as a leather bookmark strap lying in the gutter between the pages:
  * its loop shows above the book, the strap runs down the gutter, and its end carries a decoration
  * (Lama's red leather heart by default, or a built-in charm, or her own image, or nothing).
- * Tapping the strap opens the Plans section, like the old tab did.
+ * A tap says its name; pulling it up opens (or closes) the plans pages.
  */
 import React from 'react';
 import bandUrl from '../assets/brand/plans-strap-band.webp';
 import heartUrl from '../assets/brand/plans-strap-heart.webp';
 import { CharmArt, RibbonCharmId } from './RibbonCharm';
+import { StrapName, useStrapPull } from './StrapPull';
 
 /** Source artwork: 216 × 640; the band is 424 tall, the heart tag starts at 418. */
 const ART_W = 216;
@@ -25,41 +26,74 @@ export const PlansStrap: React.FC<{
   charmImageUrl?: string;
   /** Height of the whole strap as a share of the notebook height. */
   heightShare?: number;
-  onClick: (e: React.MouseEvent) => void;
-}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, onClick }) => {
+  /** Her own picture for the band, and a sideways nudge (px). */
+  bandImageUrl?: string;
+  offsetPx?: number;
+  yPx?: number;
+  onPull: () => void;
+}> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, yPx = 0, onPull }) => {
+  const { pull, showName, handlers } = useStrapPull(onPull, disabled);
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
+  // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
+  // so the clear parts around it never block the pages.
+  const hit = disabled ? 'pointer-events-none' : 'pointer-events-auto';
   return (
     <button
       type="button"
       dir="rtl"
-      onClick={onClick}
+      {...handlers}
       aria-pressed={active}
-      aria-label="الخطط — فتح قسم الخطط داخل الدفتر"
+      aria-label="الخطط — اسحبيه لفوق يفتح صفحات الخطط"
       title="الخطط"
-      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : ''} ${
+      // On the regular pages only its head shows above the book (a marker); the strap's body and
+      // its heart lie over the pages only while the plans pages are open.
+      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed ? 'is-closed' : active ? '' : 'is-tucked'} ${
         disabled ? 'pointer-events-none' : ''
       }`}
-      style={{ height: `${heightShare * 100}%`, aspectRatio: `${ART_W} / ${ART_H}` }}
+      style={{
+        height: `${heightShare * 100}%`,
+        aspectRatio: `${ART_W} / ${ART_H}`,
+        marginLeft: offsetPx || undefined,
+        marginTop: yPx || undefined,
+        translate: pull ? `0 ${-pull}px` : undefined,
+        touchAction: 'none',
+      }}
     >
+      <StrapName show={showName} name="الخطط" hint={active ? 'اسحبيه لفوق يرجع للصفحات' : 'اسحبيه لفوق يفتح'} />
       <img
-        src={bandUrl}
+        src={bandImageUrl || bandUrl}
         alt=""
         draggable={false}
-        className="absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none pointer-events-none"
+        className={`absolute left-1/2 -translate-x-1/2 top-0 w-auto select-none ${hit}`}
         style={{ height: pct(BAND_H) }}
       />
+      {/* where the strap bends over the top edge of the pages: a fold shadow and a lit lip */}
+      {!closed && active && (
+        <span
+          aria-hidden="true"
+          className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
+          style={{
+            top: 47,
+            width: `${(67 / ART_W) * 100}%`,
+            height: 12,
+            background:
+              'linear-gradient(to bottom, rgba(255,220,200,0.28) 0, rgba(255,220,200,0) 3px, rgba(30,6,4,0.38) 4px, rgba(30,6,4,0.12) 8px, transparent 12px)',
+            borderRadius: 2,
+          }}
+        />
+      )}
       {charm === 'tag' && (
         <img
           src={heartUrl}
           alt=""
           draggable={false}
-          className="absolute left-1/2 -translate-x-1/2 w-auto select-none pointer-events-none"
+          className={`absolute left-1/2 -translate-x-1/2 w-auto select-none ${hit}`}
           style={{ top: pct(END_TOP), height: pct(HEART_H) }}
         />
       )}
       {charm === 'custom' && charmImageUrl && (
         <span
-          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center ${hit}`}
           style={{ top: pct(END_TOP - 6) }}
         >
           <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
@@ -68,7 +102,7 @@ export const PlansStrap: React.FC<{
       )}
       {charm !== 'tag' && charm !== 'custom' && charm !== 'none' && (
         <span
-          className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none [&_svg]:w-full [&_svg]:h-auto"
+          className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center [&_svg]:w-full [&_svg]:h-auto ${hit}`}
           style={{ top: pct(END_TOP - 6), width: '58%' }}
         >
           <span className="block w-[10px] h-[10px] rounded-full border-[2px] border-[#C9A24A]" />
