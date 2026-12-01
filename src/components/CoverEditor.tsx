@@ -64,7 +64,7 @@ export const CoverEditor: React.FC<{
             aria-label="إضافة صورة للغلاف"
             className="absolute inset-0 opacity-0 cursor-pointer"
             onChange={(e) => {
-              const files = Array.from(e.target.files || []);
+              const files = Array.from(e.target.files || []) as File[];
               e.target.value = '';
               files.forEach((f, k) =>
                 void readPhoto(f).then((url) => add({ kind: 'photo', url, x: 50 + k * 6, y: 45 + k * 6, w: 38, rot: 0 }))
