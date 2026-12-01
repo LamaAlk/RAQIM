@@ -47,6 +47,7 @@ import shotDuasWindow from '../assets/guide/duas-window.jpg';
 import artVoiceMisbaha from '../assets/guide/voice-misbaha.svg';
 import artRaqim from '../assets/guide/raqim-character.svg';
 import artGirl from '../assets/guide/girl-avatar.svg';
+import artProjectManager from '../assets/guide/project-manager.svg';
 const SHOTS: Record<string, string> = {
   'ayah-flow.jpg': shotAyahFlow,
   'voice-memory.jpg': shotVoiceMemory,
@@ -54,6 +55,7 @@ const SHOTS: Record<string, string> = {
   'duas-window.jpg': shotDuasWindow,
   'voice-misbaha.svg': artVoiceMisbaha,
   'raqim-character.svg': artRaqim,
+  'project-manager.svg': artProjectManager,
 };
 const img = (name: string) => SHOTS[name];
 
@@ -64,7 +66,8 @@ const PAGES: GuidePage[] = [
     lines: [
       'كلمتين من القرآن: «أَصْحَابَ الْكَهْفِ وَالرَّقِيمِ»، و«كِتَابٌ مَّرْقُومٌ».',
       'وأصلهم من «رقم»: مثل ما الجريح هو المجروح، الرقيم هو المرقوم — المكتوب الثابت.',
-      'وشخصية رقيم من المخطوطة نفسها: الراء يده، والقاف راسه، والميم قلمه اللي يسجّل فيه.',
+      'وشخصية رقيم من المخطوطة نفسها: القاف راسه ونقطتيها عيونه، والراء يده، والميم قلمه اللي يسجّل فيه.',
+      'محاسب بلا مشاعر: نظرته ما تكترث، ويقول لك المعلومة المبهرة بنبرة وحدة — متعوّد على الإبهار.',
     ],
     media: { side: img('raqim-character.svg') },
   },
@@ -72,9 +75,11 @@ const PAGES: GuidePage[] = [
     title: 'لوحك المرقوم',
     Icon: BarChart3,
     lines: [
-      'رقيم يشوف كل شي بعين الأرقام، ويعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك.',
+      'زي مدير المشاريع اللي صار يشوف كل شي من خلف نظارته أرقام: كل شي رمادي إلا صفحة رقيم.',
+      'رقيم يعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك.',
       'أنت هنا ما توثّق عشان تثبت لأحد؛ أنت توثّق عشان تثبت لنفسك، وترتّب أفكارك.',
     ],
+    media: { side: img('project-manager.svg') },
   },
   {
     title: 'وين وقفت أمس؟',
@@ -82,7 +87,7 @@ const PAGES: GuidePage[] = [
     lines: [],
     chat: [
       { who: 'me', text: 'طيب… أوه! نسيت أكتب وين وقفت أمس' },
-      { who: 'raqim', text: 'لا تشيلين هم، أنا سجّلت: قفلتِ يوم الأحد الساعة ٤:٥٩ العصر، واستمرت قراءتك ٤٨ دقيقة.' },
+      { who: 'raqim', text: 'مسجّل. وقفتِ الأحد، ٤:٥٩ العصر. مدة القراءة ٤٨ دقيقة.' },
     ],
   },
   {
@@ -91,10 +96,10 @@ const PAGES: GuidePage[] = [
     lines: [],
     chat: [
       { who: 'me', text: 'طيب لو كل يوم أقرأ زي أمس متـ…' },
-      { who: 'raqim', text: 'إنتِ مو كل يوم تقرين زي أمس! حسب سجلّك تقرين أكثر بعشر دقايق، وأوقاتك المعتادة الفجر والعصر، بإجمالي ساعة في اليوم.' },
+      { who: 'raqim', text: 'إنتِ مو كل يوم تقرين زي أمس. حسب السجل: تقرين أكثر بعشر دقايق. أوقاتك الفجر والعصر. الإجمالي ساعة في اليوم.' },
       { who: 'me', text: 'يعني أختم القرآن بشهر؟ أقدر؟' },
-      { who: 'raqim', text: 'لا! الختمة ١٦ ساعة بس، وعلى معدلك تختمين خلال أسبوعين بالراحة.' },
-      { who: 'raqim', text: 'بس ودي أقول لك شي: عادةً تثقل قراءتك في آيات من الجزء ١٢ و١٧، لكن فيه تحسّن. وإذا تبين تتحسنين أكثر، بحطها لك في توصيات الاستماع.' },
+      { who: 'raqim', text: 'لا. الختمة ١٦ ساعة. على معدلك: أسبوعين، بالراحة.' },
+      { who: 'raqim', text: 'ملاحظة: قراءتك تثقل عادةً في آيات من الجزء ١٢ و١٧. فيه تحسّن. إذا تبين أكثر، بحطها لك في توصيات الاستماع.' },
     ],
   },
   {
@@ -138,8 +143,8 @@ const PAGES: GuidePage[] = [
     lines: [],
     chat: [
       { who: 'me', text: 'ليش دفتر الشهر اللي فات عشر صفحات بس!' },
-      { who: 'raqim', text: 'يمكن لأنك ما عشتيه… كنتِ تصحين وتنامين.' },
-      { who: 'raqim', text: 'كل صفحة في الدفتر تساوي ساعتين. كيف بتحتفظين بذكرياتك إذا ما دوّنتيها؟' },
+      { who: 'raqim', text: 'يمكن لأنك ما عشتيه. تصحين وتنامين.' },
+      { who: 'raqim', text: 'كل صفحة في الدفتر تساوي ساعتين. كيف تحتفظين بالذكريات إذا ما دوّنتيها؟' },
     ],
   },
   {
@@ -163,12 +168,12 @@ const GuideChat: React.FC<{ lines: ChatLine[] }> = ({ lines }) => (
       const first = i === 0 || lines[i - 1].who !== l.who;
       return (
         <div key={i} className={`flex items-end gap-[1cqw] ${me ? 'flex-row' : 'flex-row-reverse'}`}>
-          <span className="shrink-0 flex items-end justify-center" style={{ width: me ? '5cqw' : '8cqw' }}>
+          <span className="shrink-0 flex items-end justify-center" style={{ width: me ? '5cqw' : '6cqw' }}>
             {first &&
               (me ? (
                 <img src={artGirl} alt="" className="w-[5cqw] h-[5cqw]" draggable={false} />
               ) : (
-                <img src={artRaqim} alt="رقيم" className="w-[8cqw] h-auto" draggable={false} />
+                <img src={artRaqim} alt="رقيم" className="w-[6cqw] h-auto" draggable={false} />
               ))}
           </span>
           <p
