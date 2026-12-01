@@ -71,7 +71,8 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
-import { LibraryPanel, PenLegendPanel } from './DialPanels';
+import { LibraryPanel } from './DialPanels';
+import { SahifaAddBar } from './SahifaAddBar';
 import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
 import { Bookmark as ElRibbonIcon, Book as ElCoverIcon, Cable as ElThreadsIcon, CalendarDays as ElCalendarIcon, Pin as ElPinIcon, RectangleHorizontal as ElBoardIcon, Table2 as ElTableIcon, Tablet as ElPadIcon } from 'lucide-react';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel, toAr as toArabicDigits } from './NotebookRibbons';
@@ -3251,26 +3252,31 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 />
               </div>
             )}
-            {libraryAt && (
-              <LibraryPanel anchor={libraryAt} onClose={() => setLibraryAt(null)} looks={calPrefs.savedAtelierPresets || []} />
-            )}
-            {legendAt && (
-              <PenLegendPanel
-                anchor={legendAt}
-                onClose={() => setLegendAt(null)}
-                current={penKind}
-                onPick={(k) => {
+            {ganttMode !== 'plans_tool' && !visitStickers && (
+              <SahifaAddBar
+                onAgenda={() => setShowNewPlanModal(true)}
+                onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
+                onBookmark={(anchor) => requestRibbonsPanel(anchor)}
+                onText={() => addPlainTextBox()}
+                onNote={() => sahifaBarRef.current('note')}
+                onImage={() => sahifaBarRef.current('images')}
+                onSticker={() => sahifaBarRef.current('stickers')}
+                activeBrush={notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
+                erasing={notebookActiveTool === 'eraser' && !notebookIsClosed}
+                onPickBrush={pickBrush}
+                onEraser={() => {
                   openNotebookNow();
-                  setPenKind(k);
-                  setPenKindState(k);
-                  setNotebookActiveTool('draw');
+                  setNotebookActiveTool(notebookActiveTool === 'eraser' ? 'type' : 'eraser');
                 }}
               />
+            )}
+            {libraryAt && (
+              <LibraryPanel anchor={libraryAt} onClose={() => setLibraryAt(null)} looks={calPrefs.savedAtelierPresets || []} />
             )}
             {/* «تنسيق»: shape what is already there — the materials (the table too), the straps, the
                 materials folder, the saved looks, the writing direction, the stickers, and a reset.
                 Every button opens its own window; nothing here adds anything new. */}
-            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
+            <div className="hidden sm:block absolute top-[68px] left-4 z-[35]">
               <SahifaDial
                                 dialId="format"
                 name="تنسيق"
@@ -3281,7 +3287,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onPick={{
                   // the notebook, timeline board, calendar and table share one materials panel
                   surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  ribbons: (anchor) => requestRibbonsPanel(anchor),
                   folder: (anchor) =>
                     setMaterialsFolderAt({
                       left: anchor.right != null ? anchor.right + 10 : anchor.left,
@@ -3289,10 +3294,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     }),
                   library: (anchor) => setLibraryAt(anchor),
                   dir: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
-                  stickers: () => {
-                    openNotebookNow();
-                    window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
-                  },
                   arrange: () => {
                     setIsEditingStickers((v) => !v);
                     setActiveStickerId(null);
@@ -3301,73 +3302,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 }}
                 items={[
                   { id: 'surfaces', label: 'الخامات (الدفتر، اللوح الزمني، التقويم، الطاولة)', Icon: MatCoverIcon },
-                  { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
                   { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
                   { id: 'library', label: 'المكتبة (الأشكال المحفوظة)', Icon: MatPresetIcon },
                   { id: 'dir', label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار', Icon: DialDirIcon },
-                  { id: 'stickers', label: 'ستيكرات الصفحة', Icon: Sticker },
                   { id: 'arrange', label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم', Icon: DialArrangeIcon },
                   { id: 'reset', label: 'تصفير التصميم', Icon: ResetDesignIcon },
                 ]}
               />
             </div>
 
-            {/* «إضافة»: put something new in — an event, a text box, a drawing, a notebook, a card */}
-            <div className="hidden sm:block absolute top-2 left-[140px] z-[35]">
-              <SahifaDial
-                dialId="add"
-                                name="إضافة"
-                idleLabel="إضافة"
-                storageKey="RAQIM_SAHIFA_ADD_DIAL_OPEN_V1"
-                FoldedIcon={DialAddIcon}
-                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
-                onPick={{
-                  event: () => window.dispatchEvent(new CustomEvent('raqim:add-task')),
-                  text: () => addPlainTextBox(),
-                  draw: () => {
-                    openNotebookNow();
-                    setNotebookActiveTool('draw');
-                  },
-                  book: () => setShowNewPlanModal(true),
-                  card: () => requestWhiteboard({ action: 'card' }),
-                }}
-                items={[
-                  { id: 'event', label: 'حدث في اللوح الزمني (لمشروع)', Icon: DialEventIcon },
-                  { id: 'text', label: 'مربع نص', Icon: DialTypeIcon },
-                  { id: 'draw', label: 'رسم', Icon: DialPenIcon },
-                  { id: 'book', label: 'دفتر جديد', Icon: DialBookIcon },
-                  { id: 'card', label: 'بطاقة', Icon: PinCardIcon },
-                ]}
-              />
-            </div>
-
-            {/* «الفرش»: the brushes, by number; the «!» in the middle shows each one's stroke */}
-            <div className="hidden sm:block absolute top-2 left-[264px] z-[35]">
-              <SahifaDial
-                dialId="brushes"
-                                name="الفرش"
-                idleLabel="الفرش"
-                storageKey="RAQIM_SAHIFA_BRUSHES_DIAL_OPEN_V1"
-                FoldedIcon={DialPenIcon}
-                activeTool={notebookActiveTool === 'eraser' ? 'eraser' : notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
-                legend={(anchor) => setLegendAt(anchor)}
-                onPick={{
-                  ...Object.fromEntries(PEN_KINDS.map((k) => [k, () => pickBrush(k)])),
-                  eraser: () => {
-                    openNotebookNow();
-                    setNotebookActiveTool(notebookActiveTool === 'eraser' ? 'type' : 'eraser');
-                  },
-                }}
-                items={[
-                  ...PEN_KINDS.map((k, i) => ({ id: k as string, label: PEN_NAMES[k], text: toArabicDigits(i + 1) })),
-                  { id: 'eraser', label: 'ممحاة', Icon: DialEraserIcon },
-                ]}
-              />
-            </div>
-
             {/* the element dial: every part of the sahifa that wears a material, one icon each —
                 it opens while the mouse is over it and each icon opens that element's editor */}
-            <div className="hidden sm:block absolute top-2 left-[512px] z-[35]">
+            <div className="hidden sm:block absolute top-[68px] left-[140px] z-[35]">
               <SahifaDial
                 dialId="elements"
                 name="عناصر الصحيفة"
@@ -3404,7 +3350,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
             {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
             {(
-              <div className="hidden sm:block absolute top-2 left-[388px] z-[35]">
+              <div className="hidden sm:block absolute top-[68px] left-[264px] z-[35]">
                 <SahifaDial
                   dialId="pins"
                   name="دبابيس اللوح"
