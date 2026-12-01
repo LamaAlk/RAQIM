@@ -3,6 +3,7 @@ import { PatternLayer } from './PatternLayer';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
+import { NotebookCoverItems } from './NotebookCoverItems';
 import {
   RIBBONS_PANEL_EVENT,
   NOTEBOOK_RIBBON_EVENT,
@@ -1826,6 +1827,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             );
           })()}
 
+          {/* Photos and writing she laid on the closed cover */}
+          {isClosedCover && !hoverClosed && (notebook?.coverItems?.length ?? 0) > 0 && (
+            <NotebookCoverItems items={notebook?.coverItems || []} />
+          )}
+
           {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
           {!isPlansOpen && !hoverClosed && (notebook?.bookmarks?.length ?? 0) > 0 && (
             <NotebookRibbons
@@ -1848,6 +1854,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               spreadIds={spreads.map((sp) => sp.id)}
               activeSpreadIdx={activeSpreadIdx}
               onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+              coverItems={notebook.coverItems || []}
+              onCoverItems={(next) => commitNotebook((cur) => ({ ...cur, coverItems: next }))}
+              pageRatio={calPrefs?.notebookPageRatio ?? 1.5}
               onJump={jumpToSpread}
               calPrefs={calPrefs}
               onUpdateCalPrefs={onUpdateCalPrefs}

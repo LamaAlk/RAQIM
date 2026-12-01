@@ -234,7 +234,23 @@ export interface NotebookBookmark {
   overUrl?: string;
 }
 
+/** Something laid on the notebook's closed cover: a photo or a line of writing. */
+export interface NotebookCoverItem {
+  id: string;
+  kind: 'photo' | 'text';
+  url?: string;
+  text?: string;
+  /** Its centre, as a share (0..100) of the cover's width and height. */
+  x: number;
+  y: number;
+  /** Its width, as a share of the cover's width. */
+  w: number;
+  rot: number;
+}
+
 export interface ProjectNotebookData {
+  /** Photos and writing laid on the closed cover («الغلاف»). */
+  coverItems?: NotebookCoverItem[];
   /** Ribbons that mark pages or start sections («إضافة شريط»). */
   bookmarks?: NotebookBookmark[];
   cover: NotebookCoverType;

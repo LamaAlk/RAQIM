@@ -8,7 +8,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, X } from 'lucide-react';
-import { CalendarStylePreferences, NotebookBookmark } from '../types';
+import { CalendarStylePreferences, NotebookBookmark, NotebookCoverItem } from '../types';
+import { CoverEditor } from './CoverEditor';
 import bandUrl from '../assets/brand/strap-band-plain.webp';
 import plansBandUrl from '../assets/brand/plans-strap-band.webp';
 import { RibbonEditor } from './RibbonEditor';
@@ -238,10 +239,13 @@ export const RibbonsPanel: React.FC<{
   spreadIds: string[];
   activeSpreadIdx: number;
   onChange: (next: NotebookBookmark[]) => void;
+  coverItems?: NotebookCoverItem[];
+  onCoverItems?: (next: NotebookCoverItem[]) => void;
+  pageRatio?: number;
   onJump: (spreadIdx: number) => void;
   calPrefs?: CalendarStylePreferences;
   onUpdateCalPrefs?: (patch: Partial<CalendarStylePreferences>) => void;
-}> = ({ anchor, onClose, bookmarks, spreadIds, activeSpreadIdx, onChange, onJump, calPrefs, onUpdateCalPrefs }) => {
+}> = ({ anchor, onClose, bookmarks, spreadIds, activeSpreadIdx, onChange, onJump, calPrefs, onUpdateCalPrefs, coverItems = [], onCoverItems, pageRatio = 1.5 }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const pagesNow = Math.min(MAX_NOTEBOOK_PAGES, spreadIds.length * 2);
   const firstHere = activeSpreadIdx * 2 + 1;
@@ -249,7 +253,7 @@ export const RibbonsPanel: React.FC<{
   const [from, setFrom] = useState(firstHere);
   const [to, setTo] = useState(Math.min(MAX_NOTEBOOK_PAGES, firstHere + 1));
   const [pic, setPic] = useState<string | undefined>();
-  const [tab, setTab] = useState<'added' | 'edit'>('added');
+  const [tab, setTab] = useState<'added' | 'edit' | 'cover'>('added');
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -303,20 +307,20 @@ export const RibbonsPanel: React.FC<{
       dir="rtl"
       role="dialog"
       aria-label="الأشرطة"
-      className={`fixed z-[80] ${tab === 'edit' ? 'w-[min(780px,calc((100vw-16px)/0.7))]' : 'w-[440px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+      className={`fixed z-[80] ${tab !== 'added' ? 'w-[min(780px,calc((100vw-16px)/0.7))]' : 'w-[440px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       style={{
         // the editor tab is drawn 30% smaller (zoom 0.7); its place is worked out in that smaller scale
-        ...(tab === 'edit' ? { zoom: 0.7 } : {}),
-        left: tab === 'edit'
+        ...(tab !== 'added' ? { zoom: 0.7 } : {}),
+        left: tab !== 'added'
           ? Math.max(8, Math.min(anchor.left, window.innerWidth - Math.min(780 * 0.7, window.innerWidth - 16) - 8)) / 0.7
           : Math.max(8, Math.min(anchor.left, window.innerWidth - 448)),
-        top: tab === 'edit' ? anchor.top / 0.7 : anchor.top,
-        maxHeight: tab === 'edit' ? `calc((100vh - ${anchor.top + 10}px) / 0.7)` : `calc(100vh - ${anchor.top + 10}px)`,
+        top: tab !== 'added' ? anchor.top / 0.7 : anchor.top,
+        maxHeight: tab !== 'added' ? `calc((100vh - ${anchor.top + 10}px) / 0.7)` : `calc(100vh - ${anchor.top + 10}px)`,
       }}
     >
       <div className="flex items-center justify-between mb-2">
         <div role="tablist" aria-label="الأشرطة" className="flex items-center gap-1">
-          {([['added', 'المضاف'], ['edit', 'التعديل والإضافة']] as const).map(([id, name]) => (
+          {([['added', 'المضاف'], ['edit', 'التعديل والإضافة'], ['cover', 'الغلاف']] as const).map(([id, name]) => (
             <button
               key={id}
               type="button"
@@ -341,7 +345,11 @@ export const RibbonsPanel: React.FC<{
         </button>
       </div>
 
-      {tab === 'edit' ? (
+      {tab === 'cover' ? (
+        <div className="rounded-xl bg-white dark:bg-[#141311] p-2.5">
+          <CoverEditor items={coverItems} onChange={(n) => onCoverItems?.(n)} pageRatio={pageRatio} />
+        </div>
+      ) : tab === 'edit' ? (
         <div className="rounded-xl bg-white dark:bg-[#141311] p-2.5">
           <RibbonEditor
             bookmarks={bookmarks}
