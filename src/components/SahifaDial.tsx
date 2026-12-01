@@ -194,6 +194,15 @@ export const SahifaDial: React.FC<{
     closeTimer.current = window.setTimeout(() => setOpenHere(false), 260);
   };
   useEffect(() => cancelClose, []);
+  // on a tablet there is no hover: a tap anywhere outside folds the dial again
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpenHere(false);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
   const [hover, setHover] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);

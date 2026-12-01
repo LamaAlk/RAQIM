@@ -312,12 +312,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
   const [camX, setCamX] = useState(0);
-  // The end pose frames the whole board on any screen: the wall is 230% of the desk's height, the end pose
-  // shows its band from 54% to 97%, and the camera's height is a share of the desk's height (200 at 758 px).
-  const WALL_BOARD_INSET = '56% 3% 7% 3%';
+  // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
+  // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
+  const WALL_BOARD_INSET = '4% 3% 9% 3%';
   const [deskH, setDeskH] = useState(758);
-  const endH = () => Math.round((200 / 758) * deskH);
-  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 200).
+  const endH = () => Math.round((152 / 758) * deskH);
+  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
   // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
@@ -355,7 +355,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     };
     zoomRaf.current = requestAnimationFrame(step);
   };
-  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 200)
+  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 152)
   const jumpRaf = useRef(0);
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
