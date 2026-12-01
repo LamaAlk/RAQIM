@@ -4,6 +4,7 @@
  * Double-click (or «فتح») opens the top book to write in it.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
@@ -381,8 +382,32 @@ export const DeskBooks: React.FC<{
   })();
   const uiOn = !!open && !closingId && swing > 0.6;
 
+  // The pushed-aside pile's paper edge: as tall as the screen, flush against the side rail (it is
+  // drawn outside the desk card, which would otherwise clip it short)
+  const railRight = typeof document !== 'undefined' ? document.querySelector('aside')?.getBoundingClientRect().right ?? 40 : 40;
+  const shelfEdge =
+    shelved && !openId && typeof document !== 'undefined'
+      ? createPortal(
+          <button
+            type="button"
+            aria-label="رجّعي الكتب"
+            title="رجّعي الكتب مكانها"
+            onClick={() => onUnshelve?.()}
+            className="fixed top-0 bottom-0 z-[34] cursor-pointer"
+            style={{
+              left: railRight,
+              width: 9,
+              background: `linear-gradient(90deg, ${books[0]?.color || '#6B5B4A'} 0 2px, #D9D4C8 2px 3px, #F1EEE6 3px 5px, #D9D4C8 5px 6px, #F1EEE6 6px 8px, rgba(0,0,0,0.25) 8px 9px)`,
+              boxShadow: '2px 0 6px rgba(0,0,0,0.35)',
+            }}
+          />,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none">
+      {shelfEdge}
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
         style={{ opacity: open || shelved ? 0 : 1 }}
@@ -411,7 +436,8 @@ export const DeskBooks: React.FC<{
             const onShelf = shelved && !openId;
             const rest = onShelf
               ? {
-                  x: -room.w / 2 + 12 + size.w * 0.02 - size.w / 2,
+                  // fully off the card: the shelf edge is drawn full-screen beside the rail instead
+                  x: -room.w / 2 - size.w / 2 - 40,
                   y: restShare.y * H,
                   r: 0,
                 }
