@@ -515,12 +515,12 @@ export const Whiteboard: React.FC<{
             aria-label="إعدادات الدبابيس والخيوط"
             aria-expanded={pinMenu}
             title="الدبابيس والخيوط"
-            className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border border-white/20 shadow ${
+            className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border-2 border-[#F3EFE6]/70 shadow-lg ${
               pinMenu ? 'bg-[#1A1917]' : 'bg-[#1A1917]/80 hover:bg-[#1A1917]'
             }`}
           >
-            <span className="w-4 h-4 rounded-full flex items-center justify-center" style={{ backgroundColor: pinColor }}>
-              <Pin className="w-2.5 h-2.5 text-white mix-blend-difference" />
+            <span className="w-5 h-5 rounded-full flex items-center justify-center" style={{ backgroundColor: pinColor }}>
+              <Pin className="w-3 h-3 text-[#F3EFE6]" />
             </span>
           </button>
           {selCard && !selCard.url && (

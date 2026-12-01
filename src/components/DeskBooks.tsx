@@ -393,13 +393,14 @@ export const DeskBooks: React.FC<{
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
             // pushed aside: smaller, stacked neatly (parallel) on the left of the board
-            const SHELF_K = 0.36;
+            const SHELF_K = 0.3;
             const onShelf = shelved && !openId;
             const n = books.length;
             const rest = onShelf
               ? {
-                  x: -room.w / 2 + (H * SHELF_K * 1.5) / 2 + 28 + (n - 1 - layer) * 5,
-                  y: -(n - 1 - layer) * 7,
+                  // left edges lined up, each book a little lower than the one on it
+                  x: -room.w / 2 + (size.w * SHELF_K) / 2 + 34,
+                  y: (n - 1 - layer) * 16 - 8,
                   r: 0,
                 }
               : { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
