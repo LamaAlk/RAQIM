@@ -184,12 +184,13 @@ export const SahifaDial: React.FC<{
   idleLabel = 'أدوات',
   FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,
-  dialId = 'material',
+  dialId: dialIdProp = 'material',
   className = '',
   compact = false,
 }) => {
   const ITEMS = items;
   const STEP = 360 / ITEMS.length;
+  const dialId = dialIdProp as DialId;
   const tone = DIAL_TONES[dialId];
   const hidden = useDialHidden(dialId);
   const [openHere, setOpenHere] = useState(false);
