@@ -15,6 +15,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
+import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
 
 /** Lama's palette (Sherwin-Williams). */
@@ -146,7 +147,11 @@ export const Whiteboard: React.FC<{
     return () => ro.disconnect();
   }, []);
   const tone = 2; // always the dark felt
-  const felt = React.useMemo(() => (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''), [tone]);
+  // her dark felt (a ready texture), large — not a tiny repeat
+  const felt = React.useMemo(
+    () => readyTextureById('felt-dark')?.url || (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''),
+    [tone]
+  );
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -386,7 +391,7 @@ export const Whiteboard: React.FC<{
         style={{
           backgroundColor: bare ? 'transparent' : TONES[tone],
           backgroundImage: !bare && felt ? `url(${felt})` : undefined,
-          backgroundSize: '512px',
+          backgroundSize: '1100px',
           boxShadow: bare
             ? 'none'
             : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
@@ -400,7 +405,7 @@ export const Whiteboard: React.FC<{
           style={{
             background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${lightBoard ? 0.13 : 0.3}) 0%, rgba(0,0,0,${
               lightBoard ? 0.05 : 0.12
-            }) 55%, rgba(255,255,255,${lightBoard ? 0.1 : 0.05}) 100%)`,
+            }) 55%, rgba(0,0,0,0) 100%)`,
           }}
         />
         {/* cards */}
@@ -509,17 +514,6 @@ export const Whiteboard: React.FC<{
             })()}
         </svg>
 
-        {/* the window's light: soft diagonal bands that sweep across the cards, threads and felt,
-            set by the sahifa's light angle; the pins stand above it */}
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            zIndex: 4,
-            mixBlendMode: 'soft-light',
-            background: `linear-gradient(${lightAngleDeg + 90}deg, rgba(255,244,226,0) 6%, rgba(255,244,226,0.55) 20%, rgba(255,244,226,0) 34%, rgba(255,244,226,0.32) 46%, rgba(255,244,226,0) 58%)`,
-          }}
-        />
         {/* pins */}
         {board.pins.map((p) => {
           const at = movingPos(p.id) || pinPos(p.id);

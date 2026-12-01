@@ -9,15 +9,17 @@ import { generateProcedural } from '../utils/proceduralMaterials';
 export const WallSurface: React.FC<{ lightAngleDeg?: number; children?: React.ReactNode }> = ({
     children,
 }) => {
-  const grain = useMemo(() => (typeof document !== 'undefined' ? generateProcedural('paper', '#D9D5CC') : ''), []);
+  const grain = useMemo(() => (typeof document !== 'undefined' ? generateProcedural('paper', '#B7A98A') : ''), []);
   return (
-    <div className="absolute inset-0 overflow-hidden" style={{ backgroundColor: '#D9D5CC' }}>
+    <div className="absolute inset-0 overflow-hidden" style={{ backgroundColor: '#B7A98A' }}>
       {/* plaster grain */}
       <span
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
         style={{ backgroundImage: grain ? `url(${grain})` : undefined, backgroundSize: '420px', opacity: 0.55, mixBlendMode: 'multiply' }}
       />
+      {/* the room: a little dim and leaning yellow */}
+      <span aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'rgba(196,150,60,0.22)', mixBlendMode: 'multiply' }} />
       {/* a desk lamp above the board: a warm pool of light on the middle, the edges a little darker */}
       <span
         aria-hidden="true"
