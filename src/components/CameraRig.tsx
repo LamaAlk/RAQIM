@@ -168,14 +168,14 @@ export const CameraRig: React.FC<{
             </button>
           ))}
         </div>
-        {/* green: one press = the whole move to the end pose (X 0, H 170) or back to the start (X -90, H 0) */}
+        {/* green: one press = the whole move to the end pose (X 0, H 200) or back to the start (X -90, H 0) */}
         <div className="flex flex-col gap-1.5">
           {([true, false] as const).map((up) => (
             <button
               key={String(up)}
               type="button"
               aria-label={up ? 'إلى نقطة النهاية' : 'إلى نقطة البداية'}
-              title={up ? 'نقطة النهاية: X 0 · H 170' : 'نقطة البداية: X -90 · H 0'}
+              title={up ? 'نقطة النهاية: X 0 · H 200' : 'نقطة البداية: X -90 · H 0'}
               onClick={() => onJump(up)}
               className="w-8 h-8 rounded-full text-white text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
               style={{ background: 'radial-gradient(circle at 50% 35%, #3FBF73 0%, #1E7A45 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' }}

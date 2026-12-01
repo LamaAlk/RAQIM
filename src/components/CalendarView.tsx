@@ -312,7 +312,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
   const [camX, setCamX] = useState(0);
-  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 170).
+  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 200).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
   // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
@@ -350,12 +350,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     };
     zoomRaf.current = requestAnimationFrame(step);
   };
-  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 170)
+  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 200)
   const jumpRaf = useRef(0);
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
     const from = { ...poseNow.current };
-    const to = up ? { p: 1, y: 170 } : { p: 0, y: 0 };
+    const to = up ? { p: 1, y: 200 } : { p: 0, y: 0 };
     if (from.p === to.p && from.y === to.y) return;
     setJumping(true);
     const t0 = performance.now();
