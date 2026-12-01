@@ -109,7 +109,13 @@ export const Whiteboard: React.FC<{
   onChange: (next: WhiteboardData) => void;
   /** Where the light comes from (the sahifa's light angle): it sweeps across the board and sets the way shadows fall. */
   lightAngleDeg?: number;
-}> = ({ data, onChange, lightAngleDeg = 45 }) => {
+  /** Only the board that is in view answers the dials' requests (pin colours, picture, card, remove). */
+  listening?: boolean;
+  /** No felt and no frame: paper and pictures pinned straight onto the wall. */
+  bare?: boolean;
+}> = ({ data, onChange, lightAngleDeg = 45, listening = true, bare = false }) => {
+  const listenRef = useRef(listening);
+  listenRef.current = listening;
   // the light's direction: shadows fall away from it
   const lr = (lightAngleDeg * Math.PI) / 180;
   const shX = Math.round(-Math.cos(lr) * 5);
@@ -147,6 +153,7 @@ export const Whiteboard: React.FC<{
   const actRef = useRef<{ addCard: () => void; remove: () => void }>({ addCard: () => {}, remove: () => {} });
   useEffect(() => {
     const on = (e: Event) => {
+      if (!listenRef.current) return;
       const a = (e as CustomEvent<WhiteboardRequest>).detail?.action;
       if (a === 'panel') setPinMenu((v) => !v);
       else if (a === 'image') fileRef.current?.click();
@@ -377,17 +384,19 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: TONES[tone],
-          backgroundImage: felt ? `url(${felt})` : undefined,
+          backgroundColor: bare ? 'transparent' : TONES[tone],
+          backgroundImage: !bare && felt ? `url(${felt})` : undefined,
           backgroundSize: '512px',
-          boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
+          boxShadow: bare
+            ? 'none'
+            : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
           cursor: pending ? 'crosshair' : undefined,
         }}
       >
         {/* the felt is a touch deeper in the middle, lighter toward its edges */}
         <span
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
+          className={`absolute inset-0 pointer-events-none ${bare ? 'hidden' : ''}`}
           style={{
             background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${lightBoard ? 0.13 : 0.3}) 0%, rgba(0,0,0,${
               lightBoard ? 0.05 : 0.12

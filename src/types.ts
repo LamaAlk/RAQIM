@@ -733,6 +733,8 @@ export interface AppState {
   deskBooksShelved?: boolean;
   /** The felt pin-board under the desk books: pins, threads between them, and cards. */
   whiteboard?: WhiteboardData;
+  /** The wall behind the calendar part of the desk: paper and pictures pinned straight onto it. */
+  wallBoard?: WhiteboardData;
 }
 
 export type ActiveTab = 'inputs' | 'outputs';

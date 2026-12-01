@@ -90,6 +90,8 @@ import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
+import { CameraRig, CameraView } from './CameraRig';
+import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -304,6 +306,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   /** The windows the dials open: the saved looks, and the brushes legend. */
+  /** The camera: looking down at the desk, or at the wall behind it; and the camera stick. */
+  const [deskView, setDeskView] = useState<CameraView>('down');
+  const [camStick, setCamStick] = useState({ x: 0, y: 0 });
+  /** The walls are built the first time she looks up, and stay for the way back down. */
+  const [wallsReady, setWallsReady] = useState(false);
+  useEffect(() => {
+    if (deskView === 'front') setWallsReady(true);
+  }, [deskView]);
+
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [deskAtFar, setDeskAtFar] = useState(false);
@@ -733,9 +744,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
   const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
   // The desk slides sideways on wide screens only (phones keep the stacked layout).
+  // (the camera's reset below, once the screen width is known)
   const [isWideScreen, setIsWideScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
   );
+  const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  useEffect(() => {
+    if (!camOn) setDeskView('down');
+  }, [camOn]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -2189,15 +2205,46 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             onSideChange={setDeskAtFar}
+            view={deskView}
+            stick={camStick}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
+            wallNear={
+              wallsReady && (
+                <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
+                  <Whiteboard
+                    bare
+                    listening={deskView === 'front' && !deskAtFar}
+                    lightAngleDeg={pbrSettings.lightAngleDeg}
+                    data={state.wallBoard}
+                    onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
+                  />
+                </WallSurface>
+              )
+            }
+            wallFar={
+              wallsReady && (
+                <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
+                  <div className="absolute" style={{ inset: '9% 7% 11% 7%', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
+                    <Whiteboard
+                      listening={deskView === 'front' && deskAtFar}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      data={state.whiteboard}
+                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
+                    />
+                  </div>
+                </WallSurface>
+              )
+            }
             farSide={
               <>
-                {/* the felt pin-board under the books */}
-                <Whiteboard
-                  lightAngleDeg={pbrSettings.lightAngleDeg}
-                  data={state.whiteboard}
-                  onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
-                />
+                {/* the felt pin-board under the books (when the board hangs on the wall it leaves the desk) */}
+                {deskView === 'down' && (
+                  <Whiteboard
+                    lightAngleDeg={pbrSettings.lightAngleDeg}
+                    data={state.whiteboard}
+                    onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
+                  />
+                )}
                 <DeskBooks
                   books={state.deskBooks}
                   isDark={isDark}
@@ -3064,6 +3111,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 }
               />
             )}
+            {camOn && (
+              <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
+                <CameraRig
+                  view={deskView}
+                  onToggleView={() => setDeskView((v) => (v === 'down' ? 'front' : 'down'))}
+                  onStick={setCamStick}
+                />
+              </div>
+            )}
             {libraryAt && (
               <LibraryPanel anchor={libraryAt} onClose={() => setLibraryAt(null)} looks={calPrefs.savedAtelierPresets || []} />
             )}
@@ -3182,8 +3238,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
-            {deskAtFar && (
-              <div className="hidden sm:block absolute top-2 z-[35] left-[172px]">
+            {(deskAtFar || deskView === 'front') && (
+              <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[172px]' : 'left-[388px]'}`}>
                 <SahifaDial
                   dialId="pins"
                   name="دبابيس اللوح"

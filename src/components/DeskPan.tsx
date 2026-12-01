@@ -1,6 +1,10 @@
 /**
  * Slide along the sahifa desk: drag the desk (or the pad behind the calendar) sideways to see its
  * other part on the left, where the three desk books lie. Desktop sizes only.
+ *
+ * The desk also has a wall behind it. In the «front» view the camera stands at the desk's edge and
+ * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
+ * you. The camera stick slides along the desk (never past its two ends) and nudges the look.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -13,9 +17,18 @@ export const DeskPan: React.FC<{
   children: React.ReactNode;
   /** Told when the desk slides to its far part (true) or back (false). */
   onSideChange?: (atFar: boolean) => void;
-}> = ({ enabled, farSide, children, onSideChange }) => {
+  /** Looking down at the desk, or standing at its edge looking up at the wall. */
+  view?: 'down' | 'front';
+  /** The camera stick, each from -1 to 1 (left/up are negative). */
+  stick?: { x: number; y: number };
+  /** What hangs on the wall behind each part of the desk. */
+  wallNear?: React.ReactNode;
+  wallFar?: React.ReactNode;
+}> = ({ enabled, farSide, children, onSideChange, view = 'down', stick, wallNear, wallFar }) => {
+  const front = view === 'front';
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
   const [atFar, setAtFar] = useState(false);
   const [dragX, setDragX] = useState<number | null>(null);
   const start = useRef<{ x: number; base: number } | null>(null);
@@ -23,9 +36,13 @@ export const DeskPan: React.FC<{
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => {
+      setWidth(el.clientWidth);
+      setHeight(el.clientHeight);
+    });
     ro.observe(el);
     setWidth(el.clientWidth);
+    setHeight(el.clientHeight);
     return () => ro.disconnect();
   }, [enabled]);
 
@@ -36,7 +53,58 @@ export const DeskPan: React.FC<{
     onSideChange?.(atFar);
   }, [atFar, onSideChange]);
 
+  // The camera stick: held to the side it slides the desk along (within its two ends), and on
+  // release the desk settles on the nearer part. Up and down only nudge the look.
+  const live = useRef({ x: 0, offset: 0, width: 0, atFar: false });
+  live.current.width = width;
+  live.current.atFar = atFar;
+  const sx = stick?.x ?? 0;
+  const heldRef = useRef(false);
+  useEffect(() => {
+    if (!enabled) return;
+    if (Math.abs(sx) < 0.12) {
+      if (heldRef.current) {
+        heldRef.current = false;
+        const x = live.current.offset;
+        setDragX(null);
+        setAtFar(x > live.current.width / 2);
+      }
+      return;
+    }
+    if (!heldRef.current) {
+      heldRef.current = true;
+      live.current.offset = live.current.atFar ? live.current.width : 0;
+    }
+    live.current.x = sx;
+    let raf = 0;
+    const tick = () => {
+      const l = live.current;
+      // stick left → look left → the far part (which lies to the left) comes into view
+      l.offset = Math.max(0, Math.min(l.width, l.offset - l.x * 16));
+      setDragX(l.offset);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [sx, enabled]);
+
   if (!enabled) return <>{children}</>;
+
+  const THETA = 68;
+  const shiftY = front ? height * 0.6 : 0;
+  const nudge = front ? Math.max(-1, Math.min(1, stick?.y ?? 0)) * -42 : 0;
+  const tilt = (x: number) =>
+    `translate3d(${x}px, ${shiftY + nudge}px, 0) rotateX(${front ? THETA : 0}deg)`;
+  const wallStyle: React.CSSProperties = {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: '100%',
+    height: '100%',
+    transformOrigin: '50% 100%',
+    transform: 'rotateX(-90deg)',
+    pointerEvents: front ? 'auto' : 'none',
+  };
 
   const offset = dragX ?? (atFar ? width : 0);
 
@@ -85,7 +153,7 @@ export const DeskPan: React.FC<{
     else setAtFar(x > width * (1 - SNAP_SHARE));
   };
 
-  const slide = dragX === null ? 'transform 480ms cubic-bezier(0.22,1,0.36,1)' : 'none';
+  const slide = dragX === null ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
 
   return (
     <div
@@ -100,26 +168,36 @@ export const DeskPan: React.FC<{
         // sideways trackpad swipe
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && Math.abs(e.deltaX) > 18) setAtFar(e.deltaX < 0);
       }}
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'pan-y', perspective: '1500px', perspectiveOrigin: '50% 30%' }}
     >
       {/* This part of the desk */}
       <div
         data-desk-surface="true"
         className="absolute inset-0"
-        style={{ transform: `translateX(${offset}px)`, transition: slide }}
+        style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: slide }}
         aria-hidden={atFar}
       >
-        {children}
+        <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>
+          {children}
+        </div>
+        <div style={wallStyle} data-desk-wall="near">
+          {wallNear}
+        </div>
       </div>
 
       {/* The far part, to the left */}
       <div
         data-desk-surface="true"
         className="absolute inset-0"
-        style={{ transform: `translateX(${offset - width}px)`, transition: slide }}
+        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: slide }}
         aria-hidden={!atFar}
       >
-        {(atFar || dragX !== null) && farSide}
+        <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>
+          {(atFar || dragX !== null) && farSide}
+        </div>
+        <div style={wallStyle} data-desk-wall="far">
+          {(atFar || dragX !== null) && wallFar}
+        </div>
       </div>
 
       {/* a button on the edge slides the desk too (besides dragging it) */}
