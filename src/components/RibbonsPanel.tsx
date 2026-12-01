@@ -303,11 +303,15 @@ export const RibbonsPanel: React.FC<{
       dir="rtl"
       role="dialog"
       aria-label="الأشرطة"
-      className={`fixed z-[80] ${tab === 'edit' ? 'w-[min(780px,calc(100vw-16px))]' : 'w-[440px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+      className={`fixed z-[80] ${tab === 'edit' ? 'w-[min(780px,calc((100vw-16px)/0.7))]' : 'w-[440px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       style={{
-        left: Math.max(8, Math.min(anchor.left, window.innerWidth - (tab === 'edit' ? Math.min(780, window.innerWidth - 16) : 440) - 8)),
-        top: anchor.top,
-        maxHeight: `calc(100vh - ${anchor.top + 10}px)`,
+        // the editor tab is drawn 30% smaller (zoom 0.7); its place is worked out in that smaller scale
+        ...(tab === 'edit' ? { zoom: 0.7 } : {}),
+        left: tab === 'edit'
+          ? Math.max(8, Math.min(anchor.left, window.innerWidth - Math.min(780 * 0.7, window.innerWidth - 16) - 8)) / 0.7
+          : Math.max(8, Math.min(anchor.left, window.innerWidth - 448)),
+        top: tab === 'edit' ? anchor.top / 0.7 : anchor.top,
+        maxHeight: tab === 'edit' ? `calc((100vh - ${anchor.top + 10}px) / 0.7)` : `calc(100vh - ${anchor.top + 10}px)`,
       }}
     >
       <div className="flex items-center justify-between mb-2">

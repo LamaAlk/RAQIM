@@ -362,7 +362,7 @@ export const RibbonEditor: React.FC<{
                 textOrientation: 'sideways',
                 fontSize: (view.textSize ?? 12) * 1.6,
                 fontFamily: view.textFont === 'custom' && view.fontName ? `'${view.fontName}', ${FONT_STACKS.default}` : FONT_STACKS[view.textFont && view.textFont !== 'custom' ? view.textFont : 'default'],
-                ...letterLook(view.textStyle),
+                ...letterLook(view.textStyle, calPrefs?.pbrLightAngleDeg ?? 45),
               }}
             >
               {view.text ?? view.label}

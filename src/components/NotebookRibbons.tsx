@@ -63,7 +63,9 @@ export const NotebookRibbons: React.FC<{
   onChange: (next: NotebookBookmark[]) => void;
   /** The book is closed: the straps lie over its cover (the right half). */
   onCover?: boolean;
-}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange, onCover = false }) => {
+  /** The book's key light, so raised and pressed lettering is lit like the leather. */
+  lightAngleDeg?: number;
+}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange, onCover = false, lightAngleDeg = 45 }) => {
   useEffect(() => {
     bookmarks.forEach((b) => ensureStrapFont(b.fontName, b.fontUrl));
   }, [bookmarks]);
@@ -179,7 +181,7 @@ export const NotebookRibbons: React.FC<{
                   textOrientation: 'sideways',
                   fontSize: b.textSize ?? 12,
                   fontFamily: b.textFont === 'custom' && b.fontName ? `'${b.fontName}', ${FONT_STACKS.default}` : FONT_STACKS[b.textFont && b.textFont !== 'custom' ? b.textFont : 'default'],
-                  ...letterLook(b.textStyle),
+                  ...letterLook(b.textStyle, lightAngleDeg),
                 }}
               >
                 {b.text ?? b.label}

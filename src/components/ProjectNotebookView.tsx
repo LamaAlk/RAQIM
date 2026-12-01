@@ -1829,6 +1829,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
           {!isPlansOpen && !hoverClosed && (notebook?.bookmarks?.length ?? 0) > 0 && (
             <NotebookRibbons
+              lightAngleDeg={lightAngleDeg}
               onCover={isClosedCover}
               bookmarks={notebook?.bookmarks || []}
               spreadIds={spreads.map((sp) => sp.id)}
