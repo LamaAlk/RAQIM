@@ -243,7 +243,7 @@ const GuideFlow: React.FC<{ steps: FlowStep[]; branch?: string }> = ({ steps, br
             {st.stage}
           </span>
           <span
-            className="w-[20cqw] rounded-[0.8cqw] bg-black/[0.06] dark:bg-white/10 font-alexandria text-[#1A1917] dark:text-[#F3EFE6] py-[0.6cqw]"
+            className="w-[22cqw] rounded-[0.8cqw] bg-black/[0.06] dark:bg-white/10 font-alexandria text-[#1A1917] dark:text-[#F3EFE6] py-[0.6cqw]"
             style={{ fontSize: '1.7cqw' }}
           >
             {st.label}
@@ -411,10 +411,7 @@ export const AppGuide: React.FC = () => {
           >
             {p.title}
           </h2>
-          {p.groups && <GuideGroups groups={p.groups} narrow={!!p.media} />}
-          {p.flow && <GuideFlow steps={p.flow} branch={p.branch} />}
-          {p.table && <GuideTable table={p.table} />}
-          <div className="mt-[2.2cqw] space-y-[1.4cqw] max-w-[70cqw]">
+          <div className="mt-[1.6cqw] space-y-[1cqw] max-w-[70cqw]">
             {p.lines.map((l, i) => (
               <p
                 key={i}
@@ -425,6 +422,9 @@ export const AppGuide: React.FC = () => {
               </p>
             ))}
           </div>
+          {p.groups && <GuideGroups groups={p.groups} narrow={!!p.media} />}
+          {p.flow && <GuideFlow steps={p.flow} branch={p.branch} />}
+          {p.table && <GuideTable table={p.table} />}
         </div>
         {p.media && (
           // the pictures that show what the page says
