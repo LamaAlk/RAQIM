@@ -166,10 +166,12 @@ export const CameraRig: React.FC<{
       <div className="rounded-xl bg-black/75 backdrop-blur-md text-[#F3EFE6] p-1.5 font-mono shadow-[0_12px_24px_-10px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
         <div className="flex items-stretch gap-1.5">
           {([
-            ['X', fmt(pose.x)],
-            ['Y', fmt(pose.y)],
-            ['Z', fmt(pose.z)],
-            ['P', `${fmt(pose.p)}°`],
+            // degrees, open: X = head tilt (0 = straight ahead, minus = bowed over the desk),
+            // Y = turn to the side (0 = the front position), Z = forward/back lean; H = height
+            ['X°', fmt(pose.p - 68)],
+            ['Y°', fmt((Math.atan2(pose.x, 1500) * 180) / Math.PI)],
+            ['Z°', fmt((Math.atan2(pose.z, 1500) * 180) / Math.PI)],
+            ['H', fmt(pose.y)],
           ] as const).map(([k, v]) => (
             <div key={k} className="w-[54px] rounded-lg bg-white/10 ring-1 ring-white/10 px-1 py-1 text-center">
               <div className="text-[9px] tracking-widest text-white/55">{k}</div>

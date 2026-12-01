@@ -62,9 +62,9 @@ export const DeskPan: React.FC<{
 
   // The camera stick: held to the side it slides the desk along (within its two ends), and on
   // release the desk settles on the nearer part. Up and down only nudge the look.
-  const live = useRef({ x: 0, offset: 0, width: 0, atFar: false });
-  live.current.width = width;
-  live.current.atFar = atFar;
+  const rig = useRef({ x: 0, offset: 0, width: 0, atFar: false });
+  rig.current.width = width;
+  rig.current.atFar = atFar;
   const sx = stick?.x ?? 0;
   const heldRef = useRef(false);
   useEffect(() => {
@@ -73,18 +73,18 @@ export const DeskPan: React.FC<{
       if (heldRef.current) {
         heldRef.current = false;
         // free movement: the view stays exactly where it was let go
-        setAtFar(live.current.offset > live.current.width / 2);
+        setAtFar(rig.current.offset > rig.current.width / 2);
       }
       return;
     }
     if (!heldRef.current) {
       heldRef.current = true;
-      live.current.offset = live.current.atFar ? live.current.width : 0;
+      rig.current.offset = rig.current.atFar ? rig.current.width : 0;
     }
-    live.current.x = sx;
+    rig.current.x = sx;
     let raf = 0;
     const tick = () => {
-      const l = live.current;
+      const l = rig.current;
       // stick left → look left → the far part (which lies to the left) comes into view
       l.offset = Math.max(0, Math.min(l.width, l.offset - l.x * 16));
       setDragX(l.offset);
