@@ -25,8 +25,8 @@
   <rect x="104" y="120" width="128" height="120" rx="10" fill="#2B2826" transform="rotate(-4 168 180)"/>
   <rect x="112" y="128" width="112" height="104" rx="5" fill="url(#screen)" transform="rotate(-4 168 180)"/>
   <g transform="rotate(-4 168 180)">
-    <text x="168" y="150" text-anchor="middle" font-size="10" fill="#745745">المسبحة الصوتية</text>
-    <text x="168" y="196" text-anchor="middle" font-size="40" font-weight="700" fill="#13501B">٣٣</text>
+    <text x="168" y="150" text-anchor="middle" font-size="10" fill="#745745">المسبحة الصوتية · تسجّل</text>
+    <text x="168" y="196" text-anchor="middle" font-size="40" font-weight="700" fill="#13501B">٧٠</text>
     <!-- listening -->
     <g fill="#13501B" opacity="0.75">
       <rect x="146" y="210" width="4" height="10" rx="2"/><rect x="154" y="206" width="4" height="18" rx="2"/>
@@ -42,10 +42,10 @@
     <path d="M270 130 Q250 165 270 200"/>
   </g>
   <g>
-    <rect x="292" y="74" width="112" height="40" rx="20" fill="#FBF8F1" stroke="#C3B9A9"/>
+    <rect x="280" y="74" width="136" height="40" rx="20" fill="#FBF8F1" stroke="#C3B9A9"/>
     <path d="M330 112 L322 128 L344 113Z" fill="#FBF8F1" stroke="#C3B9A9"/>
     <rect x="324" y="110" width="22" height="5" fill="#FBF8F1"/>
-    <text x="348" y="100" text-anchor="middle" font-size="15" fill="#48423C">سبحان الله</text>
+    <text x="348" y="100" text-anchor="middle" font-size="15" fill="#48423C">أستغفر الله</text>
   </g>
 
   <!-- the armchair -->

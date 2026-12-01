@@ -30,19 +30,30 @@ const FRAME_H = 2178;
 
 /** Pictures beside a page: `stack` lie one over the other, `side` stands next to them. */
 type GuideMedia = { stack?: string[]; side?: string };
-type GuidePage = { title: string; Icon: React.ComponentType<{ className?: string }>; lines: string[]; media?: GuideMedia };
+/** A written chat: she is on the right, Raqim on the left. */
+type ChatLine = { who: 'me' | 'raqim'; text: string };
+type GuidePage = {
+  title: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  lines: string[];
+  media?: GuideMedia;
+  chat?: ChatLine[];
+};
 // the pictures are built into the page itself (one file), so they show on every copy of the site
 import shotAyahFlow from '../assets/guide/ayah-flow.jpg';
 import shotVoiceMemory from '../assets/guide/voice-memory.jpg';
 import shotFlow from '../assets/guide/flow.jpg';
 import shotDuasWindow from '../assets/guide/duas-window.jpg';
 import artVoiceMisbaha from '../assets/guide/voice-misbaha.svg';
+import artRaqim from '../assets/guide/raqim-character.svg';
+import artGirl from '../assets/guide/girl-avatar.svg';
 const SHOTS: Record<string, string> = {
   'ayah-flow.jpg': shotAyahFlow,
   'voice-memory.jpg': shotVoiceMemory,
   'flow.jpg': shotFlow,
   'duas-window.jpg': shotDuasWindow,
   'voice-misbaha.svg': artVoiceMisbaha,
+  'raqim-character.svg': artRaqim,
 };
 const img = (name: string) => SHOTS[name];
 
@@ -53,31 +64,37 @@ const PAGES: GuidePage[] = [
     lines: [
       'كلمتين من القرآن: «أَصْحَابَ الْكَهْفِ وَالرَّقِيمِ»، و«كِتَابٌ مَّرْقُومٌ».',
       'وأصلهم من «رقم»: مثل ما الجريح هو المجروح، الرقيم هو المرقوم — المكتوب الثابت.',
-      'ورقيم يشوف كل شي بعين الأرقام.',
+      'وشخصية رقيم من المخطوطة نفسها: الراء يده، والقاف راسه، والميم قلمه اللي يسجّل فيه.',
     ],
+    media: { side: img('raqim-character.svg') },
   },
   {
     title: 'لوحك المرقوم',
     Icon: BarChart3,
     lines: [
-      'رقيم يعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك — كل شي بالأرقام.',
+      'رقيم يشوف كل شي بعين الأرقام، ويعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك.',
       'أنت هنا ما توثّق عشان تثبت لأحد؛ أنت توثّق عشان تثبت لنفسك، وترتّب أفكارك.',
+    ],
+  },
+  {
+    title: 'وين وقفت أمس؟',
+    Icon: Clock,
+    lines: [],
+    chat: [
+      { who: 'me', text: 'طيب… أوه! نسيت أكتب وين وقفت أمس' },
+      { who: 'raqim', text: 'لا تشيلين هم، أنا سجّلت: قفلتِ يوم الأحد الساعة ٤:٥٩ العصر، واستمرت قراءتك ٤٨ دقيقة.' },
     ],
   },
   {
     title: 'الأرقام تكسر الوهم',
     Icon: Hourglass,
-    lines: [
-      'تشوف الختمة بعيدة؟ إذا تقرأ سورة البقرة في ٤٨ دقيقة، فبينك وبين الختمة قرابة ١٠ ساعات بس!',
-      'رقيم يحسبها لك من سرعتك أنت، فيصير الهدف رقم واضح مو حلم بعيد.',
-    ],
-  },
-  {
-    title: 'كل دقيقة تفرق',
-    Icon: Clock,
-    lines: [
-      'خمس دقايق في الانتظار، وعشر قبل النوم: امسك واقرأ.',
-      'ورقيم يجمعها لك دقيقة على دقيقة، لين تشوف الختمة تكتمل قدامك.',
+    lines: [],
+    chat: [
+      { who: 'me', text: 'طيب لو كل يوم أقرأ زي أمس متـ…' },
+      { who: 'raqim', text: 'إنتِ مو كل يوم تقرين زي أمس! حسب سجلّك تقرين أكثر بعشر دقايق، وأوقاتك المعتادة الفجر والعصر، بإجمالي ساعة في اليوم.' },
+      { who: 'me', text: 'يعني أختم القرآن بشهر؟ أقدر؟' },
+      { who: 'raqim', text: 'لا! الختمة ١٦ ساعة بس، وعلى معدلك تختمين خلال أسبوعين بالراحة.' },
+      { who: 'raqim', text: 'بس ودي أقول لك شي: عادةً تثقل قراءتك في آيات من الجزء ١٢ و١٧، لكن فيه تحسّن. وإذا تبين تتحسنين أكثر، بحطها لك في توصيات الاستماع.' },
     ],
   },
   {
@@ -110,17 +127,19 @@ const PAGES: GuidePage[] = [
     title: 'المسبحة الصوتية',
     Icon: AudioLines,
     lines: [
-      'يدك مشغولة بغرزة صوف أو بشغل بيتك؟ اذكر الله بصوتك، والآيباد يعدّ عنك.',
+      'يدك مشغولة بغرزة صوف أو بشغل بيتك؟ استغفر بصوتك، ورقيم يسجّل ويعدّ عنك.',
       'تحت التدريب — وكل ما استخدمتها صارت تسمعك أحسن.',
     ],
     media: { side: img('voice-misbaha.svg') },
   },
   {
-    title: 'صحيفتك اليومية',
+    title: 'دفترك يحفظ أيامك',
     Icon: NotebookPen,
-    lines: [
-      'يومك في صفحة وحدة: التقويم، والدفتر، واللوح الزمني لساعاتك.',
-      'خططك ومهامها داخل الدفتر — اسحب شريط «الخطط» لفوق وتنفتح قدامك.',
+    lines: [],
+    chat: [
+      { who: 'me', text: 'ليش دفتر الشهر اللي فات عشر صفحات بس!' },
+      { who: 'raqim', text: 'يمكن لأنك ما عشتيه… كنتِ تصحين وتنامين.' },
+      { who: 'raqim', text: 'كل صفحة في الدفتر تساوي ساعتين. كيف بتحتفظين بذكرياتك إذا ما دوّنتيها؟' },
     ],
   },
   {
@@ -135,6 +154,38 @@ const PAGES: GuidePage[] = [
 ];
 
 const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+/** A written chat between her (right) and Raqim (left), each line a bubble. */
+const GuideChat: React.FC<{ lines: ChatLine[] }> = ({ lines }) => (
+  <div className="mt-[2cqw] w-[72cqw] flex flex-col gap-[1.1cqw]" dir="rtl">
+    {lines.map((l, i) => {
+      const me = l.who === 'me';
+      const first = i === 0 || lines[i - 1].who !== l.who;
+      return (
+        <div key={i} className={`flex items-end gap-[1cqw] ${me ? 'flex-row' : 'flex-row-reverse'}`}>
+          <span className="shrink-0 flex items-end justify-center" style={{ width: me ? '5cqw' : '8cqw' }}>
+            {first &&
+              (me ? (
+                <img src={artGirl} alt="" className="w-[5cqw] h-[5cqw]" draggable={false} />
+              ) : (
+                <img src={artRaqim} alt="رقيم" className="w-[8cqw] h-auto" draggable={false} />
+              ))}
+          </span>
+          <p
+            className={`font-alexandria leading-[1.65] text-right max-w-[52cqw] px-[1.8cqw] py-[1cqw] ${
+              me
+                ? 'bg-[#E9E2D2] dark:bg-[#3A352F] text-[#1A1917] dark:text-[#F3EFE6] rounded-[2cqw] rounded-tr-[0.5cqw]'
+                : 'bg-white dark:bg-[#141311] border border-[#13501B]/20 text-[#1A1917] dark:text-[#F3EFE6] rounded-[2cqw] rounded-tl-[0.5cqw]'
+            }`}
+            style={{ fontSize: '1.75cqw', marginLeft: me ? 'auto' : undefined, marginRight: me ? undefined : 'auto' }}
+          >
+            {l.text}
+          </p>
+        </div>
+      );
+    })}
+  </div>
+);
 
 /** One picture on a guide page, like a print laid on the paper. */
 const GuideShot: React.FC<{ src: string; tall?: boolean }> = ({ src, tall }) => (
@@ -257,6 +308,7 @@ export const AppGuide: React.FC = () => {
           >
             {p.title}
           </h2>
+          {p.chat && <GuideChat lines={p.chat} />}
           <div className="mt-[2.2cqw] space-y-[1.4cqw] max-w-[70cqw]">
             {p.lines.map((l, i) => (
               <p
