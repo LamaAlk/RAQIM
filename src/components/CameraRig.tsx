@@ -25,76 +25,11 @@ interface Sample extends CamPose {
 
 const REC_KEY = 'RAQIM_CAM_RECORDING_V1';
 
-const Stick: React.FC<{ label: string; onStick: (v: { x: number; y: number }) => void }> = ({ label, onStick }) => {
-  const R = 22;
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const base = useRef<HTMLDivElement>(null);
-  const held = useRef<number | null>(null);
-  const move = (e: React.PointerEvent) => {
-    const r = base.current!.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const len = Math.hypot(dx, dy);
-    if (len > R) {
-      dx = (dx / len) * R;
-      dy = (dy / len) * R;
-    }
-    setKnob({ x: dx, y: dy });
-    onStick({ x: dx / R, y: dy / R });
-  };
-  const down = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    held.current = e.pointerId;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    move(e);
-  };
-  const up = (e: React.PointerEvent) => {
-    if (held.current !== e.pointerId) return;
-    held.current = null;
-    setKnob({ x: 0, y: 0 });
-    onStick({ x: 0, y: 0 });
-  };
-  return (
-    <div
-      ref={base}
-      role="slider"
-      aria-label={label}
-      title={label}
-      onPointerDown={down}
-      onPointerMove={(e) => held.current === e.pointerId && move(e)}
-      onPointerUp={up}
-      onPointerCancel={up}
-      className="relative w-[70px] h-[70px] rounded-full cursor-grab active:cursor-grabbing"
-      style={{
-        background: 'radial-gradient(circle at 50% 40%, #241D17 0%, #141311 70%)',
-        boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.7), 0 10px 22px -8px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06)',
-      }}
-    >
-      <span
-        className="absolute rounded-full"
-        style={{
-          left: 35 - 16 + knob.x,
-          top: 35 - 16 + knob.y,
-          width: 32,
-          height: 32,
-          background: 'radial-gradient(circle at 38% 32%, #5A4234 0%, #3E2D22 55%, #2C1F17 100%)',
-          boxShadow: '0 4px 8px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.18)',
-          transition: held.current === null ? 'left 160ms ease-out, top 160ms ease-out' : 'none',
-        }}
-      />
-    </div>
-  );
-};
-
 const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export const CameraRig: React.FC<{
   pose: CamPose;
-  onMoveStick: (v: { x: number; y: number }) => void;
-  onLookStick: (v: { x: number; y: number }) => void;
-  /** Raise (-1) or lower (+1) the camera while held; 0 when let go. */
-  onElevate: (dir: -1 | 0 | 1) => void;
   /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
   onJump: (up: boolean) => void;
   /** The magnifier: +1 steps in (نحو Z 0), −1 steps out (Z −6°); three levels in all. */
@@ -102,7 +37,7 @@ export const CameraRig: React.FC<{
   /** Left/right: step to the previous (-1) or next (+1) stop along Y (0, 10, 24, 34, 44). */
   onStep: (dir: 1 | -1) => void;
   className?: string;
-}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, onZoom, onStep, className = '' }) => {
+}> = ({ pose, onJump, onZoom, onStep, className = '' }) => {
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const [rec, setRec] = useState<{ on: boolean; samples: Sample[]; startedAt: number }>({ on: false, samples: [], startedAt: 0 });

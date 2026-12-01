@@ -309,11 +309,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   /** The camera: looking down at the desk, or at the wall behind it; and the camera stick. */
   const [deskPitch, setDeskPitch] = useState(0);
   const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
-  const [camStick, setCamStick] = useState({ x: 0, y: 0 });
-  const [lookStick, setLookStick] = useState({ x: 0, y: 0 });
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
-  const [elev, setElev] = useState<-1 | 0 | 1>(0);
   const [camX, setCamX] = useState(0);
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 170).
   const poseNow = useRef({ p: 0, y: 0 });
@@ -374,22 +371,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     };
     jumpRaf.current = requestAnimationFrame(step);
   };
-  // the right stick lifts the head toward the wall (up) or bows it over the desk (down);
-  // the left stick's up/down goes forward/back (z); the buttons raise/lower (y). All open, nothing snaps back.
-  useEffect(() => {
-    const lk = Math.abs(lookStick.y) >= 0.12;
-    const mv = false;
-    if (!lk && !mv && elev === 0) return;
-    let raf = 0;
-    const tick = () => {
-      if (lk) setDeskPitch((p) => Math.max(0, Math.min(1, p - lookStick.y * 0.014)));
-      if (mv) setCamZ((z) => Math.max(-600, Math.min(600, z - camStick.y * 10)));
-      if (elev !== 0) setCamY((y) => y + elev * 8);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [lookStick.y, camStick.y, elev]);
   /** The walls are built the first time she looks up, and stay for the way back down. */
   const [wallsReady, setWallsReady] = useState(false);
   useEffect(() => {
@@ -2298,12 +2279,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <DeskPan
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
-            stick={camStick}
             camY={camY}
             goTo={yGo}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
-            live={jumping || Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
+            live={jumping}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             wallNear={
               wallsReady && (
@@ -3204,10 +3184,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
                 <CameraRig
                   pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 90) }}
-                  onMoveStick={setCamStick}
-                  onLookStick={setLookStick}
-                  onElevate={setElev}
-                  onJump={jumpTo}
+                                    onJump={jumpTo}
                   onZoom={zoomStep}
                   onStep={yStep}
                 />

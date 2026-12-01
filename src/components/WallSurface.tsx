@@ -1,14 +1,13 @@
 /**
- * The wall behind the desk: milky grey plaster, lit by the same window as the rest of the sahifa
- * (the light angle sets where the bright bands fall), a skirting board where it meets the desk, and
+ * The wall behind the desk: milky grey plaster, lit by a desk lamp over the board
+ * (warm in the middle, a little darker at the edges), a skirting board where it meets the desk, and
  * a soft shade toward its top. Whatever hangs on it goes in as children.
  */
 import React, { useMemo } from 'react';
 import { generateProcedural } from '../utils/proceduralMaterials';
 
 export const WallSurface: React.FC<{ lightAngleDeg?: number; children?: React.ReactNode }> = ({
-  lightAngleDeg = 45,
-  children,
+    children,
 }) => {
   const grain = useMemo(() => (typeof document !== 'undefined' ? generateProcedural('paper', '#D9D5CC') : ''), []);
   return (
@@ -19,19 +18,20 @@ export const WallSurface: React.FC<{ lightAngleDeg?: number; children?: React.Re
         className="absolute inset-0 pointer-events-none"
         style={{ backgroundImage: grain ? `url(${grain})` : undefined, backgroundSize: '420px', opacity: 0.55, mixBlendMode: 'multiply' }}
       />
-      {/* the window's light on the wall */}
+      {/* a desk lamp above the board: a warm pool of light on the middle, the edges a little darker */}
       <span
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: `linear-gradient(${lightAngleDeg + 90}deg, rgba(255,250,240,0) 8%, rgba(255,250,240,0.55) 24%, rgba(255,250,240,0) 40%, rgba(255,250,240,0.3) 54%, rgba(255,250,240,0) 70%)`,
+          background:
+            'radial-gradient(ellipse 62% 52% at 50% 46%, rgba(255,236,196,0.62) 0%, rgba(255,236,196,0.3) 38%, rgba(255,236,196,0) 74%)',
+          mixBlendMode: 'soft-light',
         }}
       />
-      {/* a shade toward the top and the corners */}
       <span
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 90% 80% at 50% 62%, rgba(0,0,0,0) 55%, rgba(60,50,40,0.22) 100%)' }}
+        style={{ background: 'radial-gradient(ellipse 78% 70% at 50% 46%, rgba(0,0,0,0) 38%, rgba(28,20,12,0.34) 78%, rgba(20,14,8,0.5) 100%)' }}
       />
       {/* where the wall meets the desk: a skirting board */}
       <span
