@@ -443,18 +443,6 @@ export const Whiteboard: React.FC<{
                 // a photo-card's pressed inner border: the paper has a frame and a wider foot
                 <span aria-hidden="true" className="absolute pointer-events-none border border-black/10" style={{ inset: '4% 4% 15% 4%', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)' }} />
               )}
-              {!c.url && (
-              <textarea
-                value={c.text}
-                onChange={(e) =>
-                  onChange({ ...board, cards: board.cards.map((k) => (k.id === c.id ? { ...k, text: e.target.value.slice(0, 200) } : k)) })
-                }
-                placeholder="اكتب…"
-                aria-label="نص البطاقة"
-                className="absolute resize-none bg-transparent border-0 outline-none p-1 text-[12px] leading-snug text-[#1A1917] placeholder:text-black/25 font-alexandria cursor-text"
-                style={{ inset: '7% 7% 17% 7%' }}
-              />
-              )}
             </div>
           );
         })}
