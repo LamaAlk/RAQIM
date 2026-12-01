@@ -2282,7 +2282,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             stick={camStick}
             camY={camY}
             camZ={camZ}
-            onOffset={setCamX}
+            onOffset={(px, f) => setCamX(f * 44)}
             live={Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             wallNear={

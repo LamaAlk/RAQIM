@@ -171,9 +171,9 @@ export const CameraRig: React.FC<{
         <div className="flex items-stretch gap-1.5">
           {([
             // degrees, open: X = head tilt (0 = straight ahead, minus = bowed over the desk),
-            // Y = turn to the side (0 = the front position), Z = forward/back lean; H = height
+            // Y = side slide, 0 to 44 across the desk (pose.x already holds degrees), Z = forward/back lean; H = height
             ['X°', fmt(pose.p - 68)],
-            ['Y°', fmt((Math.atan2(pose.x, 1500) * 180) / Math.PI)],
+            ['Y°', fmt(pose.x)],
             ['Z°', fmt((Math.atan2(pose.z, 1500) * 180) / Math.PI)],
             ['H', fmt(pose.y)],
           ] as const).map(([k, v]) => (

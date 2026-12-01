@@ -25,7 +25,8 @@ export const DeskPan: React.FC<{
   camY?: number;
   camZ?: number;
   /** Told where the view is along the desk, in px. */
-  onOffset?: (px: number) => void;
+  /** The slide as a fraction of the desk's width: 0 = the calendar end, 1 = the far end. */
+  onOffset?: (px: number, fraction: number) => void;
   /** The camera is being moved by hand right now (no easing). */
   live?: boolean;
   /** What hangs on the wall behind each part of the desk. */
@@ -97,7 +98,7 @@ export const DeskPan: React.FC<{
   // tell the camera readout where the view is along the desk
   const offsetNow = dragX ?? (atFar ? width : 0);
   useEffect(() => {
-    onOffset?.(offsetNow);
+    onOffset?.(offsetNow, width > 0 ? offsetNow / width : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offsetNow]);
 
