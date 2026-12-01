@@ -154,17 +154,17 @@ export const CameraRig: React.FC<{
       <div className="flex items-center gap-3">
         {/* left / right along Y: five stops (0, 10, 24, 34, 44) */}
         <div className="flex gap-1.5">
-          {([-1, 1] as const).map((d) => (
+          {([1, -1] as const).map((d) => (
             <button
               key={d}
               type="button"
-              aria-label={d === -1 ? 'يسار' : 'يمين'}
-              title={d === -1 ? 'يسار' : 'يمين'}
+              aria-label={d === 1 ? 'يسار' : 'يمين'}
+              title={d === 1 ? 'يسار — نحو الكتب' : 'يمين — نحو التقويم'}
               onClick={() => onStep(d)}
               className="w-8 h-8 rounded-full text-[#F3EFE6] text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
               style={{ background: 'radial-gradient(circle at 50% 35%, #463226 0%, #2C1F17 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08)' }}
             >
-              {d === -1 ? '◀' : '▶'}
+              {d === 1 ? '◀' : '▶'}
             </button>
           ))}
         </div>
