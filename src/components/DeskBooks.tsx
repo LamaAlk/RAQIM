@@ -384,7 +384,7 @@ export const DeskBooks: React.FC<{
 
   // The pushed-aside pile's paper edge: as tall as the screen, flush against the side rail (it is
   // drawn outside the desk card, which would otherwise clip it short)
-  const railRight = typeof document !== 'undefined' ? document.querySelector('aside')?.getBoundingClientRect().right ?? 40 : 40;
+  const railRight = typeof document !== 'undefined' ? Math.max(40, ...Array.from(document.querySelectorAll('aside')).map((el) => el.getBoundingClientRect()).filter((r) => r.left < 8).map((r) => r.right)) : 40;
   const shelfEdge =
     shelved && !openId && typeof document !== 'undefined'
       ? createPortal(
