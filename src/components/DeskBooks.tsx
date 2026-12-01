@@ -64,12 +64,17 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   );
 };
 
-/** The rule: a book opens on its long side — the tall book is bound at its top and opens upward;
- *  the wide (and the square) book is bound on its left and opens to the left. */
-// every book opens from right to left (its cover turns over to the left) unless she picks another way
-const ruleDir = (_shape: DeskBookShape): 'up' | 'left' => 'left';
+/** The rule: a book is never opened from its shorter measure. The binding runs along the longer
+ *  measure — a wide book (the width is the longer measure) opens from its width, bottom to top;
+ *  a tall or square book opens to the left, bound along its height. */
+const ruleDir = (shape: DeskBookShape): 'up' | 'left' => (SHAPE[shape].ratio > 1 ? 'up' : 'left');
 /** Which way this book opens: her choice, or the rule. */
-const openDirOf = (b: DeskBook) => b.openDir ?? ruleDir(b.shape);
+const openDirOf = (b: DeskBook): 'up' | 'left' | 'right' => {
+  const rule = ruleDir(b.shape);
+  // never from the shorter measure: a wide book always opens upward; the others only sideways
+  if (rule === 'up') return 'up';
+  return b.openDir === 'right' ? 'right' : 'left';
+};
 const opensUpBook = (b: DeskBook) => openDirOf(b) === 'up';
 const OPEN_DIR_LABEL = { up: 'لفوق', left: 'لليسار', right: 'لليمين' } as const;
 
@@ -367,11 +372,12 @@ export const DeskBooks: React.FC<{
     // room kept free above (the page's top bar + the book's own bar) and below (page turning)
     const TOP = 104;
     const BOTTOM = 52;
-    const z = Math.min(1, (room.w - 40) / bw, (room.h - TOP - BOTTOM) / bh);
+    void bw;
+    void bh;
     const p = Math.max(0, Math.min(1, swing));
-    const s = 1 + (z - 1) * p;
+    // never shrunk: the books keep their size, the camera only centres the spread
     const cy = (TOP - BOTTOM) / 2; // centre of the free room, below the screen centre
-    return { s, tx: -fx * z * p, ty: (cy - fy * z) * p };
+    return { s: 1, tx: -fx * p, ty: (cy - fy) * p };
   })();
   const uiOn = !!open && !closingId && swing > 0.6;
 

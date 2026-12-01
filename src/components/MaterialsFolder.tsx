@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import { PATTERNS, patternBackground } from './PatternLayer';
 import { PROCEDURAL_LABEL, PROCEDURAL_SWATCHES, generateProcedural, proceduralId } from '../utils/proceduralMaterials';
 import {
@@ -95,6 +95,28 @@ export const MaterialsFolder: React.FC<{
     return () => window.clearTimeout(t);
   }, []);
   const boxRef = useRef<HTMLDivElement>(null);
+  // «+»: the folder opens big; there each swatch can be dragged to the row that suits it (kept)
+  const [big, setBig] = useState(false);
+  type RowId = 'covers' | 'generated' | 'texture' | 'pattern';
+  const ROW_KEY = 'RAQIM_MATERIAL_ROWS_V1';
+  const [rowOf, setRowOf] = useState<Record<string, RowId>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(ROW_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const moveToRow = (key: string, row: RowId) => {
+    setRowOf((prev) => {
+      const next = { ...prev, [key]: row };
+      try {
+        localStorage.setItem(ROW_KEY, JSON.stringify(next));
+      } catch {
+        /* storage full or blocked */
+      }
+      return next;
+    });
+  };
   const [ghost, setGhost] = useState<{ item: (typeof ITEMS)[number]; x: number; y: number; over: DropTarget | null } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const dragRef = useRef<{ item: (typeof ITEMS)[number]; sx: number; sy: number; id: number; moved: boolean } | null>(null);
@@ -157,10 +179,30 @@ export const MaterialsFolder: React.FC<{
     dragRef.current = null;
     setGhost(null);
     if (!d || !d.moved) return;
-    const insideFolder = boxRef.current?.contains(document.elementFromPoint(e.clientX, e.clientY));
-    const to = insideFolder ? null : surfaceAt(e.clientX, e.clientY);
+    const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const insideFolder = boxRef.current?.contains(under);
+    if (insideFolder) {
+      // let go on another row: the swatch moves there
+      const row = under?.closest?.('[data-mat-row]')?.getAttribute('data-mat-row') as RowId | null | undefined;
+      if (row) moveToRow(`${d.item.kind}-${d.item.id}`, row);
+      return;
+    }
+    const to = surfaceAt(e.clientX, e.clientY);
     if (to) apply(d.item, to);
   };
+
+  const baseRow = (it: (typeof ITEMS)[number], isGen: boolean): RowId =>
+    isGen ? 'generated' : it.kind === 'texture' ? 'texture' : it.kind === 'pattern' ? 'pattern' : 'covers';
+  const all = [
+    ...own.map((i) => ({ i, row: baseRow(i, false) })),
+    ...ITEMS.filter((i) => i.kind === 'cover').map((i) => ({ i, row: baseRow(i, false) })),
+    ...generated.map((i) => ({ i, row: baseRow(i, true) })),
+    ...ITEMS.filter((i) => i.kind === 'texture').map((i) => ({ i, row: baseRow(i, false) })),
+    ...ITEMS.filter((i) => i.kind === 'pattern').map((i) => ({ i, row: baseRow(i, false) })),
+  ];
+  const inRow = (r: RowId) =>
+    all.filter((x) => (rowOf[`${x.i.kind}-${x.i.id}`] || x.row) === r).map((x) => x.i);
+  const cols = big ? 'grid-cols-10' : 'grid-cols-5';
 
   const sw = (it: (typeof ITEMS)[number]) => (
     <button
@@ -175,7 +217,7 @@ export const MaterialsFolder: React.FC<{
       className="group flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing touch-none"
     >
       <span
-        className="block w-12 h-12 rounded-lg ring-1 ring-black/10 group-hover:ring-2 group-hover:ring-[#C5A572] bg-cover bg-center shadow-sm"
+        className={`block ${big ? 'w-[64px] h-[64px]' : 'w-12 h-12'} rounded-lg ring-1 ring-black/10 group-hover:ring-2 group-hover:ring-[#C5A572] bg-cover bg-center shadow-sm`}
         style={swatchStyle(it)}
       />
       <span className="text-[9px] leading-none text-[#57534E] dark:text-[#B8B2A6] whitespace-nowrap">{it.label}</span>
@@ -189,17 +231,27 @@ export const MaterialsFolder: React.FC<{
         dir="rtl"
         role="dialog"
         aria-label="ملف الخامات"
-        className="fixed z-[80] w-[316px] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26]"
+        className={`fixed z-[80] ${big ? 'w-[min(860px,calc(100vw-24px))]' : 'w-[316px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26]`}
         style={{
-          left: Math.max(8, Math.min(anchor.left, window.innerWidth - 324)),
-          top: anchor.top,
-          maxHeight: `calc(100vh - ${anchor.top + 10}px)`,
+          left: big ? Math.max(8, (window.innerWidth - Math.min(860, window.innerWidth - 24)) / 2) : Math.max(8, Math.min(anchor.left, window.innerWidth - 324)),
+          top: big ? 12 : anchor.top,
+          maxHeight: `calc(100vh - ${(big ? 12 : anchor.top) + 10}px)`,
           overflowY: 'auto',
           scrollbarWidth: 'none',
         }}
       >
         <div className="flex items-center justify-between mb-1.5">
           <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572]">ملف الخامات</h3>
+          <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setBig((v) => !v)}
+            aria-label={big ? 'تصغير ملف الخامات' : 'تكبير ملف الخامات'}
+            title={big ? 'تصغير' : 'تكبير — وبعدها ترتّبين كل خامة بالصف اللي يناسبها'}
+            className="w-6 h-6 rounded-full bg-white/80 dark:bg-[#24211D] flex items-center justify-center cursor-pointer text-[#57534E] dark:text-[#CFC8BC]"
+          >
+            {big ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -208,14 +260,15 @@ export const MaterialsFolder: React.FC<{
           >
             <X className="w-3 h-3" />
           </button>
+          </div>
         </div>
         <p className="text-[10px] text-[#6E675C] dark:text-[#A69E91] mb-2 leading-snug">
-          اسحبي الخامة وافلتيها على الغلاف أو الورق أو التقويم أو اللوح أو أحد الكتب. الصورة والملمس يحلّون محل القديم.
+          اسحبي الخامة وافلتيها على الغلاف أو الورق أو التقويم أو اللوح أو أحد الكتب. الصورة والملمس يحلّون محل القديم. بعد التكبير تقدرين تسحبين أي خامة وتفلتينها على صف ثاني فتستقر فيه.
         </p>
         <div className="rounded-xl bg-white dark:bg-[#141311] p-2 space-y-2">
           <div>
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">صور</span>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className={`grid ${cols} gap-1.5 min-h-[40px]`} data-mat-row="covers">
               {onAddUserCover && (
                 <label
                   title="إضافة صورة للمكتبة"
@@ -235,25 +288,24 @@ export const MaterialsFolder: React.FC<{
                   />
                 </label>
               )}
-              {own.map(sw)}
-              {ITEMS.filter((i) => i.kind === 'cover').map(sw)}
+              {inRow('covers').map(sw)}
             </div>
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">
               فرو ووبر وجلد وورق <span className="font-normal text-[#8A8378]">(مرسومة بالبرمجة، بملمسها)</span>
             </span>
-            <div className="grid grid-cols-5 gap-1.5">{generated.map(sw)}</div>
+            <div className={`grid ${cols} gap-1.5 min-h-[40px]`} data-mat-row="generated">{inRow('generated').map(sw)}</div>
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">ملمس</span>
-            <div className="grid grid-cols-5 gap-1.5">{ITEMS.filter((i) => i.kind === 'texture').map(sw)}</div>
+            <div className={`grid ${cols} gap-1.5 min-h-[40px]`} data-mat-row="texture">{inRow('texture').map(sw)}</div>
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">
               طبقات شفافة <span className="font-normal text-[#8A8378]">(فوق أي صورة)</span>
             </span>
-            <div className="grid grid-cols-5 gap-1.5">{ITEMS.filter((i) => i.kind === 'pattern').map(sw)}</div>
+            <div className={`grid ${cols} gap-1.5 min-h-[40px]`} data-mat-row="pattern">{inRow('pattern').map(sw)}</div>
           </div>
         </div>
         {done && (
