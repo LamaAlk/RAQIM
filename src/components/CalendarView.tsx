@@ -86,6 +86,7 @@ import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from
 import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
+import { DeskBooks } from './DeskBooks';
 import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
@@ -314,12 +315,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camZ, setCamZ] = useState(0);
   const [elev, setElev] = useState<-1 | 0 | 1>(0);
   const [camX, setCamX] = useState(0);
-  // the green arrows: two poses only — start (head bowed over the desk, X -68, H 0) and end (head straight, X 0, H 170).
+  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 170).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
   // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
   const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
   const [jumping, setJumping] = useState(false);
+  // left/right: five stops along Y — 0, 10, 24, 34, 44. The last one is where the books are.
+  const Y_STOPS = [0, 10, 24, 34, 44];
+  const yIdx = useRef(0);
+  const [yGo, setYGo] = useState<{ f: number; n: number }>({ f: 0, n: 0 });
+  const yStep = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(Y_STOPS.length - 1, yIdx.current + dir));
+    if (next === yIdx.current) return;
+    yIdx.current = next;
+    setYGo((g) => ({ f: Y_STOPS[next] / 44, n: g.n + 1 }));
+  };
   const zoomLvl = useRef(0);
   const zoomRaf = useRef(0);
   const camZRef = useRef(0);
@@ -342,7 +353,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     };
     zoomRaf.current = requestAnimationFrame(step);
   };
-  // X and H jump instantly between the two poses: (X -68, H 0) and (X 0, H 170)
+  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 170)
   const jumpRaf = useRef(0);
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
@@ -2289,6 +2300,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             pitch={deskPitch}
             stick={camStick}
             camY={camY}
+            goTo={yGo}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
             live={jumping || Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
@@ -2322,6 +2334,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }
             farSide={
               <>
+                <DeskBooks
+                  books={state.deskBooks}
+                  isDark={isDark}
+                  soundOn={notebookSoundOn}
+                  shelved={!!state.deskBooksShelved}
+                  onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
+                  onShelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: true }))}
+                  onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
+                />
               </>
             }
           >
@@ -3182,12 +3203,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             {camOn && (
               <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
                 <CameraRig
-                  pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 68) }}
+                  pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 90) }}
                   onMoveStick={setCamStick}
                   onLookStick={setLookStick}
                   onElevate={setElev}
                   onJump={jumpTo}
                   onZoom={zoomStep}
+                  onStep={yStep}
                 />
               </div>
             )}

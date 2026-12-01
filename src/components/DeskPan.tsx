@@ -29,10 +29,12 @@ export const DeskPan: React.FC<{
   onOffset?: (px: number, fraction: number) => void;
   /** The camera is being moved by hand right now (no easing). */
   live?: boolean;
+  /** Glide the view to this fraction of the desk's width (0..1); `n` changes on each new request. */
+  goTo?: { f: number; n: number };
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, stick, camY = 0, camZ = 0, onOffset, live = false, wallNear, wallFar }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, stick, camY = 0, camZ = 0, onOffset, live = false, goTo, wallNear, wallFar }) => {
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -97,6 +99,27 @@ export const DeskPan: React.FC<{
 
   // tell the camera readout where the view is along the desk
   const offsetNow = dragX ?? (atFar ? width : 0);
+  const offsetRef = useRef(0);
+  offsetRef.current = offsetNow;
+  // a stop on the desk: a slow, cinematic glide there
+  useEffect(() => {
+    if (!goTo || !enabled || !rig.current.width) return;
+    const from = offsetRef.current;
+    const to = goTo.f * rig.current.width;
+    if (Math.abs(to - from) < 0.5) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 1100);
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      setDragX(from + (to - from) * e);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else setAtFar(goTo.f > 0.5);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.n]);
   useEffect(() => {
     onOffset?.(offsetNow, width > 0 ? offsetNow / width : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,7 +127,7 @@ export const DeskPan: React.FC<{
 
   if (!enabled) return <>{children}</>;
 
-  const THETA = 68;
+  const THETA = 90;
   const shiftY = pitch * height * 0.8;
   const tilt = (x: number) => `translate3d(${x}px, ${shiftY + camY}px, ${camZ}px) rotateX(${pitch * THETA}deg)`;
   const wallStyle: React.CSSProperties = {

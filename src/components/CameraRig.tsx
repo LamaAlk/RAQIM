@@ -16,7 +16,7 @@ export interface CamPose {
   y: number;
   /** Forward (+) or back (−), in px — open too. */
   z: number;
-  /** How far the head is lifted, in degrees (0 = straight down at the desk, 68 = at the wall). */
+  /** How far the head is lifted, in degrees (0 = straight down at the desk, 90 = straight at the wall). */
   p: number;
 }
 interface Sample extends CamPose {
@@ -99,8 +99,10 @@ export const CameraRig: React.FC<{
   onJump: (up: boolean) => void;
   /** The magnifier: +1 steps in (نحو Z 0), −1 steps out (Z −6°); three levels in all. */
   onZoom: (dir: 1 | -1) => void;
+  /** Left/right: step to the previous (-1) or next (+1) stop along Y (0, 10, 24, 34, 44). */
+  onStep: (dir: 1 | -1) => void;
   className?: string;
-}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, onZoom, className = '' }) => {
+}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, onZoom, onStep, className = '' }) => {
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const [rec, setRec] = useState<{ on: boolean; samples: Sample[]; startedAt: number }>({ on: false, samples: [], startedAt: 0 });
@@ -172,7 +174,7 @@ export const CameraRig: React.FC<{
           {([
             // degrees, open: X = head tilt (0 = straight ahead, minus = bowed over the desk),
             // Y = side slide, 0 to 44 across the desk (pose.x already holds degrees), Z = forward/back lean; H = height
-            ['X°', fmt(pose.p - 68)],
+            ['X°', fmt(pose.p - 90)],
             ['Y°', fmt(pose.x)],
             ['Z°', fmt((Math.atan2(pose.z, 1500) * 180) / Math.PI)],
             ['H', fmt(pose.y)],
@@ -215,15 +217,30 @@ export const CameraRig: React.FC<{
       </div>
 
       <div className="flex items-center gap-3">
-        <Stick label="عصا الحركة: يمين ويسار على الطاولة" onStick={onMoveStick} />
-        {/* green: one press = the whole move to the end pose (X 0, H 170) or back to the start (X -68, H 0) */}
+        {/* left / right along Y: five stops (0, 10, 24, 34, 44) */}
+        <div className="flex gap-1.5">
+          {([-1, 1] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-label={d === -1 ? 'يسار' : 'يمين'}
+              title={d === -1 ? 'يسار' : 'يمين'}
+              onClick={() => onStep(d)}
+              className="w-8 h-8 rounded-full text-[#F3EFE6] text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
+              style={{ background: 'radial-gradient(circle at 50% 35%, #463226 0%, #2C1F17 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08)' }}
+            >
+              {d === -1 ? '◀' : '▶'}
+            </button>
+          ))}
+        </div>
+        {/* green: one press = the whole move to the end pose (X 0, H 170) or back to the start (X -90, H 0) */}
         <div className="flex flex-col gap-1.5">
           {([true, false] as const).map((up) => (
             <button
               key={String(up)}
               type="button"
               aria-label={up ? 'إلى نقطة النهاية' : 'إلى نقطة البداية'}
-              title={up ? 'نقطة النهاية: X 0 · H 170' : 'نقطة البداية: X -68 · H 0'}
+              title={up ? 'نقطة النهاية: X 0 · H 170' : 'نقطة البداية: X -90 · H 0'}
               onClick={() => onJump(up)}
               className="w-8 h-8 rounded-full text-white text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
               style={{ background: 'radial-gradient(circle at 50% 35%, #3FBF73 0%, #1E7A45 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' }}
