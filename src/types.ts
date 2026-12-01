@@ -210,6 +210,28 @@ export interface NotebookBookmark {
   /** Where its body shows: on the cover only; the cover and the section's first page; or the cover
    *  and every page of the section (default). */
   show?: 'cover' | 'cover-first' | 'cover-all';
+  /** Where its body shows — any mix: on the cover, at the section's first page, on all its pages.
+   *  When unset, `show` above decides. */
+  showSet?: { cover: boolean; first: boolean; all: boolean };
+  /** The ribbon editor: the picture's own width / height (% of normal), its move (px), its turn and
+   *  its tilt (degrees). */
+  imgScaleX?: number;
+  imgScaleY?: number;
+  imgDx?: number;
+  imgDy?: number;
+  imgRot?: number;
+  imgTilt?: number;
+  /** The text written on the strap (falls back to the label), its size (px), font and look. */
+  text?: string;
+  textSize?: number;
+  textFont?: 'default' | 'naskh' | 'script' | 'custom';
+  /** A font she loaded (data URL) and its name. */
+  fontUrl?: string;
+  fontName?: string;
+  /** Plain, raised out of the leather (emboss) or pressed into it (deboss). */
+  textStyle?: 'flat' | 'emboss' | 'deboss';
+  /** A picture laid over the strap. */
+  overUrl?: string;
 }
 
 export interface ProjectNotebookData {

@@ -56,3 +56,24 @@ export const strapShadow = (depthPct = 50, lying = false) => {
   const near = `drop-shadow(0 ${1 + 3 * d}px ${1 + 3 * d}px rgba(40,10,8,${0.12 + 0.3 * d}))`;
   return lying ? `drop-shadow(1px ${4 + 16 * d}px ${3 + 12 * d}px rgba(35,12,8,${0.08 + 0.2 * d})) ${near}` : near;
 };
+
+/** Lettering raised out of the leather («بارز») or pressed into it («غائر»), as on tooled leather. */
+export const letterLook = (style: 'flat' | 'emboss' | 'deboss' | undefined): React.CSSProperties => {
+  if (style === 'deboss')
+    return {
+      color: 'rgba(62,28,18,0.62)',
+      textShadow: '0 1px 0 rgba(255,236,220,0.30), 0 -1px 1px rgba(0,0,0,0.55), 1px 1px 2px rgba(0,0,0,0.25)',
+    };
+  if (style === 'emboss')
+    return {
+      color: 'rgba(150,84,58,0.9)',
+      textShadow: '-1px -1px 0 rgba(255,225,205,0.38), 1px 2px 1px rgba(0,0,0,0.55), 2px 3px 3px rgba(0,0,0,0.3)',
+    };
+  return { color: '#E9E6E1', textShadow: '0 1px 0 rgba(40,8,6,0.55), 0 -1px 0 rgba(255,255,255,0.25)' };
+};
+
+export const FONT_STACKS: Record<'default' | 'naskh' | 'script', string> = {
+  default: "'Alexandria', system-ui, sans-serif",
+  naskh: "'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', serif",
+  script: "'Aref Ruqaa', 'Reem Kufi', cursive",
+};
