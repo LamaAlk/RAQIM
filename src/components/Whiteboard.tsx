@@ -451,7 +451,8 @@ export const Whiteboard: React.FC<{
                 }
                 placeholder="اكتب…"
                 aria-label="نص البطاقة"
-                className="w-full h-full resize-none bg-white/45 border border-black/10 outline-none p-1 text-[11px] text-[#1A1917] font-alexandria cursor-text"
+                className="absolute resize-none bg-transparent border-0 outline-none p-1 text-[12px] leading-snug text-[#1A1917] placeholder:text-black/25 font-alexandria cursor-text"
+                style={{ inset: '7% 7% 17% 7%' }}
               />
               )}
             </div>
