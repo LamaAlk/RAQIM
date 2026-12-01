@@ -87,7 +87,6 @@ import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-re
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskPan } from './DeskPan';
-import { DeskBooks } from './DeskBooks';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { CameraRig } from './CameraRig';
@@ -310,17 +309,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [deskPitch, setDeskPitch] = useState(0);
   const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
   const [camStick, setCamStick] = useState({ x: 0, y: 0 });
-  // holding the stick up lifts the head toward the wall; down bows it back over the desk
+  const [lookStick, setLookStick] = useState({ x: 0, y: 0 });
+  const [camY, setCamY] = useState(0);
+  const [camZ, setCamZ] = useState(0);
+  const [elev, setElev] = useState<-1 | 0 | 1>(0);
+  const [camX, setCamX] = useState(0);
+  // the right stick lifts the head toward the wall (up) or bows it over the desk (down);
+  // the left stick's up/down goes forward/back (z); the buttons raise/lower (y). All open, nothing snaps back.
   useEffect(() => {
-    if (Math.abs(camStick.y) < 0.12) return;
+    const lk = Math.abs(lookStick.y) >= 0.12;
+    const mv = Math.abs(camStick.y) >= 0.12;
+    if (!lk && !mv && elev === 0) return;
     let raf = 0;
     const tick = () => {
-      setDeskPitch((p) => Math.max(0, Math.min(1, p - camStick.y * 0.014)));
+      if (lk) setDeskPitch((p) => Math.max(0, Math.min(1, p - lookStick.y * 0.014)));
+      if (mv) setCamZ((z) => Math.max(-6000, Math.min(1400, z - camStick.y * 10)));
+      if (elev !== 0) setCamY((y) => y + elev * 8);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [camStick.y]);
+  }, [lookStick.y, camStick.y, elev]);
   /** The walls are built the first time she looks up, and stay for the way back down. */
   const [wallsReady, setWallsReady] = useState(false);
   useEffect(() => {
@@ -2169,6 +2178,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 : 'studio-desk-surface sm:border-l-0'
             }`}
           >
+          {/* The table is wood, unless she chose another material for it */}
+          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                backgroundImage: `url(${generateProcedural('wood', isDark ? '#3A2616' : '#7A5233')})`,
+                backgroundSize: '720px',
+              }}
+            />
+          )}
           {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
           {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
             <div
@@ -2219,6 +2239,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
             stick={camStick}
+            camY={camY}
+            camZ={camZ}
+            onOffset={setCamX}
+            live={Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             wallNear={
               wallsReady && (
@@ -2249,23 +2273,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }
             farSide={
               <>
-                {/* the felt pin-board under the books (when the board hangs on the wall it leaves the desk) */}
-                {deskView === 'down' && (
-                  <Whiteboard
-                    lightAngleDeg={pbrSettings.lightAngleDeg}
-                    data={state.whiteboard}
-                    onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
-                  />
-                )}
-                <DeskBooks
-                  books={state.deskBooks}
-                  isDark={isDark}
-                  soundOn={notebookSoundOn}
-                  shelved={!!state.deskBooksShelved}
-                  onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
-                  onShelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: true }))}
-                  onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
-                />
               </>
             }
           >
@@ -3125,7 +3132,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {camOn && (
               <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
-                <CameraRig onStick={setCamStick} />
+                <CameraRig
+                  pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 68) }}
+                  onMoveStick={setCamStick}
+                  onLookStick={setLookStick}
+                  onElevate={setElev}
+                />
               </div>
             )}
             {libraryAt && (
@@ -3149,8 +3161,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 Every button opens its own window; nothing here adds anything new. */}
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
-                compact={deskAtFar}
-                dialId="format"
+                                dialId="format"
                 name="تنسيق"
                 idleLabel="تنسيق"
                 storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
@@ -3191,11 +3202,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* «إضافة»: put something new in — an event, a text box, a drawing, a notebook, a card */}
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[140px]'}`}>
+            <div className="hidden sm:block absolute top-2 left-[140px] z-[35]">
               <SahifaDial
                 dialId="add"
-                compact={deskAtFar}
-                name="إضافة"
+                                name="إضافة"
                 idleLabel="إضافة"
                 storageKey="RAQIM_SAHIFA_ADD_DIAL_OPEN_V1"
                 FoldedIcon={DialAddIcon}
@@ -3221,11 +3231,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* «الفرش»: the brushes, by number; the «!» in the middle shows each one's stroke */}
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[120px]' : 'left-[264px]'}`}>
+            <div className="hidden sm:block absolute top-2 left-[264px] z-[35]">
               <SahifaDial
                 dialId="brushes"
-                compact={deskAtFar}
-                name="الفرش"
+                                name="الفرش"
                 idleLabel="الفرش"
                 storageKey="RAQIM_SAHIFA_BRUSHES_DIAL_OPEN_V1"
                 FoldedIcon={DialPenIcon}
@@ -3246,8 +3255,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
-            {(deskAtFar || deskView === 'front') && (
-              <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[172px]' : 'left-[388px]'}`}>
+            {(
+              <div className="hidden sm:block absolute top-2 left-[388px] z-[35]">
                 <SahifaDial
                   dialId="pins"
                   name="دبابيس اللوح"

@@ -19,12 +19,19 @@ export const DeskPan: React.FC<{
   onSideChange?: (atFar: boolean) => void;
   /** How far the head is lifted: 0 looks straight down at the desk, 1 looks at the wall. */
   pitch?: number;
-  /** The camera stick, each from -1 to 1 (left/up are negative). */
+  /** The camera's move stick (x: -1 left … 1 right). It slides the view along the desk and the view stays where it is let go. */
   stick?: { x: number; y: number };
+  /** The camera's height and its distance forward, in px — both open. */
+  camY?: number;
+  camZ?: number;
+  /** Told where the view is along the desk, in px. */
+  onOffset?: (px: number) => void;
+  /** The camera is being moved by hand right now (no easing). */
+  live?: boolean;
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, stick, wallNear, wallFar }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, stick, camY = 0, camZ = 0, onOffset, live = false, wallNear, wallFar }) => {
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -65,9 +72,8 @@ export const DeskPan: React.FC<{
     if (Math.abs(sx) < 0.12) {
       if (heldRef.current) {
         heldRef.current = false;
-        const x = live.current.offset;
-        setDragX(null);
-        setAtFar(x > live.current.width / 2);
+        // free movement: the view stays exactly where it was let go
+        setAtFar(live.current.offset > live.current.width / 2);
       }
       return;
     }
@@ -88,11 +94,18 @@ export const DeskPan: React.FC<{
     return () => cancelAnimationFrame(raf);
   }, [sx, enabled]);
 
+  // tell the camera readout where the view is along the desk
+  const offsetNow = dragX ?? (atFar ? width : 0);
+  useEffect(() => {
+    onOffset?.(offsetNow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offsetNow]);
+
   if (!enabled) return <>{children}</>;
 
   const THETA = 68;
   const shiftY = pitch * height * 0.8;
-  const tilt = (x: number) => `translate3d(${x}px, ${shiftY}px, 0) rotateX(${pitch * THETA}deg)`;
+  const tilt = (x: number) => `translate3d(${x}px, ${shiftY + camY}px, ${camZ}px) rotateX(${pitch * THETA}deg)`;
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -120,7 +133,7 @@ export const DeskPan: React.FC<{
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !isEmptyDesk(e)) return;
     // the slide starts only once the finger really moves sideways, so a tap stays a tap
-    start.current = { x: e.clientX, base: atFar ? width : 0, id: e.pointerId, live: false } as typeof start.current;
+    start.current = { x: e.clientX, base: dragX ?? (atFar ? width : 0), id: e.pointerId, live: false } as typeof start.current;
   };
   const onMove = (e: React.PointerEvent) => {
     if (!start.current) return;
@@ -152,7 +165,7 @@ export const DeskPan: React.FC<{
   };
 
   // no easing while the stick is held: the view follows it at once
-  const slide = dragX === null && !stick?.y ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
+  const slide = dragX === null && !live ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
 
   return (
     <div
@@ -202,7 +215,10 @@ export const DeskPan: React.FC<{
       {/* a button on the edge slides the desk too (besides dragging it) */}
       <button
         type="button"
-        onClick={() => setAtFar((v) => !v)}
+        onClick={() => {
+          setDragX(null);
+          setAtFar((v) => !v);
+        }}
         aria-label={atFar ? 'رجوع إلى الصحيفة' : 'الجزء الثاني من الطاولة: الكتب واللوح'}
         title={atFar ? 'رجوع إلى الصحيفة' : 'الكتب واللوح'}
         className={`absolute top-1/2 -translate-y-1/2 z-[40] h-16 w-4 flex items-center justify-center bg-[#1A1917]/70 hover:bg-[#1A1917]/85 text-[#F3EFE6] cursor-pointer ${
