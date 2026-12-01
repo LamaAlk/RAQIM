@@ -97,7 +97,7 @@ export const CameraRig: React.FC<{
   onElevate: (dir: -1 | 0 | 1) => void;
   /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
   onJump: (up: boolean) => void;
-  /** The magnifier: +1 steps in (Z 14°), −1 steps out (Z −6°); three levels in all. */
+  /** The magnifier: +1 steps in (نحو Z 0), −1 steps out (Z −6°); three levels in all. */
   onZoom: (dir: 1 | -1) => void;
   className?: string;
 }> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, onZoom, className = '' }) => {
@@ -253,7 +253,7 @@ export const CameraRig: React.FC<{
             </button>
           ))}
         </div>
-        {/* the magnifier: three zoom levels only (normal, in 14°, out −6°) */}
+        {/* the magnifier: three snap levels: Z 0, -6, -14 */}
         <div className="flex flex-col gap-1.5">
           {([1, -1] as const).map((d) => (
             <button
