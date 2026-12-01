@@ -107,8 +107,10 @@ const flatNib = (
 
 /** How far along the stroke we are — the dashed and dotted brushes keep their rhythm across segments. */
 let travelled = 0;
+let lastDot = -1;
 export const resetPenTravel = () => {
   travelled = 0;
+  lastDot = -1;
 };
 
 /** Draw one stroke segment of the given pen on a canvas context. */
@@ -176,8 +178,9 @@ export const strokeSegment = (
     const PERIOD = 6;
     const steps = Math.max(1, Math.ceil(len));
     for (let i = 0; i < steps; i++) {
-      const d = travelled + i;
-      if (d % PERIOD !== 0) continue;
+      const slot = Math.floor((travelled + i) / PERIOD);
+      if (slot === lastDot) continue;
+      lastDot = slot;
       const t = i / steps;
       const cx = x0 + (x1 - x0) * t;
       const cy = y0 + (y1 - y0) * t;
