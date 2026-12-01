@@ -31,7 +31,20 @@ const FRAME_H = 2178;
 /** Pictures beside a page: `stack` lie one over the other, `side` stands next to them. */
 type GuideMedia = { stack?: string[]; side?: string };
 type GuidePage = { title: string; Icon: React.ComponentType<{ className?: string }>; lines: string[]; media?: GuideMedia };
-const img = (name: string) => `${import.meta.env.BASE_URL}assets/guide/${name}`;
+// the pictures are built into the page itself (one file), so they show on every copy of the site
+import shotAyahFlow from '../assets/guide/ayah-flow.jpg';
+import shotVoiceMemory from '../assets/guide/voice-memory.jpg';
+import shotFlow from '../assets/guide/flow.jpg';
+import shotDuasWindow from '../assets/guide/duas-window.jpg';
+import artVoiceMisbaha from '../assets/guide/voice-misbaha.svg';
+const SHOTS: Record<string, string> = {
+  'ayah-flow.jpg': shotAyahFlow,
+  'voice-memory.jpg': shotVoiceMemory,
+  'flow.jpg': shotFlow,
+  'duas-window.jpg': shotDuasWindow,
+  'voice-misbaha.svg': artVoiceMisbaha,
+};
+const img = (name: string) => SHOTS[name];
 
 const PAGES: GuidePage[] = [
   {
