@@ -27,7 +27,6 @@ import { NotificationsModal } from './components/social/NotificationsModal';
 import { HallsModal } from './components/social/HallsModal';
 import { VisitProfile } from './components/social/VisitProfile';
 import { WelcomeGate } from './components/social/WelcomeGate';
-import { AppGuide } from './components/AppGuide';
 import { ArchiveTableModal } from './components/ArchiveTableModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { OwnerDataSyncModal } from './components/OwnerDataSyncModal';
@@ -734,7 +733,6 @@ export default function App() {
       <VisitProfile viewerState={displayedState} libraryStickers={mergedLibraryStickers} />
 
       <WelcomeGate deviceHasData={hasLamaData} />
-      <AppGuide />
 
       <ArchiveTableModal
         isOpen={showArchiveModal}

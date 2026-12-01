@@ -1,8 +1,7 @@
 /** Two small round buttons at the end of the top bar: full screen, and undo. */
 import React, { useEffect, useState } from 'react';
-import { BookOpenText, Lock, LockOpen, Maximize2, Minimize2, Undo2 } from 'lucide-react';
+import { Lock, LockOpen, Maximize2, Minimize2, Undo2 } from 'lucide-react';
 import { FS_LOCK_EVENT, isFullscreenLocked, setFullscreenLocked } from '../utils/fullscreenLock';
-import { openGuide } from './AppGuide';
 import { canFullscreen, isFullscreen, toggleFullscreen } from '../utils/fullscreen';
 import { UNDO_STATE_EVENT, UndoStateDetail, requestUndo } from '../utils/undo';
 
@@ -36,11 +35,6 @@ export const DeskCornerButtons: React.FC<{ variant?: 'desk' | 'bar' }> = ({ vari
   }, []);
   return (
     <>
-      {variant === 'bar' && (
-        <button type="button" onClick={openGuide} aria-label="دليل رقيم" title="دليل رقيم" className={cls}>
-          <BookOpenText className="w-3.5 h-3.5" />
-        </button>
-      )}
       {canFullscreen() && (
         <button
           type="button"
