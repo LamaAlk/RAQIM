@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 
-export type DialId = 'format' | 'add' | 'brushes' | 'pins';
+export type DialId = 'format' | 'add' | 'brushes' | 'pins' | 'elements';
 export const DIAL_VISIBILITY_EVENT = 'raqim:dial-visibility';
 
 const keyOf = (id: DialId) => `RAQIM_DIAL_HIDDEN_${id.toUpperCase()}_V1`;
@@ -46,4 +46,5 @@ export const DIAL_TONES: Record<DialId, { disc: string; hub: string }> = {
   add: { disc: '#2C1F17', hub: '#3E2D22' }, // dark brown
   brushes: { disc: '#463226', hub: '#5A4234' }, // oud
   pins: { disc: '#2D2B28', hub: '#403D39' }, // smoke
+  elements: { disc: '#1B1A18', hub: '#2E2B27' }, // charcoal
 };

@@ -73,8 +73,9 @@ import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
 import { LibraryPanel, PenLegendPanel } from './DialPanels';
 import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
+import { Bookmark as ElRibbonIcon, Book as ElCoverIcon, Cable as ElThreadsIcon, CalendarDays as ElCalendarIcon, Pin as ElPinIcon, RectangleHorizontal as ElBoardIcon, Table2 as ElTableIcon, Tablet as ElPadIcon } from 'lucide-react';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel, toAr as toArabicDigits } from './NotebookRibbons';
-import { MaterialTarget, READY_COVERS, READY_TEXTURES, requestMaterials } from '../utils/readyTextures';
+import { MaterialTarget, READY_COVERS, READY_TEXTURES, readyTextureById, requestMaterials } from '../utils/readyTextures';
 import {
   BookMarked as MatCoverIcon,
   Bookmark as MatPresetIcon,
@@ -332,6 +333,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     if (next === yIdx.current) return;
     yIdx.current = next;
     setYGo((g) => ({ f: Y_STOPS[next] / 44, n: g.n + 1 }));
+  };
+  // the board's panel listens only from the front view: look at the wall first, then ask
+  const openBoardPanel = () => {
+    if (poseNow.current.p < 0.99) {
+      jumpTo(true);
+      window.setTimeout(() => requestWhiteboard({ action: 'panel' }), 1800);
+    } else requestWhiteboard({ action: 'panel' });
   };
   const zoomLvl = useRef(0);
   const zoomRaf = useRef(0);
@@ -2338,6 +2346,29 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
+              {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
+              {ganttMode !== 'plan' && (
+                <div
+                  aria-hidden="true"
+                  data-material-surface="desk_pad"
+                  className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"
+                  style={
+                    {
+                      '--cal-w': `${calPrefs.calendarWidthVw ?? 46}vw`,
+                      '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
+                      '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
+                      '--cal-y': `${calendarOffset.y}px`,
+                      transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
+                      transformOrigin: '50% 50%',
+                      backgroundColor: '#2A2826',
+                      backgroundImage: `url(${readyTextureById('felt-dark')?.url || ''})`,
+                      backgroundSize: '900px',
+                      boxShadow:
+                        'inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)',
+                    } as React.CSSProperties
+                  }
+                />
+              )}
               <div
                 ref={deskStageRef}
                 data-material-surface="calendar_paper"
@@ -3312,6 +3343,43 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               />
             </div>
 
+            {/* the element dial: every part of the sahifa that wears a material, one icon each —
+                it opens while the mouse is over it and each icon opens that element's editor */}
+            <div className="hidden sm:block absolute top-2 left-[512px] z-[35]">
+              <SahifaDial
+                dialId="elements"
+                name="عناصر الصحيفة"
+                idleLabel="عناصر"
+                storageKey="RAQIM_SAHIFA_ELEMENTS_DIAL_OPEN_V1"
+                onPick={{
+                  threads: () => openBoardPanel(),
+                  cover: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  paper: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
+                  ribbon: (anchor) => requestRibbonsPanel(anchor),
+                  calendar: (anchor) => requestMaterials({ action: 'panel', focus: 'calendar', anchor }),
+                  pad: (anchor) => requestMaterials({ action: 'panel', focus: 'workspace', anchor }),
+                  table: (anchor) => requestMaterials({ action: 'panel', focus: 'workspace', anchor }),
+                  board: () => openBoardPanel(),
+                  stickers: () => {
+                    openNotebookNow();
+                    window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
+                  },
+                  pin: () => openBoardPanel(),
+                }}
+                items={[
+                  { id: 'threads', label: 'الخيوط', Icon: ElThreadsIcon },
+                  { id: 'cover', label: 'الغلاف والدفاتر', Icon: ElCoverIcon },
+                  { id: 'paper', label: 'الورق', Icon: LibPageIcon },
+                  { id: 'ribbon', label: 'الشريط', Icon: ElRibbonIcon },
+                  { id: 'calendar', label: 'التقويم', Icon: ElCalendarIcon },
+                  { id: 'pad', label: 'اللباد', Icon: ElPadIcon },
+                  { id: 'table', label: 'الطاولة', Icon: ElTableIcon },
+                  { id: 'board', label: 'الصبورة', Icon: ElBoardIcon },
+                  { id: 'stickers', label: 'الستكرز', Icon: Sticker },
+                  { id: 'pin', label: 'الدبوس', Icon: ElPinIcon },
+                ]}
+              />
+            </div>
             {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
             {(
               <div className="hidden sm:block absolute top-2 left-[388px] z-[35]">
