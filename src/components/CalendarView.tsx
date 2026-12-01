@@ -3263,8 +3263,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onNote={() => sahifaBarRef.current('note')}
                 onImage={() => sahifaBarRef.current('images')}
                 onSticker={() => sahifaBarRef.current('stickers')}
-                onBoardImage={() => openBoardAction('image')}
-                onCard={() => openBoardAction('card')}
                 activeBrush={notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
                 erasing={notebookActiveTool === 'eraser' && !notebookIsClosed}
                 onPickBrush={pickBrush}

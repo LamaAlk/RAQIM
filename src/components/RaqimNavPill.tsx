@@ -210,6 +210,15 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
             );
           })}
 
+        {/* the sahifa's three drop-down menus hang here (the space left of the page marks) */}
+        {page === 'sahifa' && (
+          <div
+            id="raqim-topbar-slot"
+            className="absolute flex items-center justify-start"
+            style={{ left: '3.5%', top: 0, bottom: 0, width: '58%' }}
+          />
+        )}
+
         {page === 'sahifa' &&
           SAHIFA_SECTIONS.map((s) => (
             <button
