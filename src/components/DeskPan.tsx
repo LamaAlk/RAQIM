@@ -91,7 +91,7 @@ export const DeskPan: React.FC<{
   if (!enabled) return <>{children}</>;
 
   const THETA = 68;
-  const shiftY = pitch * height * 0.74;
+  const shiftY = pitch * height * 0.8;
   const tilt = (x: number) => `translate3d(${x}px, ${shiftY}px, 0) rotateX(${pitch * THETA}deg)`;
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
