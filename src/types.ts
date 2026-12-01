@@ -720,6 +720,8 @@ export interface DeskBook {
   coverPattern?: 'lines' | 'dots' | 'grid';
   /** Which way it opens; unset = by the rule (tall → up, wide/square → left). */
   openDir?: 'up' | 'left' | 'right';
+  /** Set once the old materials were taken off and the book was bound in cloth. */
+  clothV?: number;
 }
 
 /** The felt pin-board on the far side of the sahifa desk. Positions are shares (0..1) of the board;
@@ -727,5 +729,8 @@ export interface DeskBook {
 export interface WhiteboardData {
   pins: Array<{ id: string; x: number; y: number; color: string; cardId?: string }>;
   threads: Array<{ id: string; a: string; b: string; color: string }>;
-  cards: Array<{ id: string; x: number; y: number; w: number; h: number; text: string; color: string }>;
+  /** Cards; a card with a picture (`url`) lies under the paper cards and the pins. */
+  cards: Array<{ id: string; x: number; y: number; w: number; h: number; text: string; color: string; url?: string }>;
+  /** The board's felt: 0 cream white, 1 grey white, 2 dark grey (a tap on the empty board turns it). */
+  tone?: number;
 }

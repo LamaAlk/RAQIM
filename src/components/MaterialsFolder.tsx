@@ -120,7 +120,7 @@ export const MaterialsFolder: React.FC<{
     if (to.kind === 'book') {
       const mine = userCovers.find((c) => c.id === item.id);
       const gen = item.id.startsWith('gen:') ? item.id.split(':') : null;
-      const url = mine?.url || (gen ? generateProcedural(gen[1] as 'fur' | 'nap' | 'leather', gen[2]) : undefined);
+      const url = mine?.url || (gen ? generateProcedural(gen[1] as 'fur' | 'nap' | 'leather' | 'paper', gen[2]) : undefined);
       window.dispatchEvent(
         new CustomEvent<DeskBookMaterialDrop>(DESK_BOOK_MATERIAL_EVENT, {
           detail: { bookId: to.bookId, item: { kind: item.kind, id: item.id }, url },
@@ -241,7 +241,7 @@ export const MaterialsFolder: React.FC<{
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">
-              فرو ووبر وجلد <span className="font-normal text-[#8A8378]">(مرسومة بالبرمجة، بملمسها)</span>
+              فرو ووبر وجلد وورق <span className="font-normal text-[#8A8378]">(مرسومة بالبرمجة، بملمسها)</span>
             </span>
             <div className="grid grid-cols-5 gap-1.5">{generated.map(sw)}</div>
           </div>

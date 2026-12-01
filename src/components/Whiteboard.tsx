@@ -5,33 +5,91 @@
  *    board, which places a new pin there) and the thread is pinned, stretched straight.
  *  - Cards: «+ بطاقة» adds a card; pins dropped on a card stay on it when it moves.
  *  - Tap a pin, thread or card to select it: change its colour or remove it.
- *  - «الكتب على الرف» puts the books away small on a shelf at the bottom.
+ *  - The round pin button opens the pin settings: pin colours (Lama's palette), the thread colour
+ *    (any colour), and every thread listed to tell them apart and recolour each one.
+ *  - «+ صورة» lays a picture on the board, under the paper cards and the pins.
+ *  - A tap on the empty board turns its felt: cream white → grey white → dark grey.
+ *  - «إزاحة الكتب» pushes the books aside, stacked on the left.
  * Everything is kept in the account; positions are shares of the board, so it fits any screen.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Library, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Pin, Plus, Trash2 } from 'lucide-react';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
+import { renderPushpin } from '../utils/pushpinRender';
 
-const PIN_COLORS = ['#C0392B', '#E3B23C', '#2E86C1', '#27AE60', '#F4F1EA', '#1A1917'];
-const THREAD_COLORS = ['#D9D6D0', '#C0392B', '#E3B23C', '#2E86C1', '#27AE60', '#1A1917'];
+/** Lama's palette (Sherwin-Williams). */
+const PIN_COLORS = [
+  '#745745', // Grounded
+  '#48423C', // Sealskin
+  '#AF9781', // Mexican Sand
+  '#EDECE6', // Pure White
+  '#958C7F', // Studio Clay
+  '#C3B9B6', // Studio Mauve
+  '#573E3E', // Carnelian
+  '#C3B9A9', // Shiitake
+  '#6D6C62', // Thunderous
+  '#BCB7AA', // Mindful Gray
+  '#DCD8D0', // Drift of Mist
+  '#896656', // Tanbark
+];
+const THREAD_COLORS = ['#D9D6D0', '#B33A2E', '#C9A04A', '#4A6B8A', '#5F7A55', '#1A1917', '#745745', '#AF9781'];
+/** The felt's three tones; a tap on the empty board turns to the next. */
+const TONES = ['#E9E2D2', '#CFCDC8', '#2B2826'];
 const CARD_COLORS = ['#E2E0DC', '#FBF8F1', '#F6E7A8', '#CFE3F2', '#D8EED3', '#F3D3D0'];
 
 type Sel = { kind: 'pin' | 'thread' | 'card'; id: string } | null;
 const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-/** A pin head: a little lit sphere with its shadow. */
-const PinHead: React.FC<{ color: string; size?: number; lifted?: boolean }> = ({ color, size = 13, lifted }) => (
-  <span
-    className="block rounded-full"
-    style={{
-      width: size,
-      height: size,
-      background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,0.95) 0 14%, ${color} 42%, rgba(0,0,0,0.35) 100%)`,
-      boxShadow: lifted ? '3px 8px 8px rgba(0,0,0,0.45)' : '1px 2px 2px rgba(0,0,0,0.55)',
-    }}
-  />
-);
+const mix = (hex: string, k: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+};
+
+/**
+ * A real push-pin: Lama's half-profile turned around its axis, lit, and seen from above at its
+ * lean, with its own soft shadow on the board (drawn once per look, then kept).
+ * `lean` is how far it leans (0..1) and toward where (x, y). `lying` lays it down on its side.
+ */
+const PushPin: React.FC<{ color: string; lean?: { x: number; y: number }; size?: number; lifted?: boolean; lying?: number }> = ({
+  color,
+  lean = { x: 0, y: 0 },
+  size = 18,
+  lifted,
+  lying,
+}) => {
+  const L = Math.min(1, Math.hypot(lean.x, lean.y));
+  const angle = lying ?? Math.atan2(lean.y || 0.0001, lean.x || 0.0001);
+  const tilt = lying != null ? 1.47 : 0.14 + L * 0.34; // radians: every pin leans a little, more near the edges
+  const box = Math.round(size * 5.4);
+  const src = React.useMemo(() => renderPushpin(color, tilt, angle, size, box), [color, tilt, angle, size, box]);
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      width={box}
+      height={box}
+      className="block select-none pointer-events-none"
+      style={{
+        // carried: it lifts toward you a little
+        transform: lifted ? 'translate(-3px, -6px) scale(1.06)' : undefined,
+        filter: lifted ? 'drop-shadow(5px 9px 6px rgba(0,0,0,0.35))' : undefined,
+        transition: 'transform 120ms ease',
+      }}
+    />
+  );
+};
+
+/** Pins lean away from the board's middle — more near the edges and corners. */
+const leanAt = (x: number, y: number) => {
+  const vx = (x - 0.5) * 2;
+  const vy = (y - 0.5) * 2;
+  const m = Math.min(1, Math.hypot(vx, vy));
+  if (m < 0.04) return { x: 0, y: 0.12 }; // in the middle: a slight lean, as a hand pushes it
+  return { x: (vx / Math.hypot(vx, vy)) * m, y: (vy / Math.hypot(vx, vy)) * m };
+};
 
 export const Whiteboard: React.FC<{
   data?: WhiteboardData;
@@ -50,11 +108,14 @@ export const Whiteboard: React.FC<{
     setBox({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  const felt = useRef<string>('');
-  if (!felt.current && typeof document !== 'undefined') felt.current = generateProcedural('nap', '#2B2826');
+  const tone = (board.tone ?? 2) % TONES.length;
+  const felt = React.useMemo(() => (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''), [tone]);
+  const lightBoard = tone < 2;
+  const [pinMenu, setPinMenu] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const [sel, setSel] = useState<Sel>(null);
-  const [pinColor, setPinColor] = useState(PIN_COLORS[0]);
+  const [pinColor, setPinColor] = useState(PIN_COLORS[1]);
   const [threadColor, setThreadColor] = useState(THREAD_COLORS[0]);
   /** A thread on its way: from this pin to the pointer. */
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -208,7 +269,13 @@ export const Whiteboard: React.FC<{
       setPending(null);
       return;
     }
-    setSel(null);
+    if (sel || pinMenu) {
+      setSel(null);
+      setPinMenu(false);
+      return;
+    }
+    // nothing chosen: the felt turns to its next tone
+    onChange({ ...board, tone: (tone + 1) % TONES.length });
   };
 
   const addCard = () => {
@@ -217,6 +284,32 @@ export const Whiteboard: React.FC<{
     onChange({ ...board, cards: [...board.cards, card] });
     setSel({ kind: 'card', id: card.id });
   };
+
+  /** A picture from her device, made light enough to keep, laid on the board under everything. */
+  const addImage = (file: File) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+        const url = c.toDataURL('image/jpeg', 0.84);
+        const w = 0.26;
+        const h = Math.min(0.7, (w * box.w * (img.height / img.width)) / box.h);
+        const card = { id: uid('img'), x: 0.37, y: Math.max(0.03, 0.5 - h / 2), w, h, text: '', color: '#FFFFFF', url };
+        onChange({ ...board, cards: [card, ...board.cards] });
+        setSel({ kind: 'card', id: card.id });
+      };
+      img.src = String(r.result);
+    };
+    r.readAsDataURL(file);
+  };
+  // pictures lie under the paper cards
+  const layered = [...board.cards.filter((c) => c.url), ...board.cards.filter((c) => !c.url)];
 
   const px = (v: number, axis: 'x' | 'y') => v * (axis === 'x' ? box.w : box.h);
   const selColor =
@@ -227,7 +320,7 @@ export const Whiteboard: React.FC<{
         : sel?.kind === 'card'
           ? board.cards.find((c) => c.id === sel.id)?.color
           : undefined;
-  const palette = sel?.kind === 'thread' ? THREAD_COLORS : sel?.kind === 'card' ? CARD_COLORS : PIN_COLORS;
+  const selCard = sel?.kind === 'card' ? board.cards.find((c) => c.id === sel.id) : undefined;
 
   return (
     <div className="absolute inset-0" dir="rtl">
@@ -238,19 +331,17 @@ export const Whiteboard: React.FC<{
         onClick={onBoardClick}
         onPointerMove={onBoardMove}
         onPointerUp={onBoardUp}
-        className={`absolute left-[3%] right-[3%] top-[54px] rounded-[14px] overflow-hidden transition-[bottom] duration-500 ${
-          shelved ? 'bottom-[118px]' : 'bottom-[34px]'
-        }`}
+        className="absolute inset-[10px] rounded-[14px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: '#22201F',
-          backgroundImage: felt.current ? `url(${felt.current})` : undefined,
+          backgroundColor: TONES[tone],
+          backgroundImage: felt ? `url(${felt})` : undefined,
           backgroundSize: '512px',
           boxShadow: 'inset 0 2px 14px rgba(0,0,0,0.6), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
           cursor: pending ? 'crosshair' : undefined,
         }}
       >
         {/* cards */}
-        {board.cards.map((c) => {
+        {layered.map((c) => {
           const live = moving?.kind === 'card' && moving.id === c.id && moving.moved;
           const x = live ? Math.max(0, Math.min(1 - c.w, moving!.x - (moving!.offX ?? 0))) : c.x;
           const y = live ? Math.max(0, Math.min(1 - c.h, moving!.y - (moving!.offY ?? 0))) : c.y;
@@ -268,16 +359,17 @@ export const Whiteboard: React.FC<{
                 ref.current?.setPointerCapture?.(e.pointerId);
               }}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute p-[6%] cursor-grab active:cursor-grabbing ${on ? 'ring-2 ring-[#C5A572]' : ''}`}
+              className={`absolute ${c.url ? '' : 'p-[6%]'} cursor-grab active:cursor-grabbing ${on ? 'ring-2 ring-[#C5A572]' : ''}`}
               style={{
                 left: px(x, 'x'),
                 top: px(y, 'y'),
                 width: px(c.w, 'x'),
                 height: px(c.h, 'y'),
-                background: c.color,
+                background: c.url ? `center / cover no-repeat url(${c.url})` : c.color,
                 boxShadow: live ? '6px 14px 18px rgba(0,0,0,0.5)' : '2px 4px 8px rgba(0,0,0,0.45)',
               }}
             >
+              {!c.url && (
               <textarea
                 value={c.text}
                 onChange={(e) =>
@@ -287,6 +379,7 @@ export const Whiteboard: React.FC<{
                 aria-label="نص البطاقة"
                 className="w-full h-full resize-none bg-white/45 border border-black/10 outline-none p-1 text-[11px] text-[#1A1917] font-alexandria cursor-text"
               />
+              )}
             </div>
           );
         })}
@@ -366,10 +459,16 @@ export const Whiteboard: React.FC<{
                 ref.current?.setPointerCapture?.(e.pointerId);
               }}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer ${on ? 'ring-2 ring-[#C5A572]/80' : ''}`}
-              style={{ left: px(at.x, 'x'), top: px(at.y, 'y'), zIndex: 5 }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer"
+              style={{
+                left: px(at.x, 'x'),
+                top: px(at.y, 'y'),
+                zIndex: 5,
+                // the chosen pin glows softly
+                filter: on ? 'drop-shadow(0 0 4px rgba(212,175,90,0.95))' : undefined,
+              }}
             >
-              <PinHead color={p.color} lifted={lifted} />
+              <PushPin color={p.color} lean={leanAt(at.x, at.y)} lifted={lifted} />
             </button>
           );
         })}
@@ -377,19 +476,15 @@ export const Whiteboard: React.FC<{
         {/* the new pin on its way from the dish */}
         {moving?.kind === 'new' && moving.moved && (
           <span className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ left: px(moving.x, 'x'), top: px(moving.y, 'y'), zIndex: 6 }}>
-            <PinHead color={pinColor} lifted />
+            <PushPin color={pinColor} lean={leanAt(moving.x, moving.y)} lifted />
           </span>
         )}
 
-        {/* the dish: always two pins */}
+        {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
         <div
           data-wb="dish"
-          className="absolute left-3 bottom-3 w-[74px] h-[40px] rounded-full flex items-center justify-center gap-3"
-          style={{
-            background: 'radial-gradient(ellipse at 50% 35%, #5A4A3C 0%, #3A2E25 70%, #2A211B 100%)',
-            boxShadow: 'inset 0 3px 6px rgba(0,0,0,0.55), 0 2px 3px rgba(255,255,255,0.06)',
-            zIndex: 7,
-          }}
+          className="absolute left-2 bottom-1 flex flex-col -space-y-[62px]"
+          style={{ zIndex: 7 }}
           title="اسحبي دبوس — يطلع غيره مكانه"
         >
           {[0, 1].map((i) => (
@@ -403,47 +498,46 @@ export const Whiteboard: React.FC<{
                 setMoving({ kind: 'new', id: String(i), x: q.x, y: q.y, moved: false });
                 ref.current?.setPointerCapture?.(e.pointerId);
               }}
-              className="cursor-grab active:cursor-grabbing"
+              className="cursor-grab active:cursor-grabbing -ml-[40px]"
             >
-              <PinHead color={pinColor} size={14} />
+              <PushPin color={pinColor} lying={0} size={16} />
             </button>
           ))}
         </div>
       </div>
 
-      {/* the board's bar: colours, cards, remove, books on the shelf */}
-      <div className="absolute top-[14px] left-[190px] right-[3%] flex items-center justify-between gap-2 pointer-events-auto" data-wb="bar">
-        <div className="flex items-center gap-1.5 rounded-full bg-[#1A1917]/80 px-2 py-1">
-          <span className="text-[10px] font-alexandria text-[#F3EFE6]/80 ml-1">
-            {sel?.kind === 'thread' ? 'لون الخيط' : sel?.kind === 'card' ? 'لون البطاقة' : sel?.kind === 'pin' ? 'لون الدبوس' : 'الدبوس'}
-          </span>
-          {palette.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => (sel ? recolor(c) : setPinColor(c))}
-              aria-label={`لون ${c}`}
-              aria-pressed={(sel ? selColor : pinColor) === c}
-              className={`w-4 h-4 rounded-full border border-white/25 cursor-pointer ${(sel ? selColor : pinColor) === c ? 'ring-2 ring-[#C5A572]' : ''}`}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-          {!sel && (
-            <>
-              <span className="w-px h-4 bg-white/20 mx-1" />
-              <span className="text-[10px] font-alexandria text-[#F3EFE6]/80">الخيط</span>
-              {THREAD_COLORS.map((c) => (
+      {/* the board's bar: pin settings, card colour, remove, picture, card, push the books aside */}
+      <div className="absolute top-[18px] left-[200px] right-[calc(10px+3%)] flex items-center justify-between gap-2 pointer-events-auto" data-wb="bar">
+        <div className="relative flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPinMenu((v) => !v)}
+            aria-label="إعدادات الدبابيس والخيوط"
+            aria-expanded={pinMenu}
+            title="الدبابيس والخيوط"
+            className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border-2 border-[#F3EFE6]/70 shadow-lg ${
+              pinMenu ? 'bg-[#1A1917]' : 'bg-[#1A1917]/80 hover:bg-[#1A1917]'
+            }`}
+          >
+            <span className="w-5 h-5 rounded-full flex items-center justify-center" style={{ backgroundColor: pinColor }}>
+              <Pin className="w-3 h-3 text-[#F3EFE6]" />
+            </span>
+          </button>
+          {selCard && !selCard.url && (
+            <div className="flex items-center gap-1.5 rounded-full bg-[#1A1917]/80 px-2 py-1">
+              <span className="text-[10px] font-alexandria text-[#F3EFE6]/80 ml-1">لون البطاقة</span>
+              {CARD_COLORS.map((c) => (
                 <button
-                  key={`t${c}`}
+                  key={c}
                   type="button"
-                  onClick={() => setThreadColor(c)}
-                  aria-label={`لون الخيط ${c}`}
-                  aria-pressed={threadColor === c}
-                  className={`w-4 h-1.5 rounded-full cursor-pointer ${threadColor === c ? 'ring-2 ring-[#C5A572]' : ''}`}
+                  onClick={() => recolor(c)}
+                  aria-label={`لون ${c}`}
+                  aria-pressed={selColor === c}
+                  className={`w-4 h-4 rounded-full border border-white/25 cursor-pointer ${selColor === c ? 'ring-2 ring-[#C5A572]' : ''}`}
                   style={{ backgroundColor: c }}
                 />
               ))}
-            </>
+            </div>
           )}
           {sel && (
             <button
@@ -451,13 +545,111 @@ export const Whiteboard: React.FC<{
               onClick={remove}
               aria-label="شيلي المحدد"
               title="شيلي المحدد"
-              className="w-6 h-6 rounded-full flex items-center justify-center text-[#F3B4AE] hover:bg-white/10 cursor-pointer"
+              className="w-7 h-7 rounded-full bg-[#1A1917]/80 flex items-center justify-center text-[#F3B4AE] hover:bg-[#1A1917] cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
+          {pinMenu && (
+            <div
+              className="absolute top-10 right-0 z-30 w-[260px] rounded-2xl bg-[#1A1917]/95 border border-white/10 shadow-2xl p-3 space-y-3 text-[#F3EFE6] font-alexandria"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <div>
+                <p className="text-[10px] text-[#F3EFE6]/70 mb-1.5">{sel?.kind === 'pin' ? 'لون الدبوس المحدد' : 'لون الدبابيس'}</p>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {PIN_COLORS.map((c) => {
+                    const cur = sel?.kind === 'pin' ? selColor : pinColor;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setPinColor(c);
+                          if (sel?.kind === 'pin') recolor(c);
+                        }}
+                        aria-label={`لون ${c}`}
+                        aria-pressed={cur === c}
+                        className={`w-7 h-7 rounded-full border border-white/20 cursor-pointer ${cur === c ? 'ring-2 ring-[#C5A572]' : ''}`}
+                        style={{ backgroundColor: c }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <p className="text-[10px] text-[#F3EFE6]/70 mb-1.5">{sel?.kind === 'thread' ? 'لون الخيط المحدد' : 'لون الخيط الجديد'}</p>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {THREAD_COLORS.map((c) => {
+                    const cur = sel?.kind === 'thread' ? selColor : threadColor;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => (sel?.kind === 'thread' ? recolor(c) : setThreadColor(c))}
+                        aria-label={`لون الخيط ${c}`}
+                        aria-pressed={cur === c}
+                        className={`w-5 h-2 rounded-full cursor-pointer ${cur === c ? 'ring-2 ring-[#C5A572]' : ''}`}
+                        style={{ backgroundColor: c }}
+                      />
+                    );
+                  })}
+                  <label className="relative w-6 h-6 rounded-full cursor-pointer overflow-hidden border border-white/30" title="أي لون">
+                    <span className="absolute inset-0" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }} />
+                    <input
+                      type="color"
+                      aria-label="لون الخيط — أي لون"
+                      value={(sel?.kind === 'thread' ? selColor : threadColor) || '#D9D6D0'}
+                      onChange={(e) => (sel?.kind === 'thread' ? recolor(e.target.value) : setThreadColor(e.target.value))}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+              {board.threads.length > 0 && (
+                <div>
+                  <p className="text-[10px] text-[#F3EFE6]/70 mb-1.5">الخيوط — اختاري خيط تلوّنينه</p>
+                  <div className="flex flex-wrap gap-1.5 max-h-[96px] overflow-auto">
+                    {board.threads.map((t, k) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setSel({ kind: 'thread', id: t.id })}
+                        aria-pressed={sel?.kind === 'thread' && sel.id === t.id}
+                        className={`h-6 px-2 rounded-full text-[10px] flex items-center gap-1 cursor-pointer border ${
+                          sel?.kind === 'thread' && sel.id === t.id ? 'border-[#C5A572] bg-white/10' : 'border-white/15'
+                        }`}
+                      >
+                        <span className="w-4 h-1.5 rounded-full" style={{ backgroundColor: t.color }} />
+                        خيط {k + 1}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1.5">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) addImage(f);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="h-7 px-3 rounded-full bg-[#1A1917]/80 text-[#F3EFE6] text-[11px] font-alexandria flex items-center gap-1 cursor-pointer hover:bg-[#1A1917]"
+          >
+            <ImageIcon className="w-3 h-3" />
+            صورة
+          </button>
           <button
             type="button"
             onClick={addCard}
@@ -469,15 +661,16 @@ export const Whiteboard: React.FC<{
           <button
             type="button"
             onClick={onToggleShelf}
+            aria-pressed={shelved}
             className="h-7 px-3 rounded-full bg-[#1A1917]/80 text-[#F3EFE6] text-[11px] font-alexandria flex items-center gap-1 cursor-pointer hover:bg-[#1A1917]"
           >
-            <Library className="w-3 h-3" />
-            {shelved ? 'رجّعي الكتب' : 'الكتب على الرف'}
+            <ArrowLeft className={`w-3 h-3 transition-transform ${shelved ? 'rotate-180' : ''}`} />
+            {shelved ? 'رجّعي الكتب' : 'إزاحة الكتب'}
           </button>
         </div>
       </div>
       {pending && (
-        <p className="absolute bottom-2 inset-x-0 text-center text-[10px] text-[#F3EFE6]/80 pointer-events-none">
+        <p className={`absolute bottom-3 inset-x-0 text-center text-[10px] pointer-events-none ${lightBoard ? 'text-[#1A1917]/70' : 'text-[#F3EFE6]/80'}`}>
           اضغطي على دبوس ثاني، أو على أي مكان في اللوح يحط دبوس ويثبت الخيط · Esc يلغي
         </p>
       )}
