@@ -71,6 +71,7 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
+import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
 import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
@@ -3279,11 +3280,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             {/* the element dial: every part of the sahifa that wears a material, one icon each —
                 it opens while the mouse is over it and each icon opens that element's editor */}
             <div className="hidden sm:block absolute top-[68px] left-4 z-[35]">
-              <SahifaDial
-                dialId="elements"
-                name="عناصر الصحيفة"
-                idleLabel="عناصر"
-                storageKey="RAQIM_SAHIFA_ELEMENTS_DIAL_OPEN_V1"
+              <ElementsDial
                 onPick={{
                   threads: () => openBoardPanel(),
                   cover: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
@@ -3299,18 +3296,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   },
                   pin: () => openBoardPanel(),
                 }}
-                items={[
-                  { id: 'threads', label: 'الخيوط', Icon: ElThreadsIcon },
-                  { id: 'cover', label: 'الغلاف والدفاتر', Icon: ElCoverIcon },
-                  { id: 'paper', label: 'الورق', Icon: LibPageIcon },
-                  { id: 'ribbon', label: 'الشريط', Icon: ElRibbonIcon },
-                  { id: 'calendar', label: 'التقويم', Icon: ElCalendarIcon },
-                  { id: 'pad', label: 'اللباد', Icon: ElPadIcon },
-                  { id: 'table', label: 'الطاولة', Icon: ElTableIcon },
-                  { id: 'board', label: 'الصبورة', Icon: ElBoardIcon },
-                  { id: 'stickers', label: 'الستكرز', Icon: Sticker },
-                  { id: 'pin', label: 'الدبوس', Icon: ElPinIcon },
-                ]}
               />
             </div>
             </>
