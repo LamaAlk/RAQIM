@@ -90,7 +90,7 @@ import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
-import { CameraRig, CameraView } from './CameraRig';
+import { CameraRig } from './CameraRig';
 import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
@@ -307,13 +307,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   /** The windows the dials open: the saved looks, and the brushes legend. */
   /** The camera: looking down at the desk, or at the wall behind it; and the camera stick. */
-  const [deskView, setDeskView] = useState<CameraView>('down');
+  const [deskPitch, setDeskPitch] = useState(0);
+  const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
   const [camStick, setCamStick] = useState({ x: 0, y: 0 });
+  // holding the stick up lifts the head toward the wall; down bows it back over the desk
+  useEffect(() => {
+    if (Math.abs(camStick.y) < 0.12) return;
+    let raf = 0;
+    const tick = () => {
+      setDeskPitch((p) => Math.max(0, Math.min(1, p - camStick.y * 0.014)));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [camStick.y]);
   /** The walls are built the first time she looks up, and stay for the way back down. */
   const [wallsReady, setWallsReady] = useState(false);
   useEffect(() => {
-    if (deskView === 'front') setWallsReady(true);
-  }, [deskView]);
+    if (deskPitch > 0.02) setWallsReady(true);
+  }, [deskPitch]);
 
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
@@ -750,7 +762,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
   useEffect(() => {
-    if (!camOn) setDeskView('down');
+    if (!camOn) setDeskPitch(0);
   }, [camOn]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
@@ -2205,7 +2217,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             onSideChange={setDeskAtFar}
-            view={deskView}
+            pitch={deskPitch}
             stick={camStick}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             wallNear={
@@ -3113,11 +3125,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {camOn && (
               <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
-                <CameraRig
-                  view={deskView}
-                  onToggleView={() => setDeskView((v) => (v === 'down' ? 'front' : 'down'))}
-                  onStick={setCamStick}
-                />
+                <CameraRig onStick={setCamStick} />
               </div>
             )}
             {libraryAt && (

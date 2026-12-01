@@ -17,15 +17,15 @@ export const DeskPan: React.FC<{
   children: React.ReactNode;
   /** Told when the desk slides to its far part (true) or back (false). */
   onSideChange?: (atFar: boolean) => void;
-  /** Looking down at the desk, or standing at its edge looking up at the wall. */
-  view?: 'down' | 'front';
+  /** How far the head is lifted: 0 looks straight down at the desk, 1 looks at the wall. */
+  pitch?: number;
   /** The camera stick, each from -1 to 1 (left/up are negative). */
   stick?: { x: number; y: number };
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, view = 'down', stick, wallNear, wallFar }) => {
-  const front = view === 'front';
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, stick, wallNear, wallFar }) => {
+  const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
@@ -91,10 +91,8 @@ export const DeskPan: React.FC<{
   if (!enabled) return <>{children}</>;
 
   const THETA = 68;
-  const shiftY = front ? height * 0.6 : 0;
-  const nudge = front ? Math.max(-1, Math.min(1, stick?.y ?? 0)) * -42 : 0;
-  const tilt = (x: number) =>
-    `translate3d(${x}px, ${shiftY + nudge}px, 0) rotateX(${front ? THETA : 0}deg)`;
+  const shiftY = pitch * height * 0.6;
+  const tilt = (x: number) => `translate3d(${x}px, ${shiftY}px, 0) rotateX(${pitch * THETA}deg)`;
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -153,7 +151,8 @@ export const DeskPan: React.FC<{
     else setAtFar(x > width * (1 - SNAP_SHARE));
   };
 
-  const slide = dragX === null ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
+  // no easing while the stick is held: the view follows it at once
+  const slide = dragX === null && !stick?.y ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
 
   return (
     <div
