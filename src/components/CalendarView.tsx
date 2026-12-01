@@ -2194,6 +2194,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <>
                 {/* the felt pin-board under the books */}
                 <Whiteboard
+                  lightAngleDeg={pbrSettings.lightAngleDeg}
                   data={state.whiteboard}
                   onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                 />

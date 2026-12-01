@@ -107,7 +107,13 @@ export const requestWhiteboard = (r: WhiteboardRequest) => window.dispatchEvent(
 export const Whiteboard: React.FC<{
   data?: WhiteboardData;
   onChange: (next: WhiteboardData) => void;
-}> = ({ data, onChange }) => {
+  /** Where the light comes from (the sahifa's light angle): it sweeps across the board and sets the way shadows fall. */
+  lightAngleDeg?: number;
+}> = ({ data, onChange, lightAngleDeg = 45 }) => {
+  // the light's direction: shadows fall away from it
+  const lr = (lightAngleDeg * Math.PI) / 180;
+  const shX = Math.round(-Math.cos(lr) * 5);
+  const shY = Math.round(Math.sin(lr) * 5) || 4;
   const board = data || { pins: [], threads: [], cards: [] };
   // the old bright pins (red and the rest) are dressed in her palette, once
   useEffect(() => {
@@ -414,9 +420,15 @@ export const Whiteboard: React.FC<{
                 width: px(c.w, 'x'),
                 height: px(c.h, 'y'),
                 background: c.url ? `center / cover no-repeat url(${c.url})` : c.color,
-                boxShadow: live ? '6px 14px 18px rgba(0,0,0,0.5)' : '2px 4px 8px rgba(0,0,0,0.45)',
+                boxShadow: live
+                  ? `${shX * 2}px ${shY * 3}px 18px rgba(0,0,0,0.5)`
+                  : `${shX}px ${shY}px 9px rgba(0,0,0,0.42), ${Math.round(shX / 3)}px ${Math.round(shY / 3)}px 2px rgba(0,0,0,0.35)`,
               }}
             >
+              {!c.url && (
+                // a photo-card's pressed inner border: the paper has a frame and a wider foot
+                <span aria-hidden="true" className="absolute pointer-events-none border border-black/10" style={{ inset: '4% 4% 15% 4%', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)' }} />
+              )}
               {!c.url && (
               <textarea
                 value={c.text}
@@ -488,6 +500,17 @@ export const Whiteboard: React.FC<{
             })()}
         </svg>
 
+        {/* the window's light: soft diagonal bands that sweep across the cards, threads and felt,
+            set by the sahifa's light angle; the pins stand above it */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            zIndex: 4,
+            mixBlendMode: 'soft-light',
+            background: `linear-gradient(${lightAngleDeg + 90}deg, rgba(255,244,226,0) 6%, rgba(255,244,226,0.55) 20%, rgba(255,244,226,0) 34%, rgba(255,244,226,0.32) 46%, rgba(255,244,226,0) 58%)`,
+          }}
+        />
         {/* pins */}
         {board.pins.map((p) => {
           const at = movingPos(p.id) || pinPos(p.id);
