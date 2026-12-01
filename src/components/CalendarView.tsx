@@ -312,6 +312,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
   const [camX, setCamX] = useState(0);
+  // The end pose frames the whole board on any screen: the wall is 230% of the desk's height, the end pose
+  // shows its band from 54% to 97%, and the camera's height is a share of the desk's height (200 at 758 px).
+  const WALL_BOARD_INSET = '56% 3% 7% 3%';
+  const [deskH, setDeskH] = useState(758);
+  const endH = () => Math.round((200 / 758) * deskH);
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 200).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
@@ -355,7 +360,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
     const from = { ...poseNow.current };
-    const to = up ? { p: 1, y: 200 } : { p: 0, y: 0 };
+    const to = up ? { p: 1, y: endH() } : { p: 0, y: 0 };
     if (from.p === to.p && from.y === to.y) return;
     setJumping(true);
     const t0 = performance.now();
@@ -2281,6 +2286,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             pitch={deskPitch}
             camY={camY}
             goTo={yGo}
+            onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
             live={jumping}
@@ -2288,20 +2294,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             wallNear={
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <Whiteboard
-                    bare
-                    listening={deskView === 'front' && !deskAtFar}
-                    lightAngleDeg={pbrSettings.lightAngleDeg}
-                    data={state.wallBoard}
-                    onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
-                  />
+                  <div className="absolute" style={{ inset: WALL_BOARD_INSET }}>
+                    <Whiteboard
+                      bare
+                      listening={deskView === 'front' && !deskAtFar}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      data={state.wallBoard}
+                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
+                    />
+                  </div>
                 </WallSurface>
               )
             }
             wallFar={
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute" style={{ inset: '9% 7% 11% 7%', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
+                  <div className="absolute" style={{ inset: WALL_BOARD_INSET, filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
                     <Whiteboard
                       listening={deskView === 'front' && deskAtFar}
                       lightAngleDeg={pbrSettings.lightAngleDeg}

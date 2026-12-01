@@ -28,10 +28,12 @@ export const DeskPan: React.FC<{
   live?: boolean;
   /** Glide the view to this fraction of the desk's width (0..1); `n` changes on each new request. */
   goTo?: { f: number; n: number };
+  /** Told the desk's size when it changes. */
+  onSize?: (w: number, h: number) => void;
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, wallNear, wallFar }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, wallNear, wallFar }) => {
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -62,6 +64,11 @@ export const DeskPan: React.FC<{
   const rig = useRef({ offset: 0, width: 0, atFar: false });
   rig.current.width = width;
   rig.current.atFar = atFar;
+
+  useEffect(() => {
+    if (width && height) onSize?.(width, height);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, height]);
 
   // tell the camera readout where the view is along the desk
   const offsetNow = dragX ?? (atFar ? width : 0);
