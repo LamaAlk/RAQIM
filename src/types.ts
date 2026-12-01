@@ -142,7 +142,8 @@ export interface NotebookStickyNote {
   id: string;
   side: 'left' | 'right';
   text: string;
-  color: 'yellow' | 'pink' | 'mint' | 'blue';
+  /** 'plain' is a bare text box: no paper, just the writing. */
+  color: 'yellow' | 'pink' | 'mint' | 'blue' | 'plain';
   x: number;
   y: number;
 }

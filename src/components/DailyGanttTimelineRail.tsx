@@ -369,9 +369,16 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
   // Exact pixel math: 1 row = 1 hour (ROW_HEIGHT_PX = 68px)
   const clampedNeedleHour = Math.max(0, Math.min(23.98, ((currentHourDec % 24) + 24) % 24));
 
-  // The sahifa dial's «إضافة مهام» opens the add form at the current hour.
+  // The sahifa dial's «حدث» opens the add form at the current hour. An event is an update on a
+  // defined project, so with no project there is nothing to hang it on.
   const openAddRef = useRef<() => void>(() => {});
-  openAddRef.current = () => openAddFormAt(clampedNeedleHour);
+  openAddRef.current = () => {
+    if (!project) {
+      window.alert('الحدث تحديث على مشروع. أنشئي دفترًا (مشروعًا) أولًا ثم أضيفي حدثًا له.');
+      return;
+    }
+    openAddFormAt(clampedNeedleHour);
+  };
   useEffect(() => {
     const onAdd = () => openAddRef.current();
     window.addEventListener('raqim:add-task', onAdd);

@@ -2154,6 +2154,9 @@
 .atelier-sticky-pink   { background: #F7D8DF; border-top: 7px solid #E5B4BF; }
 .atelier-sticky-mint   { background: #D8EDE2; border-top: 7px solid #B0D6C1; }
 .atelier-sticky-blue   { background: #D7E8F7; border-top: 7px solid #B2CFE8; }
+/* a bare text box: no paper, only a hairline frame so she can find it */
+.atelier-sticky-plain { background: transparent; box-shadow: none; border: 1px dashed rgba(90, 70, 50, 0.28); min-height: 40px; padding: 4px 6px; }
+.atelier-sticky-plain::before, .atelier-sticky-plain::after { display: none; }
 
 /* Side Daily Gantt Timeline Panel — Two-Layer Architecture: Outer Board Background + Inner White Paper Sheet */
 .timeline-leather-outer {

@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 
-export type DialId = 'material' | 'tools' | 'library' | 'pins';
+export type DialId = 'format' | 'add' | 'brushes' | 'pins';
 export const DIAL_VISIBILITY_EVENT = 'raqim:dial-visibility';
 
 const keyOf = (id: DialId) => `RAQIM_DIAL_HIDDEN_${id.toUpperCase()}_V1`;
@@ -42,8 +42,8 @@ export const useDialHidden = (id: DialId): boolean => {
 
 /** The look of each dial: very close dark tones, told apart by the eye — black, dark brown, oud, smoke. */
 export const DIAL_TONES: Record<DialId, { disc: string; hub: string }> = {
-  material: { disc: '#141311', hub: '#2A2724' }, // black
-  tools: { disc: '#2C1F17', hub: '#3E2D22' }, // dark brown
-  library: { disc: '#463226', hub: '#5A4234' }, // oud
+  format: { disc: '#141311', hub: '#2A2724' }, // black
+  add: { disc: '#2C1F17', hub: '#3E2D22' }, // dark brown
+  brushes: { disc: '#463226', hub: '#5A4234' }, // oud
   pins: { disc: '#2D2B28', hub: '#403D39' }, // smoke
 };
