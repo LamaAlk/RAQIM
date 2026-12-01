@@ -33,7 +33,8 @@ const PIN_COLORS = [
   '#DCD8D0', // Drift of Mist
   '#896656', // Tanbark
 ];
-const THREAD_COLORS = ['#D9D6D0', '#B33A2E', '#C9A04A', '#4A6B8A', '#5F7A55', '#1A1917', '#745745', '#AF9781'];
+/** The thread: a cool, deep red first. */
+const THREAD_COLORS = ['#6E2635', '#D9D6D0', '#C9A04A', '#4A6B8A', '#5F7A55', '#1A1917', '#745745', '#AF9781'];
 /** The first pins' colours, and what each one becomes in her palette. */
 const OLD_PIN_COLORS: Record<string, string> = {
   '#C0392B': '#48423C',
@@ -109,8 +110,16 @@ export const Whiteboard: React.FC<{
   const board = data || { pins: [], threads: [], cards: [] };
   // the old bright pins (red and the rest) are dressed in her palette, once
   useEffect(() => {
-    if (!data?.pins?.some((p) => OLD_PIN_COLORS[p.color.toUpperCase()])) return;
-    onChange({ ...data, pins: data.pins.map((p) => ({ ...p, color: OLD_PIN_COLORS[p.color.toUpperCase()] || p.color })) });
+    const oldPin = data?.pins?.some((p) => OLD_PIN_COLORS[p.color.toUpperCase()]);
+    const oldThread = data?.threads?.some((t) => t.color.toUpperCase() === '#D9D6D0' && !data.threadV);
+    if (!data || (!oldPin && !oldThread)) return;
+    onChange({
+      ...data,
+      pins: data.pins.map((p) => ({ ...p, color: OLD_PIN_COLORS[p.color.toUpperCase()] || p.color })),
+      // the old pale thread becomes the deep cool red, once
+      threads: data.threadV ? data.threads : data.threads.map((t) => (t.color.toUpperCase() === '#D9D6D0' ? { ...t, color: '#6E2635' } : t)),
+      threadV: 1,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
   const ref = useRef<HTMLDivElement>(null);

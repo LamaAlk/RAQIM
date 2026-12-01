@@ -28,15 +28,27 @@ export const openGuide = () => window.dispatchEvent(new Event(OPEN_GUIDE_EVENT))
 const FRAME_W = 2674;
 const FRAME_H = 2178;
 
-type GuidePage = { title: string; Icon: React.ComponentType<{ className?: string }>; lines: string[] };
+/** Pictures beside a page: `stack` lie one over the other, `side` stands next to them. */
+type GuideMedia = { stack?: string[]; side?: string };
+type GuidePage = { title: string; Icon: React.ComponentType<{ className?: string }>; lines: string[]; media?: GuideMedia };
+const img = (name: string) => `${import.meta.env.BASE_URL}assets/guide/${name}`;
 
 const PAGES: GuidePage[] = [
   {
-    title: 'رقيم يسجّل عنك',
+    title: 'رقيم ومرقوم',
     Icon: Sparkles,
     lines: [
-      'كل عملية تسويها يسجّلها رقيم تلقائياً: قراءتك، وذكرك، ومهامك، وساعات يومك.',
-      'ويدرس أداءك ويعطيك رؤية واضحة توجّهك وين تتحسّن.',
+      'كلمتين من القرآن: «أَصْحَابَ الْكَهْفِ وَالرَّقِيمِ»، و«كِتَابٌ مَّرْقُومٌ».',
+      'وأصلهم من «رقم»: مثل ما الجريح هو المجروح، الرقيم هو المرقوم — المكتوب الثابت.',
+      'ورقيم يشوف كل شي بعين الأرقام.',
+    ],
+  },
+  {
+    title: 'لوحك المرقوم',
+    Icon: BarChart3,
+    lines: [
+      'رقيم يعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك — كل شي بالأرقام.',
+      'أنت هنا ما توثّق عشان تثبت لأحد؛ أنت توثّق عشان تثبت لنفسك، وترتّب أفكارك.',
     ],
   },
   {
@@ -56,28 +68,22 @@ const PAGES: GuidePage[] = [
     ],
   },
   {
-    title: 'آية فلو',
+    title: 'آية فلو والذاكرة الصوتية',
     Icon: Waves,
     lines: [
-      'رتّب الآيات في مسار تختاره أنت.',
-      'اختر عدد الكرات، وشغّل — والآيات تمشي قدامك في مسارها.',
+      'رتّب الآيات في مسار تختاره، واختر عدد الكرات وشغّل — والآيات تمشي قدامك.',
+      'وخلّ كل كرة أو كل آية بصوت قارئ: تسمع وتشوف في نفس الوقت، فيثبت الحفظ أسرع.',
     ],
+    media: { stack: [img('ayah-flow.jpg'), img('voice-memory.jpg')], side: img('flow.jpg') },
   },
   {
-    title: 'الذاكرة الصوتية',
-    Icon: AudioLines,
-    lines: [
-      'حفّز ذاكرتك الصوتية: خلّ كل كرة بصوت قارئ، أو كل آية بصوت قارئ.',
-      'تسمع وتشوف في نفس الوقت، فيثبت الحفظ أسرع.',
-    ],
-  },
-  {
-    title: 'أدعيتك من الصور',
+    title: 'آياتك وأدعيتك من الصور',
     Icon: Images,
     lines: [
-      'عندك لقطات شاشة لأدعية؟',
-      'حدّد عشر صور وأضفها دفعة وحدة، ورقيم يحوّلها لك نص تقدر تقرأه وترتبه.',
+      'عندك لقطات شاشة لآيات أو أدعية؟ أضفها من النافذة كصور.',
+      'حدّد عشر صور دفعة وحدة، ورقيم يحوّلها لك نص تقدر تقرأه وترتّبه.',
     ],
+    media: { side: img('duas-window.jpg') },
   },
   {
     title: 'خطة التحصين',
@@ -88,6 +94,15 @@ const PAGES: GuidePage[] = [
     ],
   },
   {
+    title: 'المسبحة الصوتية',
+    Icon: AudioLines,
+    lines: [
+      'يدك مشغولة بغرزة صوف أو بشغل بيتك؟ اذكر الله بصوتك، والآيباد يعدّ عنك.',
+      'تحت التدريب — وكل ما استخدمتها صارت تسمعك أحسن.',
+    ],
+    media: { side: img('voice-misbaha.svg') },
+  },
+  {
     title: 'صحيفتك اليومية',
     Icon: NotebookPen,
     lines: [
@@ -96,24 +111,28 @@ const PAGES: GuidePage[] = [
     ],
   },
   {
-    title: 'مرقوم',
-    Icon: BarChart3,
-    lines: [
-      'سجل إنجازك وإحصاءاتك في مكان واحد، تشوف فيه وش زاد ووش نقص.',
-      'إحصاءاتك خاصة فيك دائماً، وكل شي ثاني ما يطلع لأحد إلا إذا اخترت تشاركه.',
-    ],
-  },
-  {
     title: 'ابدأ الحين',
     Icon: KeyRound,
     lines: [
       'جرّب بدون حساب، ولما تبي تحفظ احجز كودك باسمك وكلمة سر.',
+      'إحصاءاتك خاصة فيك، وما يطلع شي لأحد إلا إذا اخترت تشاركه.',
       'رقيم صدقة جارية — لا تنسونا من دعائكم.',
     ],
   },
 ];
 
 const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+/** One picture on a guide page, like a print laid on the paper. */
+const GuideShot: React.FC<{ src: string; tall?: boolean }> = ({ src, tall }) => (
+  <img
+    src={src}
+    alt=""
+    draggable={false}
+    className="block min-h-0 max-w-full object-contain rounded-[1cqw] bg-white border border-black/10 shadow-[0_1cqw_2.4cqw_-1cqw_rgba(0,0,0,0.35)]"
+    style={{ maxHeight: tall ? '100%' : '48%' }}
+  />
+);
 
 export const AppGuide: React.FC = () => {
   const [open, setOpen] = useState(false);
@@ -207,9 +226,12 @@ export const AppGuide: React.FC = () => {
         {/* the page */}
         <div
           key={page}
-          className="absolute inset-x-[7cqw] top-[11cqw] bottom-[11cqw] flex flex-col items-center text-center"
+          className={`absolute inset-x-[6cqw] top-[10cqw] bottom-[10cqw] flex ${
+            p.media ? 'flex-row items-center gap-[4cqw]' : 'flex-col items-center'
+          }`}
           style={{ animation: `raqim-guide-${dir === 1 ? 'next' : 'back'} 360ms cubic-bezier(0.22,1,0.36,1)` }}
         >
+        <div className={`flex flex-col items-center text-center ${p.media ? 'w-[38cqw] shrink-0' : 'w-full'}`}>
           <span
             className="rounded-full bg-[#13501B]/10 dark:bg-[#8FC79D]/15 text-[#13501B] dark:text-[#8FC79D] flex items-center justify-center"
             style={{ width: '9cqw', height: '9cqw' }}
@@ -227,12 +249,30 @@ export const AppGuide: React.FC = () => {
               <p
                 key={i}
                 className="font-alexandria text-[#3F3A33] dark:text-[#D9D4CA] leading-[1.75]"
-                style={{ fontSize: '2.1cqw' }}
+                style={{ fontSize: p.media ? '1.9cqw' : '2.1cqw' }}
               >
                 {l}
               </p>
             ))}
           </div>
+        </div>
+        {p.media && (
+          // the pictures that show what the page says
+          <div className="flex-1 min-w-0 h-full flex items-center justify-center gap-[1.6cqw]">
+            {p.media.stack && (
+              <div className="flex flex-col gap-[1.6cqw] h-full justify-center min-w-0 flex-[1.4]">
+                {p.media.stack.map((src) => (
+                  <GuideShot key={src} src={src} />
+                ))}
+              </div>
+            )}
+            {p.media.side && (
+              <div className={`h-full flex items-center justify-center min-w-0 ${p.media.stack ? 'flex-1' : 'w-full'}`}>
+                <GuideShot src={p.media.side} tall />
+              </div>
+            )}
+          </div>
+        )}
         </div>
 
         {/* turning the pages */}

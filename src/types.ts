@@ -733,4 +733,6 @@ export interface WhiteboardData {
   cards: Array<{ id: string; x: number; y: number; w: number; h: number; text: string; color: string; url?: string }>;
   /** The board's felt: 0 cream white, 1 grey white, 2 dark grey (a tap on the empty board turns it). */
   tone?: number;
+  /** Set once the old pale threads took the deep red. */
+  threadV?: number;
 }
