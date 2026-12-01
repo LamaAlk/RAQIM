@@ -5,8 +5,6 @@
  *          a note about how data is kept, the dedication and the contact e-mail.
  *   X (and the page marks beside it) = explore without an account.
  */
-import { BookOpenText } from 'lucide-react';
-import { openGuide } from '../AppGuide';
 import React, { useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import {
@@ -133,17 +131,6 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
     >
       {/* The sahifa stays visible behind; the welcome is Lama's frame image with live controls on it */}
       <div className="min-h-full flex flex-col items-center justify-center px-2 py-3">
-        {/* Above the frame: the booklet that explains the app */}
-        <div className="flex justify-end pb-1.5" style={{ width: `min(96vw, calc((100dvh - 48px) * ${FRAME_W / FRAME_H}))` }}>
-          <button
-            type="button"
-            onClick={openGuide}
-            className="flex items-center gap-1.5 h-7 px-3 rounded-full bg-white/85 dark:bg-[#24211D] text-[12px] font-alexandria font-semibold text-[#13501B] dark:text-[#8FC79D] shadow-sm cursor-pointer hover:bg-white"
-          >
-            <BookOpenText className="w-3.5 h-3.5" />
-            دليل رقيم
-          </button>
-        </div>
         <div
           className="relative select-none"
           style={{
