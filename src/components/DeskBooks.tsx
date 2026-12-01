@@ -120,7 +120,9 @@ export const DeskBooks: React.FC<{
   /** The books put away on the shelf at the bottom, small, leaving the board free. */
   shelved?: boolean;
   onUnshelve?: () => void;
-}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve }) => {
+  /** Dragged to the left: the books move aside. */
+  onShelve?: () => void;
+}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   useEffect(() => {
     if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;
@@ -190,7 +192,13 @@ export const DeskBooks: React.FC<{
     start.current = null;
     lastMove.current = null;
     setDrag(null);
-    if (d && Math.hypot(d.dx, d.dy) > SEND_AWAY_PX) {
+    if (d && onShelve && d.dx < -SEND_AWAY_PX && Math.abs(d.dx) > Math.abs(d.dy) * 1.4) {
+      // pulled to the left: all the books move aside
+      rub.current?.stop();
+      rub.current = null;
+      playSettle(soundOn);
+      onShelve();
+    } else if (d && Math.hypot(d.dx, d.dy) > SEND_AWAY_PX) {
       // slide under the pile: drop its layer first, then move it to the end
       rub.current?.update(1.2);
       setLeaving(d.id);
@@ -392,15 +400,13 @@ export const DeskBooks: React.FC<{
           .map(({ b, layer }) => {
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
-            // pushed aside: smaller, stacked neatly (parallel) on the left of the board
-            const SHELF_K = 0.3;
+            // pushed aside: the books keep their size and slide off to the left, straight,
+            // until only a sliver (2%) of each one's edge is left on the board
             const onShelf = shelved && !openId;
-            const n = books.length;
             const rest = onShelf
               ? {
-                  // left edges lined up, each book a little lower than the one on it
-                  x: -room.w / 2 + (size.w * SHELF_K) / 2 + 34,
-                  y: (n - 1 - layer) * 16 - 8,
+                  x: -room.w / 2 + 12 + size.w * 0.02 - size.w / 2,
+                  y: restShare.y * H,
                   r: 0,
                 }
               : { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
@@ -454,9 +460,7 @@ export const DeskBooks: React.FC<{
                   left: -size.w / 2,
                   top: -size.h / 2,
                   zIndex: isLeaving ? 0 : isOpen ? 20 : 10 - layer,
-                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)${
-                    onShelf ? ` scale(${SHELF_K})` : ''
-                  }`,
+                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
                   transition: dragging ? 'none' : 'transform 520ms cubic-bezier(0.22,1,0.36,1)',
                   ...coverStyle(b),
                   boxShadow: dragging

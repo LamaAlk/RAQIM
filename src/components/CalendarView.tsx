@@ -2168,6 +2168,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   soundOn={notebookSoundOn}
                   shelved={!!state.deskBooksShelved}
                   onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
+                  onShelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: true }))}
                   onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
                 />
               </>

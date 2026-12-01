@@ -1592,15 +1592,16 @@
   background: var(--pbr-ws-light-grad, none);
 }
 
+/* the calendar stays white: only a whisper of the paper's fibre shows on it */
 .pbr-relief-calendar {
   background-image: var(--pbr-map-calendar, none);
   background-size: 512px 512px;
   background-repeat: repeat;
-  mix-blend-mode: soft-light;
-  opacity: var(--pbr-opacity-calendar, 0.82);
+  mix-blend-mode: multiply;
+  opacity: 0.07;
 }
 .dark .pbr-relief-calendar {
-  opacity: var(--pbr-opacity-calendar-dark, 0.52);
+  opacity: 0.12;
 }
 
 .pbr-relief-cover {
