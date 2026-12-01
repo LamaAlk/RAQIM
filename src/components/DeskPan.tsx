@@ -166,7 +166,6 @@ export const DeskPan: React.FC<{
   };
 
   // no easing while the stick is held: the view follows it at once
-  const slide = dragX === null && !live ? 'transform 860ms cubic-bezier(0.22,1,0.36,1)' : 'none';
 
   return (
     <div
@@ -187,7 +186,7 @@ export const DeskPan: React.FC<{
       <div
         data-desk-surface="true"
         className="absolute inset-0"
-        style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: slide }}
+        style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={atFar}
       >
         <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>
@@ -202,7 +201,7 @@ export const DeskPan: React.FC<{
       <div
         data-desk-surface="true"
         className="absolute inset-0"
-        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: slide }}
+        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={!atFar}
       >
         <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>

@@ -317,43 +317,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the green arrows: two poses only — start (head bowed over the desk, X -68, H 0) and end (head straight, X 0, H 170).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
-  // zoom: three levels only — normal (Z 0°), in (Z 14°) and out (Z -6°); the magnifier +/- steps between them
-  const ZOOM_Z = [-Math.round(1500 * Math.tan((6 * Math.PI) / 180)), 0, Math.round(1500 * Math.tan((14 * Math.PI) / 180))];
-  const zoomLvl = useRef(1);
-  const zoomRaf = useRef(0);
+  // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
+  const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
+  const zoomLvl = useRef(0);
   const zoomStep = (dir: 1 | -1) => {
-    const next = Math.max(0, Math.min(2, zoomLvl.current + dir));
-    if (next === zoomLvl.current) return;
+    const next = Math.max(0, Math.min(2, zoomLvl.current - dir));
     zoomLvl.current = next;
-    cancelAnimationFrame(zoomRaf.current);
-    const from = camZRef.current;
-    const to = ZOOM_Z[next];
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / 520);
-      const e = 1 - Math.pow(1 - k, 3);
-      setCamZ(from + (to - from) * e);
-      if (k < 1) zoomRaf.current = requestAnimationFrame(step);
-    };
-    zoomRaf.current = requestAnimationFrame(step);
+    setCamZ(ZOOM_Z[next]);
   };
-  const camZRef = useRef(0);
-  camZRef.current = camZ;
-  const jumpRaf = useRef(0);
+  // X and H jump instantly between the two poses: (X -68, H 0) and (X 0, H 170)
   const jumpTo = (up: boolean) => {
-    cancelAnimationFrame(jumpRaf.current);
-    const from = { ...poseNow.current };
-    const to = up ? { p: 1, y: 170 } : { p: 0, y: 0 };
-    const t0 = performance.now();
-    const D = 760;
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / D);
-      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-      setDeskPitch(from.p + (to.p - from.p) * e);
-      setCamY(from.y + (to.y - from.y) * e);
-      if (k < 1) jumpRaf.current = requestAnimationFrame(step);
-    };
-    jumpRaf.current = requestAnimationFrame(step);
+    setDeskPitch(up ? 1 : 0);
+    setCamY(up ? 170 : 0);
   };
   // the right stick lifts the head toward the wall (up) or bows it over the desk (down);
   // the left stick's up/down goes forward/back (z); the buttons raise/lower (y). All open, nothing snaps back.
