@@ -17,7 +17,6 @@ import {
   NotebookPen,
   ShieldCheck,
   Sparkles,
-  Waves,
   X,
 } from 'lucide-react';
 
@@ -30,128 +29,174 @@ const FRAME_H = 2178;
 
 /** Pictures beside a page: `stack` lie one over the other, `side` stands next to them. */
 type GuideMedia = { stack?: string[]; side?: string };
-/** A written chat: she is on the right, Raqim on the left. */
-type ChatLine = { who: 'me' | 'raqim'; text: string };
+/** A term in Arabic with its English name under it. */
+type Term = [ar: string, en: string, note?: string];
+/** One step of a flow: what it does, and the name of the stage it belongs to. */
+type FlowStep = { label: string; stage?: string };
 type GuidePage = {
   title: string;
   Icon: React.ComponentType<{ className?: string }>;
   lines: string[];
   media?: GuideMedia;
-  chat?: ChatLine[];
+  /** Terms laid out in columns, each group under its own heading. */
+  groups?: Array<{ head?: string; items: Term[] }>;
+  flow?: FlowStep[];
+  /** The branch of the flow that skips the matching («دعاء»). */
+  branch?: string;
+  table?: { head: string[]; rows: string[][] };
 };
 // the pictures are built into the page itself (one file), so they show on every copy of the site
 import shotAyahFlow from '../assets/guide/ayah-flow.jpg';
 import shotVoiceMemory from '../assets/guide/voice-memory.jpg';
-import shotFlow from '../assets/guide/flow.jpg';
 import shotDuasWindow from '../assets/guide/duas-window.jpg';
 import artVoiceMisbaha from '../assets/guide/voice-misbaha.svg';
-import artRaqim from '../assets/guide/raqim-character.svg';
-import artGirl from '../assets/guide/girl-avatar.svg';
-import artProjectManager from '../assets/guide/project-manager.svg';
 const SHOTS: Record<string, string> = {
   'ayah-flow.jpg': shotAyahFlow,
   'voice-memory.jpg': shotVoiceMemory,
-  'flow.jpg': shotFlow,
   'duas-window.jpg': shotDuasWindow,
   'voice-misbaha.svg': artVoiceMisbaha,
-  'raqim-character.svg': artRaqim,
-  'project-manager.svg': artProjectManager,
 };
 const img = (name: string) => SHOTS[name];
 
 const PAGES: GuidePage[] = [
   {
-    title: 'رقيم ومرقوم',
+    title: 'منطق رقيم',
     Icon: Sparkles,
     lines: [
-      'كلمتين من القرآن: «أَصْحَابَ الْكَهْفِ وَالرَّقِيمِ»، و«كِتَابٌ مَّرْقُومٌ».',
-      'وأصلهم من «رقم»: مثل ما الجريح هو المجروح، الرقيم هو المرقوم — المكتوب الثابت.',
-      'وشخصية رقيم من المخطوطة نفسها: القاف راسه ونقطتيها عيونه، والراء يده، والميم قلمه اللي يسجّل فيه.',
-      'محاسب بلا مشاعر: نظرته ما تكترث، ويقول لك المعلومة المبهرة بنبرة وحدة — متعوّد على الإبهار.',
+      'رقيم يبني على فكرة وحدة: كل شي تقرأه أو تسبّح به يتحوّل إلى رقم.',
+      'الأرقام الأساسية تُسجَّل مرة وحدة: وين بدأت، ووين وقفت، وكم أخذ منك الوقت.',
+      'وكل ما بعدها يُحسب منها: المنجز، والمتبقي، والنسب، ومتوسط القراءة، ومدة الختمة.',
+      'فما تكرر الإدخال، وما يتعارض رقم مع رقم.',
     ],
-    media: { side: img('raqim-character.svg') },
   },
   {
-    title: 'لوحك المرقوم',
-    Icon: BarChart3,
-    lines: [
-      'زي مدير المشاريع اللي صار يشوف كل شي من خلف نظارته أرقام: كل شي رمادي إلا صفحة رقيم.',
-      'رقيم يعكس يومك في لوح مرقوم: التزامك، وتسارعك، وتباطؤك.',
-      'أنت هنا ما توثّق عشان تثبت لأحد؛ أنت توثّق عشان تثبت لنفسك، وترتّب أفكارك.',
-    ],
-    media: { side: img('project-manager.svg') },
-  },
-  {
-    title: 'وين وقفت أمس؟',
-    Icon: Clock,
+    title: 'أدوات رقيم',
+    Icon: NotebookPen,
     lines: [],
-    chat: [
-      { who: 'me', text: 'طيب… أوه! نسيت أكتب وين وقفت أمس' },
-      { who: 'raqim', text: 'مسجّل. وقفتِ الأحد، ٤:٥٩ العصر. مدة القراءة ٤٨ دقيقة.' },
+    groups: [
+      {
+        head: 'الصحيفة',
+        items: [
+          ['صحيفتك الرقمية', 'Digital Agenda'],
+          ['المفكرة الرقمية', 'Digital Planner'],
+          ['المخطط الزمني للمهام', 'Timeline'],
+          ['مخطط جانت للمهام', 'Gantt Chart'],
+          ['التقويم الرقمي', 'Digital Calendar'],
+          ['الملاحظات', 'Notes'],
+          ['البطاقات', 'Cards'],
+          ['الملصقات', 'Stickers'],
+        ],
+      },
+      {
+        head: 'المكتبة',
+        items: [
+          ['قرآن', 'Quran'],
+          ['مسبحة', 'Tasbih'],
+          ['آية فلو', 'Ayah Flow'],
+          ['مسبحة صوتية', 'Voice Tasbih'],
+          ['قراءة صوتية', 'Audio Reading'],
+        ],
+      },
     ],
   },
   {
-    title: 'الأرقام تكسر الوهم',
-    Icon: Hourglass,
-    lines: [],
-    chat: [
-      { who: 'me', text: 'طيب لو كل يوم أقرأ زي أمس متـ…' },
-      { who: 'raqim', text: 'إنتِ مو كل يوم تقرين زي أمس. حسب السجل: تقرين أكثر بعشر دقايق. أوقاتك الفجر والعصر. الإجمالي ساعة في اليوم.' },
-      { who: 'me', text: 'يعني أختم القرآن بشهر؟ أقدر؟' },
-      { who: 'raqim', text: 'لا. الختمة ١٦ ساعة. على معدلك: أسبوعين، بالراحة.' },
-      { who: 'raqim', text: 'ملاحظة: قراءتك تثقل عادةً في آيات من الجزء ١٢ و١٧. فيه تحسّن. إذا تبين أكثر، بحطها لك في توصيات الاستماع.' },
+    title: 'التصنيف',
+    Icon: ShieldCheck,
+    lines: ['كل مهمة تقع في واحد من ثلاثة أنواع، والنوع يحدّد كيف تُحسب وتُعرض:'],
+    groups: [
+      {
+        items: [
+          ['مجموعة مهام متتالية', 'Sequential Task Group', 'مثل: ختم القرآن'],
+          ['قائمة مجموعة مهام بموعد تسليم واحد', 'Task Group List with One Deadline', 'مثل: التحصين'],
+          ['المهام المستقلة', 'Independent Tasks', 'مثل: الاستغفار'],
+        ],
+      },
     ],
   },
   {
-    title: 'آية فلو والذاكرة الصوتية',
-    Icon: Waves,
-    lines: [
-      'رتّب الآيات في مسار تختاره، واختر عدد الكرات وشغّل — والآيات تمشي قدامك.',
-      'وخلّ كل كرة أو كل آية بصوت قارئ: تسمع وتشوف في نفس الوقت، فيثبت الحفظ أسرع.',
-    ],
-    media: { stack: [img('ayah-flow.jpg'), img('voice-memory.jpg')], side: img('flow.jpg') },
-  },
-  {
-    title: 'آياتك وأدعيتك من الصور',
+    title: 'المدخلات',
     Icon: Images,
-    lines: [
-      'عندك لقطات شاشة لآيات أو أدعية؟ أضفها من النافذة كصور.',
-      'حدّد عشر صور دفعة وحدة، ورقيم يحوّلها لك نص تقدر تقرأه وترتّبه.',
+    lines: ['من صورة أو نص إلى بطاقة، بخمس مراحل:'],
+    flow: [
+      { stage: 'Extraction', label: 'صور (حتى ١٠) أو نص' },
+      { stage: 'Classification', label: 'آية / سورة' },
+      { stage: 'Matching', label: 'المطابقة مع القرآن' },
+      { label: 'ومع المحتوى الصوتي' },
+      { stage: 'Verification', label: 'عدد التكرار' },
+      { stage: 'Export', label: 'بطاقة، أو مسار حسب الترتيب' },
     ],
+    branch: 'الدعاء: يتجاوز المطابقة مع القرآن ويروح مباشرة إلى البطاقة.',
     media: { side: img('duas-window.jpg') },
   },
   {
-    title: 'خطة التحصين',
-    Icon: ShieldCheck,
-    lines: [
-      'عندك لقطة شاشة لخطة تحصين؟ حطها كصورة.',
-      'رقيم يقرأ الصورة، ويربط الآيات بالقرآن في بطاقة، والأدعية في بطاقة، ويحطهم لك في مسار جاهز.',
-    ],
+    title: 'الكل يُقرأ كرقم أو معادلة',
+    Icon: BarChart3,
+    lines: ['كل سجل له مرجع ونوع وقيمة، وهذا جدول عناصر القرآن والمسبحة:'],
+    table: {
+      head: ['Elements', 'record', 'RE_by', 'RE_type', 'RE_value', 'Reference'],
+      rows: [
+        ['القرآن', 'الصفحة', 'رقم الصفحة', 'Auto', 'Integer', 'الختمة'],
+        ['', 'السورة', 'ID', 'Click', 'Integer', 'مستقل'],
+        ['', 'آية', 'السورة + ID الآية', 'Click', 'Integer', 'مستقل'],
+        ['السبحة', 'الذكر', 'ID الذكر', 'Click', 'Integer', 'مستقل'],
+      ],
+    },
   },
   {
-    title: 'المسبحة الصوتية',
-    Icon: AudioLines,
-    lines: [
-      'يدك مشغولة بغرزة صوف أو بشغل بيتك؟ استغفر بصوتك، ورقيم يسجّل ويعدّ عنك.',
-      'تحت التدريب — وكل ما استخدمتها صارت تسمعك أحسن.',
-    ],
-    media: { side: img('voice-misbaha.svg') },
-  },
-  {
-    title: 'دفترك يحفظ أيامك',
-    Icon: NotebookPen,
+    title: 'ما يحسبه لك رقيم',
+    Icon: Hourglass,
     lines: [],
-    chat: [
-      { who: 'me', text: 'ليش دفتر الشهر اللي فات عشر صفحات بس!' },
-      { who: 'raqim', text: 'يمكن لأنك ما عشتيه. تصحين وتنامين.' },
-      { who: 'raqim', text: 'كل صفحة في الدفتر تساوي ساعتين. كيف تحتفظين بالذكريات إذا ما دوّنتيها؟' },
+    groups: [
+      {
+        items: [
+          ['متوسط مدة قراءة الصفحة', 'Average Page Reading Time'],
+          ['المنجز', 'Completed'],
+          ['المتبقي', 'Remaining'],
+          ['نسبة الإنجاز', 'Completion Percentage'],
+          ['نسبة المتبقي', 'Remaining Percentage'],
+          ['النمو والتباطؤ', 'Growth and Slowdown'],
+          ['الختمة بالساعات والدقائق', 'Khatmah Calculation in Hours and Minutes'],
+          ['تحليل أوقات الذروة والتنبؤ بها', 'Peak Reading Times Analysis and Prediction'],
+        ],
+      },
     ],
+  },
+  {
+    title: 'طرق التسجيل',
+    Icon: Clock,
+    lines: ['الرقم يدخل بإحدى هذي الطرق، والتلقائي منها ما يحتاج نقر:'],
+    groups: [
+      {
+        items: [
+          ['التسجيل التلقائي لصفحة البداية والنهاية، وتحليل السلوك بينهما', 'Automatic Start and End Page Logging with In-Between Behavior Analysis'],
+          ['التسجيل التلقائي لمدة المكوث', 'No-Click Automatic Page and Dwell Time Logging'],
+          ['التسجيل بالنقر: السورة', 'Surah Header Click Logging'],
+          ['التسجيل بالنقر: الآيات', 'Verse Selection Click Logging'],
+        ],
+      },
+    ],
+  },
+  {
+    title: 'الصوت',
+    Icon: AudioLines,
+    lines: [],
+    groups: [
+      {
+        items: [
+          ['التكرار بصوت قارئ معين', "Repeat with a Specific Reciter's Voice"],
+          ['كل كرة بصوت قارئ مختلف', "Each Bead with a Different Reciter's Voice"],
+          ['كل آية بصوت قارئ مختلف', "Each Ayah with a Different Reciter's Voice"],
+          ['المسبحة الصوتية (تحت التدريب)', 'Voice Tasbih', 'تسمعك وتعدّ عنك'],
+        ],
+      },
+    ],
+    media: { stack: [img('ayah-flow.jpg'), img('voice-memory.jpg')], side: img('voice-misbaha.svg') },
   },
   {
     title: 'ابدأ الحين',
     Icon: KeyRound,
     lines: [
-      'جرّب بدون حساب، ولما تبي تحفظ احجز كودك باسمك وكلمة سر.',
+      'تقدر تجرّب بدون حساب، ولما تبي تحفظ سجلّك احجز كودك باسمك وكلمة سر.',
       'إحصاءاتك خاصة فيك، وما يطلع شي لأحد إلا إذا اخترت تشاركه.',
       'رقيم صدقة جارية — لا تنسونا من دعائكم.',
     ],
@@ -160,36 +205,89 @@ const PAGES: GuidePage[] = [
 
 const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
-/** A written chat between her (right) and Raqim (left), each line a bubble. */
-const GuideChat: React.FC<{ lines: ChatLine[] }> = ({ lines }) => (
-  <div className="mt-[2cqw] w-[72cqw] flex flex-col gap-[1.1cqw]" dir="rtl">
-    {lines.map((l, i) => {
-      const me = l.who === 'me';
-      const first = i === 0 || lines[i - 1].who !== l.who;
-      return (
-        <div key={i} className={`flex items-end gap-[1cqw] ${me ? 'flex-row' : 'flex-row-reverse'}`}>
-          <span className="shrink-0 flex items-end justify-center" style={{ width: me ? '5cqw' : '6cqw' }}>
-            {first &&
-              (me ? (
-                <img src={artGirl} alt="" className="w-[5cqw] h-[5cqw]" draggable={false} />
-              ) : (
-                <img src={artRaqim} alt="رقيم" className="w-[6cqw] h-auto" draggable={false} />
-              ))}
-          </span>
-          <p
-            className={`font-alexandria leading-[1.65] text-right max-w-[52cqw] px-[1.8cqw] py-[1cqw] ${
-              me
-                ? 'bg-[#E9E2D2] dark:bg-[#3A352F] text-[#1A1917] dark:text-[#F3EFE6] rounded-[2cqw] rounded-tr-[0.5cqw]'
-                : 'bg-white dark:bg-[#141311] border border-[#13501B]/20 text-[#1A1917] dark:text-[#F3EFE6] rounded-[2cqw] rounded-tl-[0.5cqw]'
-            }`}
-            style={{ fontSize: '1.75cqw', marginLeft: me ? 'auto' : undefined, marginRight: me ? undefined : 'auto' }}
-          >
-            {l.text}
-          </p>
-        </div>
-      );
-    })}
+/** Terms in Arabic with their English name under each, in columns by group. */
+const GuideGroups: React.FC<{ groups: NonNullable<GuidePage['groups']>; narrow?: boolean }> = ({ groups, narrow }) => (
+  <div className="mt-[1.6cqw] w-full flex gap-[4cqw] justify-center text-right" dir="rtl">
+    {groups.map((g, gi) => (
+      <div key={gi} className="flex-1 min-w-0 max-w-[40cqw]">
+        {g.head && (
+          <div className="font-alexandria font-bold text-[#13501B] dark:text-[#8FC79D] border-b border-black/15 pb-[0.5cqw] mb-[0.8cqw]" style={{ fontSize: '2cqw' }}>
+            {g.head}
+          </div>
+        )}
+        <ul className="space-y-[0.7cqw]">
+          {g.items.map(([ar, en, note]) => (
+            <li key={en}>
+              <div className="font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE6] leading-snug" style={{ fontSize: narrow ? '1.7cqw' : '1.9cqw' }}>
+                {ar}
+                {note && <span className="font-normal text-[#7A7366]"> — {note}</span>}
+              </div>
+              <div dir="ltr" className="text-left font-alexandria text-[#7A7366] leading-snug" style={{ fontSize: narrow ? '1.25cqw' : '1.4cqw' }}>
+                {en}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
   </div>
+);
+
+/** The input pipeline: each step, with its stage name beside it. */
+const GuideFlow: React.FC<{ steps: FlowStep[]; branch?: string }> = ({ steps, branch }) => (
+  <div className="mt-[1.4cqw] w-full flex flex-col items-center" dir="rtl">
+    {steps.map((st, i) => (
+      <React.Fragment key={i}>
+        <div className="w-full flex items-center justify-center gap-[1.4cqw]">
+          <span dir="ltr" className="w-[9cqw] text-left font-alexandria text-[#7A7366]" style={{ fontSize: '1.3cqw' }}>
+            {st.stage}
+          </span>
+          <span
+            className="w-[20cqw] rounded-[0.8cqw] bg-black/[0.06] dark:bg-white/10 font-alexandria text-[#1A1917] dark:text-[#F3EFE6] py-[0.6cqw]"
+            style={{ fontSize: '1.7cqw' }}
+          >
+            {st.label}
+          </span>
+        </div>
+        {i < steps.length - 1 && (
+          <span aria-hidden="true" className="text-[#7A7366] leading-none" style={{ fontSize: '1.4cqw' }}>
+            ↓
+          </span>
+        )}
+      </React.Fragment>
+    ))}
+    {branch && (
+      <p className="font-alexandria text-[#3F3A33] dark:text-[#D9D4CA] mt-[1.2cqw]" style={{ fontSize: '1.5cqw' }}>
+        {branch}
+      </p>
+    )}
+  </div>
+);
+
+/** A plain table: the first row is the head. */
+const GuideTable: React.FC<{ table: NonNullable<GuidePage['table']> }> = ({ table }) => (
+  <table className="mt-[1.6cqw] w-full border-collapse font-alexandria text-center" dir="rtl" style={{ fontSize: '1.8cqw' }}>
+    <thead>
+      <tr className="bg-black/[0.06] dark:bg-white/10">
+        {table.head.map((h) => (
+          <th key={h} className="font-semibold py-[0.8cqw] px-[0.6cqw] border-b border-black/20 text-[#1A1917] dark:text-[#F3EFE6]">
+            {h}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {table.rows.map((r, i) => (
+        <tr key={i} className="border-b border-black/10">
+          {r.map((c, j) => (
+            <td key={j} className="py-[0.8cqw] px-[0.6cqw] text-[#3F3A33] dark:text-[#D9D4CA]">
+              {c}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
 );
 
 /** One picture on a guide page, like a print laid on the paper. */
@@ -313,7 +411,9 @@ export const AppGuide: React.FC = () => {
           >
             {p.title}
           </h2>
-          {p.chat && <GuideChat lines={p.chat} />}
+          {p.groups && <GuideGroups groups={p.groups} narrow={!!p.media} />}
+          {p.flow && <GuideFlow steps={p.flow} branch={p.branch} />}
+          {p.table && <GuideTable table={p.table} />}
           <div className="mt-[2.2cqw] space-y-[1.4cqw] max-w-[70cqw]">
             {p.lines.map((l, i) => (
               <p
