@@ -355,12 +355,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setYGo((g) => ({ f: Y_STOPS[next] / 44, n: g.n + 1 }));
   };
   // the board's panel listens only from the front view: look at the wall first, then ask
-  const openBoardPanel = () => {
+  const openBoardAction = (action: 'panel' | 'image' | 'card') => {
     if (poseNow.current.p < 0.99) {
       jumpTo(true);
-      window.setTimeout(() => requestWhiteboard({ action: 'panel' }), 1800);
-    } else requestWhiteboard({ action: 'panel' });
+      window.setTimeout(() => requestWhiteboard({ action }), 1800);
+    } else requestWhiteboard({ action });
   };
+  const openBoardPanel = () => openBoardAction('panel');
   const zoomLvl = useRef(0);
   const zoomRaf = useRef(0);
   const camZRef = useRef(0);
@@ -3261,6 +3262,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onNote={() => sahifaBarRef.current('note')}
                 onImage={() => sahifaBarRef.current('images')}
                 onSticker={() => sahifaBarRef.current('stickers')}
+                onBoardImage={() => openBoardAction('image')}
+                onCard={() => openBoardAction('card')}
                 activeBrush={notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
                 erasing={notebookActiveTool === 'eraser' && !notebookIsClosed}
                 onPickBrush={pickBrush}
@@ -3273,47 +3276,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             {libraryAt && (
               <LibraryPanel anchor={libraryAt} onClose={() => setLibraryAt(null)} looks={calPrefs.savedAtelierPresets || []} />
             )}
-            {/* «تنسيق»: shape what is already there — the materials (the table too), the straps, the
-                materials folder, the saved looks, the writing direction, the stickers, and a reset.
-                Every button opens its own window; nothing here adds anything new. */}
-            <div className="hidden sm:block absolute top-[68px] left-4 z-[35]">
-              <SahifaDial
-                                dialId="format"
-                name="تنسيق"
-                idleLabel="تنسيق"
-                storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
-                FoldedIcon={MatFoldedIcon}
-                activeTool={isEditingStickers ? 'arrange' : null}
-                onPick={{
-                  // the notebook, timeline board, calendar and table share one materials panel
-                  surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  folder: (anchor) =>
-                    setMaterialsFolderAt({
-                      left: anchor.right != null ? anchor.right + 10 : anchor.left,
-                      top: anchor.dialTop ?? anchor.top,
-                    }),
-                  library: (anchor) => setLibraryAt(anchor),
-                  dir: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
-                  arrange: () => {
-                    setIsEditingStickers((v) => !v);
-                    setActiveStickerId(null);
-                  },
-                  reset: () => handleResetDesign(),
-                }}
-                items={[
-                  { id: 'surfaces', label: 'الخامات (الدفتر، اللوح الزمني، التقويم، الطاولة)', Icon: MatCoverIcon },
-                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
-                  { id: 'library', label: 'المكتبة (الأشكال المحفوظة)', Icon: MatPresetIcon },
-                  { id: 'dir', label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار', Icon: DialDirIcon },
-                  { id: 'arrange', label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم', Icon: DialArrangeIcon },
-                  { id: 'reset', label: 'تصفير التصميم', Icon: ResetDesignIcon },
-                ]}
-              />
-            </div>
-
             {/* the element dial: every part of the sahifa that wears a material, one icon each —
                 it opens while the mouse is over it and each icon opens that element's editor */}
-            <div className="hidden sm:block absolute top-[68px] left-[140px] z-[35]">
+            <div className="hidden sm:block absolute top-[68px] left-4 z-[35]">
               <SahifaDial
                 dialId="elements"
                 name="عناصر الصحيفة"
@@ -3348,27 +3313,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 ]}
               />
             </div>
-            {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
-            {(
-              <div className="hidden sm:block absolute top-[68px] left-[264px] z-[35]">
-                <SahifaDial
-                  dialId="pins"
-                  name="دبابيس اللوح"
-                  storageKey="RAQIM_SAHIFA_PINS_DIAL_OPEN_V1"
-                  FoldedIcon={PinColorsIcon}
-                  onPick={{
-                    colors: () => requestWhiteboard({ action: 'panel' }),
-                    image: () => requestWhiteboard({ action: 'image' }),
-                    remove: () => requestWhiteboard({ action: 'remove' }),
-                  }}
-                  items={[
-                    { id: 'colors', label: 'ألوان الدبابيس والخيوط', Icon: PinColorsIcon },
-                    { id: 'image', label: 'صورة على اللوح', Icon: PinImageIcon },
-                    { id: 'remove', label: 'شيلي المحدد', Icon: PinRemoveIcon },
-                  ]}
-                />
-              </div>
-            )}
             </>
           )}
 

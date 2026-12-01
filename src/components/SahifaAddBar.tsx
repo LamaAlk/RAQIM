@@ -3,12 +3,12 @@
  * with a fine vertical divider between them:
  *   التنظيم   — دفتر · حدث · علامة
  *   التدوين   — نص · مذكرة · رسم (the brushes drop down from it)
- *   إضافات    — صورة · ستيكر
+ *   إضافات    — صورة · ستيكر · صورة على اللوح · بطاقة
  * Nothing here is repeated on the round dials.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookPlus, Bookmark, Brush, CalendarPlus, ChevronDown, Eraser, Image as ImageIcon, StickyNote, Sticker, Type } from 'lucide-react';
+import { BookPlus, Bookmark, Brush, CalendarPlus, ChevronDown, Eraser, Image as ImageIcon, ImagePlus, SquarePlus, StickyNote, Sticker, Type } from 'lucide-react';
 import { PEN_KINDS, PEN_NAMES, PenKind, drawPenPreview } from '../utils/penKind';
 import { toAr } from './NotebookRibbons';
 import type { DialAnchor } from './SahifaDial';
@@ -33,6 +33,9 @@ export interface SahifaAddBarProps {
   onNote: () => void;
   onImage: () => void;
   onSticker: () => void;
+  /** On the wall board: a picture, and a card. */
+  onBoardImage: () => void;
+  onCard: () => void;
   /** The brush in hand (while drawing) and whether the eraser is in hand. */
   activeBrush: PenKind | null;
   erasing: boolean;
@@ -127,6 +130,8 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
         <div className="flex items-center" role="group" aria-label="إضافات">
           <Btn label="صورة" Icon={ImageIcon} onClick={p.onImage} />
           <Btn label="ستيكر" Icon={Sticker} onClick={p.onSticker} />
+          <Btn label="صورة على اللوح" Icon={ImagePlus} onClick={p.onBoardImage} />
+          <Btn label="بطاقة" Icon={SquarePlus} onClick={p.onCard} />
         </div>
       </div>
 
