@@ -313,6 +313,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
   const [camX, setCamX] = useState(0);
+  // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
+  const deskSlotRef = useRef<HTMLDivElement>(null);
+  const [deskInset, setDeskInset] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  useEffect(() => {
+    const el = deskSlotRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setDeskInset({ left: Math.round(r.left), top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const WALL_BOARD_INSET = '4% 3% 9% 3%';
@@ -2165,7 +2184,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className={`relative w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+          className={`relative sm:z-10 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
             timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
           }`}
         >
@@ -2216,7 +2235,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
 
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
-        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
+        <div ref={deskSlotRef} className="relative flex-1 min-w-0 flex flex-col sm:block">
           <div
             style={
               !isDark && calPrefs.workspaceBgHex
@@ -2224,7 +2243,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 : undefined
             }
             data-material-surface="workspace"
-            className={`w-full rounded-xl sm:rounded-xl p-2.5 sm:p-4 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
+            className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
+              camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
+            } ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
               isDark
@@ -2294,6 +2315,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             pitch={deskPitch}
             camY={camY}
             goTo={yGo}
+            contentInset={camOn ? deskInset : undefined}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}

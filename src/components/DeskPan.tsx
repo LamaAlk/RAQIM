@@ -28,12 +28,14 @@ export const DeskPan: React.FC<{
   live?: boolean;
   /** Glide the view to this fraction of the desk's width (0..1); `n` changes on each new request. */
   goTo?: { f: number; n: number };
+  /** Where the old (bounded) desk slot sat in the window, so the calendar, notebook and dials keep their places. */
+  contentInset?: { left: number; top: number; right: number; bottom: number };
   /** Told the desk's size when it changes. */
   onSize?: (w: number, h: number) => void;
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, wallNear, wallFar }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, wallNear, wallFar }) => {
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -130,7 +132,10 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={atFar}
       >
-        <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>
+        <div
+          className={contentInset ? 'absolute' : 'absolute inset-0'}
+          style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
+        >
           {children}
         </div>
         <div style={wallStyle} data-desk-wall="near">
@@ -145,7 +150,10 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={!atFar}
       >
-        <div className="absolute inset-0" style={{ pointerEvents: front ? 'none' : undefined }}>
+        <div
+          className={contentInset ? 'absolute' : 'absolute inset-0'}
+          style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
+        >
           {(atFar || dragX !== null) && farSide}
         </div>
         <div style={wallStyle} data-desk-wall="far">
