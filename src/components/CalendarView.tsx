@@ -317,6 +317,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the green arrows: two poses only — start (head bowed over the desk, X -68, H 0) and end (head straight, X 0, H 170).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
+  // zoom: three levels only — normal (Z 0°), in (Z 14°) and out (Z -6°); the magnifier +/- steps between them
+  const ZOOM_Z = [-Math.round(1500 * Math.tan((6 * Math.PI) / 180)), 0, Math.round(1500 * Math.tan((14 * Math.PI) / 180))];
+  const zoomLvl = useRef(1);
+  const zoomRaf = useRef(0);
+  const zoomStep = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(2, zoomLvl.current + dir));
+    if (next === zoomLvl.current) return;
+    zoomLvl.current = next;
+    cancelAnimationFrame(zoomRaf.current);
+    const from = camZRef.current;
+    const to = ZOOM_Z[next];
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 520);
+      const e = 1 - Math.pow(1 - k, 3);
+      setCamZ(from + (to - from) * e);
+      if (k < 1) zoomRaf.current = requestAnimationFrame(step);
+    };
+    zoomRaf.current = requestAnimationFrame(step);
+  };
+  const camZRef = useRef(0);
+  camZRef.current = camZ;
   const jumpRaf = useRef(0);
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
@@ -337,7 +359,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the left stick's up/down goes forward/back (z); the buttons raise/lower (y). All open, nothing snaps back.
   useEffect(() => {
     const lk = Math.abs(lookStick.y) >= 0.12;
-    const mv = Math.abs(camStick.y) >= 0.12;
+    const mv = false;
     if (!lk && !mv && elev === 0) return;
     let raf = 0;
     const tick = () => {
@@ -3157,6 +3179,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onLookStick={setLookStick}
                   onElevate={setElev}
                   onJump={jumpTo}
+                  onZoom={zoomStep}
                 />
               </div>
             )}

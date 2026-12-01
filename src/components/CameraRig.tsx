@@ -97,8 +97,10 @@ export const CameraRig: React.FC<{
   onElevate: (dir: -1 | 0 | 1) => void;
   /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
   onJump: (up: boolean) => void;
+  /** The magnifier: +1 steps in (Z 14°), −1 steps out (Z −6°); three levels in all. */
+  onZoom: (dir: 1 | -1) => void;
   className?: string;
-}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, className = '' }) => {
+}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, onZoom, className = '' }) => {
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const [rec, setRec] = useState<{ on: boolean; samples: Sample[]; startedAt: number }>({ on: false, samples: [], startedAt: 0 });
@@ -213,7 +215,7 @@ export const CameraRig: React.FC<{
       </div>
 
       <div className="flex items-center gap-3">
-        <Stick label="عصا الحركة: يمين ويسار على الطاولة، فوق وتحت أمام وخلف" onStick={onMoveStick} />
+        <Stick label="عصا الحركة: يمين ويسار على الطاولة" onStick={onMoveStick} />
         {/* raise and lower the camera (y), no limit */}
         <div className="flex flex-col gap-1.5">
           {([-1, 1] as const).map((dir) => (
@@ -248,6 +250,22 @@ export const CameraRig: React.FC<{
               style={{ background: 'radial-gradient(circle at 50% 35%, #3FBF73 0%, #1E7A45 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' }}
             >
               {up ? '▲' : '▼'}
+            </button>
+          ))}
+        </div>
+        {/* the magnifier: three zoom levels only (normal, in 14°, out −6°) */}
+        <div className="flex flex-col gap-1.5">
+          {([1, -1] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-label={d === 1 ? 'تقريب' : 'تبعيد'}
+              title={d === 1 ? 'تقريب (Z 14°)' : 'تبعيد (Z -6°)'}
+              onClick={() => onZoom(d)}
+              className="w-8 h-8 rounded-full text-[#F3EFE6] text-[16px] leading-none flex items-center justify-center cursor-pointer active:scale-95"
+              style={{ background: 'radial-gradient(circle at 50% 35%, #5A5047 0%, #2B2622 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12)' }}
+            >
+              {d === 1 ? '+' : '−'}
             </button>
           ))}
         </div>
