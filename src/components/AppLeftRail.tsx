@@ -28,6 +28,7 @@ import { FlagGlyph } from './social/ui';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
 import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
 import { DEDICATION } from './social/WelcomeGate';
+import { DeskCornerButtons } from './DeskCornerButtons';
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -404,6 +405,10 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         <Divider />
 
         {/* 3. Global navigation */}
+
+        <div className="flex flex-col items-center gap-0.5 mb-0.5">
+          <DeskCornerButtons variant="rail" />
+        </div>
 
         <button
           type="button"

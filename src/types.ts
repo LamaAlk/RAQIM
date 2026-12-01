@@ -210,9 +210,47 @@ export interface NotebookBookmark {
   /** Where its body shows: on the cover only; the cover and the section's first page; or the cover
    *  and every page of the section (default). */
   show?: 'cover' | 'cover-first' | 'cover-all';
+  /** Where its body shows — any mix: on the cover, at the section's first page, on all its pages.
+   *  When unset, `show` above decides. */
+  showSet?: { cover: boolean; first: boolean; all: boolean };
+  /** The ribbon editor: the picture's own width / height (% of normal), its move (px), its turn and
+   *  its tilt (degrees). */
+  imgScaleX?: number;
+  imgScaleY?: number;
+  imgDx?: number;
+  imgDy?: number;
+  imgRot?: number;
+  imgTilt?: number;
+  /** The text written on the strap (falls back to the label), its size (px), font and look. */
+  text?: string;
+  textSize?: number;
+  textFont?: 'default' | 'naskh' | 'script' | 'custom';
+  /** A font she loaded (data URL) and its name. */
+  fontUrl?: string;
+  fontName?: string;
+  /** Plain, raised out of the leather (emboss) or pressed into it (deboss). */
+  textStyle?: 'flat' | 'emboss' | 'deboss';
+  /** A picture laid over the strap. */
+  overUrl?: string;
+}
+
+/** Something laid on the notebook's closed cover: a photo or a line of writing. */
+export interface NotebookCoverItem {
+  id: string;
+  kind: 'photo' | 'text';
+  url?: string;
+  text?: string;
+  /** Its centre, as a share (0..100) of the cover's width and height. */
+  x: number;
+  y: number;
+  /** Its width, as a share of the cover's width. */
+  w: number;
+  rot: number;
 }
 
 export interface ProjectNotebookData {
+  /** Photos and writing laid on the closed cover («الغلاف»). */
+  coverItems?: NotebookCoverItem[];
   /** Ribbons that mark pages or start sections («إضافة شريط»). */
   bookmarks?: NotebookBookmark[];
   cover: NotebookCoverType;
@@ -733,4 +771,6 @@ export interface WhiteboardData {
   cards: Array<{ id: string; x: number; y: number; w: number; h: number; text: string; color: string; url?: string }>;
   /** The board's felt: 0 cream white, 1 grey white, 2 dark grey (a tap on the empty board turns it). */
   tone?: number;
+  /** Set once the old pale threads took the deep red. */
+  threadV?: number;
 }

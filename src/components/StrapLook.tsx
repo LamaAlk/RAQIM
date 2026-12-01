@@ -56,3 +56,32 @@ export const strapShadow = (depthPct = 50, lying = false) => {
   const near = `drop-shadow(0 ${1 + 3 * d}px ${1 + 3 * d}px rgba(40,10,8,${0.12 + 0.3 * d}))`;
   return lying ? `drop-shadow(1px ${4 + 16 * d}px ${3 + 12 * d}px rgba(35,12,8,${0.08 + 0.2 * d})) ${near}` : near;
 };
+
+/** Lettering raised out of the leather («بارز») or pressed into it («غائر»). Its light and shadow
+ *  follow the book's own key light (the same angle the book's grain is lit by), so the cut lip
+ *  catches the light on the side facing it and the far lip falls into shadow. */
+export const letterLook = (style: 'flat' | 'emboss' | 'deboss' | undefined, lightAngleDeg = 45): React.CSSProperties => {
+  const rad = (lightAngleDeg * Math.PI) / 180;
+  // toward the light, on the screen (45° = top-left)
+  const tx = -Math.cos(rad);
+  const ty = -Math.sin(rad);
+  const o = (k: number) => `${(tx * k).toFixed(1)}px ${(ty * k).toFixed(1)}px`;
+  if (style === 'deboss')
+    return {
+      color: 'rgba(62,28,18,0.62)',
+      // dark inner lip on the lit side, a light rim on the far side
+      textShadow: `${o(1)} 1px rgba(0,0,0,0.55), ${o(-1)} 0 rgba(255,236,220,0.32), ${o(-2)} 2px rgba(0,0,0,0.18)`,
+    };
+  if (style === 'emboss')
+    return {
+      color: 'rgba(150,84,58,0.9)',
+      textShadow: `${o(1)} 0 rgba(255,225,205,0.38), ${o(-1)} 1px rgba(0,0,0,0.55), ${o(-2)} 3px rgba(0,0,0,0.3)`,
+    };
+  return { color: '#E9E6E1', textShadow: '0 1px 0 rgba(40,8,6,0.55), 0 -1px 0 rgba(255,255,255,0.25)' };
+};
+
+export const FONT_STACKS: Record<'default' | 'naskh' | 'script', string> = {
+  default: "'Alexandria', system-ui, sans-serif",
+  naskh: "'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', serif",
+  script: "'Aref Ruqaa', 'Reem Kufi', cursive",
+};

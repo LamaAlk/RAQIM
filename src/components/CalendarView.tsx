@@ -89,7 +89,10 @@ import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
-import { Whiteboard } from './Whiteboard';
+import { Whiteboard, requestWhiteboard } from './Whiteboard';
+import { DialRailButtons } from './DialRailButtons';
+import { getPenKind, setPenKind, PenKind } from '../utils/penKind';
+import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import {
   ArrowLeftRight as DialDirIcon,
@@ -743,6 +746,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [calendarHovered, setCalendarHovered] = useState<boolean>(false);
   const [notebookSoundOn, setNotebookSoundOn] = useState<boolean>(true);
   const [notebookTextDir, setNotebookTextDir] = useState<'rtl' | 'ltr'>('rtl');
+  const [penKind, setPenKindState] = useState<PenKind>(() => getPenKind());
   const nbPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const nbStickerInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -2159,8 +2163,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <Whiteboard
                   data={state.whiteboard}
                   onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
-                  shelved={!!state.deskBooksShelved}
-                  onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
                 />
                 <DeskBooks
                   books={state.deskBooks}
@@ -2168,6 +2170,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   soundOn={notebookSoundOn}
                   shelved={!!state.deskBooksShelved}
                   onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
+                  onShelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: true }))}
                   onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
                 />
               </>
@@ -3031,6 +3034,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <div className="hidden sm:block absolute top-2 left-4 z-[35]">
               <SahifaDial
                 compact={deskAtFar}
+                dialId="material"
                 name="إعدادات الصحيفة"
                 idleLabel="إعدادات"
                 storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
@@ -3061,6 +3065,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[120px]' : 'left-[264px]'}`}>
               <SahifaDial
                 compact={deskAtFar}
+                dialId="library"
                 name="مكتبة الصحيفة"
                 idleLabel="المكتبة"
                 storageKey="RAQIM_SAHIFA_LIBRARY_DIAL_OPEN_V1"
@@ -3106,6 +3111,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
             <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[140px]'}`}>
               <SahifaDial
+                dialId="tools"
                 compact={deskAtFar}
                 activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
                 menus={(() => {
@@ -3199,7 +3205,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
                     ],
                     draw: [
-                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
+                      { id: 'pen', label: 'قلم عادي', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'plain', onClick: () => { setPenKind('plain'); setPenKindState('plain'); pickTool('draw'); } },
+                      { id: 'pen-ar', label: 'قلم عربي', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'arabic', onClick: () => { setPenKind('arabic'); setPenKindState('arabic'); pickTool('draw'); } },
+                      { id: 'pen-chalk', label: 'قلم طباشيري', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'chalk', onClick: () => { setPenKind('chalk'); setPenKindState('chalk'); pickTool('draw'); } },
                       { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
                       { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
                     ],
@@ -3207,6 +3215,31 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 })()}
               />
             </div>
+
+            {/* the fourth round dial: the pin board's pins, threads, pictures and cards (the far side only) */}
+            {deskAtFar && (
+              <div className="hidden sm:block absolute top-2 z-[35] left-[172px]">
+                <SahifaDial
+                  dialId="pins"
+                  name="دبابيس اللوح"
+                  storageKey="RAQIM_SAHIFA_PINS_DIAL_OPEN_V1"
+                  FoldedIcon={PinColorsIcon}
+                  onPick={{
+                    colors: () => requestWhiteboard({ action: 'panel' }),
+                    image: () => requestWhiteboard({ action: 'image' }),
+                    card: () => requestWhiteboard({ action: 'card' }),
+                    remove: () => requestWhiteboard({ action: 'remove' }),
+                  }}
+                  items={[
+                    { id: 'colors', label: 'ألوان الدبابيس والخيوط', Icon: PinColorsIcon },
+                    { id: 'image', label: 'صورة على اللوح', Icon: PinImageIcon },
+                    { id: 'card', label: 'بطاقة', Icon: PinCardIcon },
+                    { id: 'remove', label: 'شيلي المحدد', Icon: PinRemoveIcon },
+                  ]}
+                  menus={{}}
+                />
+              </div>
+            )}
             </>
           )}
 
@@ -3224,6 +3257,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
           <PageRail label="أدوات الصحيفة" className="py-1.5">
+            <DialRailButtons
+              atFar={deskAtFar}
+              shelved={!!state.deskBooksShelved}
+              onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
+            />
             <AtelierLeftRail
           projects={projects}
           selectedProject={effectiveProject}

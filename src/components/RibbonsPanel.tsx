@@ -8,15 +8,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, X } from 'lucide-react';
-import { CalendarStylePreferences, NotebookBookmark } from '../types';
+import { CalendarStylePreferences, NotebookBookmark, NotebookCoverItem } from '../types';
+import { CoverEditor } from './CoverEditor';
 import bandUrl from '../assets/brand/strap-band-plain.webp';
 import plansBandUrl from '../assets/brand/plans-strap-band.webp';
+import { RibbonEditor } from './RibbonEditor';
+import { ShowChecks } from './ShowChecks';
 import { MAX_NOTEBOOK_PAGES, RIBBON_COLORS, TINT, defaultSlot, nextSectionName, toAr } from './NotebookRibbons';
 
 /** Take the plain background off a strap picture: everything joined to the picture's edges that
  *  is close to the edge colour becomes transparent (with a soft rim). Pictures that already have a
  *  transparent background are left as they are. */
-const removeBackground = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+export const removeBackground = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const at = (x: number, y: number) => (y * w + x) * 4;
@@ -91,11 +94,6 @@ const readStrapImage = (file: File): Promise<string> =>
     fr.readAsDataURL(file);
   });
 
-const SHOW_OPTIONS: Array<{ id: NonNullable<NotebookBookmark['show']>; label: string }> = [
-  { id: 'cover', label: 'على الغلاف' },
-  { id: 'cover-first', label: 'الغلاف وأول صفحة' },
-  { id: 'cover-all', label: 'الغلاف وكل صفحات القسم' },
-];
 
 const field =
   'h-7 px-2 rounded-md bg-white dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[11px] text-[#1A1917] dark:text-[#F3EFE6] outline-none focus:border-[#C5A572]';
@@ -241,10 +239,13 @@ export const RibbonsPanel: React.FC<{
   spreadIds: string[];
   activeSpreadIdx: number;
   onChange: (next: NotebookBookmark[]) => void;
+  coverItems?: NotebookCoverItem[];
+  onCoverItems?: (next: NotebookCoverItem[]) => void;
+  pageRatio?: number;
   onJump: (spreadIdx: number) => void;
   calPrefs?: CalendarStylePreferences;
   onUpdateCalPrefs?: (patch: Partial<CalendarStylePreferences>) => void;
-}> = ({ anchor, onClose, bookmarks, spreadIds, activeSpreadIdx, onChange, onJump, calPrefs, onUpdateCalPrefs }) => {
+}> = ({ anchor, onClose, bookmarks, spreadIds, activeSpreadIdx, onChange, onJump, calPrefs, onUpdateCalPrefs, coverItems = [], onCoverItems, pageRatio = 1.5 }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const pagesNow = Math.min(MAX_NOTEBOOK_PAGES, spreadIds.length * 2);
   const firstHere = activeSpreadIdx * 2 + 1;
@@ -252,6 +253,7 @@ export const RibbonsPanel: React.FC<{
   const [from, setFrom] = useState(firstHere);
   const [to, setTo] = useState(Math.min(MAX_NOTEBOOK_PAGES, firstHere + 1));
   const [pic, setPic] = useState<string | undefined>();
+  const [tab, setTab] = useState<'added' | 'edit' | 'cover'>('added');
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -305,15 +307,34 @@ export const RibbonsPanel: React.FC<{
       dir="rtl"
       role="dialog"
       aria-label="الأشرطة"
-      className="fixed z-[80] w-[440px] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className={`fixed z-[80] ${tab !== 'added' ? 'w-[min(780px,calc((100vw-16px)/0.7))]' : 'w-[440px]'} rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm p-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       style={{
-        left: Math.max(8, Math.min(anchor.left, window.innerWidth - 448)),
-        top: anchor.top,
-        maxHeight: `calc(100vh - ${anchor.top + 10}px)`,
+        // the editor tab is drawn 30% smaller (zoom 0.7); its place is worked out in that smaller scale
+        ...(tab !== 'added' ? { zoom: 0.7 } : {}),
+        left: tab !== 'added'
+          ? Math.max(8, Math.min(anchor.left, window.innerWidth - Math.min(780 * 0.7, window.innerWidth - 16) - 8)) / 0.7
+          : Math.max(8, Math.min(anchor.left, window.innerWidth - 448)),
+        top: tab !== 'added' ? anchor.top / 0.7 : anchor.top,
+        maxHeight: tab !== 'added' ? `calc((100vh - ${anchor.top + 10}px) / 0.7)` : `calc(100vh - ${anchor.top + 10}px)`,
       }}
     >
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572]">الأشرطة</h3>
+        <div role="tablist" aria-label="الأشرطة" className="flex items-center gap-1">
+          {([['added', 'المضاف'], ['edit', 'التعديل والإضافة'], ['cover', 'الغلاف']] as const).map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`h-7 px-3 rounded-full text-[12px] font-alexandria cursor-pointer ${
+                tab === id ? 'bg-[#1A1917] text-white dark:bg-[#C5A572] dark:text-[#141311] font-bold' : 'text-[#8B6F47] dark:text-[#C5A572] hover:bg-black/5'
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={onClose}
@@ -324,6 +345,23 @@ export const RibbonsPanel: React.FC<{
         </button>
       </div>
 
+      {tab === 'cover' ? (
+        <div className="rounded-xl bg-white dark:bg-[#141311] p-2.5">
+          <CoverEditor items={coverItems} onChange={(n) => onCoverItems?.(n)} pageRatio={pageRatio} />
+        </div>
+      ) : tab === 'edit' ? (
+        <div className="rounded-xl bg-white dark:bg-[#141311] p-2.5">
+          <RibbonEditor
+            bookmarks={bookmarks}
+            spreadIds={spreadIds}
+            activeSpreadIdx={activeSpreadIdx}
+            onChange={onChange}
+            calPrefs={calPrefs}
+            onUpdateCalPrefs={onUpdateCalPrefs}
+          />
+        </div>
+      ) : (
+        <>
       {/* A new section strap */}
       <section aria-label="شريط جديد" className="rounded-xl bg-white dark:bg-[#141311] p-2 mb-2">
         <div className="flex items-start gap-2">
@@ -558,33 +596,15 @@ export const RibbonsPanel: React.FC<{
                       unit="%"
                       onChange={(v) => patch(b.id, { glossPct: v })}
                     />
-                    <div role="radiogroup" aria-label="وين يطلع جسم الشريط" className="grid grid-cols-3 gap-1">
-                      {SHOW_OPTIONS.map((o) => {
-                        const on = (b.show || 'cover-all') === o.id;
-                        return (
-                          <button
-                            key={o.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            onClick={() => patch(b.id, { show: o.id })}
-                            className={`h-6 rounded-md text-[9.5px] font-alexandria leading-none cursor-pointer ${
-                              on
-                                ? 'bg-[#1A1917] text-white dark:bg-[#C5A572] dark:text-[#141311] font-bold'
-                                : 'bg-[#FAF9F6] dark:bg-[#23201C] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5]'
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <ShowChecks b={b} onPatch={(p) => patch(b.id, p)} />
                   </div>
                 </div>
               </section>
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>,
     document.body

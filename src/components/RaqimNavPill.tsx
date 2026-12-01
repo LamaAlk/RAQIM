@@ -6,7 +6,6 @@
  *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
  */
-import { DeskCornerButtons } from './DeskCornerButtons';
 import React from 'react';
 import { ActiveTab, InputsSubTab, OutputsSubTab } from '../types';
 import { requestSahifaAction, SahifaBarAction } from '../utils/libraryRequest';
@@ -236,10 +235,6 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
             </button>
           ))}
       </nav>
-      {/* Full screen and undo, at the bar's end */}
-      <div className="absolute right-full mr-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-auto">
-        <DeskCornerButtons variant="bar" />
-      </div>
     </div>
   );
 };

@@ -1,12 +1,14 @@
 /**
  * The sahifa's round tool dial (sits in the free corner of the desk).
- * Five tools around a disc: text, image, sticker, tasks, draw.
- * Tapping a tool turns the dial until that tool reaches the top mark, then a small
- * translucent black menu opens out of the dial with that tool's actions.
- * The centre shows the chosen tool's name; tapping the centre folds the dial.
+ * Tools around a disc, no words on it: each dial has its own very close dark tone.
+ * Tapping a tool turns the dial until that tool reaches the mark on the left, then a small
+ * translucent black menu opens out of the dial with that tool's actions. The disc can also be
+ * turned by hand — drag it round and it follows the finger, then settles on the nearest tool.
+ * The centre hub moves the dial (drag) and puts it away into the side rail (tap).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Brush, ImagePlus, LayoutGrid, ListTodo, Sticker, Type } from 'lucide-react';
+import { DIAL_TONES, DialId, setDialHidden, useDialHidden } from '../utils/dialVisibility';
 
 export type SahifaDialTool = 'text' | 'image' | 'sticker' | 'tasks' | 'draw';
 
@@ -25,6 +27,7 @@ export interface SahifaDialAction {
 }
 
 const OPEN_KEY = 'RAQIM_SAHIFA_DIAL_OPEN_V1';
+
 
 const SIZE = 116;
 const C = SIZE / 2;
@@ -62,20 +65,21 @@ const wedge = (deg: number, STEP: number) => {
   return `M${x0} ${y0} A${R_OUT} ${R_OUT} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${R_IN} ${R_IN} 0 0 0 ${x3} ${y3} Z`;
 };
 
-/** The fixed mark at the top of the dial — the chosen tool turns into it. */
+/** The place on the dial where the chosen tool settles: its left side. */
+const MARK_DEG = 270;
+/** The fixed mark on the left of the dial — the chosen tool turns into it. */
 const topRim = (STEP: number) => {
   const r = R_OUT + 0.5;
-  const [x0, y0] = pt(r, -STEP / 2 + 7);
-  const [x1, y1] = pt(r, STEP / 2 - 7);
+  const half = Math.min(STEP / 2 - 7, 40);
+  const [x0, y0] = pt(r, MARK_DEG - half);
+  const [x1, y1] = pt(r, MARK_DEG + half);
   return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;
 };
-
-const readOpen = (key: string) => {
-  try {
-    return localStorage.getItem(key) !== '0';
-  } catch {
-    return true;
-  }
+const wrap180 = (d: number) => {
+  let v = d % 360;
+  if (v > 180) v -= 360;
+  if (v < -180) v += 360;
+  return v;
 };
 
 /** Drag the dial (open or folded) anywhere on the desk; the spot is remembered. */
@@ -158,13 +162,15 @@ export const SahifaDial: React.FC<{
   onPick?: Record<string, (anchor: DialAnchor) => void>;
   /** Items around the dial (defaults to the sahifa tools). */
   items?: SahifaDialItem[];
-  /** Name of the dial (for screen readers) and the word in its centre when nothing is chosen. */
+  /** Name of the dial (for screen readers). */
   name?: string;
   idleLabel?: string;
-  /** Icon of the folded dial. */
+  /** Icon of the small round button this dial shrinks to. */
   FoldedIcon?: React.FC<{ className?: string }>;
-  /** Where the open/folded state is remembered. */
+  /** Where the dial's moved-to spot is remembered. */
   storageKey?: string;
+  /** Which dial this is — its look, and the side-rail button that calls it back. */
+  dialId?: DialId;
   className?: string;
   /** Shrink to its small round button (e.g. while the desk shows its far part); a tap opens it
    *  there for now without changing the remembered state. */
@@ -178,19 +184,25 @@ export const SahifaDial: React.FC<{
   idleLabel = 'أدوات',
   FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,
+  dialId: dialIdProp = 'material',
   className = '',
   compact = false,
 }) => {
   const ITEMS = items;
   const STEP = 360 / ITEMS.length;
-  const [savedOpen, setOpen] = useState(() => readOpen(storageKey));
+  const dialId = dialIdProp as DialId;
+  const tone = DIAL_TONES[dialId];
+  const hidden = useDialHidden(dialId);
   const [openHere, setOpenHere] = useState(false);
   useEffect(() => setOpenHere(false), [compact]);
-  const open = compact ? openHere : savedOpen;
+  const open = compact ? openHere : true;
   const [hover, setHover] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rotation, setRotation] = useState(0);
+  /** The disc is being turned by hand right now (it follows the finger, no easing). */
+  const [turning, setTurning] = useState(false);
+  const turn = useRef<{ a0: number; r0: number; x: number; y: number; moved: boolean; id: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const move = useDialMove(storageKey);
   const timerRef = useRef<number | null>(null);
@@ -219,20 +231,14 @@ export const SahifaDial: React.FC<{
     []
   );
 
+  /** Tap on the hub: a dial that shrank folds back to its button; a full dial goes back into the side rail. */
   const toggleFold = () => {
     setMenuOpen(false);
     if (compact) {
       setOpenHere((v) => !v);
       return;
     }
-    setOpen((v) => {
-      try {
-        localStorage.setItem(storageKey, v ? '0' : '1');
-      } catch {
-        /* storage may be unavailable */
-      }
-      return !v;
-    });
+    setDialHidden(dialId, true);
   };
 
   const pickNow = (tool: string) => {
@@ -247,11 +253,9 @@ export const SahifaDial: React.FC<{
       else setMenuOpen((v) => !v);
       return;
     }
-    // Turn the shortest way until this tool sits under the top mark.
-    const target = -index * STEP;
-    let delta = (target - rotation) % 360;
-    if (delta > 180) delta -= 360;
-    if (delta < -180) delta += 360;
+    // Turn the shortest way until this tool sits at the mark on the left.
+    const target = MARK_DEG - index * STEP;
+    const delta = wrap180(target - rotation);
     setRotation(rotation + delta);
     setChosen(tool);
     setMenuOpen(false);
@@ -261,13 +265,70 @@ export const SahifaDial: React.FC<{
     );
   };
 
+  /** The angle of the pointer around the dial's centre, in degrees, clockwise. */
+  const angleOf = (e: { clientX: number; clientY: number }) => {
+    const r = rootRef.current!.getBoundingClientRect();
+    return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+  };
+  const turnDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    turn.current = { a0: angleOf(e), r0: rotation, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+  };
+  const turnMove = (e: React.PointerEvent) => {
+    const t = turn.current;
+    if (!t || t.id !== e.pointerId) return;
+    if (!t.moved) {
+      if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 7) return;
+      t.moved = true;
+      setTurning(true);
+      setMenuOpen(false);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* not a live pointer */
+      }
+    }
+    setRotation(t.r0 + wrap180(angleOf(e) - t.a0));
+  };
+  const turnUp = (e: React.PointerEvent) => {
+    const t = turn.current;
+    turn.current = null;
+    if (!t || !t.moved) return;
+    setTurning(false);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    // settle on the tool nearest the mark, and open it
+    let best = 0;
+    let bestGap = 999;
+    ITEMS.forEach((_, i) => {
+      const gap = Math.abs(wrap180(i * STEP + rotation - MARK_DEG));
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = i;
+      }
+    });
+    const tool = ITEMS[best].id;
+    setRotation(rotation + wrap180(MARK_DEG - (best * STEP + rotation)));
+    const direct = !!onPick?.[tool];
+    setChosen(tool);
+    setMenuOpen(false);
+    timerRef.current = window.setTimeout(() => (direct ? pickNow(tool) : setMenuOpen(true)), TURN_MS);
+    // the tap that ends a turn must not also press the tool under the finger
+    justTurned.current = true;
+    window.setTimeout(() => (justTurned.current = false), 0);
+  };
+  const justTurned = useRef(false);
+
   const run = (action: SahifaDialAction) => {
     action.onClick();
     setMenuOpen(false);
   };
 
-  const shown = hover ?? chosen ?? null;
-  const centreLabel = shown ? ITEMS.find((i) => i.id === shown)?.label : idleLabel;
+  if (hidden) return null;
 
   if (!open) {
     return (
@@ -277,8 +338,8 @@ export const SahifaDial: React.FC<{
         aria-label={`فتح ${name}`}
         title={`${name} — اسحبيها لتحريكها`}
         {...move.handlers}
-        style={move.style}
-        className={`w-11 h-11 rounded-full bg-[#141311] text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
+        style={{ ...move.style, backgroundColor: tone.disc }}
+        className={`w-11 h-11 rounded-full text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
       >
         <FoldedIcon className="w-4 h-4" />
       </button>
@@ -296,13 +357,28 @@ export const SahifaDial: React.FC<{
       data-sahifa-dial=""
       className={`relative select-none ${className}`}
       style={{ width: SIZE, height: SIZE, ...move.style }}
-      {...move.handlers}
       onMouseLeave={() => setHover(null)}
     >
-      {/* The disc, which turns */}
+      {/* The disc, which turns — by a tap on a tool, or by dragging it round */}
       <div
         className="absolute inset-0"
-        style={{ transform: `rotate(${rotation}deg)`, transition: `transform ${TURN_MS}ms ${EASE}` }}
+        style={{
+          transform: `rotate(${rotation}deg)`,
+          transition: turning ? 'none' : `transform ${TURN_MS}ms ${EASE}`,
+          touchAction: 'none',
+          cursor: turning ? 'grabbing' : 'grab',
+        }}
+        onPointerDown={turnDown}
+        onPointerMove={turnMove}
+        onPointerUp={turnUp}
+        onPointerCancel={turnUp}
+        onClickCapture={(e) => {
+          if (justTurned.current) {
+            e.stopPropagation();
+            e.preventDefault();
+            justTurned.current = false;
+          }
+        }}
       >
         <svg
           width={SIZE}
@@ -311,7 +387,7 @@ export const SahifaDial: React.FC<{
           className="absolute inset-0 drop-shadow-[0_14px_22px_rgba(0,0,0,0.35)]"
           aria-hidden="true"
         >
-          <circle cx={C} cy={C} r={R_OUT} fill="#141311" />
+          <circle cx={C} cy={C} r={R_OUT} fill={tone.disc} />
           {ITEMS.map((it, i) => (
             <path
               key={it.id}
@@ -343,7 +419,7 @@ export const SahifaDial: React.FC<{
                 top: y - 16,
                 // the icon stays upright while the disc turns
                 transform: `rotate(${-rotation}deg)`,
-                transition: `transform ${TURN_MS}ms ${EASE}`,
+                transition: turning ? 'none' : `transform ${TURN_MS}ms ${EASE}`,
               }}
             >
               <it.Icon className="w-[15px] h-[15px]" strokeWidth={2} />
@@ -361,18 +437,19 @@ export const SahifaDial: React.FC<{
         aria-hidden="true"
       >
         {chosen && <path d={topRim(STEP)} stroke={ACCENT} strokeWidth={3} fill="none" strokeLinecap="round" />}
-        <circle cx={C} cy={C} r={R_IN} fill="#2A2724" />
+        <circle cx={C} cy={C} r={R_IN} fill={tone.hub} />
+        <circle cx={C} cy={C} r={R_IN - 6} fill="none" stroke="rgba(255,255,255,0.08)" />
       </svg>
+      {/* the hub: drag it to move the dial, tap it to put the dial away into the side rail */}
       <button
         type="button"
         onClick={toggleFold}
-        aria-label={`طي ${name}`}
-        title="طي"
-        className="absolute rounded-full flex items-center justify-center text-center text-[#F3EFE6] font-alexandria font-medium leading-tight cursor-pointer focus:outline-none"
-        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, fontSize: 11.5 }}
-      >
-        {centreLabel}
-      </button>
+        aria-label={compact ? `طي ${name}` : `رجّعي ${name} للشريط الجانبي`}
+        title={compact ? 'طي' : 'رجّعيها للشريط الجانبي · اسحبي لتحريكها'}
+        {...move.handlers}
+        className="absolute rounded-full cursor-grab active:cursor-grabbing focus:outline-none"
+        style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, touchAction: 'none' }}
+      />
 
       {/* The menu that opens out of the dial — small type, never needs a scrollbar */}
       <div

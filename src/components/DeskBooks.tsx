@@ -4,6 +4,7 @@
  * Double-click (or «فتح») opens the top book to write in it.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
@@ -64,12 +65,17 @@ const CoverTexture: React.FC<{ book: DeskBook }> = ({ book }) => {
   );
 };
 
-/** The rule: a book opens on its long side — the tall book is bound at its top and opens upward;
- *  the wide (and the square) book is bound on its left and opens to the left. */
-// every book opens from right to left (its cover turns over to the left) unless she picks another way
-const ruleDir = (_shape: DeskBookShape): 'up' | 'left' => 'left';
+/** The rule: a book is never opened from its shorter measure. The binding runs along the longer
+ *  measure — a wide book (the width is the longer measure) opens from its width, bottom to top;
+ *  a tall or square book opens to the left, bound along its height. */
+const ruleDir = (shape: DeskBookShape): 'up' | 'left' => (SHAPE[shape].ratio > 1 ? 'up' : 'left');
 /** Which way this book opens: her choice, or the rule. */
-const openDirOf = (b: DeskBook) => b.openDir ?? ruleDir(b.shape);
+const openDirOf = (b: DeskBook): 'up' | 'left' | 'right' => {
+  const rule = ruleDir(b.shape);
+  // never from the shorter measure: a wide book always opens upward; the others only sideways
+  if (rule === 'up') return 'up';
+  return b.openDir === 'right' ? 'right' : 'left';
+};
 const opensUpBook = (b: DeskBook) => openDirOf(b) === 'up';
 const OPEN_DIR_LABEL = { up: 'لفوق', left: 'لليسار', right: 'لليمين' } as const;
 
@@ -120,7 +126,9 @@ export const DeskBooks: React.FC<{
   /** The books put away on the shelf at the bottom, small, leaving the board free. */
   shelved?: boolean;
   onUnshelve?: () => void;
-}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve }) => {
+  /** Dragged to the left: the books move aside. */
+  onShelve?: () => void;
+}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   useEffect(() => {
     if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;
@@ -190,7 +198,13 @@ export const DeskBooks: React.FC<{
     start.current = null;
     lastMove.current = null;
     setDrag(null);
-    if (d && Math.hypot(d.dx, d.dy) > SEND_AWAY_PX) {
+    if (d && onShelve && d.dx < -SEND_AWAY_PX && Math.abs(d.dx) > Math.abs(d.dy) * 1.4) {
+      // pulled to the left: all the books move aside
+      rub.current?.stop();
+      rub.current = null;
+      playSettle(soundOn);
+      onShelve();
+    } else if (d && Math.hypot(d.dx, d.dy) > SEND_AWAY_PX) {
       // slide under the pile: drop its layer first, then move it to the end
       rub.current?.update(1.2);
       setLeaving(d.id);
@@ -359,16 +373,41 @@ export const DeskBooks: React.FC<{
     // room kept free above (the page's top bar + the book's own bar) and below (page turning)
     const TOP = 104;
     const BOTTOM = 52;
-    const z = Math.min(1, (room.w - 40) / bw, (room.h - TOP - BOTTOM) / bh);
+    void bw;
+    void bh;
     const p = Math.max(0, Math.min(1, swing));
-    const s = 1 + (z - 1) * p;
+    // never shrunk: the books keep their size, the camera only centres the spread
     const cy = (TOP - BOTTOM) / 2; // centre of the free room, below the screen centre
-    return { s, tx: -fx * z * p, ty: (cy - fy * z) * p };
+    return { s: 1, tx: -fx * p, ty: (cy - fy) * p };
   })();
   const uiOn = !!open && !closingId && swing > 0.6;
 
+  // The pushed-aside pile's paper edge: as tall as the screen, flush against the side rail (it is
+  // drawn outside the desk card, which would otherwise clip it short)
+  const railRight = typeof document !== 'undefined' ? Math.max(40, ...Array.from(document.querySelectorAll('aside')).map((el) => el.getBoundingClientRect()).filter((r) => r.left < 8).map((r) => r.right)) : 40;
+  const shelfEdge =
+    shelved && !openId && typeof document !== 'undefined'
+      ? createPortal(
+          <button
+            type="button"
+            aria-label="رجّعي الكتب"
+            title="رجّعي الكتب مكانها"
+            onClick={() => onUnshelve?.()}
+            className="fixed top-0 bottom-0 z-[34] cursor-pointer"
+            style={{
+              left: railRight,
+              width: 9,
+              background: `linear-gradient(90deg, ${books[0]?.color || '#6B5B4A'} 0 2px, #D9D4C8 2px 3px, #F1EEE6 3px 5px, #D9D4C8 5px 6px, #F1EEE6 6px 8px, rgba(0,0,0,0.25) 8px 9px)`,
+              boxShadow: '2px 0 6px rgba(0,0,0,0.35)',
+            }}
+          />,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none">
+      {shelfEdge}
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
         style={{ opacity: open || shelved ? 0 : 1 }}
@@ -392,15 +431,14 @@ export const DeskBooks: React.FC<{
           .map(({ b, layer }) => {
             const size = sizeOf(b.shape);
             const restShare = REST[Math.min(layer, REST.length - 1)];
-            // pushed aside: smaller, stacked neatly (parallel) on the left of the board
-            const SHELF_K = 0.3;
+            // pushed aside: the books keep their size and slide off to the left, straight,
+            // until only a sliver (2%) of each one's edge is left on the board
             const onShelf = shelved && !openId;
-            const n = books.length;
             const rest = onShelf
               ? {
-                  // left edges lined up, each book a little lower than the one on it
-                  x: -room.w / 2 + (size.w * SHELF_K) / 2 + 34,
-                  y: (n - 1 - layer) * 16 - 8,
+                  // fully off the card: the shelf edge is drawn full-screen beside the rail instead
+                  x: -room.w / 2 - size.w / 2 - 40,
+                  y: restShare.y * H,
                   r: 0,
                 }
               : { x: restShare.x * H, y: restShare.y * H, r: restShare.r };
@@ -454,9 +492,7 @@ export const DeskBooks: React.FC<{
                   left: -size.w / 2,
                   top: -size.h / 2,
                   zIndex: isLeaving ? 0 : isOpen ? 20 : 10 - layer,
-                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)${
-                    onShelf ? ` scale(${SHELF_K})` : ''
-                  }`,
+                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
                   transition: dragging ? 'none' : 'transform 520ms cubic-bezier(0.22,1,0.36,1)',
                   ...coverStyle(b),
                   boxShadow: dragging

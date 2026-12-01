@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import bandUrl from '../assets/brand/strap-band-plain.webp';
 import { NotebookBookmark } from '../types';
 import { StrapName, useStrapPull } from './StrapPull';
-import { StrapTint, strapImgFilter, strapShadow } from './StrapLook';
+import { FONT_STACKS, StrapTint, letterLook, strapImgFilter, strapShadow } from './StrapLook';
 
 export const NOTEBOOK_RIBBON_EVENT = 'raqim:notebook-ribbon';
 /** Opens the straps manager (from the materials dial). */
@@ -39,6 +39,14 @@ const BAND_SHARE = 0.57 * (424 / 640);
 /** How much of the head shows above the book (px). */
 const HEAD_PX = 47;
 
+/** Where a strap's body shows, as a mix (the old single choice is read as one). */
+export const showSetOf = (b: NotebookBookmark) =>
+  b.showSet ?? {
+    cover: true,
+    first: (b.show || 'cover-all') === 'cover-first',
+    all: (b.show || 'cover-all') === 'cover-all' && b.kind !== 'page',
+  };
+
 export const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 export const nextSectionName = (list: NotebookBookmark[]) =>
   `قسم ${toAr(list.filter((b) => b.kind === 'section').length + 1)}`;
@@ -55,7 +63,12 @@ export const NotebookRibbons: React.FC<{
   onChange: (next: NotebookBookmark[]) => void;
   /** The book is closed: the straps lie over its cover (the right half). */
   onCover?: boolean;
-}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange, onCover = false }) => {
+  /** The book's key light, so raised and pressed lettering is lit like the leather. */
+  lightAngleDeg?: number;
+}> = ({ bookmarks, spreadIds, activeSpreadId, renameId, onRenamed, onJump, onChange, onCover = false, lightAngleDeg = 45 }) => {
+  useEffect(() => {
+    bookmarks.forEach((b) => ensureStrapFont(b.fontName, b.fontUrl));
+  }, [bookmarks]);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -76,16 +89,18 @@ export const NotebookRibbons: React.FC<{
   const placed = bookmarks
     .map((b) => ({ b, idx: spreadIds.indexOf(b.spreadId) }))
     .filter((x) => x.idx >= 0)
+    // on the closed cover only the straps that are set to show there
+    .filter((x) => !onCover || showSetOf(x.b).cover)
     .sort((a, z) => a.idx - z.idx);
   if (!placed.length) return null;
   const activeIdx = activeSpreadId ? spreadIds.indexOf(activeSpreadId) : -1;
   const sections = placed.filter((p) => p.b.kind === 'section');
   /** Does this strap's body lie over the open spread? (its section, by its own rule) */
   const isHome = (p: (typeof placed)[number]) => {
-    const show = p.b.show || 'cover-all';
-    if (show === 'cover') return false;
-    if (p.b.kind === 'page' || show === 'cover-first') return p.idx === activeIdx;
-    return activeIdx >= p.idx && activeIdx <= sectionEndSpread(p.b, p.idx, sections.map((q) => q.idx));
+    const set = showSetOf(p.b);
+    if (p.b.kind === 'page') return p.idx === activeIdx;
+    if (set.first && p.idx === activeIdx) return true;
+    return set.all && activeIdx >= p.idx && activeIdx <= sectionEndSpread(p.b, p.idx, sections.map((q) => q.idx));
   };
 
   // Heads along the top edge, first ones on the right (an Arabic book), clear of the plans strap
@@ -130,14 +145,24 @@ export const NotebookRibbons: React.FC<{
               ['--strap-head' as string]: `${Math.max(8, 47 - (b.yNudgePx ?? 0))}px`,
             } as React.CSSProperties}
           >
-            <img
-              src={b.imageUrl || bandUrl}
-              alt=""
-              draggable={false}
-              className="block h-full w-auto select-none pointer-events-none"
-              style={{ filter: strapImgFilter(b.colorHex, b.imageUrl ? 'none' : TINT[b.color] || 'none') }}
-            />
-            <StrapTint src={b.imageUrl || bandUrl} colorHex={b.colorHex} glossPct={b.glossPct} className="inset-0" />
+            <div className="relative h-full" style={{ transform: editorTransform(b) }}>
+              <img
+                src={b.imageUrl || bandUrl}
+                alt=""
+                draggable={false}
+                className="block h-full w-auto select-none pointer-events-none"
+                style={{ filter: strapImgFilter(b.colorHex, b.imageUrl ? 'none' : TINT[b.color] || 'none') }}
+              />
+              <StrapTint src={b.imageUrl || bandUrl} colorHex={b.colorHex} glossPct={b.glossPct} className="inset-0" />
+              {b.overUrl && (
+                <img
+                  src={b.overUrl}
+                  alt=""
+                  draggable={false}
+                  className="absolute left-1/2 top-[38%] w-[70%] -translate-x-1/2 select-none pointer-events-none"
+                />
+              )}
+            </div>
             {/* the head: tap says its name, pull it up to open the book there */}
             <StrapHead
               name={section ? b.label || 'قسم' : `صفحة ${toAr(idx * 2 + 1)}`}
@@ -146,14 +171,20 @@ export const NotebookRibbons: React.FC<{
               onPull={() => onJump(idx)}
             />
             {/* the name, written along the strap from its head down its body */}
-            {section && (
+            {(section || b.text) && (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 top-[6px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none text-[12px] font-alexandria font-bold leading-none whitespace-nowrap text-[#E9E6E1] [text-shadow:0_1px_0_rgba(40,8,6,0.55),0_-1px_0_rgba(255,255,255,0.25)]"
+                className="absolute inset-x-0 top-[6px] bottom-[10%] flex justify-center overflow-hidden pointer-events-none font-bold leading-none whitespace-nowrap"
                 // written along the strap (turned on its side), like «الخطط» on the plans strap
-                style={{ writingMode: 'vertical-rl', textOrientation: 'sideways' }}
+                style={{
+                  writingMode: 'vertical-rl',
+                  textOrientation: 'sideways',
+                  fontSize: b.textSize ?? 12,
+                  fontFamily: b.textFont === 'custom' && b.fontName ? `'${b.fontName}', ${FONT_STACKS.default}` : FONT_STACKS[b.textFont && b.textFont !== 'custom' ? b.textFont : 'default'],
+                  ...letterLook(b.textStyle, lightAngleDeg),
+                }}
               >
-                {b.label}
+                {b.text ?? b.label}
               </span>
             )}
             {editing === b.id && (
@@ -176,6 +207,21 @@ export const NotebookRibbons: React.FC<{
       })}
     </div>
   );
+};
+
+/** The ribbon editor's size, move, turn and tilt for a strap's picture. */
+export const editorTransform = (b: NotebookBookmark) =>
+  `translate(${b.imgDx ?? 0}px, ${b.imgDy ?? 0}px) rotate(${b.imgRot ?? 0}deg) skewY(${b.imgTilt ?? 0}deg) scale(${(b.imgScaleX ?? 100) / 100}, ${(b.imgScaleY ?? 100) / 100})`;
+
+/** Teach the page a font she loaded for a strap (once per name). */
+const loadedFonts = new Set<string>();
+export const ensureStrapFont = (name?: string, url?: string) => {
+  if (!name || !url || loadedFonts.has(name) || typeof FontFace === 'undefined') return;
+  loadedFonts.add(name);
+  new FontFace(name, `url(${url})`)
+    .load()
+    .then((f) => document.fonts.add(f))
+    .catch(() => loadedFonts.delete(name));
 };
 
 /** Where a strap's head sits along the top of the book when she has not placed it:

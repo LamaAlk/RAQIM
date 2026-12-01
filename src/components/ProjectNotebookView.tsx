@@ -3,6 +3,7 @@ import { PatternLayer } from './PatternLayer';
 import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
+import { NotebookCoverItems } from './NotebookCoverItems';
 import {
   RIBBONS_PANEL_EVENT,
   NOTEBOOK_RIBBON_EVENT,
@@ -39,6 +40,7 @@ import {
   getCustomBackgroundImageStyle,
   getStitchedLeatherTextureUrl,
 } from '../utils/atelierTextures';
+import { getPenKind, strokeSegment } from '../utils/penKind';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import { LayeredShadowPhysics, TactileSurfaceId } from '../utils/tactilePbrEngine';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
@@ -679,17 +681,15 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     if (activeTool === 'eraser') {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(st.lastX, st.lastY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
     } else {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = isDark && inkColor === '#2C241D' ? '#F4EFE6' : inkColor;
-      ctx.lineWidth = 2.4;
+      strokeSegment(ctx, getPenKind(), isDark && inkColor === '#2C241D' ? '#F4EFE6' : inkColor, st.lastX, st.lastY, x, y);
     }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(st.lastX, st.lastY);
-    ctx.lineTo(x, y);
-    ctx.stroke();
     ctx.restore();
 
     st.lastX = x;
@@ -1827,9 +1827,15 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             );
           })()}
 
+          {/* Photos and writing she laid on the closed cover */}
+          {isClosedCover && !hoverClosed && (notebook?.coverItems?.length ?? 0) > 0 && (
+            <NotebookCoverItems items={notebook?.coverItems || []} />
+          )}
+
           {/* Ribbons hanging out of the bottom of the open book (pages and sections) */}
           {!isPlansOpen && !hoverClosed && (notebook?.bookmarks?.length ?? 0) > 0 && (
             <NotebookRibbons
+              lightAngleDeg={lightAngleDeg}
               onCover={isClosedCover}
               bookmarks={notebook?.bookmarks || []}
               spreadIds={spreads.map((sp) => sp.id)}
@@ -1848,6 +1854,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               spreadIds={spreads.map((sp) => sp.id)}
               activeSpreadIdx={activeSpreadIdx}
               onChange={(next) => commitNotebook((cur) => ({ ...cur, bookmarks: next }))}
+              coverItems={notebook.coverItems || []}
+              onCoverItems={(next) => commitNotebook((cur) => ({ ...cur, coverItems: next }))}
+              pageRatio={calPrefs?.notebookPageRatio ?? 1.5}
               onJump={jumpToSpread}
               calPrefs={calPrefs}
               onUpdateCalPrefs={onUpdateCalPrefs}

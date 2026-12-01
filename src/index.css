@@ -1140,7 +1140,7 @@
 
 /* Calendar Backdrop Panel & Pop-Out Book Layer */
 .calendar-backdrop-panel {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F3 100%);
+  background: #FFFFFF;
   border: 1px solid #E5E1D8;
   box-shadow:
     0 18px 42px rgba(26, 25, 23, 0.08),
@@ -1592,15 +1592,16 @@
   background: var(--pbr-ws-light-grad, none);
 }
 
+/* the calendar stays white: only a whisper of the paper's fibre shows on it */
 .pbr-relief-calendar {
   background-image: var(--pbr-map-calendar, none);
   background-size: 512px 512px;
   background-repeat: repeat;
-  mix-blend-mode: soft-light;
-  opacity: var(--pbr-opacity-calendar, 0.82);
+  mix-blend-mode: multiply;
+  opacity: 0.025;
 }
 .dark .pbr-relief-calendar {
-  opacity: var(--pbr-opacity-calendar-dark, 0.52);
+  opacity: 0.12;
 }
 
 .pbr-relief-cover {
@@ -2551,3 +2552,4 @@ select,
 img {
   -webkit-user-drag: none;
 }
+
