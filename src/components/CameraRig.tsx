@@ -95,8 +95,10 @@ export const CameraRig: React.FC<{
   onLookStick: (v: { x: number; y: number }) => void;
   /** Raise (-1) or lower (+1) the camera while held; 0 when let go. */
   onElevate: (dir: -1 | 0 | 1) => void;
+  /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
+  onJump: (up: boolean) => void;
   className?: string;
-}> = ({ pose, onMoveStick, onLookStick, onElevate, className = '' }) => {
+}> = ({ pose, onMoveStick, onLookStick, onElevate, onJump, className = '' }) => {
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const [rec, setRec] = useState<{ on: boolean; samples: Sample[]; startedAt: number }>({ on: false, samples: [], startedAt: 0 });
@@ -230,6 +232,22 @@ export const CameraRig: React.FC<{
               style={{ background: 'radial-gradient(circle at 50% 35%, #463226 0%, #2C1F17 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08)' }}
             >
               {dir === -1 ? '▲' : '▼'}
+            </button>
+          ))}
+        </div>
+        {/* green: one press = the whole move to the end pose (X 0, H 170) or back to the start (X -68, H 0) */}
+        <div className="flex flex-col gap-1.5">
+          {([true, false] as const).map((up) => (
+            <button
+              key={String(up)}
+              type="button"
+              aria-label={up ? 'إلى نقطة النهاية' : 'إلى نقطة البداية'}
+              title={up ? 'نقطة النهاية: X 0 · H 170' : 'نقطة البداية: X -68 · H 0'}
+              onClick={() => onJump(up)}
+              className="w-8 h-8 rounded-full text-white text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
+              style={{ background: 'radial-gradient(circle at 50% 35%, #3FBF73 0%, #1E7A45 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' }}
+            >
+              {up ? '▲' : '▼'}
             </button>
           ))}
         </div>
