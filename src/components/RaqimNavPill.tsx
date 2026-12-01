@@ -22,7 +22,6 @@ import wDhikr from '../assets/brand/nav/w-dhikr.svg?raw';
 import wNote from '../assets/brand/nav/w-note.svg?raw';
 import wStickers from '../assets/brand/nav/w-stickers.svg?raw';
 import wImages from '../assets/brand/nav/w-images.svg?raw';
-import wText from '../assets/brand/nav/w-text.svg?raw';
 
 const ART_W = 7370;
 const ART_H = 491;
@@ -95,7 +94,6 @@ const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label
   { id: 'note', svg: wNote, box: [3319, 114, 3965, 368], label: 'إضافة مذكرة' },
   { id: 'stickers', svg: wStickers, box: [2163, 155, 2932, 320], label: 'إضافة ملصق' },
   { id: 'images', svg: wImages, box: [1268, 121, 1741, 365], label: 'إضافة صور' },
-  { id: 'text', svg: wText, box: [389, 121, 854, 351], label: 'إضافة نص' },
 ];
 
 interface RaqimNavPillProps {

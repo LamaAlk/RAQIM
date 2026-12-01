@@ -1,29 +1,24 @@
 /**
- * The sahifa's round tool dial (sits in the free corner of the desk).
- * Tools around a disc, no words on it: each dial has its own very close dark tone.
- * Tapping a tool turns the dial until that tool reaches the mark on the left, then a small
- * translucent black menu opens out of the dial with that tool's actions. The disc can also be
- * turned by hand — drag it round and it follows the finger, then settles on the nearest tool.
- * The centre hub moves the dial (drag) and puts it away into the side rail (tap).
+ * The sahifa's round dials (they sit in the free corner of the desk).
+ * Buttons around a disc, no words on it: each dial has its own very close dark tone.
+ * Tapping a button turns the dial until that button reaches the mark on the left, then it does its
+ * job at once — a window opens, or the thing is added. No menus to choose from. The disc can also
+ * be turned by hand: drag it round and it follows the finger, then settles on the nearest button.
+ * The centre hub moves the dial (drag) and puts it away into the side rail (tap); on a dial with a
+ * legend the hub is a «!» that opens the legend instead.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Brush, ImagePlus, LayoutGrid, ListTodo, Sticker, Type } from 'lucide-react';
+import { LayoutGrid } from 'lucide-react';
 import { DIAL_TONES, DialId, setDialHidden, useDialHidden } from '../utils/dialVisibility';
-
-export type SahifaDialTool = 'text' | 'image' | 'sticker' | 'tasks' | 'draw';
 
 export interface SahifaDialItem {
   id: string;
+  /** Name — for screen readers and hover only. */
   label: string;
-  Icon: React.FC<{ className?: string; strokeWidth?: number }>;
-}
-
-export interface SahifaDialAction {
-  id: string;
-  label: string;
-  icon?: React.ReactNode;
-  active?: boolean;
-  onClick: () => void;
+  /** An icon … */
+  Icon?: React.FC<{ className?: string; strokeWidth?: number }>;
+  /** … or a number / a few characters, on a dial that wears numbers. */
+  text?: string;
 }
 
 const OPEN_KEY = 'RAQIM_SAHIFA_DIAL_OPEN_V1';
@@ -40,14 +35,6 @@ const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /** Where a dial's panel opens: just under the dial, with the dial's own edges. */
 export type DialAnchor = { left: number; top: number; right?: number; dialTop?: number };
-
-export const TOOL_ITEMS: SahifaDialItem[] = [
-  { id: 'text', label: 'نص', Icon: Type },
-  { id: 'image', label: 'صور', Icon: ImagePlus },
-  { id: 'sticker', label: 'ملصقات', Icon: Sticker },
-  { id: 'tasks', label: 'مهام', Icon: ListTodo },
-  { id: 'draw', label: 'رسم', Icon: Brush },
-];
 
 /** Point at an angle measured clockwise from the top. */
 const pt = (r: number, deg: number) => {
@@ -154,14 +141,14 @@ const useDialMove = (storageKey: string) => {
 };
 
 export const SahifaDial: React.FC<{
-  /** The tool that is switched on right now (e.g. drawing), shown in gold. */
+  /** The button that is switched on right now (e.g. the chosen brush), shown in gold. */
   activeTool?: string | null;
-  /** The actions shown in the menu of each item. */
-  menus: Record<string, SahifaDialAction[]>;
-  /** Items that open their own panel instead of a menu; gets the point just under the dial. */
-  onPick?: Record<string, (anchor: DialAnchor) => void>;
-  /** Items around the dial (defaults to the sahifa tools). */
-  items?: SahifaDialItem[];
+  /** What each button does when pressed; gets the point just under the dial. */
+  onPick: Record<string, (anchor: DialAnchor) => void>;
+  /** The buttons around the dial. */
+  items: SahifaDialItem[];
+  /** A dial with a legend wears a «!» in its hub that opens it. */
+  legend?: (anchor: DialAnchor) => void;
   /** Name of the dial (for screen readers). */
   name?: string;
   idleLabel?: string;
@@ -177,14 +164,14 @@ export const SahifaDial: React.FC<{
   compact?: boolean;
 }> = ({
   activeTool,
-  menus,
   onPick,
-  items = TOOL_ITEMS,
+  items,
+  legend,
   name = 'أدوات الصحيفة',
   idleLabel = 'أدوات',
   FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,
-  dialId: dialIdProp = 'material',
+  dialId: dialIdProp = 'format',
   className = '',
   compact = false,
 }) => {
@@ -198,7 +185,6 @@ export const SahifaDial: React.FC<{
   const open = compact ? openHere : true;
   const [hover, setHover] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [rotation, setRotation] = useState(0);
   /** The disc is being turned by hand right now (it follows the finger, no easing). */
   const [turning, setTurning] = useState(false);
@@ -206,23 +192,6 @@ export const SahifaDial: React.FC<{
   const rootRef = useRef<HTMLDivElement>(null);
   const move = useDialMove(storageKey);
   const timerRef = useRef<number | null>(null);
-
-  // Tapping anywhere else (or Esc) closes the menu.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [menuOpen]);
 
   useEffect(
     () => () => {
@@ -233,7 +202,6 @@ export const SahifaDial: React.FC<{
 
   /** Tap on the hub: a dial that shrank folds back to its button; a full dial goes back into the side rail. */
   const toggleFold = () => {
-    setMenuOpen(false);
     if (compact) {
       setOpenHere((v) => !v);
       return;
@@ -247,10 +215,8 @@ export const SahifaDial: React.FC<{
   };
   const choose = (tool: string, index: number) => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    const direct = !!onPick?.[tool];
     if (chosen === tool) {
-      if (direct) pickNow(tool);
-      else setMenuOpen((v) => !v);
+      pickNow(tool);
       return;
     }
     // Turn the shortest way until this tool sits at the mark on the left.
@@ -258,11 +224,7 @@ export const SahifaDial: React.FC<{
     const delta = wrap180(target - rotation);
     setRotation(rotation + delta);
     setChosen(tool);
-    setMenuOpen(false);
-    timerRef.current = window.setTimeout(
-      () => (direct ? pickNow(tool) : setMenuOpen(true)),
-      Math.abs(delta) < 1 ? 0 : TURN_MS
-    );
+    timerRef.current = window.setTimeout(() => pickNow(tool), Math.abs(delta) < 1 ? 0 : TURN_MS);
   };
 
   /** The angle of the pointer around the dial's centre, in degrees, clockwise. */
@@ -281,7 +243,6 @@ export const SahifaDial: React.FC<{
       if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 7) return;
       t.moved = true;
       setTurning(true);
-      setMenuOpen(false);
       if (timerRef.current) window.clearTimeout(timerRef.current);
       try {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -313,20 +274,13 @@ export const SahifaDial: React.FC<{
     });
     const tool = ITEMS[best].id;
     setRotation(rotation + wrap180(MARK_DEG - (best * STEP + rotation)));
-    const direct = !!onPick?.[tool];
     setChosen(tool);
-    setMenuOpen(false);
-    timerRef.current = window.setTimeout(() => (direct ? pickNow(tool) : setMenuOpen(true)), TURN_MS);
+    timerRef.current = window.setTimeout(() => pickNow(tool), TURN_MS);
     // the tap that ends a turn must not also press the tool under the finger
     justTurned.current = true;
     window.setTimeout(() => (justTurned.current = false), 0);
   };
   const justTurned = useRef(false);
-
-  const run = (action: SahifaDialAction) => {
-    action.onClick();
-    setMenuOpen(false);
-  };
 
   if (hidden) return null;
 
@@ -346,7 +300,13 @@ export const SahifaDial: React.FC<{
     );
   }
 
-  const actions = chosen ? menus[chosen] || [] : [];
+  const wearsText = ITEMS.some((i) => i.text);
+  const BTN = wearsText ? 24 : 32;
+
+  const openLegend = () => {
+    const r = rootRef.current?.getBoundingClientRect();
+    legend?.({ left: r ? r.left : 64, top: r ? r.bottom + 2 : 120, right: r ? r.right : 180, dialTop: r ? r.top : 10 });
+  };
 
   return (
     <div
@@ -408,21 +368,25 @@ export const SahifaDial: React.FC<{
               onFocus={() => setHover(it.id)}
               onBlur={() => setHover(null)}
               aria-label={it.label}
-              aria-expanded={chosen === it.id && menuOpen}
-              aria-haspopup="menu"
               title={it.label}
-              className={`absolute w-8 h-8 rounded-full flex items-center justify-center cursor-pointer focus:outline-none ${
+              className={`absolute rounded-full flex items-center justify-center cursor-pointer focus:outline-none ${
                 activeTool === it.id ? 'text-[#C5A572]' : 'text-[#F3EFE6]'
               }`}
               style={{
-                left: x - 16,
-                top: y - 16,
+                width: BTN,
+                height: BTN,
+                left: x - BTN / 2,
+                top: y - BTN / 2,
                 // the icon stays upright while the disc turns
                 transform: `rotate(${-rotation}deg)`,
                 transition: turning ? 'none' : `transform ${TURN_MS}ms ${EASE}`,
               }}
             >
-              <it.Icon className="w-[15px] h-[15px]" strokeWidth={2} />
+              {it.text ? (
+                <span className="text-[12px] font-bold leading-none tabular-nums">{it.text}</span>
+              ) : (
+                it.Icon && <it.Icon className="w-[15px] h-[15px]" strokeWidth={2} />
+              )}
             </button>
           );
         })}
@@ -440,45 +404,19 @@ export const SahifaDial: React.FC<{
         <circle cx={C} cy={C} r={R_IN} fill={tone.hub} />
         <circle cx={C} cy={C} r={R_IN - 6} fill="none" stroke="rgba(255,255,255,0.08)" />
       </svg>
-      {/* the hub: drag it to move the dial, tap it to put the dial away into the side rail */}
+      {/* the hub: drag it to move the dial, tap it to put the dial away into the side rail
+          (on a dial with a legend: a «!» that opens the legend) */}
       <button
         type="button"
-        onClick={toggleFold}
-        aria-label={compact ? `طي ${name}` : `رجّعي ${name} للشريط الجانبي`}
-        title={compact ? 'طي' : 'رجّعيها للشريط الجانبي · اسحبي لتحريكها'}
+        onClick={legend ? openLegend : toggleFold}
+        aria-label={legend ? `دليل ${name}` : compact ? `طي ${name}` : `رجّعي ${name} للشريط الجانبي`}
+        title={legend ? 'دليل الفرش · اسحبي لتحريك الدائرة' : compact ? 'طي' : 'رجّعيها للشريط الجانبي · اسحبي لتحريكها'}
         {...move.handlers}
-        className="absolute rounded-full cursor-grab active:cursor-grabbing focus:outline-none"
+        className="absolute rounded-full cursor-grab active:cursor-grabbing focus:outline-none flex items-center justify-center text-[#F3EFE6]/85 text-[22px] font-bold leading-none"
         style={{ left: C - R_IN, top: C - R_IN, width: R_IN * 2, height: R_IN * 2, touchAction: 'none' }}
-      />
-
-      {/* The menu that opens out of the dial — small type, never needs a scrollbar */}
-      <div
-        role="menu"
-        aria-label={chosen ? ITEMS.find((i) => i.id === chosen)?.label : undefined}
-        aria-hidden={!menuOpen}
-        className={`absolute top-1 min-w-[128px] rounded-xl bg-black/70 backdrop-blur-md text-[#F3EFE6] p-1 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.55)] ring-1 ring-white/10 origin-top-left transition-all duration-200 ${
-          menuOpen && actions.length ? 'opacity-100 scale-100 translate-x-0' : 'opacity-0 scale-75 -translate-x-3 pointer-events-none'
-        }`}
-        style={{ left: SIZE + 6 }}
       >
-        {actions.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            role="menuitem"
-            tabIndex={menuOpen ? 0 : -1}
-            onClick={() => run(a)}
-            className={`w-full flex items-center gap-2 px-2 py-1 rounded-lg text-right text-[12px] leading-[1.35] whitespace-nowrap cursor-pointer hover:bg-white/10 ${
-              a.active ? 'text-[#C5A572]' : ''
-            }`}
-          >
-            {a.icon && (
-              <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5">{a.icon}</span>
-            )}
-            <span>{a.label}</span>
-          </button>
-        ))}
-      </div>
+        {legend ? '!' : null}
+      </button>
     </div>
   );
 };

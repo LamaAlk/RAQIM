@@ -40,7 +40,7 @@ import {
   getCustomBackgroundImageStyle,
   getStitchedLeatherTextureUrl,
 } from '../utils/atelierTextures';
-import { getPenKind, strokeSegment } from '../utils/penKind';
+import { getPenKind, resetPenTravel, strokeSegment } from '../utils/penKind';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import { LayeredShadowPhysics, TactileSurfaceId } from '../utils/tactilePbrEngine';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
@@ -663,6 +663,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
     const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
     canvas.setPointerCapture(e.pointerId);
+    resetPenTravel();
     drawingRef.current = { side, drawing: true, lastX: x, lastY: y };
   };
 
@@ -1522,6 +1523,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   })
                 }
                 rows={3}
+                placeholder={note.color === 'plain' ? 'اكتبي هنا…' : undefined}
                 className="w-full bg-transparent text-[10.5px] leading-snug text-[#2C241D] focus:outline-none resize-none"
               />
             </div>

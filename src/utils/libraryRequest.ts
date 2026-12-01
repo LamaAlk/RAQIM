@@ -21,7 +21,7 @@ export const takePendingLibrarySection = (): LibrarySectionRequest | null => {
 };
 
 /** The sahifa's top-bar actions. */
-export type SahifaBarAction = 'note' | 'stickers' | 'images' | 'text';
+export type SahifaBarAction = 'note' | 'stickers' | 'images';
 export const SAHIFA_ACTION_EVENT = 'raqim:sahifa-action';
 export const requestSahifaAction = (action: SahifaBarAction) =>
   window.dispatchEvent(new CustomEvent(SAHIFA_ACTION_EVENT, { detail: action }));
