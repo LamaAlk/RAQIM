@@ -162,22 +162,29 @@ export const CameraRig: React.FC<{
 
   return (
     <div dir="ltr" data-sahifa-dial="" className={`flex flex-col items-end gap-2 select-none ${className}`} style={{ touchAction: 'none' }}>
-      {/* the readout and the recorder */}
-      <div className="rounded-xl bg-black/70 backdrop-blur-md text-[#F3EFE6] px-2.5 py-1.5 text-[11px] leading-[1.5] font-mono shadow-[0_12px_24px_-10px_rgba(0,0,0,0.55)] ring-1 ring-white/10 min-w-[210px]">
-        <div className="flex items-center justify-between gap-3">
-          <span>x {fmt(pose.x)}</span>
-          <span>y {fmt(pose.y)}</span>
-          <span>z {fmt(pose.z)}</span>
-          <span>p {fmt(pose.p)}°</span>
-        </div>
-        <div className="mt-1 flex items-center gap-1.5">
+      {/* four boxes with the camera's coordinates, and the record button beside them */}
+      <div className="rounded-xl bg-black/75 backdrop-blur-md text-[#F3EFE6] p-1.5 font-mono shadow-[0_12px_24px_-10px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
+        <div className="flex items-stretch gap-1.5">
+          {([
+            ['X', fmt(pose.x)],
+            ['Y', fmt(pose.y)],
+            ['Z', fmt(pose.z)],
+            ['P', `${fmt(pose.p)}°`],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="w-[54px] rounded-lg bg-white/10 ring-1 ring-white/10 px-1 py-1 text-center">
+              <div className="text-[9px] tracking-widest text-white/55">{k}</div>
+              <div className="text-[13px] leading-tight tabular-nums">{v}</div>
+            </div>
+          ))}
           {!rec.on ? (
-            <button type="button" onClick={start} className="flex-1 rounded-md bg-white/10 hover:bg-white/15 px-2 py-0.5 cursor-pointer font-sans text-[11px]">
-              ● ابدأ التسجيل
+            <button type="button" onClick={start} title="ابدأ التسجيل" className="w-[54px] rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer font-sans text-[11px] flex flex-col items-center justify-center gap-0.5">
+              <span className="text-[#E5484D] text-[14px] leading-none">●</span>
+              <span>سجّلي</span>
             </button>
           ) : (
-            <button type="button" onClick={stop} className="flex-1 rounded-md bg-[#8A2432] hover:bg-[#9d2a3a] px-2 py-0.5 cursor-pointer font-sans text-[11px]">
-              ■ إيقاف ({rec.samples.length})
+            <button type="button" onClick={stop} title="إيقاف التسجيل" className="w-[54px] rounded-lg bg-[#8A2432] hover:bg-[#9d2a3a] cursor-pointer font-sans text-[11px] flex flex-col items-center justify-center gap-0.5">
+              <span className="text-[14px] leading-none">■</span>
+              <span>{rec.samples.length}</span>
             </button>
           )}
         </div>
