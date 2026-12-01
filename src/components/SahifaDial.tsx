@@ -8,7 +8,7 @@
  * legend the hub is a «!» that opens the legend instead.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid, SquarePen } from 'lucide-react';
 import { DIAL_TONES, DialId, setDialHidden, useDialHidden } from '../utils/dialVisibility';
 
 export interface SahifaDialItem {
@@ -182,7 +182,18 @@ export const SahifaDial: React.FC<{
   const hidden = useDialHidden(dialId);
   const [openHere, setOpenHere] = useState(false);
   useEffect(() => setOpenHere(false), [compact]);
-  const open = compact ? openHere : true;
+  // folded to a small edit button; it opens while the mouse is over it and folds again when the mouse leaves
+  const open = openHere;
+  const closeTimer = useRef<number | null>(null);
+  const cancelClose = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpenHere(false), 260);
+  };
+  useEffect(() => cancelClose, []);
   const [hover, setHover] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
@@ -202,11 +213,8 @@ export const SahifaDial: React.FC<{
 
   /** Tap on the hub: a dial that shrank folds back to its button; a full dial goes back into the side rail. */
   const toggleFold = () => {
-    if (compact) {
-      setOpenHere((v) => !v);
-      return;
-    }
-    setDialHidden(dialId, true);
+    cancelClose();
+    setOpenHere(false);
   };
 
   const pickNow = (tool: string) => {
@@ -288,14 +296,15 @@ export const SahifaDial: React.FC<{
     return (
       <button
         type="button"
-        onClick={toggleFold}
+        onClick={() => setOpenHere(true)}
+        onMouseEnter={() => setOpenHere(true)}
         aria-label={`فتح ${name}`}
         title={`${name} — اسحبيها لتحريكها`}
         {...move.handlers}
         style={{ ...move.style, backgroundColor: tone.disc }}
         className={`w-11 h-11 rounded-full text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
       >
-        <FoldedIcon className="w-4 h-4" />
+        <SquarePen className="w-4 h-4" />
       </button>
     );
   }
@@ -317,7 +326,11 @@ export const SahifaDial: React.FC<{
       data-sahifa-dial=""
       className={`relative select-none ${className}`}
       style={{ width: SIZE, height: SIZE, ...move.style }}
-      onMouseLeave={() => setHover(null)}
+      onMouseEnter={cancelClose}
+      onMouseLeave={() => {
+        setHover(null);
+        if (!turning) scheduleClose();
+      }}
     >
       {/* The disc, which turns — by a tap on a tool, or by dragging it round */}
       <div
