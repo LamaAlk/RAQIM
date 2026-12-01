@@ -39,6 +39,7 @@ import {
   getCustomBackgroundImageStyle,
   getStitchedLeatherTextureUrl,
 } from '../utils/atelierTextures';
+import { getPenKind, strokeSegment } from '../utils/penKind';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import { LayeredShadowPhysics, TactileSurfaceId } from '../utils/tactilePbrEngine';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
@@ -679,17 +680,15 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     if (activeTool === 'eraser') {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.lineWidth = 18;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(st.lastX, st.lastY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
     } else {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = isDark && inkColor === '#2C241D' ? '#F4EFE6' : inkColor;
-      ctx.lineWidth = 2.4;
+      strokeSegment(ctx, getPenKind(), isDark && inkColor === '#2C241D' ? '#F4EFE6' : inkColor, st.lastX, st.lastY, x, y);
     }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(st.lastX, st.lastY);
-    ctx.lineTo(x, y);
-    ctx.stroke();
     ctx.restore();
 
     st.lastX = x;

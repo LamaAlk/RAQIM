@@ -91,6 +91,7 @@ import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
+import { getPenKind, setPenKind, PenKind } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import {
@@ -745,6 +746,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [calendarHovered, setCalendarHovered] = useState<boolean>(false);
   const [notebookSoundOn, setNotebookSoundOn] = useState<boolean>(true);
   const [notebookTextDir, setNotebookTextDir] = useState<'rtl' | 'ltr'>('rtl');
+  const [penKind, setPenKindState] = useState<PenKind>(() => getPenKind());
   const nbPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const nbStickerInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -3203,7 +3205,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       { id: 'book', label: 'دفتر جديد (مشروع)', icon: <DialBookIcon />, onClick: () => setShowNewPlanModal(true) },
                     ],
                     draw: [
-                      { id: 'pen', label: 'قلم', icon: <DialPenIcon />, active: notebookActiveTool === 'draw', onClick: () => pickTool('draw') },
+                      { id: 'pen', label: 'قلم عادي', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'plain', onClick: () => { setPenKind('plain'); setPenKindState('plain'); pickTool('draw'); } },
+                      { id: 'pen-ar', label: 'قلم عربي', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'arabic', onClick: () => { setPenKind('arabic'); setPenKindState('arabic'); pickTool('draw'); } },
+                      { id: 'pen-chalk', label: 'قلم طباشيري', icon: <DialPenIcon />, active: notebookActiveTool === 'draw' && penKind === 'chalk', onClick: () => { setPenKind('chalk'); setPenKindState('chalk'); pickTool('draw'); } },
                       { id: 'eraser', label: 'ممحاة', icon: <DialEraserIcon />, active: notebookActiveTool === 'eraser', onClick: () => pickTool('eraser') },
                       { id: 'stop', label: 'إيقاف الرسم', icon: <DialTypeIcon />, onClick: () => pickTool('type') },
                     ],
