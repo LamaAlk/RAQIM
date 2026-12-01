@@ -112,7 +112,7 @@ export const DeskPan: React.FC<{
     left: 0,
     right: 0,
     bottom: '100%',
-    height: '88%',
+    height: '165%',
     transformOrigin: '50% 100%',
     transform: 'rotateX(-90deg)',
     pointerEvents: front ? 'auto' : 'none',

@@ -319,15 +319,31 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   poseNow.current = { p: deskPitch, y: camY };
   // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
   const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
+  const [jumping, setJumping] = useState(false);
   const zoomLvl = useRef(0);
+  const zoomRaf = useRef(0);
+  const camZRef = useRef(0);
+  camZRef.current = camZ;
   const zoomStep = (dir: 1 | -1) => {
     const next = Math.max(0, Math.min(2, zoomLvl.current - dir));
     zoomLvl.current = next;
-    setCamZ(ZOOM_Z[next]);
+    // snap level, reached with a slow cinematic move
+    cancelAnimationFrame(zoomRaf.current);
+    const from = camZRef.current;
+    const to = ZOOM_Z[next];
+    const t0 = performance.now();
+    setJumping(true);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 1100);
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      setCamZ(from + (to - from) * e);
+      if (k < 1) zoomRaf.current = requestAnimationFrame(step);
+      else setJumping(false);
+    };
+    zoomRaf.current = requestAnimationFrame(step);
   };
   // X and H jump instantly between the two poses: (X -68, H 0) and (X 0, H 170)
   const jumpRaf = useRef(0);
-  const [jumping, setJumping] = useState(false);
   const jumpTo = (up: boolean) => {
     cancelAnimationFrame(jumpRaf.current);
     const from = { ...poseNow.current };
