@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
 import {
@@ -3244,15 +3245,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 }
               />
             )}
-            {camOn && (
-              <div className="hidden sm:block absolute right-4 bottom-4 z-[35]">
+            {camOn &&
+              createPortal(
+              <div className="hidden sm:block fixed right-3 bottom-4 z-[45]">
                 <CameraRig
                   pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 90) }}
                                     onJump={jumpTo}
                   onZoom={zoomStep}
                   onStep={yStep}
                 />
-              </div>
+              </div>,
+              document.body
             )}
             {ganttMode !== 'plans_tool' && !visitStickers && (
               <SahifaAddBar

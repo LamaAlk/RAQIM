@@ -28,6 +28,122 @@ const REC_KEY = 'RAQIM_CAM_RECORDING_V1';
 const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/**
+ * One round stick (like the PS5 controller's). Each gesture fires once and the stick must come back to the middle
+ * before it fires again:
+ *   up / down        — the front view (X 0, H) / the view from above (X -90, H 0)
+ *   left / right     — one stop along Y toward the books / back toward the calendar
+ *   a corner         — upper corners zoom in, lower corners zoom out (Z 0, -6, -14)
+ *   pulled far out   — up zooms in, down zooms out
+ */
+const ViewStick: React.FC<{
+  onJump: (up: boolean) => void;
+  onStep: (dir: 1 | -1) => void;
+  onZoom: (dir: 1 | -1) => void;
+}> = ({ onJump, onStep, onZoom }) => {
+  const R = 40;
+  const base = useRef<HTMLDivElement>(null);
+  const held = useRef<number | null>(null);
+  const armed = useRef(true);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const [hint, setHint] = useState('');
+
+  const read = (e: React.PointerEvent) => {
+    const r = base.current!.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, R / len);
+    setKnob({ x: dx * k, y: dy * k });
+    const nx = dx / R;
+    const ny = dy / R;
+    const mag = Math.hypot(nx, ny);
+    if (mag < 0.35) {
+      armed.current = true;
+      setHint('');
+      return;
+    }
+    if (!armed.current) return;
+    let fired = '';
+    if (mag > 2.3 && Math.abs(ny) > 0.6) {
+      onZoom(ny < 0 ? 1 : -1);
+      fired = ny < 0 ? 'تقريب' : 'تبعيد';
+    } else if (Math.abs(nx) > 0.6 && Math.abs(ny) > 0.6) {
+      onZoom(ny < 0 ? 1 : -1);
+      fired = ny < 0 ? 'تقريب' : 'تبعيد';
+    } else if (Math.abs(nx) > 0.7 && Math.abs(ny) < 0.5) {
+      onStep(nx < 0 ? 1 : -1);
+      fired = nx < 0 ? 'نحو الكتب' : 'نحو التقويم';
+    } else if (Math.abs(ny) > 0.7 && Math.abs(nx) < 0.5) {
+      onJump(ny < 0);
+      fired = ny < 0 ? 'منظور أمامي' : 'منظور من فوق';
+    }
+    if (fired) {
+      armed.current = false;
+      setHint(fired);
+    }
+  };
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    held.current = e.pointerId;
+    armed.current = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    read(e);
+  };
+  const up = (e: React.PointerEvent) => {
+    if (held.current !== e.pointerId) return;
+    held.current = null;
+    armed.current = true;
+    setKnob({ x: 0, y: 0 });
+    setHint('');
+  };
+
+  const tick = 'absolute text-[9px] text-white/45 leading-none pointer-events-none';
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div
+        ref={base}
+        role="slider"
+        aria-label="عصا المنظور: فوق وتحت للمنظور، يمين ويسار على الطاولة، الزوايا للتقريب والتبعيد"
+        onPointerDown={down}
+        onPointerMove={(e) => held.current === e.pointerId && read(e)}
+        onPointerUp={up}
+        onPointerCancel={up}
+        className="relative rounded-full cursor-grab active:cursor-grabbing"
+        style={{
+          width: 104,
+          height: 104,
+          background: 'radial-gradient(circle at 50% 38%, #2A2724 0%, #141311 78%)',
+          boxShadow: '0 14px 26px -10px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.08)',
+          touchAction: 'none',
+        }}
+      >
+        <span className={tick} style={{ top: 6, left: '50%', transform: 'translateX(-50%)' }}>▲</span>
+        <span className={tick} style={{ bottom: 6, left: '50%', transform: 'translateX(-50%)' }}>▼</span>
+        <span className={tick} style={{ left: 7, top: '50%', transform: 'translateY(-50%)' }}>◀</span>
+        <span className={tick} style={{ right: 7, top: '50%', transform: 'translateY(-50%)' }}>▶</span>
+        <span className={tick} style={{ top: 12, left: 14 }}>+</span>
+        <span className={tick} style={{ top: 12, right: 14 }}>+</span>
+        <span className={tick} style={{ bottom: 12, left: 14 }}>−</span>
+        <span className={tick} style={{ bottom: 12, right: 14 }}>−</span>
+        <div
+          className="absolute rounded-full"
+          style={{
+            width: 44,
+            height: 44,
+            left: 52 - 22 + knob.x,
+            top: 52 - 22 + knob.y,
+            transition: held.current === null ? 'left 160ms ease-out, top 160ms ease-out' : 'none',
+            background: 'radial-gradient(circle at 40% 32%, #6A5646 0%, #3A2C22 70%)',
+            boxShadow: '0 6px 12px -4px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.18)',
+          }}
+        />
+      </div>
+      <div className="h-3 text-[10px] text-white/70 font-alexandria drop-shadow">{hint}</div>
+    </div>
+  );
+};
+
 export const CameraRig: React.FC<{
   pose: CamPose;
   /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
@@ -151,56 +267,8 @@ export const CameraRig: React.FC<{
         )}
       </div>
 
-      <div className="flex items-center gap-3">
-        {/* left / right along Y: five stops (0, 10, 24, 34, 44) */}
-        <div className="flex gap-1.5">
-          {([1, -1] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-label={d === 1 ? 'يسار' : 'يمين'}
-              title={d === 1 ? 'يسار — نحو الكتب' : 'يمين — نحو التقويم'}
-              onClick={() => onStep(d)}
-              className="w-8 h-8 rounded-full text-[#F3EFE6] text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
-              style={{ background: 'radial-gradient(circle at 50% 35%, #463226 0%, #2C1F17 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08)' }}
-            >
-              {d === 1 ? '◀' : '▶'}
-            </button>
-          ))}
-        </div>
-        {/* green: one press = the whole move to the end pose (X 0, H ≈ 0.2 × الارتفاع) or back to the start (X -90, H 0) */}
-        <div className="flex flex-col gap-1.5">
-          {([true, false] as const).map((up) => (
-            <button
-              key={String(up)}
-              type="button"
-              aria-label={up ? 'إلى نقطة النهاية' : 'إلى نقطة البداية'}
-              title={up ? 'نقطة النهاية: X 0 · H ≈ 0.2 × الارتفاع' : 'نقطة البداية: X -90 · H 0'}
-              onClick={() => onJump(up)}
-              className="w-8 h-8 rounded-full text-white text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
-              style={{ background: 'radial-gradient(circle at 50% 35%, #3FBF73 0%, #1E7A45 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' }}
-            >
-              {up ? '▲' : '▼'}
-            </button>
-          ))}
-        </div>
-        {/* the magnifier: three snap levels: Z 0, -6, -14 */}
-        <div className="flex flex-col gap-1.5">
-          {([1, -1] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-label={d === 1 ? 'تقريب' : 'تبعيد'}
-              title={d === 1 ? 'تقريب (Z نحو 0)' : 'تبعيد (Z -6 ثم -14)'}
-              onClick={() => onZoom(d)}
-              className="w-8 h-8 rounded-full text-[#F3EFE6] text-[16px] leading-none flex items-center justify-center cursor-pointer active:scale-95"
-              style={{ background: 'radial-gradient(circle at 50% 35%, #5A5047 0%, #2B2622 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12)' }}
-            >
-              {d === 1 ? '+' : '−'}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* the one stick, like a game controller's: drag it to a side or into a corner (or pull it far out) */}
+      <ViewStick onJump={onJump} onStep={onStep} onZoom={onZoom} />
     </div>
   );
 };
