@@ -216,27 +216,6 @@ export const CameraRig: React.FC<{
 
       <div className="flex items-center gap-3">
         <Stick label="عصا الحركة: يمين ويسار على الطاولة" onStick={onMoveStick} />
-        {/* raise and lower the camera (y), no limit */}
-        <div className="flex flex-col gap-1.5">
-          {([-1, 1] as const).map((dir) => (
-            <button
-              key={dir}
-              type="button"
-              aria-label={dir === -1 ? 'ارفعي الكاميرا' : 'نزّلي الكاميرا'}
-              title={dir === -1 ? 'ارفعي الكاميرا (y)' : 'نزّلي الكاميرا (y)'}
-              onPointerDown={(e) => {
-                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                onElevate(dir);
-              }}
-              onPointerUp={() => onElevate(0)}
-              onPointerCancel={() => onElevate(0)}
-              className="w-8 h-8 rounded-full text-[#F3EFE6] text-[13px] flex items-center justify-center cursor-pointer active:scale-95"
-              style={{ background: 'radial-gradient(circle at 50% 35%, #463226 0%, #2C1F17 80%)', boxShadow: '0 6px 14px -6px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08)' }}
-            >
-              {dir === -1 ? '▲' : '▼'}
-            </button>
-          ))}
-        </div>
         {/* green: one press = the whole move to the end pose (X 0, H 170) or back to the start (X -68, H 0) */}
         <div className="flex flex-col gap-1.5">
           {([true, false] as const).map((up) => (
@@ -269,7 +248,6 @@ export const CameraRig: React.FC<{
             </button>
           ))}
         </div>
-        <Stick label="عصا النظر: فوق ترفع نظرك للجدار، تحت تنزله للطاولة" onStick={onLookStick} />
       </div>
     </div>
   );

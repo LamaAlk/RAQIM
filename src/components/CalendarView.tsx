@@ -326,9 +326,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setCamZ(ZOOM_Z[next]);
   };
   // X and H jump instantly between the two poses: (X -68, H 0) and (X 0, H 170)
+  const jumpRaf = useRef(0);
+  const [jumping, setJumping] = useState(false);
   const jumpTo = (up: boolean) => {
-    setDeskPitch(up ? 1 : 0);
-    setCamY(up ? 170 : 0);
+    cancelAnimationFrame(jumpRaf.current);
+    const from = { ...poseNow.current };
+    const to = up ? { p: 1, y: 170 } : { p: 0, y: 0 };
+    if (from.p === to.p && from.y === to.y) return;
+    setJumping(true);
+    const t0 = performance.now();
+    const D = 1700; // a slow, cinematic move
+    const ease = (k: number) => (k < 0.5 ? 16 * k ** 5 : 1 - Math.pow(-2 * k + 2, 5) / 2); // easeInOutQuint
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / D);
+      const e = ease(k);
+      setDeskPitch(from.p + (to.p - from.p) * e);
+      setCamY(from.y + (to.y - from.y) * e);
+      if (k < 1) jumpRaf.current = requestAnimationFrame(step);
+      else setJumping(false);
+    };
+    jumpRaf.current = requestAnimationFrame(step);
   };
   // the right stick lifts the head toward the wall (up) or bows it over the desk (down);
   // the left stick's up/down goes forward/back (z); the buttons raise/lower (y). All open, nothing snaps back.
@@ -2258,7 +2275,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camY={camY}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
-            live={Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
+            live={jumping || Math.abs(camStick.x) > 0.12 || Math.abs(camStick.y) > 0.12 || Math.abs(lookStick.y) > 0.12 || elev !== 0}
             enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
             wallNear={
               wallsReady && (
