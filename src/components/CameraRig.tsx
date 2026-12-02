@@ -87,7 +87,11 @@ const ViewStick: React.FC<{
     if (e.button !== 0) return;
     held.current = e.pointerId;
     armed.current = true;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* not a live pointer */
+    }
     read(e);
   };
   const up = (e: React.PointerEvent) => {

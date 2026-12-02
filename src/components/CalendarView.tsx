@@ -324,7 +324,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setDeskInset({ left: Math.round(r.left), top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
+      // never under the app's side rail
+      const rail = document.querySelector('aside[aria-label="الشريط الجانبي"]')?.getBoundingClientRect();
+      const left = Math.max(Math.round(r.left), rail ? Math.round(rail.right) + 8 : 0);
+      setDeskInset({ left, top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
     };
     measure();
     const ro = new ResizeObserver(measure);
