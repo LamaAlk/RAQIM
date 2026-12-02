@@ -5,13 +5,12 @@
 import React from 'react';
 import { useAmbient, useAmt, type AmbientId } from '../utils/ambientLight';
 
+// Plain alpha layers (no blend modes: those fail against the tilted 3D desk and wall and paint a flat colour).
 const SHADE: Record<Exclude<AmbientId, 'none'>, string> = {
-  lamp: 'radial-gradient(ellipse 62% 66% at 50% 40%, rgba(255,255,255,1) 0%, rgba(226,204,176,1) 40%, rgba(96,66,40,1) 100%)',
-  window:
-    'linear-gradient(118deg, rgba(255,246,228,1) 0%, rgba(214,190,156,1) 34%, rgba(84,58,36,1) 100%)',
-  candle:
-    'radial-gradient(ellipse 52% 56% at 80% 76%, rgba(255,236,200,1) 0%, rgba(150,106,66,1) 40%, rgba(28,16,8,1) 100%)',
-  night: 'radial-gradient(ellipse 68% 72% at 50% 46%, rgba(190,204,236,1) 0%, rgba(74,92,138,1) 52%, rgba(14,18,34,1) 100%)',
+  lamp: 'radial-gradient(ellipse 62% 66% at 50% 40%, rgba(40,22,8,0) 0%, rgba(40,22,8,0.10) 40%, rgba(24,12,4,0.62) 100%)',
+  window: 'linear-gradient(118deg, rgba(60,36,14,0) 0%, rgba(60,36,14,0.16) 38%, rgba(30,16,6,0.58) 100%)',
+  candle: 'radial-gradient(ellipse 52% 56% at 80% 76%, rgba(20,10,4,0) 0%, rgba(20,10,4,0.30) 42%, rgba(10,5,2,0.74) 100%)',
+  night: 'radial-gradient(ellipse 68% 72% at 50% 46%, rgba(12,20,52,0.08) 0%, rgba(12,20,52,0.34) 52%, rgba(6,10,30,0.7) 100%)',
 };
 const GLOW: Record<Exclude<AmbientId, 'none'>, string> = {
   lamp: 'radial-gradient(ellipse 46% 50% at 50% 36%, rgba(255,196,110,0.46) 0%, rgba(255,168,80,0.16) 48%, rgba(255,150,60,0) 74%)',
@@ -33,12 +32,12 @@ export const AmbientLightLayer: React.FC = () => {
         aria-hidden="true"
         data-ambient={a}
         className="absolute inset-0 pointer-events-none"
-        style={{ zIndex: 30, background: SHADE[a], mixBlendMode: 'multiply', opacity: amt.c / 100 }}
+        style={{ zIndex: 30, background: SHADE[a], opacity: amt.c / 100 }}
       />
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
-        style={{ zIndex: 31, background: GLOW[a], mixBlendMode: 'screen', opacity: amt.b / 100, animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
+        style={{ zIndex: 31, background: GLOW[a], opacity: amt.b / 100, animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
       />
     </>
   );
