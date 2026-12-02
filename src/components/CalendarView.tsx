@@ -3283,7 +3283,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {/* the element dial: every part of the sahifa that wears a material, one icon each —
                 it opens while the mouse is over it and each icon opens that element's editor */}
-            <div className="hidden sm:block absolute top-[68px] left-4 z-[35]">
+            <div className="hidden sm:block absolute top-[60px] left-[56px] z-[35]">
               <ElementsDial
                 onPick={{
                   threads: () => openBoardPanel(),
