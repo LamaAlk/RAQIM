@@ -1,0 +1,81 @@
+// Opens the site, takes screenshots and writes a paint audit: every visible element that paints a
+// colour or an image, plus the topmost painted element at a grid of points.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const [url, out = 'out'] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch();
+const sizes = [
+  [1440, 900],
+  [1920, 1080],
+];
+for (const [w, h] of sizes) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const logs = [];
+  page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
+  page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
+  await page.goto(url, { waitUntil: 'networkidle', timeout: 90000 });
+  await page.waitForTimeout(8000);
+  await page.screenshot({ path: `${out}/shot-${w}x${h}.png` });
+  const audit = await page.evaluate(() => {
+    const desc = (e) => {
+      const cls = typeof e.className === 'string' ? e.className : e.getAttribute('class') || '';
+      const surf = e.closest('[data-material-surface]')?.getAttribute('data-material-surface') || '';
+      const own = e.getAttribute('data-material-surface') || '';
+      return `${e.tagName.toLowerCase()}${own ? `[surface=${own}]` : ''}${surf && !own ? `{in:${surf}}` : ''} .${cls.trim().split(/\s+/).slice(0, 8).join('.')}`;
+    };
+    const painters = [];
+    for (const e of document.querySelectorAll('body *')) {
+      const r = e.getBoundingClientRect();
+      if (r.width * r.height < 4000) continue;
+      if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+      const bg = cs.backgroundColor;
+      const img = cs.backgroundImage;
+      const paints = (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') || (img && img !== 'none');
+      if (!paints) continue;
+      painters.push({
+        el: desc(e),
+        rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
+        bg,
+        img: img === 'none' ? '' : img.slice(0, 140),
+        opacity: cs.opacity,
+        blend: cs.mixBlendMode,
+        z: cs.zIndex,
+      });
+    }
+    const grid = [];
+    for (let y = 0.1; y < 1; y += 0.2)
+      for (let x = 0.1; x < 1; x += 0.2) {
+        const px = Math.round(x * innerWidth), py = Math.round(y * innerHeight);
+        const stack = document.elementsFromPoint(px, py).slice(0, 6).map(desc);
+        grid.push({ at: [px, py], stack });
+      }
+    const parts = {};
+    const q = {
+      table: '[data-material-surface="workspace"]',
+      calendar_paper: '[data-material-surface="calendar_paper"]',
+      calendar_leather: '[data-material-surface="desk_pad"]',
+      wall: '[data-desk-wall="near"]',
+      notebook_paper: '.paper-flat',
+      notebook_cover: '.cover-flat',
+      notebook_binding: '.stitched-leather-spine',
+      timeline: '.timeline-leather-outer',
+    };
+    for (const [k, s] of Object.entries(q)) {
+      const els = [...document.querySelectorAll(s)];
+      parts[k] = els.map((e) => {
+        const r = e.getBoundingClientRect();
+        const cs = getComputedStyle(e);
+        return { rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], bg: cs.backgroundColor, img: cs.backgroundImage.slice(0, 80) };
+      });
+    }
+    return { vw: innerWidth, vh: innerHeight, parts, grid, painters };
+  });
+  fs.writeFileSync(`${out}/audit-${w}x${h}.json`, JSON.stringify(audit, null, 1));
+  fs.writeFileSync(`${out}/console-${w}x${h}.txt`, logs.join('\n'));
+  await page.close();
+}
+await browser.close();
