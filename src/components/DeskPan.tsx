@@ -112,8 +112,8 @@ export const DeskPan: React.FC<{
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: '100%',
-    height: '100%',
+    bottom: 'calc(100% + 22px)', // a small gap above the table's back edge: the shadow passes through it
+    height: 'calc(100% + 100px)',
     transformOrigin: '50% 100%',
     transform: 'rotateX(-90deg)',
     pointerEvents: front ? 'auto' : 'none',
@@ -135,7 +135,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={atFar}
       >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 0 -70% 0' }}>{floor}</div>}
+        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
@@ -154,7 +154,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={!atFar}
       >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 0 -70% 0' }}>{floor}</div>}
+        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
@@ -171,6 +171,8 @@ export const DeskPan: React.FC<{
         className="absolute inset-0 pointer-events-none"
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
       >
+        {/* the gap between the table and the wall, dark where the shadow falls */}
+        <div className="absolute pointer-events-none" style={{ left: -400, right: -400, top: -22, height: 22, background: 'linear-gradient(180deg, #17110b 0%, #2c2218 70%, rgba(44,34,24,0.7) 100%)' }} />
         <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
           <SceneLight plane="desk" />
         </div>

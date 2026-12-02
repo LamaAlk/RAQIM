@@ -117,7 +117,9 @@ export const Whiteboard: React.FC<{
   listening?: boolean;
   /** No felt and no frame: paper and pictures pinned straight onto the wall. */
   bare?: boolean;
-}> = ({ data, onChange, lightAngleDeg = 45, listening = true, bare = false }) => {
+  /** show the pins to take from (upright) even in the bare wall board */
+  pins?: boolean;
+}> = ({ data, onChange, lightAngleDeg = 45, listening = true, bare = false, pins = false }) => {
   const listenRef = useRef(listening);
   listenRef.current = listening;
   // the light's direction: shadows fall away from it
@@ -566,7 +568,7 @@ export const Whiteboard: React.FC<{
         )}
 
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
-        {!bare && <div
+        {(!bare || pins) && <div
           data-wb="dish"
           className="absolute left-3 bottom-2 flex flex-row items-end gap-3"
           style={{ zIndex: 7 }}
@@ -585,7 +587,7 @@ export const Whiteboard: React.FC<{
               }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PushPin color={pinColor} lying={0} size={13} />
+              <PushPin color={pinColor} {...(bare ? { lean: { x: 0, y: 0 }, size: 22 } : { lying: 0, size: 13 })} />
             </button>
           ))}
         </div>}

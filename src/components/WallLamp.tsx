@@ -13,15 +13,14 @@ export const WallLamp: React.FC = () => (
         top: '5.5%',
         width: 'min(70%, 900px)',
         height: '44%',
-        background: 'linear-gradient(180deg, rgba(255,214,150,0.55) 0%, rgba(255,200,130,0.22) 38%, rgba(255,190,110,0) 100%)',
+        background: 'linear-gradient(180deg, rgba(255,226,170,0.62) 0%, rgba(255,210,140,0.3) 40%, rgba(255,190,110,0) 100%)',
         clipPath: 'polygon(6% 0, 94% 0, 100% 100%, 0 100%)',
-        mixBlendMode: 'screen',
         filter: 'blur(6px)',
       }}
     />
     <div
       className="absolute left-1/2 -translate-x-1/2"
-      style={{ top: 0, width: 'min(66%, 860px)', height: '6%', background: 'radial-gradient(ellipse at 50% 100%, rgba(255,214,150,0.45), rgba(255,214,150,0) 70%)', mixBlendMode: 'screen' }}
+      style={{ top: 0, width: 'min(66%, 860px)', height: '6%', background: 'radial-gradient(ellipse at 50% 100%, rgba(255,214,150,0.45), rgba(255,214,150,0) 70%)' }}
     />
     <svg
       className="absolute left-1/2 -translate-x-1/2"

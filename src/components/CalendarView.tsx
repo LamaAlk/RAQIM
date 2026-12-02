@@ -2386,6 +2386,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
                     <Whiteboard
                       bare
+                      pins
                       listening={deskView === 'front' && !deskAtFar}
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.wallBoard}
