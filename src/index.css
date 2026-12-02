@@ -1097,12 +1097,12 @@
 
 
 .studio-desk-surface {
-  background: radial-gradient(circle at 52% 28%, #EFECE5 0%, #E7E2D8 65%, #DFD9CD 100%);
-  border: 1px solid #E5E1D8;
+  background: var(--part-table);
+  border: 0;
 }
 .dark .studio-desk-surface {
-  background: radial-gradient(circle at 52% 28%, #1A1815 0%, #12110F 100%);
-  border: 1px solid #2C2A26;
+  background: var(--part-table);
+  border: 0;
 }
 @media (min-width: 640px) {
   .studio-desk-surface {
