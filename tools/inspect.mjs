@@ -76,6 +76,17 @@ for (const [w, h] of sizes) {
   });
   fs.writeFileSync(`${out}/audit-${w}x${h}.json`, JSON.stringify(audit, null, 1));
   fs.writeFileSync(`${out}/console-${w}x${h}.txt`, logs.join('\n'));
+  // the edit tools: open the panel on both tabs, with the spaces drawn on the screen
+  const btn = page.getByText('أدوات التعديل', { exact: true });
+  if (await btn.count()) {
+    await btn.first().click();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${out}/tools-colors-${w}x${h}.png` });
+    await page.getByText('المساحات (الهوامش)').first().click();
+    await page.locator('input[type=checkbox]').first().check().catch(() => {});
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${out}/tools-spaces-${w}x${h}.png` });
+  } else fs.writeFileSync(`${out}/tools-missing-${w}x${h}.txt`, 'no edit tools button');
   await page.close();
 }
 await browser.close();
