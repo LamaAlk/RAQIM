@@ -591,6 +591,8 @@ export interface CalendarStylePreferences {
   timelineOffsetX?: number; // -220..220 px
   timelineOffsetY?: number; // -160..160 px
   /** هوامش نسبية من الشاشة الكاملة (٪): الحجم = الشاشة − الهوامش */
+  /** المسافة بين الطاولة والجدار (٪ من ارتفاع الشاشة) ليمرّ الظل */
+  wallGapVh?: number;
   calendarFrame?: { t: number; r: number; b: number; l: number };
   timelineMargins?: { t: number; r: number; b: number; l: number };
   calendarWidthVw?: number; // 20..70 (خلفية التقويم مستقلة)

@@ -2345,6 +2345,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camY={camY}
             goTo={yGo}
             contentInset={camOn ? deskInset : undefined}
+            wallGapVh={calPrefs.wallGapVh}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}

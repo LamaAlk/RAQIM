@@ -3352,6 +3352,28 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   />
                 </div>
 
+                {/* Wall gap */}
+                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
+                  <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">
+                    الجدار: فجوة الظل عن الطاولة
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[9.5px]">
+                      <span className="font-semibold">من أسفل الجدار</span>
+                      <span className="font-mono font-bold">{calPrefs.wallGapVh ?? 2.5}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={12}
+                      step={0.5}
+                      value={calPrefs.wallGapVh ?? 2.5}
+                      onChange={(e) => onUpdateCalPrefs({ wallGapVh: Number(e.target.value) })}
+                      className="w-full accent-[#8B6F47] cursor-pointer"
+                    />
+                  </div>
+                </div>
+
                 {/* Day Squares Group */}
                 <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-1">
