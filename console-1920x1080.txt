@@ -1,0 +1,4 @@
+[warning] [GroupMarkerNotSet(crbug.com/242999)!:A0901C003C3D0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[log] BJS - [17:00:00]: Babylon.js v9.38.0 - WebGL2
+[warning] [GroupMarkerNotSet(crbug.com/242999)!:A0601C003C3D0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
+[warning] [GroupMarkerNotSet(crbug.com/242999)!:A0C0F90A3C3D0000]Automatic fallback to software WebGL has been deprecated. Please use the --enable-unsafe-swiftshader flag to opt in to lower security guarantees for trusted content.
