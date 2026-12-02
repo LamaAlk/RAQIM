@@ -2474,3 +2474,6 @@ img {
   background: rgba(255, 255, 255, 0.14) !important;
   border-color: rgba(255, 255, 255, 0.2) !important;
 }
+.timeline-leather-outer.frost-dark { border-radius: 22px; }
+.timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
+.timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }
