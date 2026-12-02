@@ -5,7 +5,6 @@ name: Graphify
 on:
   push:
     branches: ["dev", "graphify"]
-    paths: ["src/**"]
   workflow_dispatch:
 
 permissions:
