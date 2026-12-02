@@ -186,7 +186,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
 
   const notebook = project?.notebook;
   const activeCover = notebook?.cover || 'cowhide';
-  const coverClass = `cover-${activeCover}`;
+  const coverClass = 'cover-flat';
   const coverTexStyle = useMemo(
     () =>
       notebook?.coverCustomImageUrl
@@ -437,7 +437,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
         } as React.CSSProperties
       }
       data-material-surface="timeline_frame"
-      className="timeline-leather-outer frost-dark relative w-full h-[calc(100vh-190px)] shrink-0 overflow-hidden"
+      className="timeline-leather-outer frost-dark relative w-full h-full shrink-0 overflow-hidden"
     >
       {/* Layer 1: Board Background (خلفية اللوح) PBR Relief */}
       {!calPrefs?.alphaOverlays?.timeline_frame?.imageUrl && (

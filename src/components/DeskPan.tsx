@@ -31,6 +31,8 @@ export const DeskPan: React.FC<{
   goTo?: { f: number; n: number };
   /** Where the old (bounded) desk slot sat in the window, so the calendar, notebook and dials keep their places. */
   contentInset?: { left: number; top: number; right: number; bottom: number };
+  /** the open space between the table's back edge and the wall (% of the screen's height): the shadow falls through it */
+  wallGapVh?: number;
   /** Told the desk's size when it changes. */
   onSize?: (w: number, h: number) => void;
   /** What hangs on the wall behind each part of the desk. */
@@ -38,7 +40,8 @@ export const DeskPan: React.FC<{
   /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, wallNear, wallFar, floor }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+  const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -112,7 +115,7 @@ export const DeskPan: React.FC<{
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 'calc(100% + 22px)', // a small gap above the table's back edge: the shadow passes through it
+    bottom: `calc(100% + ${wallGap}px)`, // the wall is held off the table's back edge by the gap: the shadow passes through it
     height: 'calc(100% + 100px)',
     transformOrigin: '50% 100%',
     transform: 'rotateX(-90deg)',
@@ -172,7 +175,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
       >
         {/* the gap between the table and the wall, dark where the shadow falls */}
-        <div className="absolute pointer-events-none" style={{ left: -400, right: -400, top: -22, height: 22, background: 'linear-gradient(180deg, #17110b 0%, #2c2218 70%, rgba(44,34,24,0.7) 100%)' }} />
+        <div className="absolute pointer-events-none" style={{ left: -400, right: -400, top: -wallGap, height: wallGap, background: 'linear-gradient(180deg, #17110b 0%, #2c2218 70%, rgba(44,34,24,0.7) 100%)' }} />
         <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
           <SceneLight plane="desk" />
         </div>

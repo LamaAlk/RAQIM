@@ -770,37 +770,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     );
   }
 
-  const coverClass = notebook.coverCustomImageUrl || coverPbrPairActive ? '' : `cover-${notebook.cover}`;
-  const paperClass = `paper-${notebook.paperStyle}`;
+  const coverClass = 'cover-flat';
+  const paperClass = 'paper-flat';
   const coverScalePct = notebook.patternScalePct ?? 100;
-  const coverInlineTex =
-    coverPbrPairActive && pbrCoverUrl
-      ? getCustomBackgroundImageStyle(
-          pbrCoverUrl,
-          notebook.coverImageScalePct ?? 100,
-          notebook.coverImageFit || 'cover'
-        )
-      : notebook.coverCustomImageUrl
-      ? getCustomBackgroundImageStyle(
-          notebook.coverCustomImageUrl,
-          notebook.coverImageScalePct ?? 100,
-          notebook.coverImageFit || 'cover'
-        )
-      : pbrCoverUrl
-      ? {
-          backgroundImage: `url("${pbrCoverUrl}")`,
-          backgroundSize: `${Math.round(coverScalePct * 1.15)}%`,
-          backgroundPosition: 'center center',
-          backgroundRepeat: 'repeat',
-        }
-      : getAtelierCoverInlineStyle(notebook.cover, coverScalePct);
-  const paperCustomBgStyle = notebook.paperCustomImageUrl
-    ? getCustomBackgroundImageStyle(
-        notebook.paperCustomImageUrl,
-        notebook.paperImageScalePct ?? 100,
-        notebook.paperImageFit || 'cover'
-      )
-    : null;
+  const coverInlineTex: React.CSSProperties | undefined = undefined; // one flat definition lives in index.css (.cover-flat)
+  const paperCustomBgStyle = null;
   const frameWidth = notebook.frameWidthPx ?? 8;
   const sideGlow = notebook.sideGlowPct ?? 35;
   const shadowSoftness = notebook.shadowSoftnessPx ?? 26;
@@ -902,24 +876,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   const bgCoverTint = bgLook ? bgLook.notebook?.coverTintHex : notebook.coverTintHex;
   const bgCoverScalePct = bgLook?.notebook?.patternScalePct ?? notebook.patternScalePct ?? 100;
   const resolvedBgPbrUrl = pbrCoverUrl; // the same notebook: its own cover picture
-  const bgCoverStyle = bgLook?.notebook?.coverCustomImageUrl
-    ? getCustomBackgroundImageStyle(
-        bgLook.notebook.coverCustomImageUrl,
-        bgLook.notebook.coverImageScalePct ?? 100,
-        bgLook.notebook.coverImageFit || 'cover'
-      )
-    : coverPbrPairActive && resolvedBgPbrUrl === pbrCoverUrl
-    ? coverInlineTex
-    : notebook.coverCustomImageUrl
-    ? coverInlineTex
-    : resolvedBgPbrUrl
-    ? {
-        backgroundImage: `url("${resolvedBgPbrUrl}")`,
-        backgroundSize: `${Math.round(bgCoverScalePct * 1.15)}%`,
-        backgroundPosition: 'center center',
-        backgroundRepeat: 'repeat',
-      }
-    : getAtelierCoverInlineStyle(bgCover, bgCoverScalePct);
+  const bgCoverStyle: React.CSSProperties | undefined = undefined;
 
   const renderPageSheet = (side: NotebookPageSide) => {
     const isActive = activeSide === side;

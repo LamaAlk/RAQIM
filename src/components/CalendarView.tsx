@@ -68,6 +68,7 @@ import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
+import { useScreenFrame } from '../utils/screenFrame';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -143,6 +144,9 @@ const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '
 function toArDigits(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
 }
+
+/** التقويم: من الشاشة يُحذف يمين ١٥٪ ويسار ٣٥٪ وأعلى ١٠٪ وأسفل ٢٠٪ — الباقي (٥٠٪ × ٧٠٪) هو حجمه وموضعه */
+const CALENDAR_FRAME_DEFAULT = { t: 10, r: 15, b: 20, l: 35 };
 
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
   fontFamily: "'Alexandria', sans-serif",
@@ -273,6 +277,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [camX, setCamX] = useState(0);
   // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
   const deskSlotRef = useRef<HTMLDivElement>(null);
+  // Auto Full Screen: the screen is the reference, the margins (in %) decide each part's size
+  const [isSm, setIsSm] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)');
+    const on = () => setIsSm(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [deskInset, setDeskInset] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
   useEffect(() => {
     const el = deskSlotRef.current;
@@ -310,7 +322,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
               style={{
-                backgroundColor: isDark ? '#EDEAE4' : '#FFFFFF',
+                backgroundColor: 'var(--part-table)',
               }}
             />
           )}
@@ -538,13 +550,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
+  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
+  const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
   const dk = (hex: string) => darkenHex(hex, calDarkness);
 
   const updateCalPrefs = (patch: Partial<CalendarStylePreferences>) => {
-    const next = { ...calPrefs, ...patch };
-    setLocalCalPrefs(next);
+    setLocalCalPrefs((prev) => ({ ...prev, ...patch }));
     if (onUpdateState) {
       onUpdateState((prev) => ({
         ...prev,
@@ -2241,10 +2254,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
         {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
         <div
+          ref={tlFrameRef}
           style={
             {
               '--tl-w': `clamp(205px, ${calPrefs.timelineWidthVw ?? 18}vw, 310px)`,
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
+              ...tlFrame,
+              ...(tlFrame && timelineFolded ? { width: 14 } : undefined),
             } as React.CSSProperties
           }
           className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
@@ -2329,6 +2345,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camY={camY}
             goTo={yGo}
             contentInset={camOn ? deskInset : undefined}
+            wallGapVh={calPrefs.wallGapVh}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
@@ -2383,11 +2400,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
                       '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
                       '--cal-y': `${calendarOffset.y}px`,
+                      ...calFrame,
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
                       // the pad under the calendar: grained leather unless she dressed it (the «اللباد» tab)
-                      backgroundColor: padFx.hex || '#6B4A32',
-                      backgroundImage: `url(${padFx.url || readyTextureById('grain-1')?.url || ''})`,
+                      backgroundColor: 'var(--part-calendar-leather)',
+                      backgroundImage: 'none',
                       backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
                       boxShadow:
                         `inset 0 0 70px rgba(10,6,2,${(0.6 * padFx.edge) / 100}), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)`,
@@ -2396,7 +2414,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 />
               )}
               <div
-                ref={deskStageRef}
+                ref={(n) => {
+                  (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
+                  calFrameRef(n);
+                }}
                 data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => setCalendarHovered(true)}
@@ -2407,10 +2428,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
                     '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
                     '--cal-y': `${calendarOffset.y}px`,
+                    ...calFrame,
                     boxShadow: pbrPhysics.calendarShadow,
-                    ...(!isDark && calPrefs.calendarBgHex
-                      ? { background: calPrefs.calendarBgHex }
-                      : undefined),
                   } as React.CSSProperties
                 }
                 className={`${

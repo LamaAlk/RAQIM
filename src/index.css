@@ -1005,40 +1005,11 @@
   background: radial-gradient(circle at 50% 25%, #231D18 0%, #15110E 100%);
 }
 
-/* Cover Material Textures (Centralized & Easy to Swap) */
-.cover-fawn {
-  background-color: #9E7549;
-  background-image:
-    radial-gradient(ellipse 3px 2px at 14px 12px, rgba(249,243,233,0.88) 45%, transparent 65%),
-    radial-gradient(ellipse 2px 3px at 32px 24px, rgba(249,243,233,0.75) 45%, transparent 65%),
-    radial-gradient(ellipse 3.5px 2px at 48px 10px, rgba(249,243,233,0.9) 45%, transparent 65%),
-    radial-gradient(ellipse 2.5px 2.5px at 22px 42px, rgba(249,243,233,0.82) 45%, transparent 65%),
-    radial-gradient(ellipse 3px 2px at 58px 38px, rgba(249,243,233,0.86) 45%, transparent 65%),
-    radial-gradient(ellipse 2px 2.5px at 8px 34px, rgba(249,243,233,0.7) 45%, transparent 65%),
-    radial-gradient(ellipse 3px 2.5px at 42px 54px, rgba(249,243,233,0.78) 45%, transparent 65%),
-    repeating-linear-gradient(175deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, rgba(70,40,18,0.12) 1px, rgba(70,40,18,0.12) 3px),
-    linear-gradient(90deg, rgba(66,40,18,0.42) 0%, rgba(162,119,74,0.12) 18%, rgba(181,138,90,0.08) 50%, rgba(162,119,74,0.12) 82%, rgba(66,40,18,0.35) 100%);
-  background-size: 68px 62px, 68px 62px, 68px 62px, 68px 62px, 68px 62px, 68px 62px, 68px 62px, 100% 100%, 100% 100%;
-}
 
-.cover-cowhide {
-  background-color: #EFE9DF;
-  background-image:
-    radial-gradient(ellipse 75% 58% at 15% 22%, #472512 52%, transparent 56%),
-    radial-gradient(ellipse 65% 52% at 88% 18%, #542E18 48%, transparent 52%),
-    radial-gradient(ellipse 80% 62% at 25% 78%, #3B1E0E 55%, transparent 59%),
-    radial-gradient(ellipse 55% 48% at 78% 76%, #4D2814 50%, transparent 54%),
-    radial-gradient(ellipse 40% 35% at 52% 45%, #5C331C 45%, transparent 50%),
-    repeating-linear-gradient(168deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 1px, rgba(35,20,10,0.08) 1px, rgba(35,20,10,0.08) 3px);
-  background-size: 210px 260px, 210px 260px, 210px 260px, 210px 260px, 210px 260px, 100% 100%;
-}
 
-.cover-zebra {
-  background-color: #ECE3D5;
-  background-image:
-    repeating-linear-gradient(112deg, #1E1B18 0px, #1E1B18 11px, #EFE8DC 14px, #EFE8DC 27px, #1E1B18 30px, #1E1B18 39px, #EAE0D1 42px, #EAE0D1 56px),
-    repeating-linear-gradient(175deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, rgba(0,0,0,0.07) 1px, rgba(0,0,0,0.07) 3px);
-}
+
+
+
 
 .cover-dark_leather {
   background-color: #2B211B;
@@ -1049,16 +1020,7 @@
   background-size: 8px 8px, 8px 8px, 100% 100%;
 }
 
-.cover-damask {
-  background-color: #8B7B6B;
-  background-image:
-    radial-gradient(circle at 0 0, rgba(250, 244, 232, 0.14) 24%, transparent 26%),
-    radial-gradient(circle at 22px 22px, rgba(250, 244, 232, 0.14) 24%, transparent 26%),
-    radial-gradient(circle at 22px 0, rgba(58, 44, 32, 0.16) 18%, transparent 22%),
-    radial-gradient(circle at 0 22px, rgba(58, 44, 32, 0.16) 18%, transparent 22%),
-    linear-gradient(90deg, rgba(46, 35, 25, 0.2) 0%, transparent 18%, transparent 82%, rgba(46, 35, 25, 0.2) 100%);
-  background-size: 44px 44px, 44px 44px, 44px 44px, 44px 44px, 100% 100%;
-}
+
 
 .cover-blush_hide {
   background-color: #D7B4AE;
@@ -1070,14 +1032,7 @@
   background-size: 160px 200px, 160px 200px, 160px 200px, 100% 100%;
 }
 
-.cover-linen {
-  background-color: #D6CBB9;
-  background-image:
-    repeating-linear-gradient(0deg, rgba(110, 92, 72, 0.09) 0px, rgba(110, 92, 72, 0.09) 1px, transparent 1px, transparent 4px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0px, rgba(255, 255, 255, 0.22) 1px, transparent 1px, transparent 4px),
-    linear-gradient(90deg, rgba(90, 72, 54, 0.2) 0%, transparent 12%, transparent 88%, rgba(90, 72, 54, 0.14) 100%);
-  background-size: 4px 4px, 4px 4px, 100% 100%;
-}
+
 
 /* Cover Label Plate Variants */
 .cover-label-plate {
@@ -1138,20 +1093,8 @@
   outline-color: #D4AF5A;
 }
 
-/* Calendar Backdrop Panel & Pop-Out Book Layer */
-.calendar-backdrop-panel {
-  background: #FFFFFF;
-  border: 1px solid #E5E1D8;
-  box-shadow:
-    0 18px 42px rgba(26, 25, 23, 0.08),
-    0 2px 6px rgba(26, 25, 23, 0.04),
-    inset 0 1px 0 rgba(255,255,255,0.9);
-}
-.dark .calendar-backdrop-panel {
-  background: linear-gradient(180deg, #191816 0%, #151412 100%);
-  border-color: #2C2A26;
-  box-shadow: 0 12px 28px rgba(0,0,0,0.42);
-}
+
+
 
 .studio-desk-surface {
   background: radial-gradient(circle at 52% 28%, #EFECE5 0%, #E7E2D8 65%, #DFD9CD 100%);
@@ -1187,25 +1130,8 @@
     inset 0 2px 6px rgba(255, 255, 255, 0.16);
 }
 
-.closed-book-page-edge {
-  box-shadow:
-    14px 16px 26px rgba(32, 22, 14, 0.24),
-    4px 6px 10px rgba(26, 17, 10, 0.16),
-    -2px 1px 0 #EFE8DB,
-    -4px 2px 0 #E0D7C7,
-    -5.5px 3px 0 #CFC4B2,
-    inset 0 1px 1px rgba(255, 252, 246, 0.34),
-    inset 1px 0 2px rgba(35, 22, 12, 0.24);
-}
-.dark .closed-book-page-edge {
-  box-shadow:
-    14px 18px 28px rgba(0, 0, 0, 0.56),
-    4px 6px 12px rgba(0, 0, 0, 0.42),
-    -2px 1px 0 #2B241E,
-    -4px 2px 0 #231D18,
-    -5.5px 3px 0 #1B1612,
-    inset 0 1px 1px rgba(255, 242, 224, 0.12);
-}
+
+
 
 /* Realistic vertical bookbinding hinge indentation + directional studio sheen on RTL closed covers (spine on right, opening edge on left) */
 .closed-cover-hinge-groove {
@@ -1230,30 +1156,15 @@
     );
 }
 
-.stitched-leather-spine {
-  background-color: #381F12;
-  background-image:
-    linear-gradient(270deg, rgba(20, 10, 5, 0.48) 0%, rgba(104, 64, 38, 0.34) 40%, rgba(20, 10, 5, 0.52) 100%);
-  box-shadow:
-    inset 2px 0 4px rgba(0, 0, 0, 0.38),
-    inset -1px 0 2px rgba(255, 230, 200, 0.16);
-}
+
 
 /* Hardcover Open-Book Halves — Realistic Rim & Recessed Center Spine Cradle */
 .book-board-left {
   border-radius: 7px 2px 2px 7px;
-  box-shadow:
-    inset 1px 1px 1px rgba(255, 248, 236, 0.28),
-    inset 0 -2px 4px rgba(20, 12, 6, 0.36),
-    inset 2px 0 3px rgba(20, 12, 6, 0.22);
 }
 
 .book-board-right {
   border-radius: 2px 7px 7px 2px;
-  box-shadow:
-    inset -1px 1px 1px rgba(255, 248, 236, 0.28),
-    inset 0 -2px 4px rgba(20, 12, 6, 0.36),
-    inset -2px 0 3px rgba(20, 12, 6, 0.22);
 }
 
 /* Stacked Paper Block Thickness (Outer Left / Outer Right + Bottom Arch Edge) */
@@ -1263,41 +1174,8 @@
   padding-left: 10px;
   padding-bottom: 4px;
   padding-top: 2px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(116, 100, 82, 0.28) 0px,
-      rgba(116, 100, 82, 0.28) 1px,
-      rgba(248, 243, 232, 0.92) 1px,
-      rgba(248, 243, 232, 0.92) 2.4px
-    ),
-    linear-gradient(
-      90deg,
-      #B5A996 0%,
-      #D6CCBC 38%,
-      #EBE3D5 78%,
-      #DED5C5 100%
-    );
-  box-shadow:
-    -2px 2px 5px rgba(32, 22, 13, 0.24),
-    inset 3px 0 6px -2px rgba(42, 28, 16, 0.35),
-    inset 0 -4px 6px -2px rgba(58, 42, 26, 0.26);
 }
-.dark .book-paper-block-left {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(12, 9, 7, 0.65) 0px,
-      rgba(12, 9, 7, 0.65) 1px,
-      rgba(48, 40, 33, 0.92) 1px,
-      rgba(48, 40, 33, 0.92) 2.4px
-    ),
-    linear-gradient(90deg, #171310 0%, #241E19 55%, #2D2620 100%);
-  box-shadow:
-    -2px 2px 6px rgba(0, 0, 0, 0.48),
-    inset 3px 0 6px -2px rgba(0, 0, 0, 0.65),
-    inset 0 -4px 6px -2px rgba(0, 0, 0, 0.55);
-}
+
 
 .book-paper-block-right {
   position: relative;
@@ -1305,41 +1183,8 @@
   padding-right: 10px;
   padding-bottom: 4px;
   padding-top: 2px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(248, 243, 232, 0.92) 0px,
-      rgba(248, 243, 232, 0.92) 1.4px,
-      rgba(116, 100, 82, 0.28) 1.4px,
-      rgba(116, 100, 82, 0.28) 2.4px
-    ),
-    linear-gradient(
-      270deg,
-      #B5A996 0%,
-      #D6CCBC 38%,
-      #EBE3D5 78%,
-      #DED5C5 100%
-    );
-  box-shadow:
-    2px 2px 5px rgba(32, 22, 13, 0.24),
-    inset -3px 0 6px -2px rgba(42, 28, 16, 0.35),
-    inset 0 -4px 6px -2px rgba(58, 42, 26, 0.26);
 }
-.dark .book-paper-block-right {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(48, 40, 33, 0.92) 0px,
-      rgba(48, 40, 33, 0.92) 1.4px,
-      rgba(12, 9, 7, 0.65) 1.4px,
-      rgba(12, 9, 7, 0.65) 2.4px
-    ),
-    linear-gradient(270deg, #171310 0%, #241E19 55%, #2D2620 100%);
-  box-shadow:
-    2px 2px 6px rgba(0, 0, 0, 0.48),
-    inset -3px 0 6px -2px rgba(0, 0, 0, 0.65),
-    inset 0 -4px 6px -2px rgba(0, 0, 0, 0.55);
-}
+
 
 /* Horizontal Bottom Paper Striations peeking beneath the arched bottom curve */
 .book-bottom-pages-edge-left {
@@ -1419,34 +1264,16 @@
   border-top-left-radius: 18% 2px;
   border-bottom-right-radius: 48% 4px;
   border-bottom-left-radius: 18% 1px;
-  box-shadow:
-    -2px 1px 3px rgba(58, 42, 26, 0.18),
-    inset 1px 1px 0 rgba(255, 255, 252, 0.85),
-    inset 0 -1px 2px rgba(72, 54, 36, 0.14);
 }
-.dark .page-stack-left {
-  box-shadow:
-    -2px 1px 4px rgba(0, 0, 0, 0.45),
-    inset 1px 1px 0 rgba(255, 245, 230, 0.08),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
-}
+
 
 .page-stack-right {
   border-top-left-radius: 48% 5px;
   border-top-right-radius: 18% 2px;
   border-bottom-left-radius: 48% 4px;
   border-bottom-right-radius: 18% 1px;
-  box-shadow:
-    2px 1px 3px rgba(58, 42, 26, 0.18),
-    inset -1px 1px 0 rgba(255, 255, 252, 0.85),
-    inset 0 -1px 2px rgba(72, 54, 36, 0.14);
 }
-.dark .page-stack-right {
-  box-shadow:
-    2px 1px 4px rgba(0, 0, 0, 0.45),
-    inset -1px 1px 0 rgba(255, 245, 230, 0.08),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
-}
+
 
 /* Cylindrical 3D Page Light & Shadow Shading (Shadow & Light across the page arch) */
 /* Left Page: gentle outer slope -> luminous warm arch dome -> progressive curve into deep spine valley */
@@ -1592,28 +1419,11 @@
   background: var(--pbr-ws-light-grad, none);
 }
 
-/* the calendar stays white: only a whisper of the paper's fibre shows on it */
-.pbr-relief-calendar {
-  background-image: var(--pbr-map-calendar, none);
-  background-size: 512px 512px;
-  background-repeat: repeat;
-  mix-blend-mode: multiply;
-  opacity: 0.025;
-}
-.dark .pbr-relief-calendar {
-  opacity: 0.12;
-}
 
-.pbr-relief-cover {
-  background-image: var(--pbr-map-cover, none);
-  background-size: 380px 380px;
-  background-repeat: repeat;
-  mix-blend-mode: overlay;
-  opacity: var(--pbr-opacity-cover, 0.88);
-}
-.dark .pbr-relief-cover {
-  opacity: var(--pbr-opacity-cover-dark, 0.68);
-}
+
+
+
+
 
 .pbr-relief-notebook {
   background-image: var(--pbr-map-notebook, none);
@@ -1626,139 +1436,14 @@
   opacity: var(--pbr-opacity-notebook-dark, 0.56);
 }
 
-/* Subtle Recessed Spine Valley Cradle visible only in the top & bottom V-notches behind the arched pages */
-.book-spine-valley-cradle {
-  background: radial-gradient(
-    ellipse at center,
-    rgba(28, 17, 9, 0.72) 0%,
-    rgba(64, 44, 26, 0.48) 54%,
-    rgba(42, 27, 15, 0.12) 100%
-  );
-  box-shadow: inset 0 2px 5px rgba(15, 8, 3, 0.55);
-}
+
 
 .center-gutter-crease {
   position: relative;
 }
 
-/* 3D Perspective Page Flip Animation */
-@keyframes atelier-leaf-flip-open {
-  0% {
-    transform: rotateY(0deg);
-    opacity: 0.98;
-  }
-  45% {
-    transform: rotateY(-78deg) skewY(-2deg);
-    opacity: 0.96;
-  }
-  100% {
-    transform: rotateY(-165deg);
-    opacity: 0;
-  }
-}
 
-@keyframes atelier-leaf-flip-close {
-  0% {
-    transform: rotateY(-150deg);
-    opacity: 0;
-  }
-  50% {
-    transform: rotateY(-68deg) skewY(2deg);
-    opacity: 0.96;
-  }
-  100% {
-    transform: rotateY(0deg);
-    opacity: 0.98;
-  }
-}
 
-.atelier-flip-stage {
-  perspective: 1800px;
-}
-
-.atelier-flip-leaf-open {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  animation: atelier-leaf-flip-open 0.52s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-}
-
-.atelier-flip-leaf-close {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  animation: atelier-leaf-flip-close 0.52s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-}
-
-/* Standard RTL Book Page Flip (Left page turns Left -> Right over center spine to advance) */
-@keyframes atelier-rtl-flip-next {
-  0% {
-    transform: rotateY(0deg);
-    opacity: 0.98;
-    box-shadow: -2px 0 12px rgba(28, 18, 10, 0.14);
-  }
-  48% {
-    transform: rotateY(88deg) skewY(1.5deg);
-    opacity: 0.96;
-    box-shadow: -12px 6px 26px rgba(28, 18, 10, 0.28);
-  }
-  100% {
-    transform: rotateY(176deg);
-    opacity: 0;
-    box-shadow: 2px 0 10px rgba(28, 18, 10, 0.08);
-  }
-}
-
-@keyframes atelier-rtl-flip-prev {
-  0% {
-    transform: rotateY(0deg);
-    opacity: 0.98;
-    box-shadow: 2px 0 12px rgba(28, 18, 10, 0.14);
-  }
-  48% {
-    transform: rotateY(-88deg) skewY(-1.5deg);
-    opacity: 0.96;
-    box-shadow: 12px 6px 26px rgba(28, 18, 10, 0.28);
-  }
-  100% {
-    transform: rotateY(-176deg);
-    opacity: 0;
-    box-shadow: -2px 0 10px rgba(28, 18, 10, 0.08);
-  }
-}
-
-.atelier-flip-leaf-rtl-next {
-  transform-origin: right center;
-  transform-style: preserve-3d;
-  animation: atelier-rtl-flip-next 0.54s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-}
-
-.atelier-flip-leaf-rtl-prev {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  animation: atelier-rtl-flip-prev 0.54s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-}
-
-/* 5 Paper Styles */
-.paper-ruled {
-  background-color: #FAF6ED;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 27px,
-    rgba(164, 150, 134, 0.34) 27px,
-    rgba(164, 150, 134, 0.34) 28px
-  );
-  background-position: 0 18px;
-}
-.dark .paper-ruled {
-  background-color: #27211B;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 27px,
-    rgba(180, 158, 130, 0.16) 27px,
-    rgba(180, 158, 130, 0.16) 28px
-  );
-}
 
 .paper-blank {
   background-color: #FAF6ED;
@@ -2477,3 +2162,21 @@ img {
 .timeline-leather-outer.frost-dark { border-radius: 22px; }
 .timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
 .timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }
+
+/* ====================================================================
+   THE PARTS — one definition each (flat diagnostic colours; she recolours from here)
+   ==================================================================== */
+:root {
+  --part-table: #FFD400;          /* الطاولة */
+  --part-wall: #2FB34A;           /* الجدار */
+  --part-notebook-paper: #FF8A00; /* ورق الدفتر */
+  --part-notebook-cover: #1F6FE0; /* غلاف الدفتر */
+  --part-notebook-binding: #E02020; /* جلدة تجليدة الدفتر */
+  --part-calendar-paper: #4FC3F7; /* ورق التقويم */
+  --part-calendar-leather: #8A3FD1; /* جلدة التقويم */
+  --part-whiteboard: #00C2B8;     /* السبورة */
+}
+.calendar-backdrop-panel { background: var(--part-calendar-paper); }
+.cover-flat, .closed-book-page-edge, .front-cover { background: var(--part-notebook-cover); }
+.paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right { background: var(--part-notebook-paper); }
+.stitched-leather-spine, .book-spine-valley-cradle { background: var(--part-notebook-binding); }
