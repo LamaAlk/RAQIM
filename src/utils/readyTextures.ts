@@ -93,7 +93,9 @@ export type MaterialTarget =
   | 'calendar_frame'
   | 'calendar_paper';
 /** A row of the materials panel. */
-export type MaterialsPanelRow = 'notebook' | 'timeline' | 'calendar' | 'workspace';
+export type MaterialsPanelRow =
+  | 'notebook' | 'timeline' | 'calendar' | 'workspace'
+  | 'cover' | 'paper' | 'ribbon' | 'sticker' | 'pin' | 'thread' | 'board' | 'table' | 'pad';
 export type MaterialsRequest =
   | { action: 'image' | 'texture' | 'color' | 'clear' | 'more'; target: MaterialTarget }
   | { action: 'ready-texture'; target: MaterialTarget; textureId: string }

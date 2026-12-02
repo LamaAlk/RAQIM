@@ -3313,19 +3313,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <div className="hidden sm:block absolute top-[60px] left-[56px] z-[35]">
               <ElementsDial
                 onPick={{
-                  threads: () => openBoardPanel(),
-                  cover: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  paper: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  ribbon: (anchor) => requestRibbonsPanel(anchor),
+                  threads: (anchor) => requestMaterials({ action: 'panel', focus: 'thread', anchor }),
+                  cover: (anchor) => requestMaterials({ action: 'panel', focus: 'cover', anchor }),
+                  paper: (anchor) => requestMaterials({ action: 'panel', focus: 'paper', anchor }),
+                  ribbon: (anchor) => requestMaterials({ action: 'panel', focus: 'ribbon', anchor }),
                   calendar: (anchor) => requestMaterials({ action: 'panel', focus: 'calendar', anchor }),
-                  pad: (anchor) => requestMaterials({ action: 'panel', focus: 'workspace', anchor }),
-                  table: (anchor) => requestMaterials({ action: 'panel', focus: 'workspace', anchor }),
-                  board: () => openBoardPanel(),
-                  stickers: () => {
-                    openNotebookNow();
-                    window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
-                  },
-                  pin: () => openBoardPanel(),
+                  pad: (anchor) => requestMaterials({ action: 'panel', focus: 'pad', anchor }),
+                  table: (anchor) => requestMaterials({ action: 'panel', focus: 'table', anchor }),
+                  board: (anchor) => requestMaterials({ action: 'panel', focus: 'board', anchor }),
+                  stickers: (anchor) => requestMaterials({ action: 'panel', focus: 'sticker', anchor }),
+                  pin: (anchor) => requestMaterials({ action: 'panel', focus: 'pin', anchor }),
                 }}
               />
             </div>
