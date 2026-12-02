@@ -590,6 +590,9 @@ export interface CalendarStylePreferences {
   timelineHeightVh?: number; // 40..92
   timelineOffsetX?: number; // -220..220 px
   timelineOffsetY?: number; // -160..160 px
+  /** هوامش نسبية من الشاشة الكاملة (٪): الحجم = الشاشة − الهوامش */
+  calendarMargins?: { t: number; r: number; b: number; l: number };
+  timelineMargins?: { t: number; r: number; b: number; l: number };
   calendarWidthVw?: number; // 20..70 (خلفية التقويم مستقلة)
   /** مقاس صفحة الدفتر: الارتفاع ثابت، والعرض = الارتفاع ÷ هذه النسبة (1 = مربع، 1.5، 2) */
   notebookPageRatio?: 1 | 1.5 | 2;

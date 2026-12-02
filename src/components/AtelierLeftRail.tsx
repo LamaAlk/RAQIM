@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { MARGIN_LABELS, type ScreenMargins } from '../utils/screenFrame';
 import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
 import { ElementStudio, type StudioAdapter } from './ElementStudio';
@@ -200,6 +201,37 @@ const INK_COLOR_SWATCHES = [
   { id: 'forest', label: 'أخضر غابات', hex: '#1F4E37' },
   { id: 'crimson', label: 'عنابي عتيق', hex: '#7A2319' },
 ];
+
+/** Margins in % of the full screen: top / bottom / right / left. Size = screen − margins (fits any screen, same proportions). */
+const MarginControls: React.FC<{
+  value: ScreenMargins;
+  onChange: (m: ScreenMargins) => void;
+}> = ({ value, onChange }) => (
+  <div className="space-y-1.5">
+    <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+      {MARGIN_LABELS.map(([k, label]) => (
+        <div key={k} className="space-y-0.5">
+          <div className="flex items-center justify-between text-[9.5px]">
+            <span className="font-semibold">{label}</span>
+            <span className="font-mono font-bold">{value[k]}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={90}
+            step={0.5}
+            value={value[k]}
+            onChange={(e) => onChange({ ...value, [k]: Number(e.target.value) })}
+            className="w-full accent-[#8B6F47] cursor-pointer"
+          />
+        </div>
+      ))}
+    </div>
+    <div className="text-[9.5px] text-[#8B6F47] dark:text-[#C5A572] font-mono">
+      العرض {Math.max(5, 100 - value.l - value.r).toFixed(1)}% × الطول {Math.max(5, 100 - value.t - value.b).toFixed(1)}%
+    </div>
+  </div>
+);
 
 export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   projects,
@@ -3286,21 +3318,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     لوح الشريط الزمني
                   </div>
 
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-semibold">العرض</span>
-                      <span className="font-mono font-bold">{calPrefs.timelineWidthVw ?? 19}vw</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={10}
-                      max={28}
-                      step={1}
-                      value={calPrefs.timelineWidthVw ?? 19}
-                      onChange={(e) => onUpdateCalPrefs({ timelineWidthVw: Number(e.target.value) })}
-                      className="w-full accent-[#8B6F47] cursor-pointer"
-                    />
-                  </div>
+                  <MarginControls
+                    value={calPrefs.timelineMargins ?? { t: 15, r: 1.5, b: 4, l: 98.5 - (calPrefs.timelineWidthVw ?? 19) }}
+                    onChange={(m) => onUpdateCalPrefs({ timelineMargins: m })}
+                  />
 
                   <div className="space-y-0.5">
                     <div className="flex items-center justify-between text-[9.5px]">
@@ -3325,39 +3346,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     ورق التقويم (مستقل عن الأيام)
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[9.5px]">
-                        <span className="font-semibold">عرض التقويم</span>
-                        <span className="font-mono font-bold">{calPrefs.calendarWidthVw ?? 46}vw</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={24}
-                        max={75}
-                        step={1}
-                        value={calPrefs.calendarWidthVw ?? 46}
-                        onChange={(e) => onUpdateCalPrefs({ calendarWidthVw: Number(e.target.value) })}
-                        className="w-full accent-[#8B6F47] cursor-pointer"
-                      />
-                    </div>
-
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[9.5px]">
-                        <span className="font-semibold">طول التقويم</span>
-                        <span className="font-mono font-bold">{calPrefs.calendarHeightVh ?? 83}vh</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={35}
-                        max={90}
-                        step={1}
-                        value={calPrefs.calendarHeightVh ?? 83}
-                        onChange={(e) => onUpdateCalPrefs({ calendarHeightVh: Number(e.target.value) })}
-                        className="w-full accent-[#8B6F47] cursor-pointer"
-                      />
-                    </div>
-                  </div>
+                  <MarginControls
+                    value={calPrefs.calendarMargins ?? { t: 1.5, r: 2, b: 98.5 - (calPrefs.calendarHeightVh ?? 83), l: 98 - (calPrefs.calendarWidthVw ?? 46) }}
+                    onChange={(m) => onUpdateCalPrefs({ calendarMargins: m })}
+                  />
                 </div>
 
                 {/* Day Squares Group */}
