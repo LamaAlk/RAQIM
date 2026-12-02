@@ -95,6 +95,7 @@ import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { CameraRig } from './CameraRig';
+import { useBoardStyle } from '../utils/boardStyle';
 import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
@@ -340,6 +341,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   }, []);
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
+  const boardStyle = useBoardStyle();
   const WALL_BOARD_INSET = '4% 3% 9% 3%';
   const [deskH, setDeskH] = useState(758);
   const endH = () => Math.round((152 / 758) * deskH);
@@ -2355,7 +2357,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
-                    <div style={{ width: 'min(100cqw, 150cqh)', height: 'min(100cqh, 66.667cqw)', position: 'relative' }}>
+                    <div style={{ width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`, height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`, position: 'relative' }}>
                     <Whiteboard
                       bare
                       listening={deskView === 'front' && !deskAtFar}
@@ -2372,7 +2374,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
-                    <div style={{ width: 'min(100cqw, 150cqh)', height: 'min(100cqh, 66.667cqw)', position: 'relative' }}>
+                    <div style={{ width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`, height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`, position: 'relative' }}>
                     <Whiteboard
                       listening={deskView === 'front' && deskAtFar}
                       lightAngleDeg={pbrSettings.lightAngleDeg}

@@ -10,14 +10,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { READY_TEXTURES } from '../utils/readyTextures';
 import type { MaterialTarget } from '../utils/readyTextures';
+import { setBoardStyle, useBoardStyle } from '../utils/boardStyle';
 
+export type StudioTarget = MaterialTarget | 'board';
 export interface StudioAdapter {
-  getColor: (t: MaterialTarget) => string;
-  setColor: (t: MaterialTarget, hex: string) => void;
-  getCfg: (t: MaterialTarget) => { imageUrl?: string; scalePct: number } | undefined;
-  setImage: (t: MaterialTarget, url: string | undefined) => void;
-  setScale: (t: MaterialTarget, pct: number) => void;
-  upload: (t: MaterialTarget, f: File) => Promise<string | undefined>;
+  getColor: (t: StudioTarget) => string;
+  setColor: (t: StudioTarget, hex: string) => void;
+  getCfg: (t: StudioTarget) => { imageUrl?: string; scalePct: number } | undefined;
+  setImage: (t: StudioTarget, url: string | undefined) => void;
+  setScale: (t: StudioTarget, pct: number) => void;
+  upload: (t: StudioTarget, f: File) => Promise<string | undefined>;
 }
 
 interface Tab {
@@ -25,7 +27,7 @@ interface Tab {
   name: string;
   icon: string;
   items: string[];
-  target?: MaterialTarget;
+  target?: StudioTarget;
 }
 
 const TABS: Tab[] = [
@@ -36,7 +38,7 @@ const TABS: Tab[] = [
   { id: 'notebook', name: 'الدفاتر', icon: '📓', items: ['الدفتر الحالي'], target: 'cover' },
   { id: 'pin', name: 'الدبوس', icon: '📌', items: ['دبوس اللوح'] },
   { id: 'thread', name: 'الخيوط', icon: '🧵', items: ['خيط الربط'] },
-  { id: 'board', name: 'الصبورة', icon: '🖼️', items: ['إطار اللوح', 'ورق اللوح'], target: 'timeline_frame' },
+  { id: 'board', name: 'الصبورة', icon: '🖼️', items: ['الصبورة على الجدار'], target: 'board' },
   { id: 'table', name: 'الطاولة', icon: '🪑', items: ['سطح الطاولة'], target: 'workspace' },
   { id: 'pad', name: 'اللباد', icon: '🟫', items: ['لباد الطاولة'], target: 'workspace' },
   { id: 'calendar', name: 'التقويم', icon: '📅', items: ['ورق التقويم', 'إطار التقويم'], target: 'calendar_paper' },
@@ -96,6 +98,8 @@ export const ElementStudio: React.FC<{
     setFeather(0);
   }, [tabId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const bs = useBoardStyle();
+  const isBoard = tab.target === 'board';
   const target = tab.target;
   const cfg = target ? adapter.getCfg(target) : undefined;
   const color = target ? adapter.getColor(target) : localMat.color || '#C19A6B';
@@ -216,10 +220,17 @@ export const ElementStudio: React.FC<{
             <div className="text-xs font-bold text-[#964112] border-b border-[#F0ECE4] pb-1">التحكم بالعنصر الكامل والزوايا 3D</div>
             <div>
               <div className={lbl}>
-                <span>الحجم (Size)</span>
-                <strong>{Math.round(pose.scale * 100)}%</strong>
+                <span>{isBoard ? 'حجم الصبورة على الجدار' : 'الحجم (Size)'}</span>
+                <strong>{isBoard ? bs.sizePct : Math.round(pose.scale * 100)}%</strong>
               </div>
-              <input type="range" min={50} max={150} value={Math.round(pose.scale * 100)} onChange={(e) => upd({ scale: +e.target.value / 100 })} className="w-full accent-[#964112]" />
+              <input
+                type="range"
+                min={isBoard ? 40 : 50}
+                max={isBoard ? 100 : 150}
+                value={isBoard ? bs.sizePct : Math.round(pose.scale * 100)}
+                onChange={(e) => (isBoard ? setBoardStyle({ sizePct: +e.target.value }) : upd({ scale: +e.target.value / 100 }))}
+                className="w-full accent-[#964112]"
+              />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>

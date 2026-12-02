@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
 import { ElementStudio, type StudioAdapter } from './ElementStudio';
+import { getBoardStyle, setBoardStyle } from '../utils/boardStyle';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural, parseProceduralId, proceduralFile } from '../utils/proceduralMaterials';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
@@ -1228,17 +1229,22 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   };
 
   const studioAdapter: StudioAdapter = {
-    getColor: (t) => colorOfTarget(t),
-    setColor: (t, hex) => setColorOfTarget(t, hex),
+    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : colorOfTarget(t)),
+    setColor: (t, hex) => (t === 'board' ? setBoardStyle({ hex, url: undefined }) : setColorOfTarget(t, hex)),
     getCfg: (t) => {
+      if (t === 'board') {
+        const b = getBoardStyle();
+        return { imageUrl: b.url, scalePct: b.scalePct };
+      }
       const c = getTargetBgConfig(t as SahifaBgTarget);
       return c ? { imageUrl: c.imageUrl, scalePct: c.scalePct } : undefined;
     },
-    setImage: (t, url) => getTargetBgConfig(t as SahifaBgTarget).setImage(url),
-    setScale: (t, pct) => getTargetBgConfig(t as SahifaBgTarget).setScale(pct),
+    setImage: (t, url) => (t === 'board' ? setBoardStyle({ url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url)),
+    setScale: (t, pct) => (t === 'board' ? setBoardStyle({ scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct)),
     upload: async (t, f) => {
       const url = await compressPicture(f);
-      getTargetBgConfig(t as SahifaBgTarget).setImage(url);
+      if (t === 'board') setBoardStyle({ url });
+      else getTargetBgConfig(t as SahifaBgTarget).setImage(url);
       return url;
     },
   };

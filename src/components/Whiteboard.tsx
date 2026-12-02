@@ -17,6 +17,7 @@ import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
+import { useBoardStyle } from '../utils/boardStyle';
 
 /** Lama's palette (Sherwin-Williams). */
 const PIN_COLORS = [
@@ -146,6 +147,7 @@ export const Whiteboard: React.FC<{
     setBox({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
+  const bStyle = useBoardStyle();
   const tone = 2; // always the dark felt
   // her dark felt (a ready texture), large — not a tiny repeat
   const felt = React.useMemo(
@@ -389,9 +391,9 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: bare ? 'transparent' : TONES[tone],
-          backgroundImage: !bare && felt ? `url(${felt})` : undefined,
-          backgroundSize: '1100px',
+          backgroundColor: bare ? 'transparent' : bStyle.hex || TONES[tone],
+          backgroundImage: bare ? undefined : bStyle.url ? `url(${bStyle.url})` : felt ? `url(${felt})` : undefined,
+          backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
           boxShadow: bare
             ? 'none'
             : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
