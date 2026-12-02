@@ -103,11 +103,11 @@ for (const [w, h] of sizes) {
   const tb = page.getByRole('button', { name: 'الطاولة', exact: true });
   if (await tb.count()) {
     await tb.first().click();
-    await page.locator('input[type=color]').first().evaluate((el) => {
+    await page.evaluate(() => { const el = document.querySelector('aside input[type=color]');
       const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       s.call(el, '#ff00aa');
       el.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    }).catch((e) => fs.writeFileSync(`${out}/studio-colour-error.txt`, String(e)));
     await page.waitForTimeout(500);
     const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-part="table"]') || document.body).backgroundColor);
     fs.writeFileSync(`${out}/studio-table-colour-${w}x${h}.txt`, bg);
