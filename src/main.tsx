@@ -1,5 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {cleanupLegacyStorage} from './utils/legacyCleanup';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './fonts-offline.css';
@@ -15,6 +16,7 @@ installAppFeel();
 // «تقييد ملء الشاشة»
 installFullscreenLock();
 
+cleanupLegacyStorage();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
