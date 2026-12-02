@@ -909,7 +909,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       const canFlipPrev = safePlansPageIdx > 0;
 
       return (
-        <div
+        <div data-part="notebook-paper"
           dir="rtl"
           data-nb-page={side}
           onClick={(e) => e.stopPropagation()}
@@ -1282,7 +1282,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     }
 
     return (
-      <div
+      <div data-part="notebook-paper"
         onClick={() => onSelectSide(side)}
         style={{ backgroundColor: 'var(--part-notebook-paper)' }}
         className={`relative min-h-[260px] sm:min-h-0 sm:h-full pt-3 pb-4 pr-2 sm:pr-3 pl-7 sm:pl-10 md:pl-12 flex flex-col justify-between transition-all cursor-text overflow-hidden ${paperClass} ${
@@ -1602,7 +1602,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         {/* Right Stitched Leather Spine (RTL Companion Book — Binding on Right, Opening Edge on Left) */}
         {!spineHidden && (
           <>
-            <div
+            <div data-part="notebook-binding"
               style={{
                 width: `${Math.max(10, Math.min(44, bgLook?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
                 ...(true
@@ -1955,7 +1955,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               {/* Right Stitched Side Binding / Leather Spine (RTL Orientation: Spine on Right, Opening Edge on Left) */}
               {!spineHidden && (
                 <>
-                  <div
+                  <div data-part="notebook-binding"
                     style={{
                       width: `${spineWidthPx}px`,
                       ...(true
@@ -2135,7 +2135,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
           {/* Physical 3D RTL Page-Flip Leaf (flips Left -> Right for next, Right -> Left when returning to previous page) */}
           {!isClosedCover && plansFlipDir && (
-            <div
+            <div data-part="notebook-paper"
               aria-hidden="true"
               style={{
                 top: `${rimEdge}px`,

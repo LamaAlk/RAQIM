@@ -18,6 +18,7 @@ import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
+import { readParts } from '../utils/partsStore';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 
@@ -177,7 +178,7 @@ export const Whiteboard: React.FC<{
   }, []);
 
   const [sel, setSel] = useState<Sel>(null);
-  const [pinColor, setPinColor] = useState(PIN_COLORS[1]);
+  const [pinColor, setPinColor] = useState(() => readParts().colors['pins'] || PIN_COLORS[1]);
   const [threadColor, setThreadColor] = useState(THREAD_COLORS[0]);
   /** A thread on its way: from this pin to the pointer. */
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -360,7 +361,7 @@ export const Whiteboard: React.FC<{
   actRef.current.remove = () => remove();
   const addCard = () => {
     const n = board.cards.length;
-    const card = { id: uid('card'), x: 0.18 + (n % 5) * 0.12, y: 0.12 + (n % 3) * 0.16, w: 0.13, h: 0.2, text: '', color: CARD_COLORS[0] };
+    const card = { id: uid('card'), x: 0.18 + (n % 5) * 0.12, y: 0.12 + (n % 3) * 0.16, w: 0.13, h: 0.2, text: '', color: readParts().colors['notes'] || CARD_COLORS[0] };
     onChange({ ...board, cards: [...board.cards, card] });
     setSel({ kind: 'card', id: card.id });
   };
@@ -405,7 +406,7 @@ export const Whiteboard: React.FC<{
   return (
     <div className="absolute inset-0" dir="rtl">
       {/* the felt board */}
-      <div
+      <div data-part="whiteboard"
         ref={ref}
         data-wb-felt="1"
         onClick={onBoardClick}
@@ -417,8 +418,8 @@ export const Whiteboard: React.FC<{
           backgroundImage: 'none',
           backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
           boxShadow: bare
-            ? 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 5px #CFC8B8, 0 0 0 6px rgba(0,0,0,0.25), 0 16px 30px -14px rgba(0,0,0,0.5)'
-            : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
+            ? 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 5px var(--part-board-frame, #CFC8B8), 0 0 0 6px rgba(0,0,0,0.25), 0 16px 30px -14px rgba(0,0,0,0.5)'
+            : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px var(--part-board-frame, #3A2A1C), 0 0 0 7px rgba(0,0,0,0.35)',
           cursor: pending ? 'crosshair' : undefined,
         }}
       >

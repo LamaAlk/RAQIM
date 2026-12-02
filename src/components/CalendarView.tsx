@@ -69,8 +69,7 @@ import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import { useScreenFrame } from '../utils/screenFrame';
-import { EditTools } from './EditTools';
-import { BOOKS_FRAME_DEFAULT, useParts } from '../utils/partsStore';
+import { BOOKS_FRAME_DEFAULT, CALENDAR_FRAME_DEFAULT, useParts } from '../utils/partsStore';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -146,9 +145,6 @@ const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '
 function toArDigits(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
 }
-
-/** التقويم: من الشاشة يُحذف يمين ١٥٪ ويسار ٣٥٪ وأعلى ١٠٪ وأسفل ٢٠٪ — الباقي (٥٠٪ × ٧٠٪) هو حجمه وموضعه */
-const CALENDAR_FRAME_DEFAULT = { t: 10, r: 15, b: 20, l: 35 };
 
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
   fontFamily: "'Alexandria', sans-serif",
@@ -318,7 +314,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const renderDeskFloor = () => (
     <>
       {/* الطاولة: تعريف واحد، لون واحد (--part-table). لا خامات ولا طبقات فوقه */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
+      <div data-part="table" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
     </>
   );
   const boardBoxStyle: React.CSSProperties =
@@ -496,9 +492,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
-  const booksFrame = useParts().booksFrame ?? BOOKS_FRAME_DEFAULT;
-  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
-  const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
+  // the studio's store is the one definition of each element's space; the older saved values are the fallback
+  const parts = useParts();
+  const booksFrame = parts.frames?.books ?? BOOKS_FRAME_DEFAULT;
+  const wallGapVh = parts.wallGapVh ?? calPrefs.wallGapVh;
+  const [calFrame, calFrameRef] = useScreenFrame(parts.frames?.calendar ?? calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
+  const [tlFrame, tlFrameRef] = useScreenFrame(parts.frames?.timeline ?? calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
   const dk = (hex: string) => darkenHex(hex, calDarkness);
@@ -2167,12 +2166,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
       className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-3 py-[20px] w-full flex flex-col"
     >
-      <EditTools
-        calendarFrame={calPrefs.calendarFrame}
-        timelineFrame={calPrefs.timelineMargins}
-        wallGapVh={calPrefs.wallGapVh}
-        onUpdate={(patch) => updateCalPrefs(patch)}
-      />
       <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
         {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
         <input
@@ -2293,7 +2286,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camY={camY}
             goTo={yGo}
             contentInset={camOn ? deskInset : undefined}
-            wallGapVh={calPrefs.wallGapVh}
+            wallGapVh={wallGapVh}
             farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
@@ -2339,7 +2332,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
               {ganttMode !== 'plan' && (
-                <div
+                <div data-part="calendar-leather"
                   aria-hidden="true"
                   data-material-surface="desk_pad"
                   className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"

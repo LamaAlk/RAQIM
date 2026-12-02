@@ -87,6 +87,31 @@ for (const [w, h] of sizes) {
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${out}/tools-spaces-${w}x${h}.png` });
   } else fs.writeFileSync(`${out}/tools-missing-${w}x${h}.txt`, 'no edit tools button');
+  // the studio (opened by #studio on the edit copy)
+  await page.goto(url + '#studio', { waitUntil: 'networkidle', timeout: 90000 });
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${out}/studio-coords-${w}x${h}.png` });
+  for (const [tab, name] of [['الخامة', 'texture'], ['الاضافات', 'addons']]) {
+    const b = page.getByRole('button', { name: tab, exact: true });
+    if (await b.count()) {
+      await b.first().click();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${out}/studio-${name}-${w}x${h}.png` });
+    }
+  }
+  const tb = page.getByRole('button', { name: 'الطاولة', exact: true });
+  if (await tb.count()) {
+    await tb.first().click();
+    await page.locator('input[type=color]').first().evaluate((el) => {
+      const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      s.call(el, '#ff00aa');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(500);
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-part="table"]') || document.body).backgroundColor);
+    fs.writeFileSync(`${out}/studio-table-colour-${w}x${h}.txt`, bg);
+    await page.screenshot({ path: `${out}/studio-table-pink-${w}x${h}.png` });
+  }
   await page.close();
 }
 await browser.close();

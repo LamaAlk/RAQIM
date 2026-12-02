@@ -13,7 +13,7 @@ export const WallSurface: React.FC<{ lightAngleDeg?: number; continued?: boolean
   <div className="absolute inset-0">
     {/* الجدار: قطعة واحدة ممتدة، لون واحد (--part-wall)، بلا خامة ولا تظليل فوقه */}
     {!continued && (
-      <div className="absolute pointer-events-none" style={{ inset: '-80% -260% 0 -260%', backgroundColor: 'var(--part-wall)' }} />
+      <div data-part="wall" className="absolute pointer-events-none" style={{ inset: '-80% -260% 0 -260%', backgroundColor: 'var(--part-wall)' }} />
     )}
     <WallLamp />
     <div className="absolute inset-0">{children}</div>

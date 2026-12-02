@@ -1,3 +1,4 @@
+import { SceneStudio } from './SceneStudio';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -20,6 +21,7 @@ import {
   SlidersHorizontal,
   Sun,
   Target,
+  Palette,
 } from 'lucide-react';
 import { AMBIENT_LIGHTS, setAmbient, setAmt, useAmbient, useAmt } from '../utils/ambientLight';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
@@ -217,6 +219,10 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   isImmersive,
 }) => {
   const session = useCloudSession();
+  // the studio is the admin's; on the edit copy (dev) «#studio» also opens it, so it can be inspected
+  const [studioOpen, setStudioOpen] = useState(
+    () => typeof window !== 'undefined' && import.meta.env.BASE_URL.includes('/dev/') && window.location.hash === '#studio',
+  );
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
   const ambient = useAmbient();
@@ -286,6 +292,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       aria-label="الشريط الجانبي"
       className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
+      <SceneStudio open={studioOpen} onClose={() => setStudioOpen(false)} />
       
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
         {/* 1. Account */}
@@ -412,6 +419,14 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 {session.isAdmin && (
                   <>
                 <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
+                <MenuItem
+                  icon={<Palette className="w-3.5 h-3.5" />}
+                  label="ستديو"
+                  onClick={() => {
+                    setStudioOpen(true);
+                    setShowSettingsMenu(false);
+                  }}
+                />
                 <MenuItem
                   icon={<Database className="w-3.5 h-3.5" />}
                   label="ملف لمى والمزامنة المحلية"
