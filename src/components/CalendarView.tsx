@@ -68,7 +68,7 @@ import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
-import { frameStyle } from '../utils/screenFrame';
+import { useScreenFrame } from '../utils/screenFrame';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -549,6 +549,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
   const calMargins = calPrefs.calendarMargins ?? { t: 1.5, r: 2, b: 98.5 - (calPrefs.calendarHeightVh ?? 83), l: 98 - (calPrefs.calendarWidthVw ?? 46) };
   const tlMargins = calPrefs.timelineMargins ?? { t: 15, r: 1.5, b: 4, l: 98.5 - (calPrefs.timelineWidthVw ?? 19) };
+  const [calFrame, calFrameRef] = useScreenFrame(calMargins, isSm && ganttMode !== 'plan');
+  const [tlFrame, tlFrameRef] = useScreenFrame(tlMargins, isSm);
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
   const dk = (hex: string) => darkenHex(hex, calDarkness);
@@ -2252,11 +2254,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
         {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
         <div
+          ref={tlFrameRef}
           style={
             {
               '--tl-w': `clamp(205px, ${calPrefs.timelineWidthVw ?? 18}vw, 310px)`,
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
-              ...(isSm ? { ...frameStyle(tlMargins), ...(timelineFolded ? { width: 14 } : undefined) } : undefined),
+              ...tlFrame,
+              ...(tlFrame && timelineFolded ? { width: 14 } : undefined),
             } as React.CSSProperties
           }
           className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
@@ -2395,7 +2399,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
                       '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
                       '--cal-y': `${calendarOffset.y}px`,
-                      ...(isSm ? frameStyle(calMargins) : undefined),
+                      ...calFrame,
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
                       // the pad under the calendar: grained leather unless she dressed it (the «اللباد» tab)
@@ -2409,7 +2413,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 />
               )}
               <div
-                ref={deskStageRef}
+                ref={(n) => {
+                  (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
+                  calFrameRef(n);
+                }}
                 data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => setCalendarHovered(true)}
@@ -2420,7 +2427,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
                     '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
                     '--cal-y': `${calendarOffset.y}px`,
-                    ...(isSm && ganttMode !== 'plan' ? frameStyle(calMargins) : undefined),
+                    ...calFrame,
                     boxShadow: pbrPhysics.calendarShadow,
                   } as React.CSSProperties
                 }
