@@ -12,6 +12,7 @@
  * Everything is kept in the account; positions are shares of the board, so it fits any screen.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
@@ -562,20 +563,6 @@ export const Whiteboard: React.FC<{
           </span>
         )}
 
-        {/* the trash can: drag a pin, card or picture onto it to delete it */}
-        <div
-          ref={trashRef}
-          data-wb="trash"
-          aria-label="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
-          title="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
-          className={`absolute right-3 bottom-3 w-11 h-11 rounded-full flex items-center justify-center pointer-events-none transition-all duration-150 ${
-            trashHot ? 'bg-[#9A2626] text-white scale-125 shadow-[0_0_0_4px_rgba(154,38,38,0.35)]' : 'bg-black/45 text-[#F3EFE6]/80'
-          }`}
-          style={{ zIndex: 7 }}
-        >
-          <Trash2 className="w-5 h-5" />
-        </div>
-
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
         <div
           data-wb="dish"
@@ -601,6 +588,25 @@ export const Whiteboard: React.FC<{
           ))}
         </div>
       </div>
+
+
+      {/* the floating trash can: drag a pin, card or picture onto it to delete it (only the board in view shows it) */}
+      {listening &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={trashRef}
+            data-wb="trash"
+            aria-label="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+            title="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+            className={`hidden sm:flex fixed right-[150px] bottom-6 z-[46] w-14 h-14 rounded-full items-center justify-center pointer-events-none transition-all duration-150 backdrop-blur-md ring-1 ring-white/20 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] ${
+              trashHot ? 'bg-[#9A2626] text-white scale-125 shadow-[0_0_0_5px_rgba(154,38,38,0.35)]' : 'bg-black/60 text-[#F3EFE6]/85'
+            }`}
+          >
+            <Trash2 className="w-6 h-6" />
+          </div>,
+          document.body
+        )}
 
       {/* the board's bar: pin settings, card colour, remove, picture, card, push the books aside */}
       <div className="absolute top-[18px] right-[24px] flex items-center gap-2 pointer-events-auto" data-wb="bar">
