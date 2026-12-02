@@ -348,14 +348,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
-          {/* The table is wood, unless she chose another material for it */}
+          {/* The table is plain white, unless she chose another material for it */}
           {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
               style={{
-                backgroundImage: `url(${generateProcedural('wood', isDark ? '#3A2616' : '#7A5233')})`,
-                backgroundSize: '720px',
+                backgroundColor: isDark ? '#EDEAE4' : '#FFFFFF',
               }}
             />
           )}

@@ -566,9 +566,9 @@ export const Whiteboard: React.FC<{
         )}
 
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
-        <div
+        {!bare && <div
           data-wb="dish"
-          className={`absolute left-3 bottom-2 flex flex-row items-end gap-3 ${bare ? 'hidden' : ''}`}
+          className="absolute left-3 bottom-2 flex flex-row items-end gap-3"
           style={{ zIndex: 7 }}
           title="اسحبي دبوس — يطلع غيره مكانه"
         >
@@ -588,7 +588,7 @@ export const Whiteboard: React.FC<{
               <PushPin color={pinColor} lying={0} size={13} />
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
 

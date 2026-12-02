@@ -81,8 +81,8 @@ const AmbientRow: React.FC<{ l: (typeof AMBIENT_LIGHTS)[number]; active: boolean
         </span>
       </button>
       {l.id !== 'none' && (
-        <div className="px-3 pb-2 grid grid-cols-2 gap-3" onClick={(e) => e.stopPropagation()}>
-          {([['b', 'السطوع'], ['c', 'التباين']] as const).map(([k, t]) => (
+        <div className="px-3 pb-2 grid grid-cols-3 gap-2" onClick={(e) => e.stopPropagation()}>
+          {([['b', 'السطوع'], ['c', 'التباين'], ['s', 'الحدة']] as const).map(([k, t]) => (
             <label key={k} className="text-[10px] text-[#57534E] dark:text-[#B8B2A6] flex flex-col gap-0.5">
               <span className="flex justify-between">
                 <span>{t}</span>
