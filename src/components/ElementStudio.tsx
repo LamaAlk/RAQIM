@@ -52,6 +52,8 @@ export interface StudioAdapter {
   setImage: (t: StudioTarget, url: string | undefined) => void;
   setScale: (t: StudioTarget, pct: number) => void;
   upload: (t: StudioTarget, f: File) => Promise<string | undefined>;
+  /** how the picture fills the surface: shrinking the material must TILE it (repeat), not leave one small picture */
+  setFit: (t: StudioTarget, fit: 'cover' | 'repeat') => void;
   cover: { get: () => CoverInfo; set: (patch: Partial<CoverInfo>) => void; compress: (f: File) => Promise<string> };
 }
 
@@ -132,6 +134,8 @@ export const ElementStudio: React.FC<{
     setFeather(0);
   }, [tabId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const adapterRef = useRef(adapter);
+  adapterRef.current = adapter;
   const bs = useBoardStyle();
   const cov = adapter.cover.get();
   const fxKey: FxKey | undefined = tabId === 'wall' ? 'wall' : tabId === 'board' ? 'board' : tabId === 'table' || tabId === 'pad' ? 'table' : undefined;
@@ -358,7 +362,11 @@ export const ElementStudio: React.FC<{
                 onChange={(e) => {
                   const v = +e.target.value;
                   setTexScale(v);
-                  if (target) adapter.setScale(target, v);
+                  if (target) {
+                    adapter.setScale(target, v);
+                    // smaller than the surface → the material repeats; full size → it covers
+                    window.requestAnimationFrame(() => adapterRef.current.setFit(target, v < 100 ? 'repeat' : 'cover'));
+                  }
                 }}
                 className="w-full accent-[#964112]"
               />

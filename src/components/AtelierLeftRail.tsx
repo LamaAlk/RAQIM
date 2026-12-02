@@ -1256,6 +1256,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       else getTargetBgConfig(t as SahifaBgTarget).setImage(url);
       return url;
     },
+    setFit: (t, fit) => {
+      if (t === 'board' || t === 'wall') return; // these two always tile
+      getTargetBgConfig(t as SahifaBgTarget).setFit(fit);
+    },
     cover: {
       get: () => ({
         title: notebook?.coverTitle ?? selectedProject?.name ?? '',
