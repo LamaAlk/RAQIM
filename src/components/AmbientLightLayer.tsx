@@ -24,14 +24,21 @@ const GLOW: Record<Exclude<AmbientId, 'none'>, string> = {
 export const AmbientLightLayer: React.FC = () => {
   const a = useAmbient();
   if (a === 'none') return null;
+  // two sibling layers (no wrapper with its own stacking context, or the blend would only see an empty backdrop)
   return (
-    <div aria-hidden="true" data-ambient={a} className="absolute inset-0 pointer-events-none z-[30] overflow-hidden">
+    <>
       <style>{`@keyframes raqimFlame{0%,100%{opacity:.92}30%{opacity:1}55%{opacity:.8}75%{opacity:.97}}`}</style>
-      <div className="absolute inset-0" style={{ background: SHADE[a], mixBlendMode: 'multiply' }} />
       <div
-        className="absolute inset-0"
-        style={{ background: GLOW[a], mixBlendMode: 'screen', animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
+        aria-hidden="true"
+        data-ambient={a}
+        className="absolute inset-0 pointer-events-none"
+        style={{ zIndex: 30, background: SHADE[a], mixBlendMode: 'multiply' }}
       />
-    </div>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{ zIndex: 31, background: GLOW[a], mixBlendMode: 'screen', animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
+      />
+    </>
   );
 };
