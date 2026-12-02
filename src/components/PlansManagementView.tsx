@@ -1,30 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Layers,
-  Clock,
-  Plus,
-  CheckCircle2,
-  Circle,
-  BookOpen,
-  Award,
-  MapPin,
-  Trash2,
-  Lock,
-  Unlock,
-  Check,
-  Briefcase,
-  Sun,
-  ShieldCheck,
-  Wand2,
-  ImagePlus,
-  Loader2,
-  BookMarked,
-  ChevronDown,
-  ChevronUp,
-  FileText,
-  LayoutGrid,
-  Users,
-} from 'lucide-react';
+import { Plus, CheckCircle2, Circle, BookOpen, Award, MapPin, Trash2, Lock, Unlock, Check, Briefcase, Sun, ShieldCheck, Wand2, ImagePlus, Loader2, BookMarked, ChevronDown, ChevronUp, FileText, LayoutGrid, Users } from 'lucide-react';
 import {
   AppState,
   FortificationExcerpt,

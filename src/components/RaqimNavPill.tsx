@@ -131,7 +131,7 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
     >
       <nav
         aria-label="التنقل الرئيسي"
-        className="raqim-topbar relative w-full pointer-events-auto rounded-full bg-[#F5F2ED] dark:bg-[#1C1A17] shadow-[0_4px_16px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.05)] border border-[#D1D1D1]/45 dark:border-[#C5A572]/20"
+        className="raqim-topbar frost-dark relative w-full pointer-events-auto rounded-full"
         style={{ aspectRatio: `${ART_W} / ${ART_H}`, containerType: 'inline-size' }}
       >
         {/* 1. Page name */}

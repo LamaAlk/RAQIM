@@ -1,29 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
-import {
-  Award,
-  BookOpen,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  GripVertical,
-  Layers,
-  ListChecks,
-  Lock,
-  Menu,
-  Pencil,
-  Plus,
-  RotateCcw,
-  RotateCw,
-  Shield,
-  Sticker,
-  Trash2,
-  Unlock,
-  Users,
-  X,
-} from 'lucide-react';
+import { BookOpen, Calendar, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RotateCcw, RotateCw, Sticker, Trash2, Unlock, Users, X } from 'lucide-react';
 import {
   AppState,
   CalendarStylePreferences,
@@ -50,12 +28,7 @@ import {
 import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
 import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
 import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
-import {
-  CalendarSticker,
-  getStickerCategoryLabel,
-  loadCalendarStickers,
-  saveCalendarStickers,
-} from '../utils/stickerStorage';
+import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../utils/stickerStorage';
 import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import {
@@ -75,19 +48,10 @@ import { SahifaDial, DialAnchor } from './SahifaDial';
 import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
-import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
-import { Bookmark as ElRibbonIcon, Book as ElCoverIcon, Cable as ElThreadsIcon, CalendarDays as ElCalendarIcon, Pin as ElPinIcon, RectangleHorizontal as ElBoardIcon, Table2 as ElTableIcon, Tablet as ElPadIcon } from 'lucide-react';
-import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel, toAr as toArabicDigits } from './NotebookRibbons';
-import { MaterialTarget, READY_COVERS, READY_TEXTURES, readyTextureById, requestMaterials } from '../utils/readyTextures';
-import {
-  BookMarked as MatCoverIcon,
-  Bookmark as MatPresetIcon,
-  Palette as MatFoldedIcon,
-  FolderOpen as MatFolderIcon,
-} from 'lucide-react';
+import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
+import { readyTextureById, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
-import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskBooks } from './DeskBooks';
@@ -98,19 +62,8 @@ import { CameraRig } from './CameraRig';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
-import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
-import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
+import { getPenKind, setPenKind, PenKind } from '../utils/penKind';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
-import {
-  ArrowLeftRight as DialDirIcon,
-  BookPlus as DialBookIcon,
-  Brush as DialPenIcon,
-  CalendarPlus as DialEventIcon,
-  Eraser as DialEraserIcon,
-  Move as DialArrangeIcon,
-  Type as DialTypeIcon,
-  Plus as DialAddIcon,
-} from 'lucide-react';
 import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
@@ -329,7 +282,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       // never under the app's side rail
       const rail = document.querySelector('aside[aria-label="الشريط الجانبي"]')?.getBoundingClientRect();
       const left = Math.max(Math.round(r.left), rail ? Math.round(rail.right) + 8 : 0);
-      setDeskInset({ left, top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
+      // the work area is 40% narrower (20% off each side); the desk still pans by its full width, so the travel is unchanged
+      const rightRaw = Math.round(window.innerWidth - r.right);
+      const trim = Math.round(Math.max(0, window.innerWidth - left - rightRaw) * 0.2);
+      setDeskInset({ left: left + trim, top: Math.round(r.top), right: rightRaw + trim, bottom: Math.round(window.innerHeight - r.bottom) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -2282,7 +2238,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         />
 
       {/* Main 3-Part Workspace (dir="rtl") — exact viewport height minus 20px top & 20px bottom margins, zero page scroll */}
-      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
+      <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
         {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
         <div
           style={
@@ -2291,7 +2247,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className={`relative sm:z-10 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+          className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
             timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
           }`}
         >
@@ -2391,22 +2347,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
-                    />
-                    </div>
-                  </div>
-                </WallSurface>
-              )
-            }
-            wallFar={
-              wallsReady && (
-                <WallSurface continued lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
-                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
-                    <Whiteboard
-                      listening={deskView === 'front' && deskAtFar}
-                      lightAngleDeg={pbrSettings.lightAngleDeg}
-                      data={state.whiteboard}
-                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                     />
                     </div>
                   </div>

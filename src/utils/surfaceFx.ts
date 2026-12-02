@@ -17,14 +17,30 @@ const DEFAULTS: Record<FxKey, SurfaceFx> = {
   board: { scalePct: 100, edge: 100 },
   pad: { scalePct: 100, edge: 0 },
 };
+// parsed once per change (a saved picture made every read expensive)
+let memoRaw: string | null | undefined;
+let memoAll: Partial<Record<FxKey, Partial<SurfaceFx>>> = {};
 const readAll = (): Partial<Record<FxKey, Partial<SurfaceFx>>> => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}');
+    const raw = localStorage.getItem(KEY);
+    if (raw !== memoRaw) {
+      memoRaw = raw;
+      memoAll = JSON.parse(raw || '{}');
+    }
+    return memoAll;
   } catch {
     return {};
   }
 };
-export const getFx = (k: FxKey): SurfaceFx => ({ ...DEFAULTS[k], ...(readAll()[k] || {}) });
+const memoFx: Partial<Record<FxKey, { src: unknown; val: SurfaceFx }>> = {};
+export const getFx = (k: FxKey): SurfaceFx => {
+  const part = readAll()[k];
+  const c = memoFx[k];
+  if (c && c.src === part) return c.val;
+  const val = { ...DEFAULTS[k], ...(part || {}) };
+  memoFx[k] = { src: part, val };
+  return val;
+};
 export const setFx = (k: FxKey, patch: Partial<SurfaceFx>) => {
   const all = readAll();
   all[k] = { ...getFx(k), ...patch };

@@ -259,21 +259,22 @@ const StrapHead: React.FC<{ name: string; current: boolean; headPx: number; onPu
         style={{ height: headPx - 4 }}
       />
       <StrapName show={showName} name={name} />
-      {pull > 0 && <PullLift px={pull} />}
+      <PullLift px={pull} />
     </>
   );
 };
 
-/** While she pulls, the whole strap rises with her finger. */
+/** While she pulls, the whole strap rises with her finger (and sways a hair, like cloth); let go and it eases back
+ *  with a small overshoot instead of snapping. */
 const PullLift: React.FC<{ px: number }> = ({ px }) => {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const strap = ref.current?.parentElement;
     if (!strap) return;
-    strap.style.translate = `0 ${-px}px`;
-    return () => {
-      strap.style.translate = '';
-    };
+    strap.style.transition = px > 0 ? 'none' : 'translate 420ms cubic-bezier(.3,1.45,.5,1), rotate 420ms cubic-bezier(.3,1.45,.5,1)';
+    strap.style.translate = px > 0 ? `0 ${-px}px` : '0 0';
+    strap.style.rotate = px > 0 ? `${Math.min(2.2, px * 0.07)}deg` : '0deg';
+    strap.style.transformOrigin = '50% 0%';
   }, [px]);
   return <span ref={ref} hidden />;
 };

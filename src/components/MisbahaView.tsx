@@ -1,19 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import {
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  ChevronDown,
-  BookOpen,
-  Plus,
-  Check,
-  X,
-  Trash2,
-  SlidersHorizontal,
-  CircleDot,
-  LayoutGrid,
-} from 'lucide-react';
+import { RotateCcw, Volume2, VolumeX, BookOpen, Plus, Check, X, Trash2, SlidersHorizontal, CircleDot, LayoutGrid } from 'lucide-react';
 import { MisbahaItem, AppState, SessionRecord, WirdItem } from '../types';
 import { NineDotsMisbaha } from './NineDotsMisbaha';
 import { soundPlayer } from '../utils/storage';

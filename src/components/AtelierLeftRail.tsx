@@ -20,61 +20,7 @@ import {
   readyTextureFile,
   urlToDataUrl,
 } from '../utils/readyTextures';
-import {
-  Archive,
-  ArrowDown,
-  ArrowLeftRight,
-  ArrowUp,
-  Book,
-  Bookmark,
-  BookOpen,
-  CalendarCheck,
-  CalendarDays,
-  CalendarPlus,
-  CalendarRange,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Compass,
-  Eraser,
-  Eye,
-  EyeOff,
-  FileText,
-  Hash,
-  ImagePlus,
-  Layers,
-  ListChecks,
-  Lock,
-  MapPin,
-  Maximize,
-  Move,
-  MoveHorizontal,
-  Palette,
-  PanelLeft,
-  PanelRight,
-  PenLine,
-  Plus,
-  Printer,
-  RefreshCw,
-  Repeat,
-  RotateCcw,
-  RotateCw,
-  Save,
-  Scan,
-  SlidersHorizontal,
-  Sticker,
-  BookPlus,
-  Brush,
-  StickyNote,
-  Trash2,
-  Trees,
-  Type,
-  Upload,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, RotateCw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Trees, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import {
   AlphaOverlayTargetId,
   CalendarStylePreferences,
@@ -2659,12 +2605,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                   {/* Dedicated Plans Ribbon / Bookmark Tab Customizer (شريط الخطط) inside Notebook Design tab */}
                   {designCategory === 'notebook' && (() => {
-                    const activeRibbonShape: PlansRibbonShape =
-                      calPrefs.plansRibbonShape === 'custom' && calPrefs.plansRibbonCustomImageUrl
-                        ? 'custom'
-                        : calPrefs.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
-                        ? calPrefs.plansRibbonShape
-                        : 'gutter';
+                    // there is one strap now, lying in the middle of the book
+                    const activeRibbonShape: PlansRibbonShape = 'gutter';
                     const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
                     const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
                     const ribbonColorHex =
@@ -2717,33 +2659,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         </div>
 
                         <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#23201C] p-2.5 space-y-2.5 border border-[#ECE8E0] dark:border-[#2A2722]">
-                          {/* Built-in Ribbon Shapes */}
-                          <div className="grid grid-cols-3 gap-1">
-                            {(
-                              [
-                                { id: 'gutter', label: 'بين الأوراق' },
-                                { id: 'leather', label: 'جلدي' },
-                                { id: 'classic', label: 'كلاسيكي' },
-                                { id: 'pointed', label: 'مدبب' },
-                                { id: 'notched', label: 'مقصوص' },
-                                { id: 'rounded', label: 'دائري' },
-                              ] as const
-                            ).map((sh) => (
-                              <button
-                                key={sh.id}
-                                type="button"
-                                onClick={() => onUpdateCalPrefs({ plansRibbonShape: sh.id })}
-                                className={`h-6 rounded-md text-[9.5px] font-alexandria font-bold cursor-pointer transition-colors ${
-                                  activeRibbonShape === sh.id
-                                    ? 'bg-[#A91E1E] text-[#FFFFFF]'
-                                    : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
-                                }`}
-                              >
-                                {sh.label}
-                              </button>
-                            ))}
-                          </div>
-
                           {/* Decoration hung on the end of the strap */}
                           <div className="space-y-1.5 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
                             <div className="text-[10px] font-alexandria font-bold text-[#57534E] dark:text-[#B8B2A6]">
@@ -2806,113 +2721,22 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                             />
                           </div>
 
-                          {/* Upload Custom Shape with Automatic Background Removal & Cropping */}
-                          <input
-                            ref={ribbonShapeInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) void handleUploadCustomRibbonShape(f);
-                              e.target.value = '';
-                            }}
-                          />
-                          <button
-                            type="button"
-                            disabled={ribbonShapeBusy}
-                            onClick={() => ribbonShapeInputRef.current?.click()}
-                            className="w-full h-8 px-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#191816] border border-dashed border-[#A91E1E]/60 dark:border-[#D96B6B]/55 text-[#8B1A1A] dark:text-[#F09A9A] hover:bg-[#FDF6F6] dark:hover:bg-[#2B1F1F] transition-colors flex items-center justify-center gap-1.5 text-[10px] font-alexandria font-bold cursor-pointer"
-                          >
-                            {ribbonShapeBusy ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Upload className="w-3.5 h-3.5" />
-                            )}
-                            <span>
-                              {ribbonShapeBusy
-                                ? 'جارٍ القص وإزالة الخلفية...'
-                                : 'رفع شكل مخصص (قص وإزالة الخلفية تلقائياً)'}
-                            </span>
-                          </button>
-
-                          {/* Preview & Controls for Uploaded Custom Shape */}
-                          {calPrefs.plansRibbonCustomImageUrl && (
-                            <div className="space-y-2 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
-                              <div className="flex items-center justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onUpdateCalPrefs({ plansRibbonShape: 'custom' })
-                                  }
-                                  className={`h-11 flex-1 rounded-md border p-1 flex items-center justify-center cursor-pointer bg-[repeating-conic-gradient(#ece8e0_0%_25%,#ffffff_0%_50%)] dark:bg-[repeating-conic-gradient(#2a2621_0%_25%,#1e1b18_0%_50%)] bg-[length:10px_10px] ${
-                                    activeRibbonShape === 'custom'
-                                      ? 'border-[#A91E1E] ring-1 ring-[#A91E1E]/35'
-                                      : 'border-[#E5E1D8] dark:border-[#2C2A26]'
-                                  }`}
-                                  title="استخدام الشكل المخصص"
-                                >
-                                  <img
-                                    src={calPrefs.plansRibbonCustomImageUrl}
-                                    alt="معاينة شكل شريط الخطط"
-                                    className="max-h-9 max-w-full object-contain"
-                                  />
-                                </button>
-                                <div className="flex flex-col gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateCalPrefs({ plansRibbonShowLabel: !ribbonShowLabel })
-                                    }
-                                    className={`h-5 px-2 rounded text-[9px] font-alexandria font-bold cursor-pointer ${
-                                      ribbonShowLabel
-                                        ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
-                                        : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#57534E] dark:text-[#B8B2A6] border border-[#E5E1D8] dark:border-[#2C2A26]'
-                                    }`}
-                                  >
-                                    نص الخطط
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateCalPrefs({
-                                        plansRibbonShape: 'classic',
-                                        plansRibbonCustomImageUrl: undefined,
-                                      })
-                                    }
-                                    className="h-5 px-2 rounded bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#8B2424] dark:text-[#F09A9A] text-[9px] font-alexandria font-bold cursor-pointer flex items-center justify-center gap-0.5"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" />
-                                    <span>حذف</span>
-                                  </button>
-                                </div>
-                              </div>
-
-                              <div className="space-y-0.5">
-                                <div className="flex items-center justify-between text-[9px]">
-                                  <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">
-                                    حجم الشكل المخصص
-                                  </span>
-                                  <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">
-                                    {ribbonScalePct}%
-                                  </span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min={60}
-                                  max={160}
-                                  step={5}
-                                  value={ribbonScalePct}
-                                  onChange={(e) =>
-                                    onUpdateCalPrefs({
-                                      plansRibbonScalePct: Number(e.target.value),
-                                    })
-                                  }
-                                  className="w-full h-1.5 accent-[#A91E1E] cursor-pointer"
-                                />
-                              </div>
+                          {/* The strap's size */}
+                          <div className="space-y-0.5 pt-1 border-t border-[#ECE8E0] dark:border-[#2A2722]">
+                            <div className="flex items-center justify-between text-[9px]">
+                              <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">حجم الشريط</span>
+                              <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{ribbonScalePct}%</span>
                             </div>
-                          )}
+                            <input
+                              type="range"
+                              min={60}
+                              max={160}
+                              step={5}
+                              value={ribbonScalePct}
+                              onChange={(e) => onUpdateCalPrefs({ plansRibbonScalePct: Number(e.target.value) })}
+                              className="w-full h-1.5 accent-[#A91E1E] cursor-pointer"
+                            />
+                          </div>
                         </div>
                       </section>
                     );

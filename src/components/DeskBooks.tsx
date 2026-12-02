@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { DeskBook, DeskBookShape } from '../types';
 import { playPaperRustleSound } from './ProjectNotebookView';
-import { playSettle, RubHandle, startRub } from '../utils/deskSounds';
+import { playSettle, RubHandle } from '../utils/deskSounds';
 import { PatternLayer } from './PatternLayer';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import {

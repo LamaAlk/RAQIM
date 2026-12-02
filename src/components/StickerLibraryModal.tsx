@@ -20,11 +20,7 @@ import {
   loadImageElement,
   normalizeImageFile,
 } from '../utils/stickerProcessor';
-import {
-  getStickerCategoryLabel,
-  STICKER_CATEGORIES,
-  StickerScope,
-} from '../utils/stickerStorage';
+import { StickerScope } from '../utils/stickerStorage';
 import { RemoteFriendRecord, RemoteProfileDoc } from '../firebase';
 
 interface StagedCutoutItem {
