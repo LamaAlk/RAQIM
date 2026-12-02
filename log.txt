@@ -1,0 +1,18 @@
+[graphify extract] scanning /home/runner/work/RAQIM/RAQIM/src
+[graphify extract] --code-only: skipping 49 non-code file(s) (0 docs, 0 papers, 49 images) — no LLM extraction
+[graphify extract] found 127 code, 0 docs, 0 papers, 0 images
+[graphify extract] 22 file(s) not classified (no supported extension or shebang), skipped: UthmanicHafs1Ver18.woff2, font_001.woff2, font_002.woff2, font_003.woff2, font_004.woff2, font_005.woff2 (+16 more)
+[graphify extract] AST extraction on 127 code files...
+  AST cache: 0/127 files served from cache (0%); 127 to extract
+  AST extraction: 100/127 uncached files (78%) [4 workers]
+  AST extraction: 127/127 uncached files (100%) [4 workers]
+  warning: 2 code file(s) yielded no symbols (0.00 MB) — a data file, or source this extractor models no symbols for: main.tsx, vite-env.d.ts
+[graphify extract] wrote /home/runner/work/RAQIM/RAQIM/src/graphify-out/graph.json: 1676 nodes, 4400 edges, 73 communities
+[graphify extract] wrote /home/runner/work/RAQIM/RAQIM/src/graphify-out/.graphify_analysis.json
+[graphify extract] next: run `graphify cluster-only /home/runner/work/RAQIM/RAQIM/src` to generate GRAPH_REPORT.md and name communities
+[graphify label] LLM backends disabled by GRAPHIFY_BACKEND=none; keeping Community N placeholders.
+Loading existing graph...
+Graph: 1676 nodes, 4400 edges
+Re-clustering...
+Labeling communities...
+Done - 73 communities. GRAPH_REPORT.md, graph.json and graph.html updated.
