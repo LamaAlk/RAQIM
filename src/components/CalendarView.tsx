@@ -69,6 +69,8 @@ import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import { useScreenFrame } from '../utils/screenFrame';
+import { EditTools } from './EditTools';
+import { BOOKS_FRAME_DEFAULT, useParts } from '../utils/partsStore';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -494,6 +496,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
+  const booksFrame = useParts().booksFrame ?? BOOKS_FRAME_DEFAULT;
   const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
   const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
@@ -2164,6 +2167,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
       className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-3 py-[20px] w-full flex flex-col"
     >
+      <EditTools
+        calendarFrame={calPrefs.calendarFrame}
+        timelineFrame={calPrefs.timelineMargins}
+        wallGapVh={calPrefs.wallGapVh}
+        onUpdate={(patch) => updateCalPrefs(patch)}
+      />
       <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
         {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
         <input
@@ -2285,6 +2294,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             goTo={yGo}
             contentInset={camOn ? deskInset : undefined}
             wallGapVh={calPrefs.wallGapVh}
+            farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
