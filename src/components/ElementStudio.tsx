@@ -7,7 +7,7 @@
  * Tabs that own a real surface (cover, paper, board, table, pad, calendar) write to the app; the others preview only.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Lock, Unlock, X } from 'lucide-react';
 import { READY_TEXTURES } from '../utils/readyTextures';
 import type { MaterialTarget } from '../utils/readyTextures';
 import { setBoardStyle, useBoardStyle } from '../utils/boardStyle';
@@ -100,6 +100,13 @@ export const ElementStudio: React.FC<{
 
   const bs = useBoardStyle();
   const isBoard = tab.target === 'board';
+  // the board's size on the wall right now (px), until she types her own
+  const measured = (() => {
+    const el = typeof document !== 'undefined' ? (document.querySelector('[data-board-box]') as HTMLElement | null) : null;
+    return { w: el?.offsetWidth || 900, h: el?.offsetHeight || 600 };
+  })();
+  const boardW = bs.wPx ?? measured.w;
+  const boardH = bs.hPx ?? measured.h;
   const target = tab.target;
   const cfg = target ? adapter.getCfg(target) : undefined;
   const color = target ? adapter.getColor(target) : localMat.color || '#C19A6B';
@@ -218,20 +225,74 @@ export const ElementStudio: React.FC<{
           </div>
           <div className={card}>
             <div className="text-xs font-bold text-[#964112] border-b border-[#F0ECE4] pb-1">التحكم بالعنصر الكامل والزوايا 3D</div>
+            {isBoard ? (
+              <div>
+                <div className={lbl}>
+                  <span>حجم الصبورة على الجدار (بكسل)</span>
+                  <strong>{bs.lock ? 'النسبة 6:4 مقفلة' : 'حر'}</strong>
+                </div>
+                <div className="flex items-end gap-2" dir="ltr">
+                  <label className="flex-1 text-[10px] text-[#57534E]">
+                    العرض
+                    <input
+                      type="number"
+                      min={200}
+                      max={4000}
+                      value={boardW}
+                      onChange={(e) => {
+                        const w = Math.max(100, Math.round(+e.target.value || 0));
+                        setBoardStyle(bs.lock ? { wPx: w, hPx: Math.round((w * 4) / 6) } : { wPx: w, hPx: boardH });
+                      }}
+                      className="w-full mt-0.5 bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2 py-1.5 text-xs outline-none tabular-nums"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setBoardStyle({ lock: !bs.lock, wPx: boardW, hPx: boardH })}
+                    aria-label={bs.lock ? 'فك القفل' : 'قفل النسبة'}
+                    aria-pressed={bs.lock}
+                    title={bs.lock ? 'النسبة مقفلة 6:4 — اضغطي لفكها' : 'النسبة حرة — اضغطي لقفلها'}
+                    className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer shrink-0 ${
+                      bs.lock ? 'bg-[#964112] text-white border-[#964112]' : 'bg-[#F3F0EA] text-[#57534E] border-[#D6CFC5]'
+                    }`}
+                  >
+                    {bs.lock ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  </button>
+                  <label className="flex-1 text-[10px] text-[#57534E]">
+                    الارتفاع
+                    <input
+                      type="number"
+                      min={150}
+                      max={4000}
+                      value={boardH}
+                      onChange={(e) => {
+                        const h = Math.max(100, Math.round(+e.target.value || 0));
+                        setBoardStyle(bs.lock ? { hPx: h, wPx: Math.round((h * 6) / 4) } : { hPx: h, wPx: boardW });
+                      }}
+                      className="w-full mt-0.5 bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2 py-1.5 text-xs outline-none tabular-nums"
+                    />
+                  </label>
+                </div>
+                <button type="button" onClick={() => setBoardStyle({ wPx: undefined, hPx: undefined, sizePct: 100, lock: true })} className={`${miniBtn} mt-2 w-full`}>
+                  الحجم التلقائي (يملأ الجدار)
+                </button>
+              </div>
+            ) : (
             <div>
               <div className={lbl}>
-                <span>{isBoard ? 'حجم الصبورة على الجدار' : 'الحجم (Size)'}</span>
-                <strong>{isBoard ? bs.sizePct : Math.round(pose.scale * 100)}%</strong>
+                <span>الحجم (Size)</span>
+                <strong>{Math.round(pose.scale * 100)}%</strong>
               </div>
               <input
                 type="range"
                 min={isBoard ? 40 : 50}
                 max={isBoard ? 100 : 150}
-                value={isBoard ? bs.sizePct : Math.round(pose.scale * 100)}
+                value={Math.round(pose.scale * 100)}
                 onChange={(e) => (isBoard ? setBoardStyle({ sizePct: +e.target.value }) : upd({ scale: +e.target.value / 100 }))}
                 className="w-full accent-[#964112]"
               />
             </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <span className={lbl}>تحريك (X)</span>

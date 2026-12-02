@@ -8,10 +8,14 @@ export interface BoardStyle {
   scalePct: number;
   /** size of the whole board, % of the biggest 6:4 board that fits the wall */
   sizePct: number;
+  /** her own size in px (wins over sizePct); the lock keeps the 6:4 ratio between the two */
+  wPx?: number;
+  hPx?: number;
+  lock: boolean;
 }
 const KEY = 'RAQIM_BOARD_STYLE_V1';
 const EVT = 'raqim:board-style';
-const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100 };
+const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100, lock: true };
 
 export const getBoardStyle = (): BoardStyle => {
   try {

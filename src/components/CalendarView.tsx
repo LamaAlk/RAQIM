@@ -342,6 +342,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
+  const boardBoxStyle: React.CSSProperties =
+    boardStyle.wPx && boardStyle.hPx
+      ? { width: boardStyle.wPx, height: boardStyle.hPx, maxWidth: '100cqw', maxHeight: '100cqh' }
+      : {
+          width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`,
+          height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`,
+        };
   const WALL_BOARD_INSET = '4% 3% 9% 3%';
   const [deskH, setDeskH] = useState(758);
   const endH = () => Math.round((152 / 758) * deskH);
@@ -2357,7 +2364,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
-                    <div style={{ width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`, height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`, position: 'relative' }}>
+                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
                     <Whiteboard
                       bare
                       listening={deskView === 'front' && !deskAtFar}
@@ -2374,7 +2381,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
-                    <div style={{ width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`, height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`, position: 'relative' }}>
+                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
                     <Whiteboard
                       listening={deskView === 'front' && deskAtFar}
                       lightAngleDeg={pbrSettings.lightAngleDeg}
