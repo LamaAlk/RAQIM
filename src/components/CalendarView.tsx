@@ -1505,17 +1505,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   /** «نص»: an empty text box, from nothing, at a random place on the open page. */
-  const addPlainTextBox = () => {
+  const addPlainTextBox = (at?: { x: number; y: number }) => {
     openNotebookNow();
+    // dropped on an open page: the box lands exactly there
+    const pageEl = at ? (document.elementsFromPoint(at.x, at.y).find((el) => el.hasAttribute('data-nb-page')) as HTMLElement | undefined) : undefined;
+    const pr = pageEl?.getBoundingClientRect();
     const spreads = activeNotebook.spreads || [];
     const idx = Math.max(0, Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0));
     const box: NotebookStickyNote = {
       id: `note_${Date.now()}`,
-      side: notebookActiveSide,
+      side: pageEl ? (pageEl.getAttribute('data-nb-page') === 'left' ? 'left' : 'right') : notebookActiveSide,
       text: '',
       color: 'plain',
-      x: 24 + Math.round(Math.random() * 200),
-      y: 24 + Math.round(Math.random() * 230),
+      x: pr && at ? Math.max(4, Math.round(at.x - pr.left - 40)) : 24 + Math.round(Math.random() * 200),
+      y: pr && at ? Math.max(4, Math.round(at.y - pr.top - 12)) : 24 + Math.round(Math.random() * 230),
     };
     handlePatchActiveNotebook({
       spreads: spreads.map((sp, i) => (i === idx ? { ...sp, stickies: [...(sp.stickies || []), box] } : sp)),
@@ -3314,10 +3317,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {ganttMode !== 'plans_tool' && !visitStickers && (
               <SahifaAddBar
+                topView={deskView === 'down'}
                 onAgenda={() => setShowNewPlanModal(true)}
                 onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
                 onBookmark={(anchor) => requestRibbonsPanel(anchor)}
-                onText={() => addPlainTextBox()}
+                onText={(at) => addPlainTextBox(at)}
                 onNote={() => sahifaBarRef.current('note')}
                 onImage={() => sahifaBarRef.current('images')}
                 onSticker={() => sahifaBarRef.current('stickers')}

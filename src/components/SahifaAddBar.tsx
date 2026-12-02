@@ -3,7 +3,8 @@
  *   التنظيم   — أجندة / مخطط جديد · حدث جديد · علامة جديدة
  *   التدوين   — نص جديد · مذكرة جديدة · رسم جديد (the brushes open under it)
  *   إضافات    — صورة جديدة · ستيكر جديد
- * Nothing here is repeated on the round dial.
+ * Nothing here is repeated on the round dial. Things are added by dragging them out of the menu (never by a click),
+ * and only in the view from above.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,14 +25,19 @@ const BrushPreview: React.FC<{ kind: PenKind }> = ({ kind }) => {
   return <canvas ref={ref} width={120} height={28} className="block shrink-0" aria-hidden="true" />;
 };
 
+export type Pt = { x: number; y: number };
+
 export interface SahifaAddBarProps {
-  onAgenda: () => void;
-  onEvent: () => void;
+  /** Things are added by dragging them from the menu and letting go where she wants them: `at` is the drop point. */
+  onAgenda: (at: Pt) => void;
+  onEvent: (at: Pt) => void;
   onBookmark: (anchor: DialAnchor) => void;
-  onText: () => void;
-  onNote: () => void;
-  onImage: () => void;
-  onSticker: () => void;
+  onText: (at: Pt) => void;
+  onNote: (at: Pt) => void;
+  onImage: (at: Pt) => void;
+  onSticker: (at: Pt) => void;
+  /** True in the view from above — the only view that accepts additions. */
+  topView: boolean;
   /** The brush in hand (while drawing) and whether the eraser is in hand. */
   activeBrush: PenKind | null;
   erasing: boolean;
@@ -39,7 +45,7 @@ export interface SahifaAddBarProps {
   onEraser: () => void;
 }
 
-type Item = { id: string; label: string; Icon: React.FC<{ className?: string }>; run: (e: React.MouseEvent<HTMLElement>) => void; sub?: boolean };
+type Item = { id: string; label: string; Icon: React.FC<{ className?: string }>; run: (at: Pt) => void; sub?: boolean };
 
 export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
   const [open, setOpen] = useState<{ id: string; left: number; top: number } | null>(null);
@@ -76,9 +82,47 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
     };
   }, [open]);
 
-  const anchorOf = (el: HTMLElement): DialAnchor => {
-    const r = el.getBoundingClientRect();
-    return { left: r.left, top: r.bottom + 6, right: r.right, dialTop: r.top };
+  // Adding is by dragging only: press the item, drag it, let go where it should go. A plain click adds nothing.
+  const [ghost, setGhost] = useState<{ label: string; x: number; y: number } | null>(null);
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+  const topViewRef = useRef(p.topView);
+  topViewRef.current = p.topView;
+  const startDrag = (e: React.PointerEvent, it: Item) => {
+    if (e.button !== 0 || it.sub) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let moved = false;
+    const mv = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
+        moved = true;
+        setOpen(null);
+      }
+      if (moved) setGhost({ label: it.label, x: ev.clientX, y: ev.clientY });
+    };
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      setGhost(null);
+      if (ev.type === 'pointercancel') return;
+      if (!moved) {
+        setToast(`اسحبي «${it.label}» وأفلتيه في المكان الذي تريدينه`);
+        return;
+      }
+      if (!topViewRef.current) {
+        setToast('ضعي على الوضع الرأسي للإضافة');
+        return;
+      }
+      it.run({ x: ev.clientX, y: ev.clientY });
+    };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   };
 
   const MENUS: Array<{ id: string; label: string; items: Item[] }> = [
@@ -86,26 +130,26 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
       id: 'org',
       label: 'التنظيم',
       items: [
-        { id: 'agenda', label: 'أجندة / مخطط جديد', Icon: BookPlus, run: () => p.onAgenda() },
-        { id: 'event', label: 'حدث جديد', Icon: CalendarPlus, run: () => p.onEvent() },
-        { id: 'bookmark', label: 'علامة جديدة', Icon: Bookmark, run: (e) => p.onBookmark(anchorOf(e.currentTarget)) },
+        { id: 'agenda', label: 'أجندة / مخطط جديد', Icon: BookPlus, run: (at) => p.onAgenda(at) },
+        { id: 'event', label: 'حدث جديد', Icon: CalendarPlus, run: (at) => p.onEvent(at) },
+        { id: 'bookmark', label: 'علامة جديدة', Icon: Bookmark, run: (at) => p.onBookmark({ left: at.x, top: at.y + 6, right: at.x, dialTop: at.y }) },
       ],
     },
     {
       id: 'write',
       label: 'التدوين',
       items: [
-        { id: 'text', label: 'نص جديد', Icon: Type, run: () => p.onText() },
-        { id: 'note', label: 'مذكرة جديدة', Icon: StickyNote, run: () => p.onNote() },
-        { id: 'draw', label: 'رسم جديد', Icon: Brush, run: () => setBrushes((v) => !v), sub: true },
+        { id: 'text', label: 'نص جديد', Icon: Type, run: (at) => p.onText(at) },
+        { id: 'note', label: 'مذكرة جديدة', Icon: StickyNote, run: (at) => p.onNote(at) },
+        { id: 'draw', label: 'رسم جديد', Icon: Brush, run: () => {}, sub: true },
       ],
     },
     {
       id: 'more',
       label: 'إضافات',
       items: [
-        { id: 'image', label: 'صورة جديدة', Icon: ImageIcon, run: () => p.onImage() },
-        { id: 'sticker', label: 'ستيكر جديد', Icon: Sticker, run: () => p.onSticker() },
+        { id: 'image', label: 'صورة جديدة', Icon: ImageIcon, run: (at) => p.onImage(at) },
+        { id: 'sticker', label: 'ستيكر جديد', Icon: Sticker, run: (at) => p.onSticker(at) },
       ],
     },
   ];
@@ -172,15 +216,16 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={(e) => {
-                    it.run(e);
-                    if (!it.sub) setOpen(null);
+                  onPointerDown={(e) => startDrag(e, it)}
+                  onClick={() => {
+                    if (it.sub) setBrushes((v) => !v);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-right cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/8"
+                  style={{ touchAction: 'none' }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-right transition-colors hover:bg-black/5 dark:hover:bg-white/8 ${it.sub ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
                 >
                   <it.Icon className="w-4 h-4 text-[#6B665D] dark:text-[#B5AEA2]" />
                   <span className="flex-1 text-[12.5px] text-[#2A2724] dark:text-[#EAE4DA] font-alexandria">{it.label}</span>
-                  {it.sub ? <ChevronDown className={`w-3.5 h-3.5 opacity-60 transition-transform ${brushes ? 'rotate-180' : ''}`} /> : <Plus className="w-3 h-3 opacity-30" />}
+                  {it.sub ? <ChevronDown className={`w-3.5 h-3.5 opacity-60 transition-transform ${brushes ? 'rotate-180' : ''}`} /> : <span aria-hidden="true" className="text-[14px] leading-none opacity-35 select-none">⠿</span>}
                 </button>
                 {it.sub && brushes && (
                   <div className="border-y border-[#1A1917]/8 dark:border-white/8 bg-black/[0.025] dark:bg-white/[0.03] py-1">
@@ -222,6 +267,29 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
                 )}
               </React.Fragment>
             ))}
+          </div>,
+          document.body
+        )}
+      {ghost &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            className="fixed z-[200] pointer-events-none px-3 py-1.5 rounded-full text-[12px] font-alexandria font-bold shadow-[0_10px_24px_-6px_rgba(0,0,0,0.5)] -translate-x-1/2 -translate-y-1/2 bg-[#1A1917] text-[#F3EFE6]"
+            style={{ left: ghost.x, top: ghost.y, opacity: p.topView ? 0.95 : 0.55 }}
+          >
+            {p.topView ? '＋ ' : '⛔ '}
+            {ghost.label}
+          </div>,
+          document.body
+        )}
+      {toast &&
+        createPortal(
+          <div
+            role="status"
+            dir="rtl"
+            className="fixed z-[200] left-1/2 -translate-x-1/2 top-16 px-4 py-2 rounded-full bg-[#1A1917] text-[#F3EFE6] text-[12.5px] font-alexandria shadow-[0_12px_28px_-8px_rgba(0,0,0,0.5)]"
+          >
+            {toast}
           </div>,
           document.body
         )}

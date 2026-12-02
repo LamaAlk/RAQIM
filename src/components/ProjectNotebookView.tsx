@@ -954,6 +954,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       return (
         <div
           dir="rtl"
+          data-nb-page={side}
           onClick={(e) => e.stopPropagation()}
           style={!isDark ? { backgroundColor: paperTintHex } : undefined}
           className={`relative min-h-[260px] sm:min-h-0 sm:h-full px-3 sm:px-4 pt-2.5 pb-3 flex flex-col justify-between transition-all overflow-hidden text-[12px] ${inkCls} ${paperClass} ${
