@@ -2385,9 +2385,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       '--cal-y': `${calendarOffset.y}px`,
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
-                      // the pad under the calendar: her light-grey felt unless she dressed it (the «اللباد» tab)
-                      backgroundColor: padFx.hex || '#8F8C86',
-                      backgroundImage: `url(${padFx.url || readyTextureById('felt-light')?.url || ''})`,
+                      // the pad under the calendar: grained leather unless she dressed it (the «اللباد» tab)
+                      backgroundColor: padFx.hex || '#6B4A32',
+                      backgroundImage: `url(${padFx.url || readyTextureById('grain-1')?.url || ''})`,
                       backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
                       boxShadow:
                         `inset 0 0 70px rgba(10,6,2,${(0.6 * padFx.edge) / 100}), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)`,
