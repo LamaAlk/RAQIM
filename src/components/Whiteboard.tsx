@@ -411,11 +411,11 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: bare ? 'transparent' : bStyle.hex || TONES[tone],
-          backgroundImage: bare ? undefined : bStyle.url ? `url(${bStyle.url})` : felt ? `url(${felt})` : undefined,
+          backgroundColor: bStyle.hex || (bare ? '#ECE7DB' : TONES[tone]),
+          backgroundImage: bStyle.url ? `url(${bStyle.url})` : bare ? undefined : felt ? `url(${felt})` : undefined,
           backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
           boxShadow: bare
-            ? 'none'
+            ? 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 5px #CFC8B8, 0 0 0 6px rgba(0,0,0,0.25), 0 16px 30px -14px rgba(0,0,0,0.5)'
             : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
           cursor: pending ? 'crosshair' : undefined,
         }}
