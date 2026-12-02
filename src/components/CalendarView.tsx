@@ -547,17 +547,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
-  const calMargins = calPrefs.calendarMargins ?? { t: 1.5, r: 2, b: 98.5 - (calPrefs.calendarHeightVh ?? 83), l: 98 - (calPrefs.calendarWidthVw ?? 46) };
-  const tlMargins = calPrefs.timelineMargins ?? { t: 15, r: 1.5, b: 4, l: 98.5 - (calPrefs.timelineWidthVw ?? 19) };
-  const [calFrame, calFrameRef] = useScreenFrame(calMargins, isSm && ganttMode !== 'plan');
-  const [tlFrame, tlFrameRef] = useScreenFrame(tlMargins, isSm);
+  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarMargins, isSm && ganttMode !== 'plan', (m) => updateCalPrefs({ calendarMargins: m }));
+  const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
   const dk = (hex: string) => darkenHex(hex, calDarkness);
 
   const updateCalPrefs = (patch: Partial<CalendarStylePreferences>) => {
-    const next = { ...calPrefs, ...patch };
-    setLocalCalPrefs(next);
+    setLocalCalPrefs((prev) => ({ ...prev, ...patch }));
     if (onUpdateState) {
       onUpdateState((prev) => ({
         ...prev,

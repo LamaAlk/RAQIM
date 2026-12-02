@@ -37,8 +37,16 @@ export const frameStyle = (m: ScreenMargins, origin = { x: 0, y: 0 }): CSSProper
   };
 };
 
-/** Returns [style, ref]: attach the ref to the element so its containing block's screen position is known. */
-export function useScreenFrame(m: ScreenMargins, enabled = true): [CSSProperties | undefined, (el: HTMLElement | null) => void] {
+/**
+ * Returns [style, ref]: attach the ref to the element so its containing block's screen position is known.
+ * Until margins are saved, the element keeps its current look; once drawn it is measured once and those margins
+ * are saved (`onCalibrate`), so today's size and position become the starting definition on this screen.
+ */
+export function useScreenFrame(
+  saved: ScreenMargins | undefined,
+  enabled = true,
+  onCalibrate?: (m: ScreenMargins) => void,
+): [CSSProperties | undefined, (el: HTMLElement | null) => void] {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [, bump] = useState(0);
@@ -60,5 +68,24 @@ export function useScreenFrame(m: ScreenMargins, enabled = true): [CSSProperties
       ro?.disconnect();
     };
   }, [el]);
-  return [enabled ? frameStyle(m, origin) : undefined, ref];
+  // first time: read where the element sits now and turn it into margins
+  useEffect(() => {
+    if (!el || !enabled || saved || !onCalibrate) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+        if (r.width < 40 || r.height < 40) return;
+        const q = (n: number) => Math.round(n * 10) / 10;
+        onCalibrate({ l: q((r.left / W) * 100), r: q(((W - r.right) / W) * 100), t: q((r.top / H) * 100), b: q(((H - r.bottom) / H) * 100) });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [el, enabled, saved, onCalibrate]);
+  return [enabled && saved ? frameStyle(saved, origin) : undefined, ref];
 }
