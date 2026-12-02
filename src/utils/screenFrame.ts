@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-/** Relative margins, in percent of the full screen. Width = 100 − left − right, height = 100 − top − bottom. */
+/** Relative margins, in percent of the element's own full area. Width = 100 − left − right, height = 100 − top − bottom. */
 export interface ScreenMargins {
   t: number;
   r: number;
@@ -8,15 +8,15 @@ export interface ScreenMargins {
   l: number;
 }
 
-/** The full screen is the reference; the element fills what the margins leave (so it fits any screen, same proportions). */
+/** The element's own full area (its frame) is the reference: margins are percentages taken off it from the outside, and the element fills what is left. */
 export const frameStyle = (m: ScreenMargins): CSSProperties => ({
   position: 'absolute',
-  top: `${m.t}vh`,
-  right: `${m.r}vw`,
+  top: `${m.t}%`,
+  right: `${m.r}%`,
   left: 'auto',
   bottom: 'auto',
-  width: `${Math.max(5, 100 - m.l - m.r)}vw`,
-  height: `${Math.max(5, 100 - m.t - m.b)}vh`,
+  width: `${Math.max(5, 100 - m.l - m.r)}%`,
+  height: `${Math.max(5, 100 - m.t - m.b)}%`,
   maxWidth: 'none',
 });
 
