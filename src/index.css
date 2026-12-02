@@ -2062,7 +2062,7 @@
 /* Side Daily Gantt Timeline Panel — Two-Layer Architecture: Outer Board Background + Inner White Paper Sheet */
 .timeline-leather-outer {
   background-color: #2B1E16;
-  padding: 6px;
+  padding: 0;
   border-radius: 12px;
   box-shadow:
     0 14px 32px rgba(26, 25, 23, 0.16),
@@ -2071,9 +2071,9 @@
 }
 
 .timeline-leather-stitch {
-  border: 1px dashed rgba(197, 165, 114, 0.38);
+  border: 0;
   border-radius: 8px;
-  padding: 2px;
+  padding: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
