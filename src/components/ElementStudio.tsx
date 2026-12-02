@@ -14,7 +14,7 @@ import { setBoardStyle, useBoardStyle } from '../utils/boardStyle';
 import { setFx, useFx, type FxKey } from '../utils/surfaceFx';
 import { PLATE_TEMPLATES } from '../utils/plateTemplates';
 
-export type StudioTarget = MaterialTarget | 'board' | 'wall';
+export type StudioTarget = MaterialTarget | 'board' | 'wall' | 'pad';
 /** What the notebook cover shows (name card, binding), read and written through the app's notebook. */
 export interface CoverInfo {
   title: string;
@@ -76,7 +76,7 @@ const TABS: Tab[] = [
   { id: 'thread', name: 'الخيوط', icon: '🧵', items: ['خيط الربط'] },
   { id: 'board', name: 'الصبورة', icon: '🖼️', items: ['الصبورة على الجدار'], target: 'board' },
   { id: 'table', name: 'الطاولة', icon: '🪑', items: ['سطح الطاولة'], target: 'workspace' },
-  { id: 'pad', name: 'اللباد', icon: '🟫', items: ['لباد الطاولة'], target: 'workspace' },
+  { id: 'pad', name: 'اللباد', icon: '🟫', items: ['لباد التقويم'], target: 'pad' },
   { id: 'calendar', name: 'التقويم', icon: '📅', items: ['ورق التقويم', 'إطار التقويم'], target: 'calendar_paper' },
 ];
 
@@ -138,7 +138,7 @@ export const ElementStudio: React.FC<{
   adapterRef.current = adapter;
   const bs = useBoardStyle();
   const cov = adapter.cover.get();
-  const fxKey: FxKey | undefined = tabId === 'wall' ? 'wall' : tabId === 'board' ? 'board' : tabId === 'table' || tabId === 'pad' ? 'table' : undefined;
+  const fxKey: FxKey | undefined = tabId === 'wall' ? 'wall' : tabId === 'board' ? 'board' : tabId === 'table' ? 'table' : tabId === 'pad' ? 'pad' : undefined;
   const fx = useFx(fxKey || 'wall');
   const [localEdge, setLocalEdge] = useState(0);
   const edge = fxKey ? fx.edge : localEdge;

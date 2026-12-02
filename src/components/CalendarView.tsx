@@ -345,6 +345,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
   const tableFx = useFx('table');
+  const padFx = useFx('pad');
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
@@ -2447,11 +2448,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       '--cal-y': `${calendarOffset.y}px`,
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
-                      backgroundColor: '#2A2826',
-                      backgroundImage: `url(${readyTextureById('felt-dark')?.url || ''})`,
-                      backgroundSize: '900px',
+                      // the pad under the calendar: her light-grey felt unless she dressed it (the «اللباد» tab)
+                      backgroundColor: padFx.hex || '#8F8C86',
+                      backgroundImage: `url(${padFx.url || readyTextureById('felt-light')?.url || ''})`,
+                      backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
                       boxShadow:
-                        'inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)',
+                        `inset 0 0 70px rgba(10,6,2,${(0.6 * padFx.edge) / 100}), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)`,
                     } as React.CSSProperties
                   }
                 />

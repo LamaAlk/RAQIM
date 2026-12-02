@@ -6,7 +6,7 @@ import React from 'react';
 import { useAmbient, type AmbientId } from '../utils/ambientLight';
 
 const SHADE: Record<Exclude<AmbientId, 'none'>, string> = {
-  lamp: 'radial-gradient(ellipse 62% 66% at 50% 40%, rgba(255,255,255,1) 0%, rgba(214,190,160,1) 38%, rgba(62,40,22,1) 100%)',
+  lamp: 'radial-gradient(ellipse 62% 66% at 50% 40%, rgba(255,255,255,1) 0%, rgba(226,204,176,1) 40%, rgba(96,66,40,1) 100%)',
   window:
     'linear-gradient(118deg, rgba(255,246,228,1) 0%, rgba(214,190,156,1) 34%, rgba(84,58,36,1) 100%)',
   candle:

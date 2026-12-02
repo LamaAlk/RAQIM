@@ -1230,34 +1230,34 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   };
 
   const studioAdapter: StudioAdapter = {
-    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : colorOfTarget(t)),
+    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : t === 'pad' ? getFx('pad').hex || '#8F8C86' : colorOfTarget(t)),
     setColor: (t, hex) =>
-      t === 'board' ? setBoardStyle({ hex, url: undefined }) : t === 'wall' ? setFx('wall', { hex, url: undefined }) : setColorOfTarget(t, hex),
+      t === 'board' ? setBoardStyle({ hex, url: undefined }) : t === 'wall' || t === 'pad' ? setFx(t, { hex, url: undefined }) : setColorOfTarget(t, hex),
     getCfg: (t) => {
       if (t === 'board') {
         const b = getBoardStyle();
         return { imageUrl: b.url, scalePct: b.scalePct };
       }
-      if (t === 'wall') {
-        const w = getFx('wall');
+      if (t === 'wall' || t === 'pad') {
+        const w = getFx(t);
         return { imageUrl: w.url, scalePct: w.scalePct };
       }
       const c = getTargetBgConfig(t as SahifaBgTarget);
       return c ? { imageUrl: c.imageUrl, scalePct: c.scalePct } : undefined;
     },
     setImage: (t, url) =>
-      t === 'board' ? setBoardStyle({ url }) : t === 'wall' ? setFx('wall', { url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url),
+      t === 'board' ? setBoardStyle({ url }) : t === 'wall' || t === 'pad' ? setFx(t, { url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url),
     setScale: (t, pct) =>
-      t === 'board' ? setBoardStyle({ scalePct: pct }) : t === 'wall' ? setFx('wall', { scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct),
+      t === 'board' ? setBoardStyle({ scalePct: pct }) : t === 'wall' || t === 'pad' ? setFx(t, { scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct),
     upload: async (t, f) => {
       const url = await compressPicture(f);
       if (t === 'board') setBoardStyle({ url });
-      else if (t === 'wall') setFx('wall', { url });
+      else if (t === 'wall' || t === 'pad') setFx(t, { url });
       else getTargetBgConfig(t as SahifaBgTarget).setImage(url);
       return url;
     },
     setFit: (t, fit) => {
-      if (t === 'board' || t === 'wall') return; // these two always tile
+      if (t === 'board' || t === 'wall' || t === 'pad') return; // these always tile
       getTargetBgConfig(t as SahifaBgTarget).setFit(fit);
     },
     cover: {

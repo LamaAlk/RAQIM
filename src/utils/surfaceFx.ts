@@ -1,7 +1,7 @@
 /** Per-surface look from the materials studio: the wall's own colour/picture and the gradual darkening of edges (0 none … 100 full). */
 import { useEffect, useState } from 'react';
 
-export type FxKey = 'wall' | 'table' | 'board';
+export type FxKey = 'wall' | 'table' | 'board' | 'pad';
 export interface SurfaceFx {
   hex?: string;
   url?: string;
@@ -15,6 +15,7 @@ const DEFAULTS: Record<FxKey, SurfaceFx> = {
   wall: { scalePct: 100, edge: 100 },
   table: { scalePct: 100, edge: 0 },
   board: { scalePct: 100, edge: 100 },
+  pad: { scalePct: 100, edge: 0 },
 };
 const readAll = (): Partial<Record<FxKey, Partial<SurfaceFx>>> => {
   try {
