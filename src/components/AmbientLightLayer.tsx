@@ -27,15 +27,18 @@ const band = (s: number) => {
 };
 const hole = (x: number, y: number, rx: number, ry: number, s: number) => {
   const [i, o] = band(s);
-  return `radial-gradient(ellipse ${rx}% ${ry}% at ${x}% ${y}%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) ${i.toFixed(1)}%, rgba(0,0,0,1) ${o.toFixed(1)}%)`;
+  const at = (k: number) => (i + (o - i) * k).toFixed(1);
+  return `radial-gradient(ellipse ${rx}% ${ry}% at ${x}% ${y}%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) ${i.toFixed(1)}%, rgba(0,0,0,0.1) ${at(0.3)}%, rgba(0,0,0,0.42) ${at(0.62)}%, rgba(0,0,0,0.82) ${at(0.88)}%, rgba(0,0,0,1) ${o.toFixed(1)}%)`;
 };
-// the light itself: white in the middle, yellow around it, blue at the far edge (cool night: white, pale blue, deep blue)
+// the light itself, like a real lamp: a warm white core easing out through amber (inverse-square-like fall-off); the night one is cool
 const pool = (x: number, y: number, rx: number, ry: number, cool: boolean, a: number, s: number) => {
   const [i, o] = band(s);
-  const core = cool ? '235,242,255' : '255,255,255';
-  const mid = cool ? '170,196,246' : '255,214,120';
-  const rim = cool ? '90,124,214' : '110,150,235';
-  return `radial-gradient(ellipse ${rx}% ${ry}% at ${x}% ${y}%, rgba(${core},${a}) 0%, rgba(${mid},${a * 0.8}) ${(i * 0.55).toFixed(1)}%, rgba(${rim},${a * 0.55}) ${i.toFixed(1)}%, rgba(${rim},0) ${Math.min(100, o + 8).toFixed(1)}%)`;
+  const core = cool ? '236,243,255' : '255,246,226';
+  const mid = cool ? '176,200,248' : '255,214,152';
+  const rim = cool ? '110,142,222' : '255,176,96';
+  const at = (k: number) => (i * k).toFixed(1);
+  const end = Math.min(100, o + 6).toFixed(1);
+  return `radial-gradient(ellipse ${rx}% ${ry}% at ${x}% ${y}%, rgba(${core},${a}) 0%, rgba(${core},${a * 0.8}) ${at(0.12)}%, rgba(${mid},${a * 0.55}) ${at(0.4)}%, rgba(${mid},${a * 0.28}) ${at(0.68)}%, rgba(${rim},${a * 0.12}) ${i.toFixed(1)}%, rgba(${rim},0) ${end}%)`;
 };
 
 export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = ({ plane }) => {
@@ -47,15 +50,15 @@ export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = 
   const veil = on.cool ? 'rgba(6,12,40,0.66)' : 'rgba(26,12,4,0.58)';
   const holes: string[] = [];
   const pools: string[] = [];
-  const dsz = plane === 'desk' ? [34, 44] : [20, 40];
-  const fsz = plane === 'desk' ? [40, 50] : [22, 64];
+  const dsz = plane === 'desk' ? [17, 44] : [11, 40];
+  const fsz = plane === 'desk' ? [20, 50] : [12, 64];
   if (on.desk) {
     holes.push(hole(P.desk[0], P.desk[1], dsz[0], dsz[1], amt.s));
-    pools.push(pool(P.desk[0], P.desk[1], dsz[0], dsz[1], on.cool, 0.62, amt.s));
+    pools.push(pool(P.desk[0], P.desk[1], dsz[0], dsz[1], on.cool, 0.58, amt.s));
   }
   if (on.floor) {
     holes.push(hole(P.floor[0], P.floor[1], fsz[0], fsz[1], amt.s));
-    pools.push(pool(P.floor[0], P.floor[1], fsz[0], fsz[1], on.cool, 0.62, amt.s));
+    pools.push(pool(P.floor[0], P.floor[1], fsz[0], fsz[1], on.cool, 0.58, amt.s));
   }
   const comp = { WebkitMaskComposite: 'source-in', maskComposite: 'intersect' } as React.CSSProperties;
   const common = 'absolute inset-0 pointer-events-none';

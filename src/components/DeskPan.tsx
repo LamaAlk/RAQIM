@@ -142,10 +142,8 @@ export const DeskPan: React.FC<{
         >
           {children}
         </div>
-        <SceneLight plane="desk" pitch={pitch} />
         <div style={wallStyle} data-desk-wall="near">
           {wallNear}
-          <SceneLight plane="wall" />
         </div>
       </div>
 
@@ -163,9 +161,23 @@ export const DeskPan: React.FC<{
         >
           {(atFar || dragX !== null) && farSide}
         </div>
-        <SceneLight plane="desk" pitch={pitch} />
         <div style={wallStyle} data-desk-wall="far">
           {(atFar || dragX !== null) && wallFar}
+        </div>
+      </div>
+      {/* ONE light over both parts of the desk and the wall behind them, so it never looks like two separate pieces */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
+      >
+        <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
+          <SceneLight plane="desk" />
+        </div>
+        <div style={wallStyle}>
+          <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
+            <SceneLight plane="wall" />
+          </div>
         </div>
       </div>
     </div>
