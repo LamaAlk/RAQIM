@@ -282,7 +282,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       // never under the app's side rail
       const rail = document.querySelector('aside[aria-label="الشريط الجانبي"]')?.getBoundingClientRect();
       const left = Math.max(Math.round(r.left), rail ? Math.round(rail.right) + 8 : 0);
-      setDeskInset({ left, top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
+      // the work area is 40% narrower (20% off each side); the desk still pans by its full width, so the travel is unchanged
+      const rightRaw = Math.round(window.innerWidth - r.right);
+      const trim = Math.round(Math.max(0, window.innerWidth - left - rightRaw) * 0.2);
+      setDeskInset({ left: left + trim, top: Math.round(r.top), right: rightRaw + trim, bottom: Math.round(window.innerHeight - r.bottom) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -2344,22 +2347,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
-                    />
-                    </div>
-                  </div>
-                </WallSurface>
-              )
-            }
-            wallFar={
-              wallsReady && (
-                <WallSurface continued lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
-                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
-                    <Whiteboard
-                      listening={deskView === 'front' && deskAtFar}
-                      lightAngleDeg={pbrSettings.lightAngleDeg}
-                      data={state.whiteboard}
-                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                     />
                     </div>
                   </div>
