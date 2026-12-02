@@ -37,3 +37,38 @@ export const useAmbient = (): AmbientId => {
   }, []);
   return a;
 };
+
+/** Under each light: brightness (the glow) and contrast (the shade), 0 = almost transparent … 100 = full. */
+export interface AmbientAmt {
+  b: number;
+  c: number;
+}
+const AMT_KEY = 'RAQIM_AMBIENT_AMT_V1';
+const readAmt = (): Partial<Record<AmbientId, Partial<AmbientAmt>>> => {
+  try {
+    return JSON.parse(localStorage.getItem(AMT_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, ...(readAmt()[id] || {}) });
+export const setAmt = (id: AmbientId, patch: Partial<AmbientAmt>) => {
+  const all = readAmt();
+  all[id] = { ...getAmt(id), ...patch };
+  try {
+    localStorage.setItem(AMT_KEY, JSON.stringify(all));
+  } catch {
+    /* storage may be blocked */
+  }
+  window.dispatchEvent(new CustomEvent(EVT));
+};
+export const useAmt = (id: AmbientId): AmbientAmt => {
+  const [a, set] = useState<AmbientAmt>(() => getAmt(id));
+  useEffect(() => {
+    set(getAmt(id));
+    const f = () => set(getAmt(id));
+    window.addEventListener(EVT, f);
+    return () => window.removeEventListener(EVT, f);
+  }, [id]);
+  return a;
+};

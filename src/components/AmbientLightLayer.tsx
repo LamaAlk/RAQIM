@@ -3,7 +3,7 @@
  * a "shade" (multiply) that darkens the edges and a "glow" (screen) that lights the pool, the shafts or the flame.
  */
 import React from 'react';
-import { useAmbient, type AmbientId } from '../utils/ambientLight';
+import { useAmbient, useAmt, type AmbientId } from '../utils/ambientLight';
 
 const SHADE: Record<Exclude<AmbientId, 'none'>, string> = {
   lamp: 'radial-gradient(ellipse 62% 66% at 50% 40%, rgba(255,255,255,1) 0%, rgba(226,204,176,1) 40%, rgba(96,66,40,1) 100%)',
@@ -23,6 +23,7 @@ const GLOW: Record<Exclude<AmbientId, 'none'>, string> = {
 
 export const AmbientLightLayer: React.FC = () => {
   const a = useAmbient();
+  const amt = useAmt(a);
   if (a === 'none') return null;
   // two sibling layers (no wrapper with its own stacking context, or the blend would only see an empty backdrop)
   return (
@@ -32,12 +33,12 @@ export const AmbientLightLayer: React.FC = () => {
         aria-hidden="true"
         data-ambient={a}
         className="absolute inset-0 pointer-events-none"
-        style={{ zIndex: 30, background: SHADE[a], mixBlendMode: 'multiply' }}
+        style={{ zIndex: 30, background: SHADE[a], mixBlendMode: 'multiply', opacity: amt.c / 100 }}
       />
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
-        style={{ zIndex: 31, background: GLOW[a], mixBlendMode: 'screen', animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
+        style={{ zIndex: 31, background: GLOW[a], mixBlendMode: 'screen', opacity: amt.b / 100, animation: a === 'candle' ? 'raqimFlame 3.2s ease-in-out infinite' : undefined }}
       />
     </>
   );

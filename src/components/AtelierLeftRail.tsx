@@ -1230,7 +1230,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   };
 
   const studioAdapter: StudioAdapter = {
-    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : t === 'pad' ? getFx('pad').hex || '#8F8C86' : colorOfTarget(t)),
+    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#CFCDC8' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : t === 'pad' ? getFx('pad').hex || '#8F8C86' : colorOfTarget(t)),
     setColor: (t, hex) =>
       t === 'board' ? setBoardStyle({ hex, url: undefined }) : t === 'wall' || t === 'pad' ? setFx(t, { hex, url: undefined }) : setColorOfTarget(t, hex),
     getCfg: (t) => {

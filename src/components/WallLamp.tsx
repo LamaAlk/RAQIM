@@ -5,14 +5,14 @@
 import React from 'react';
 
 export const WallLamp: React.FC = () => (
-  <div aria-hidden="true" className="absolute left-0 right-0 pointer-events-none" style={{ top: 0, height: 0, zIndex: 8 }}>
+  <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 6 }}>
     {/* the fan of light on the board, and a soft pool on the wall above the lamp */}
     <div
       className="absolute left-1/2 -translate-x-1/2"
       style={{
-        top: 18,
-        width: '78%',
-        height: '46cqh',
+        top: '5.5%',
+        width: 'min(70%, 900px)',
+        height: '44%',
         background: 'linear-gradient(180deg, rgba(255,214,150,0.55) 0%, rgba(255,200,130,0.22) 38%, rgba(255,190,110,0) 100%)',
         clipPath: 'polygon(6% 0, 94% 0, 100% 100%, 0 100%)',
         mixBlendMode: 'screen',
@@ -21,11 +21,11 @@ export const WallLamp: React.FC = () => (
     />
     <div
       className="absolute left-1/2 -translate-x-1/2"
-      style={{ top: -38, width: '70%', height: 44, background: 'radial-gradient(ellipse at 50% 100%, rgba(255,214,150,0.45), rgba(255,214,150,0) 70%)', mixBlendMode: 'screen' }}
+      style={{ top: 0, width: 'min(66%, 860px)', height: '6%', background: 'radial-gradient(ellipse at 50% 100%, rgba(255,214,150,0.45), rgba(255,214,150,0) 70%)', mixBlendMode: 'screen' }}
     />
     <svg
       className="absolute left-1/2 -translate-x-1/2"
-      style={{ top: -30, width: '66%', minWidth: 220, height: 40, overflow: 'visible', filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.45))' }}
+      style={{ top: '1.6%', width: 'min(60%, 780px)', minWidth: 220, height: 40, overflow: 'visible', filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.45))' }}
       viewBox="0 0 400 40"
       preserveAspectRatio="none"
     >

@@ -21,7 +21,7 @@ import {
   Sun,
   Target,
 } from 'lucide-react';
-import { AMBIENT_LIGHTS, setAmbient, useAmbient } from '../utils/ambientLight';
+import { AMBIENT_LIGHTS, setAmbient, setAmt, useAmbient, useAmt } from '../utils/ambientLight';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
@@ -61,6 +61,49 @@ const MisbahaBeadsNavIcon: React.FC<{ className?: string }> = ({ className = 'w-
 
 const BTN =
   'w-6 h-6 rounded-md bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572] flex items-center justify-center transition-colors cursor-pointer shrink-0';
+
+/** One of the room lights in the rail's bulb menu, with its brightness and contrast under it (0 = almost transparent). */
+const AmbientRow: React.FC<{ l: (typeof AMBIENT_LIGHTS)[number]; active: boolean; onPick: () => void }> = ({ l, active, onPick }) => {
+  const amt = useAmt(l.id);
+  return (
+    <div className={`rounded-lg ${active ? 'bg-[#EFECE5] dark:bg-[#24211D]' : ''}`}>
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={active}
+        onClick={onPick}
+        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right cursor-pointer hover:bg-[#EFECE5] dark:hover:bg-[#24211D]"
+      >
+        <span className="w-5 h-5 rounded-full bg-[#1A1917] text-[#F6D58E] text-[10px] font-bold flex items-center justify-center shrink-0">{l.n}</span>
+        <span className="flex flex-col">
+          <span className="font-semibold">{l.label}</span>
+          <span className="text-[10px] text-[#7A7266] dark:text-[#9A9285]">{l.hint}</span>
+        </span>
+      </button>
+      {l.id !== 'none' && (
+        <div className="px-3 pb-2 grid grid-cols-2 gap-3" onClick={(e) => e.stopPropagation()}>
+          {([['b', 'السطوع'], ['c', 'التباين']] as const).map(([k, t]) => (
+            <label key={k} className="text-[10px] text-[#57534E] dark:text-[#B8B2A6] flex flex-col gap-0.5">
+              <span className="flex justify-between">
+                <span>{t}</span>
+                <strong className="tabular-nums">{amt[k]}</strong>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={amt[k]}
+                aria-label={`${t} — ${l.label}`}
+                onChange={(e) => setAmt(l.id, { [k]: +e.target.value })}
+                className="w-full accent-[#964112]"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const MenuItem: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <button
@@ -426,28 +469,10 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 dir="rtl"
                 role="menu"
                 aria-label="إضاءة الغرفة"
-                className="absolute top-0 left-[calc(100%+10px)] z-50 w-56 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
+                className="absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
                 {AMBIENT_LIGHTS.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={ambient === l.id}
-                    onClick={() => {
-                      setAmbient(l.id);
-                      setShowLightMenu(false);
-                    }}
-                    className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right cursor-pointer ${
-                      ambient === l.id ? 'bg-[#EFECE5] dark:bg-[#24211D]' : 'hover:bg-[#EFECE5] dark:hover:bg-[#24211D]'
-                    }`}
-                  >
-                    <span className="w-5 h-5 rounded-full bg-[#1A1917] text-[#F6D58E] text-[10px] font-bold flex items-center justify-center shrink-0">{l.n}</span>
-                    <span className="flex flex-col">
-                      <span className="font-semibold">{l.label}</span>
-                      <span className="text-[10px] text-[#7A7266] dark:text-[#9A9285]">{l.hint}</span>
-                    </span>
-                  </button>
+                  <AmbientRow key={l.id} l={l} active={ambient === l.id} onPick={() => { setAmbient(l.id); setShowLightMenu(false); }} />
                 ))}
               </div>
             </>

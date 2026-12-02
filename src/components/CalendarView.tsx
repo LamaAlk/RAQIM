@@ -95,7 +95,6 @@ import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { CameraRig } from './CameraRig';
-import { WallLamp } from './WallLamp';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
@@ -2393,7 +2392,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
                     />
-                    <WallLamp />
                     </div>
                   </div>
                 </WallSurface>
@@ -2410,7 +2408,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       data={state.whiteboard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                     />
-                    <WallLamp />
                     </div>
                   </div>
                 </WallSurface>

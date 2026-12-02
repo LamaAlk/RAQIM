@@ -6,6 +6,7 @@
 import React, { useMemo } from 'react';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { useFx } from '../utils/surfaceFx';
+import { WallLamp } from './WallLamp';
 
 export const WallSurface: React.FC<{ lightAngleDeg?: number; children?: React.ReactNode }> = ({
     children,
@@ -48,6 +49,7 @@ export const WallSurface: React.FC<{ lightAngleDeg?: number; children?: React.Re
           boxShadow: '0 -1px 0 rgba(0,0,0,0.12), 0 -8px 14px -6px rgba(0,0,0,0.14)',
         }}
       />
+      <WallLamp />
       <div className="absolute inset-0">{children}</div>
     </div>
   );

@@ -151,10 +151,10 @@ export const Whiteboard: React.FC<{
   }, []);
   const bStyle = useBoardStyle();
   const edgeK = useFx('board').edge / 100;
-  const tone = 2; // always the dark felt
+  const tone = 1; // her light-grey felt (the black felt is gone; she dresses the board from the dial)
   // her dark felt (a ready texture), large — not a tiny repeat
   const felt = React.useMemo(
-    () => readyTextureById('felt-dark')?.url || (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''),
+    () => readyTextureById('felt-light')?.url || (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''),
     [tone]
   );
   const lightBoard = tone < 2;
