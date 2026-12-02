@@ -2457,3 +2457,18 @@ img {
   -webkit-user-drag: none;
 }
 
+
+/* Frosted dark glass: top bar, timeline panel, side rail */
+.frost-dark {
+  background: rgba(16, 15, 14, 0.5) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(1.2);
+  backdrop-filter: blur(40px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  color: #fff;
+}
+.frost-dark :is(span, p, button, h1, h2, h3, h4, label, svg, a, div, input, select) { color: #fff; }
+.frost-dark .pbr-relief-cover, .frost-dark .pbr-relief-workspace, .frost-dark .pbr-relief-calendar { display: none; }
+.timeline-leather-outer.frost-dark { border-radius: 22px; }
+.timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
+.timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }

@@ -284,11 +284,9 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   return (
     <aside
       aria-label="الشريط الجانبي"
-      style={{ boxShadow: 'var(--pbr-shadow-rail, none)' }}
-      className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 bg-[#FAF9F6] dark:bg-[#191816] border-r border-[#E5E1D8] dark:border-[#2C2A26] z-40 select-none overflow-visible"
+      className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
-      <div aria-hidden="true" className="pbr-relief-workspace pointer-events-none absolute inset-0 z-0" />
-
+      
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
         {/* 1. Account */}
         <button
