@@ -223,6 +223,12 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const [studioOpen, setStudioOpen] = useState(
     () => typeof window !== 'undefined' && import.meta.env.BASE_URL.includes('/dev/') && window.location.hash === '#studio',
   );
+  useEffect(() => {
+    if (!import.meta.env.BASE_URL.includes('/dev/')) return;
+    const on = () => window.location.hash === '#studio' && setStudioOpen(true);
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
   const ambient = useAmbient();
