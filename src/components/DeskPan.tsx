@@ -6,7 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
-import { AmbientLightLayer } from './AmbientLightLayer';
+import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 
@@ -142,8 +142,10 @@ export const DeskPan: React.FC<{
         >
           {children}
         </div>
+        <SceneLight plane="desk" pitch={pitch} />
         <div style={wallStyle} data-desk-wall="near">
           {wallNear}
+          <SceneLight plane="wall" />
         </div>
       </div>
 
@@ -161,11 +163,12 @@ export const DeskPan: React.FC<{
         >
           {(atFar || dragX !== null) && farSide}
         </div>
+        <SceneLight plane="desk" pitch={pitch} />
         <div style={wallStyle} data-desk-wall="far">
           {(atFar || dragX !== null) && wallFar}
+          <SceneLight plane="wall" />
         </div>
       </div>
-      <AmbientLightLayer />
     </div>
   );
 };

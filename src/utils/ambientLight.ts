@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 
 export type AmbientId = 'lamp' | 'window' | 'candle' | 'night' | 'none';
 export const AMBIENT_LIGHTS: { id: AmbientId; n: number; label: string; hint: string }[] = [
-  { id: 'lamp', n: 1, label: 'مصباح المكتب', hint: 'بقعة دافئة في الوسط والأطراف معتمة' },
-  { id: 'window', n: 2, label: 'نافذة الغروب', hint: 'أشعة ذهبية مائلة من الزاوية' },
-  { id: 'candle', n: 3, label: 'ضوء الشمعة', hint: 'وهج خافت متراقص من الأسفل' },
-  { id: 'night', n: 4, label: 'ليل كحلي', hint: 'إضاءة باردة هادئة بظلال عميقة' },
+  { id: 'lamp', n: 1, label: 'مصباح المكتب', hint: 'المصباح الصغير على المكتب فقط' },
+  { id: 'window', n: 2, label: 'المصباح الواقف', hint: 'المصباح الطويل بجانب المكتب فقط' },
+  { id: 'candle', n: 3, label: 'المصباحان معاً', hint: 'الواقف والمكتبي دافئان' },
+  { id: 'night', n: 4, label: 'ليل كحلي', hint: 'المصباحان بضوء بارد وظلال عميقة' },
   { id: 'none', n: 5, label: 'بلا إضاءة', hint: 'الإضاءة الأصلية فقط' },
 ];
 const KEY = 'RAQIM_AMBIENT_V1';
