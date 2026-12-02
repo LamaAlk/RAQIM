@@ -222,26 +222,35 @@ export const Whiteboard: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const remove = () => {
-    if (!sel) return;
-    if (sel.kind === 'pin')
+  const removeItem = (item: { kind: 'pin' | 'thread' | 'card'; id: string }) => {
+    if (item.kind === 'pin')
       onChange({
         ...board,
-        pins: board.pins.filter((p) => p.id !== sel.id),
-        threads: board.threads.filter((t) => t.a !== sel.id && t.b !== sel.id),
+        pins: board.pins.filter((p) => p.id !== item.id),
+        threads: board.threads.filter((t) => t.a !== item.id && t.b !== item.id),
       });
-    if (sel.kind === 'thread') onChange({ ...board, threads: board.threads.filter((t) => t.id !== sel.id) });
-    if (sel.kind === 'card') {
-      const gone = new Set(board.pins.filter((p) => p.cardId === sel.id).map((p) => p.id));
+    if (item.kind === 'thread') onChange({ ...board, threads: board.threads.filter((t) => t.id !== item.id) });
+    if (item.kind === 'card') {
+      const gone = new Set(board.pins.filter((p) => p.cardId === item.id).map((p) => p.id));
       onChange({
         ...board,
-        cards: board.cards.filter((c) => c.id !== sel.id),
+        cards: board.cards.filter((c) => c.id !== item.id),
         pins: board.pins.filter((p) => !gone.has(p.id)),
         threads: board.threads.filter((t) => !gone.has(t.a) && !gone.has(t.b)),
       });
     }
     setSel(null);
   };
+  const remove = () => {
+    if (sel) removeItem(sel);
+  };
+  /** The trash can: anything dragged and let go over it is deleted. */
+  const trashRef = useRef<HTMLDivElement>(null);
+  const overTrash = (x: number, y: number) => {
+    const r = trashRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12;
+  };
+  const [trashHot, setTrashHot] = useState(false);
   const recolor = (hex: string) => {
     if (!sel) return;
     if (sel.kind === 'pin') onChange({ ...board, pins: board.pins.map((p) => (p.id === sel.id ? { ...p, color: hex } : p)) });
@@ -258,12 +267,20 @@ export const Whiteboard: React.FC<{
     if (moving) {
       const p = local(e);
       setMoving({ ...moving, x: p.x, y: p.y, moved: true });
+      setTrashHot(moving.kind !== 'new' && overTrash(e.clientX, e.clientY));
     }
   };
   const onBoardUp = (e: React.PointerEvent) => {
     if (!moving) return;
     handled.current = true;
     const p = local(e);
+    if (moving.moved && (moving.kind === 'pin' || moving.kind === 'card') && overTrash(e.clientX, e.clientY)) {
+      removeItem({ kind: moving.kind, id: moving.id });
+      setMoving(null);
+      setTrashHot(false);
+      return;
+    }
+    setTrashHot(false);
     const inside = p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
     if (moving.kind === 'new') {
       if (inside && moving.moved) {
@@ -544,6 +561,20 @@ export const Whiteboard: React.FC<{
             <PushPin color={pinColor} lean={leanAt(moving.x, moving.y)} lifted />
           </span>
         )}
+
+        {/* the trash can: drag a pin, card or picture onto it to delete it */}
+        <div
+          ref={trashRef}
+          data-wb="trash"
+          aria-label="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+          title="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+          className={`absolute right-3 bottom-3 w-11 h-11 rounded-full flex items-center justify-center pointer-events-none transition-all duration-150 ${
+            trashHot ? 'bg-[#9A2626] text-white scale-125 shadow-[0_0_0_4px_rgba(154,38,38,0.35)]' : 'bg-black/45 text-[#F3EFE6]/80'
+          }`}
+          style={{ zIndex: 7 }}
+        >
+          <Trash2 className="w-5 h-5" />
+        </div>
 
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
         <div
