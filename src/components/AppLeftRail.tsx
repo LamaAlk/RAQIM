@@ -221,10 +221,10 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const session = useCloudSession();
   // the studio is the admin's; on the edit copy (dev) «#studio» also opens it, so it can be inspected
   const [studioOpen, setStudioOpen] = useState(
-    () => typeof window !== 'undefined' && import.meta.env.BASE_URL.includes('/dev/') && window.location.hash === '#studio',
+    () => typeof window !== 'undefined' && window.location.pathname.includes('/dev/') && window.location.hash === '#studio',
   );
   useEffect(() => {
-    if (!import.meta.env.BASE_URL.includes('/dev/')) return;
+    if (!window.location.pathname.includes('/dev/')) return;
     const on = () => window.location.hash === '#studio' && setStudioOpen(true);
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
