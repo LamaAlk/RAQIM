@@ -95,6 +95,7 @@ import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { CameraRig } from './CameraRig';
+import { WallLamp } from './WallLamp';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
@@ -414,7 +415,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`,
           height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`,
         };
-  const WALL_BOARD_INSET = '4% 3% 9% 3%';
+  const WALL_BOARD_INSET = '8% 3% 9% 3%';
   const [deskH, setDeskH] = useState(758);
   const endH = () => Math.round((152 / 758) * deskH);
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
@@ -2391,6 +2392,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
                     />
+                    <WallLamp />
                     </div>
                   </div>
                 </WallSurface>
@@ -2407,6 +2409,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       data={state.whiteboard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                     />
+                    <WallLamp />
                     </div>
                   </div>
                 </WallSurface>
