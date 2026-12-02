@@ -2477,3 +2477,11 @@ img {
 .timeline-leather-outer.frost-dark { border-radius: 22px; }
 .timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
 .timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }
+
+/* DIAG palette — one flat colour per named part, to verify names ↔ shapes (dev only) */
+.calendar-backdrop-panel { background: #4FC3F7 !important; background-image: none !important; } /* ورق التقويم: سماوي */
+.book-board-left, .book-board-right, .front-cover, .cover-fawn, .cover-cowhide, .cover-zebra, .cover-damask, .cover-linen,
+[class*="closed-book-page-edge"] { background: #1F6FE0 !important; background-image: none !important; } /* غلاف الدفتر: أزرق */
+.book-paper-block-left, .book-paper-block-right, .paper-ruled, [class*=" paper-"], [class^="paper-"] { background: #FF8A00 !important; background-image: none !important; } /* ورق الدفتر: برتقالي */
+.stitched-leather-spine, .book-spine-valley-cradle { background: #E02020 !important; background-image: none !important; } /* جلدة التجليد: أحمر */
+.pbr-relief-cover, .pbr-relief-calendar { display: none !important; }
