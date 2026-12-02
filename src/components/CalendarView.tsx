@@ -310,7 +310,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-0"
               style={{
-                backgroundColor: '#FFD400', // DIAG: الطاولة = أصفر
+                backgroundColor: 'var(--part-table)',
               }}
             />
           )}
@@ -2386,7 +2386,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
                       // the pad under the calendar: grained leather unless she dressed it (the «اللباد» tab)
-                      backgroundColor: '#8A3FD1', // DIAG: جلدة التقويم = بنفسجي
+                      backgroundColor: 'var(--part-calendar-leather)',
                       backgroundImage: 'none',
                       backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
                       boxShadow:
@@ -2408,9 +2408,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
                     '--cal-y': `${calendarOffset.y}px`,
                     boxShadow: pbrPhysics.calendarShadow,
-                    ...(!isDark && calPrefs.calendarBgHex
-                      ? { background: calPrefs.calendarBgHex }
-                      : undefined),
                   } as React.CSSProperties
                 }
                 className={`${

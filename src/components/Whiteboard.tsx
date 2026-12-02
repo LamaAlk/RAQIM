@@ -413,7 +413,7 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: '#00C2B8', // DIAG: السبورة = تركوازي
+          backgroundColor: 'var(--part-whiteboard)',
           backgroundImage: 'none',
           backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
           boxShadow: bare

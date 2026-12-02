@@ -186,7 +186,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
 
   const notebook = project?.notebook;
   const activeCover = notebook?.cover || 'cowhide';
-  const coverClass = `cover-${activeCover}`;
+  const coverClass = 'cover-flat';
   const coverTexStyle = useMemo(
     () =>
       notebook?.coverCustomImageUrl

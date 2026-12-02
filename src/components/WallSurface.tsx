@@ -20,7 +20,7 @@ export const WallSurface: React.FC<{ lightAngleDeg?: number; continued?: boolean
       {/* ONE continuous wall: the near half draws it once, wide enough to run behind the far half too; the far half only holds what hangs on it */}
       {!continued && (
         <>
-          <div className="absolute overflow-hidden pointer-events-none" style={{ inset: '-80% -260% 0 -260%', backgroundColor: '#2FB34A' /* DIAG: الجدار = أخضر */ }}>
+          <div className="absolute overflow-hidden pointer-events-none" style={{ inset: '-80% -260% 0 -260%', backgroundColor: 'var(--part-wall)' }}>
             <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: grain ? `url(${grain})` : undefined, backgroundSize: '420px', opacity: 0.55, mixBlendMode: 'multiply' }} />
             <span aria-hidden="true" className="absolute inset-0" style={{ background: 'rgba(196,150,60,0.22)', mixBlendMode: 'multiply' }} />
           </div>
