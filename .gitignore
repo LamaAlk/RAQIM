@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Graphify output (kept on the "graph" branch, not in the code)
+graphify-out/
+src/graphify-out/

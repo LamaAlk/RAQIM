@@ -25,7 +25,9 @@ jobs:
           ( uvx --python 3.12 --from graphifyy graphify extract src --code-only \
             || uvx --python 3.12 --from graphifyy graphify update src \
             || uvx --python 3.12 --from graphifyy graphify build src ) > log.txt 2>&1 || true
-          mkdir -p graphify-out && mv help.txt log.txt graphify-out/
+          uvx --python 3.12 --from graphifyy graphify cluster-only src >> log.txt 2>&1 || true
+          mkdir -p graphify-out && cp -r src/graphify-out/. graphify-out/ 2>/dev/null || true
+          mv help.txt log.txt graphify-out/
           ls -la graphify-out
       - name: Keep graphify-out on the "graph" branch
         run: |
