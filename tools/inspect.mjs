@@ -103,6 +103,8 @@ for (const [w, h] of sizes) {
   const tb = page.getByRole('button', { name: 'الطاولة', exact: true });
   if (await tb.count()) {
     await tb.first().click();
+    await page.getByRole('button', { name: 'الخامة', exact: true }).first().click();
+    await page.waitForTimeout(300);
     const n = await page.locator('aside input[type=color]').count();
     fs.writeFileSync(`${out}/studio-colour-inputs.txt`, String(n));
     await page.locator('aside input[type=color]').first().fill('#ff00aa', { timeout: 8000 }).catch((e) => fs.writeFileSync(`${out}/studio-colour-error.txt`, String(e)));
