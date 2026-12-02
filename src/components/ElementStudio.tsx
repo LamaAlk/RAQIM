@@ -63,7 +63,7 @@ export const ElementStudio: React.FC<{
   adapter: StudioAdapter;
   onClose: () => void;
 }> = ({ focus, adapter, onClose }) => {
-  const [tabId, setTabId] = useState(FOCUS_TAB[focus] || 'cover');
+  const [tabId, setTabId] = useState(FOCUS_TAB[focus] || (TABS.some((t) => t.id === focus) ? focus : 'cover'));
   const tab = TABS.find((t) => t.id === tabId) || TABS[0];
   const [instance, setInstance] = useState(tab.items[0]);
   const [mode, setMode] = useState<'material' | 'image'>('material');
@@ -76,6 +76,17 @@ export const ElementStudio: React.FC<{
   const [uploads, setUploads] = useState<{ id: string; url: string; name: string }[]>([]);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // the panel stays mounted when another dial icon is pressed: follow it to its own tab
+  useEffect(() => {
+    setTabId(FOCUS_TAB[focus] || (TABS.some((t) => t.id === focus) ? focus : 'cover'));
+  }, [focus]);
+  const [narrow, setNarrow] = useState(typeof window !== 'undefined' && window.innerWidth < 860);
+  useEffect(() => {
+    const f = () => setNarrow(window.innerWidth < 860);
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
 
   useEffect(() => {
     setInstance(tab.items[0]);
@@ -155,7 +166,10 @@ export const ElementStudio: React.FC<{
         </button>
       </div>
 
-      <div className="grid flex-1 min-h-0 overflow-hidden" style={{ gridTemplateColumns: '300px 1fr 260px' }}>
+      <div
+        className={`grid flex-1 min-h-0 ${narrow ? 'overflow-y-auto' : 'overflow-hidden'}`}
+        style={{ gridTemplateColumns: narrow ? '1fr' : 'minmax(220px,300px) 1fr minmax(200px,260px)', gridAutoRows: narrow ? 'min-content' : undefined }}
+      >
         {/* right: controls */}
         <div className="border-l border-[#E5E0D8] p-3.5 overflow-y-auto flex flex-col gap-3 [scrollbar-width:thin]">
           <div className={card}>
@@ -261,7 +275,7 @@ export const ElementStudio: React.FC<{
 
         {/* centre: close-up stage */}
         <div
-          className={`relative flex items-center justify-center overflow-hidden ${over ? 'outline-dashed outline-[3px] outline-[#964112] -outline-offset-[10px] bg-[#FDF8F3]' : ''}`}
+          className={`relative flex items-center justify-center overflow-hidden ${narrow ? 'min-h-[280px] order-first' : ''} ${over ? 'outline-dashed outline-[3px] outline-[#964112] -outline-offset-[10px] bg-[#FDF8F3]' : ''}`}
           style={{
             perspective: 1200,
             backgroundColor: '#fff',
