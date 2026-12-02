@@ -50,15 +50,18 @@ export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = 
   const veil = on.cool ? 'rgba(6,12,40,0.66)' : 'rgba(26,12,4,0.58)';
   const holes: string[] = [];
   const pools: string[] = [];
+  // distance: close = a small strong pool, far = a wide soft one
+  const k = 0.6 + (amt.d / 100) * 0.9;
+  const strength = 0.58 * (1.3 - (amt.d / 100) * 0.55);
   const dsz = plane === 'desk' ? [17, 44] : [11, 40];
   const fsz = plane === 'desk' ? [20, 50] : [12, 64];
   if (on.desk) {
-    holes.push(hole(P.desk[0], P.desk[1], dsz[0], dsz[1], amt.s));
-    pools.push(pool(P.desk[0], P.desk[1], dsz[0], dsz[1], on.cool, 0.58, amt.s));
+    holes.push(hole(P.desk[0], P.desk[1], dsz[0] * k, dsz[1] * k, amt.s));
+    pools.push(pool(P.desk[0], P.desk[1], dsz[0] * k, dsz[1] * k, on.cool, strength, amt.s));
   }
   if (on.floor) {
-    holes.push(hole(P.floor[0], P.floor[1], fsz[0], fsz[1], amt.s));
-    pools.push(pool(P.floor[0], P.floor[1], fsz[0], fsz[1], on.cool, 0.58, amt.s));
+    holes.push(hole(P.floor[0], P.floor[1], fsz[0] * k, fsz[1] * k, amt.s));
+    pools.push(pool(P.floor[0], P.floor[1], fsz[0] * k, fsz[1] * k, on.cool, strength, amt.s));
   }
   const comp = { WebkitMaskComposite: 'source-in', maskComposite: 'intersect' } as React.CSSProperties;
   const common = 'absolute inset-0 pointer-events-none';

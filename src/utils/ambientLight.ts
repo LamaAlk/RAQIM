@@ -44,6 +44,8 @@ export interface AmbientAmt {
   c: number;
   /** edge sharpness of the light: 0 = very soft … 100 = hard edge */
   s: number;
+  /** distance of the light: 0 = close (small, strong pool) … 100 = far (wide, soft pool) */
+  d: number;
 }
 const AMT_KEY = 'RAQIM_AMBIENT_AMT_V1';
 const readAmt = (): Partial<Record<AmbientId, Partial<AmbientAmt>>> => {
@@ -53,7 +55,7 @@ const readAmt = (): Partial<Record<AmbientId, Partial<AmbientAmt>>> => {
     return {};
   }
 };
-export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, s: 18, ...(readAmt()[id] || {}) });
+export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, s: 18, d: 50, ...(readAmt()[id] || {}) });
 export const setAmt = (id: AmbientId, patch: Partial<AmbientAmt>) => {
   const all = readAmt();
   all[id] = { ...getAmt(id), ...patch };
