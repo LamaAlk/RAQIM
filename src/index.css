@@ -2180,3 +2180,5 @@ img {
 .cover-flat, .closed-book-page-edge, .front-cover { background: var(--part-notebook-cover); }
 .paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right { background: var(--part-notebook-paper); }
 .stitched-leather-spine, .book-spine-valley-cradle { background: var(--part-notebook-binding); }
+/* paper surface layers (relief/grain) carry no colour of their own: hide, so each part shows its one colour */
+.pbr-relief-notebook, .pbr-relief-cover, .pbr-relief-calendar, .pbr-relief-workspace, .pbr-workspace-keylight { display: none; }

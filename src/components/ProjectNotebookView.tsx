@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PatternLayer } from './PatternLayer';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
 import { NotebookCoverItems } from './NotebookCoverItems';
@@ -857,7 +856,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     pbrPhysics?.notebookFilterClosed ||
     `drop-shadow(-${Math.round(shadowSoftness * 0.55)}px ${Math.round(shadowSoftness * 0.62)}px ${shadowSoftness}px rgba(32, 22, 14, 0.3)) drop-shadow(-3px ${Math.max(3, Math.round(shadowSpread * 0.55))}px ${Math.max(5, shadowSpread)}px rgba(32, 22, 14, 0.18))`;
   const raw4kCoverUrl = uncompressed4kTextures?.cover?.url;
-  const raw4kNotebookUrl = uncompressed4kTextures?.notebook?.url;
+  const raw4kNotebookUrl: string | undefined = undefined;
 
   const sideGlowShadow =
     sideGlow > 0
@@ -914,7 +913,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           dir="rtl"
           data-nb-page={side}
           onClick={(e) => e.stopPropagation()}
-          style={!isDark ? { backgroundColor: paperTintHex } : undefined}
+          style={{ backgroundColor: 'var(--part-notebook-paper)' }}
           className={`relative min-h-[260px] sm:min-h-0 sm:h-full px-3 sm:px-4 pt-2.5 pb-3 flex flex-col justify-between transition-all overflow-hidden text-[12px] ${inkCls} ${paperClass} ${
             side === 'right' ? 'page-stack-right' : 'page-stack-left'
           }`}
@@ -945,14 +944,14 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             />
           )}
           <SeamlessAlphaPbrLayer
-            config={alphaOverlays?.paper}
+            config={undefined}
             lightAngleDeg={lightAngleDeg}
             roughnessIntensity={roughnessIntensity}
             isDark={isDark}
             maxResolution={pbrTextureResolution}
             zIndexClass="z-[1]"
           />
-          <PatternLayer kind={calPrefs?.patternOverlays?.paper} />
+          
 
           {/* Top Bar: Strictly Add (+), Delete (-), and Edit on Right Page; Matching Spacer on Left Page */}
           <div className="relative z-10 h-7 mb-1.5 flex items-center justify-between gap-2 shrink-0">
@@ -1285,7 +1284,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     return (
       <div
         onClick={() => onSelectSide(side)}
-        style={!isDark ? { backgroundColor: paperTintHex } : undefined}
+        style={{ backgroundColor: 'var(--part-notebook-paper)' }}
         className={`relative min-h-[260px] sm:min-h-0 sm:h-full pt-3 pb-4 pr-2 sm:pr-3 pl-7 sm:pl-10 md:pl-12 flex flex-col justify-between transition-all cursor-text overflow-hidden ${paperClass} ${
           side === 'right' ? 'page-stack-right' : 'page-stack-left'
         } ${isActive ? 'ring-1 ring-[#8B6F47]/30 dark:ring-[#C5A572]/35' : ''}`}
@@ -1318,14 +1317,14 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           />
         )}
         <SeamlessAlphaPbrLayer
-          config={alphaOverlays?.paper}
+          config={undefined}
           lightAngleDeg={lightAngleDeg}
           roughnessIntensity={roughnessIntensity}
           isDark={isDark}
           maxResolution={pbrTextureResolution}
           zIndexClass="z-[1]"
         />
-        <PatternLayer kind={calPrefs?.patternOverlays?.paper} />
+        
 
         {/* Delicate Vertical Margin Line on the Left of the Page separating Hour Marks */}
         <div
@@ -1599,18 +1598,17 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             zIndexClass="z-[9]"
           />
         )}
-        <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
+        
         {/* Right Stitched Leather Spine (RTL Companion Book — Binding on Right, Opening Edge on Left) */}
         {!spineHidden && (
           <>
             <div
               style={{
                 width: `${Math.max(10, Math.min(44, bgLook?.notebook?.spineWidthPx ?? spineWidthPx))}px`,
-                ...(bgLook?.notebook?.spineBgHex || notebook.spineBgHex
+                ...(true
                   ? {
-                      backgroundColor: bgLook?.notebook?.spineBgHex || notebook.spineBgHex,
-                      backgroundImage:
-                        'linear-gradient(270deg, rgba(20,10,5,0.34) 0%, rgba(255,245,230,0.14) 40%, rgba(20,10,5,0.4) 100%)',
+                      backgroundColor: 'var(--part-notebook-binding)',
+                      backgroundImage: 'none',
                     }
                   : leatherSpineTex
                   ? { backgroundImage: `url("${leatherSpineTex}")`, backgroundSize: '140px 140px' }
@@ -1649,7 +1647,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         />
         {bgCoverTint && (
           <div
-            style={{ backgroundColor: bgCoverTint, opacity: 0.35 }}
+            style={{ backgroundColor: 'transparent', opacity: 0 }}
             className="absolute inset-0 pointer-events-none"
           />
         )}
@@ -1778,10 +1776,10 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 zIndexClass="z-[2]"
               />
             )}
-            <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
+            
             {notebook.coverTintHex && (
               <div
-                style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
+                style={{ backgroundColor: 'transparent', opacity: 0 }}
                 className="absolute inset-0 pointer-events-none"
               />
             )}
@@ -1860,10 +1858,10 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   zIndexClass="z-[2]"
                 />
               )}
-              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
+              
               {notebook.coverTintHex && (
                 <div
-                  style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
+                  style={{ backgroundColor: 'transparent', opacity: 0 }}
                   className="absolute inset-0 pointer-events-none"
                 />
               )}
@@ -1953,18 +1951,17 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   zIndexClass="z-[9]"
                 />
               )}
-              <PatternLayer kind={calPrefs?.patternOverlays?.cover} />
+              
               {/* Right Stitched Side Binding / Leather Spine (RTL Orientation: Spine on Right, Opening Edge on Left) */}
               {!spineHidden && (
                 <>
                   <div
                     style={{
                       width: `${spineWidthPx}px`,
-                      ...(notebook.spineBgHex
+                      ...(true
                         ? {
-                            backgroundColor: notebook.spineBgHex,
-                            backgroundImage:
-                              'linear-gradient(270deg, rgba(20,10,5,0.34) 0%, rgba(255,245,230,0.14) 40%, rgba(20,10,5,0.4) 100%)',
+                            backgroundColor: 'var(--part-notebook-binding)',
+                            backgroundImage: 'none',
                           }
                         : leatherSpineTex
                         ? { backgroundImage: `url("${leatherSpineTex}")`, backgroundSize: '140px 140px' }
@@ -2007,7 +2004,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
               {notebook.coverTintHex && (
                 <div
-                  style={{ backgroundColor: notebook.coverTintHex, opacity: 0.35 }}
+                  style={{ backgroundColor: 'transparent', opacity: 0 }}
                   className="absolute inset-0 pointer-events-none"
                 />
               )}
@@ -2143,7 +2140,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               style={{
                 top: `${rimEdge}px`,
                 bottom: `${rimEdge + 4}px`,
-                backgroundColor: isDark ? '#27211B' : paperTintHex,
+                backgroundColor: 'var(--part-notebook-paper)',
                 ...(plansFlipDir === 'next'
                   ? { left: `${rimEdge + 4}px`, width: `calc(50% - ${rimEdge + 4}px)` }
                   : { right: `${rimEdge + 4}px`, width: `calc(50% - ${rimEdge + 4}px)` }),

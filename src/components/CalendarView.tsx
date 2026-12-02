@@ -2569,45 +2569,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
                 >
-                {(uncompressed4kTextures.calendar?.url || calPrefs.calendarBgImageUrl) && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      ...(uncompressed4kTextures.calendar?.url
-                        ? {
-                            backgroundImage: `url("${uncompressed4kTextures.calendar.url}")`,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center center',
-                            opacity: 0.7,
-                          }
-                        : {
-                            ...getCustomBackgroundImageStyle(
-                              calPrefs.calendarBgImageUrl,
-                              calPrefs.calendarBgImageScalePct ?? 100,
-                              calPrefs.calendarBgImageFit || 'cover'
-                            ),
-                            opacity: calPrefs.calendarBgImageOpacity ?? 0.5,
-                          }),
-                    }}
-                    className="pointer-events-none absolute inset-0 z-0"
-                  />
-                )}
-                {/* Procedural Thick Uncoated Cardstock Embossed Micro-Relief (suppressed when custom texture map is active) */}
-                {!calPrefs.alphaOverlays?.calendar_paper?.imageUrl && (
-                  <div
-                    aria-hidden="true"
-                    className="pbr-relief-calendar pointer-events-none absolute inset-0 z-[1]"
-                  />
-                )}
-                <SeamlessAlphaPbrLayer
-                  config={calPrefs.alphaOverlays?.calendar_paper}
-                  lightAngleDeg={pbrSettings.lightAngleDeg}
-                  roughnessIntensity={pbrSettings.grainIntensity}
-                  isDark={isDark}
-                  maxResolution={pbrTextureResolution}
-                  zIndexClass="z-[1]"
-                />
-                <PatternLayer kind={calPrefs.patternOverlays?.calendar_paper} />
+                {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
                 </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
