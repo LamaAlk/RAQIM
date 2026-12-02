@@ -2238,7 +2238,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         />
 
       {/* Main 3-Part Workspace (dir="rtl") — exact viewport height minus 20px top & 20px bottom margins, zero page scroll */}
-      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
+      <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
         {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
         <div
           style={
@@ -2247,7 +2247,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className={`relative sm:z-10 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+          className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
             timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
           }`}
         >

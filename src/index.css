@@ -2469,9 +2469,6 @@ img {
 }
 .frost-dark :is(span, p, button, h1, h2, h3, h4, label, svg, a, div, input, select) { color: #fff; }
 .frost-dark .pbr-relief-cover, .frost-dark .pbr-relief-workspace, .frost-dark .pbr-relief-calendar { display: none; }
-.timeline-leather-outer.frost-dark { border-radius: 22px; }
-.timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
-.timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }
 /* light tiles inside the frosted rail become glass too, so white icons stay readable */
 .frost-dark [class*="bg-[#FFFFFF]"], .frost-dark [class*="bg-white"], .frost-dark [class*="bg-[#FAF9F6]"] {
   background: rgba(255, 255, 255, 0.14) !important;
