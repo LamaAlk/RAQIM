@@ -13,6 +13,7 @@ import {
   Eye,
   FileCode2,
   FolderGit2,
+  Lightbulb,
   Moon,
   Plus,
   Shield,
@@ -20,6 +21,7 @@ import {
   Sun,
   Target,
 } from 'lucide-react';
+import { AMBIENT_LIGHTS, setAmbient, useAmbient } from '../utils/ambientLight';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
@@ -173,6 +175,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
 }) => {
   const session = useCloudSession();
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
+  const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
+  const ambient = useAmbient();
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
   const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
   const [clickSound, setClickSound] = useState<boolean>(() => isClickSoundOn());
@@ -397,6 +401,54 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                   <p style={{ textAlign: 'justify' }}>{DEDICATION}</p>
                                     <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
                 </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* room light: five choices (four moods and none) */}
+        <div className="relative mt-0.5">
+          <button
+            type="button"
+            onClick={() => setShowLightMenu((v) => !v)}
+            data-tip="إضاءة الغرفة"
+            data-tip-pos="right"
+            aria-label="إضاءة الغرفة"
+            aria-expanded={showLightMenu}
+            className={`${BTN} ${showLightMenu || ambient !== 'none' ? '!bg-[#1A1917] !text-[#F6D58E] dark:!bg-[#C5A572] dark:!text-[#141311] !border-transparent' : ''}`}
+          >
+            <Lightbulb className="w-3 h-3" />
+          </button>
+          {showLightMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowLightMenu(false)} aria-hidden="true" />
+              <div
+                dir="rtl"
+                role="menu"
+                aria-label="إضاءة الغرفة"
+                className="absolute top-0 left-[calc(100%+10px)] z-50 w-56 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
+              >
+                {AMBIENT_LIGHTS.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={ambient === l.id}
+                    onClick={() => {
+                      setAmbient(l.id);
+                      setShowLightMenu(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right cursor-pointer ${
+                      ambient === l.id ? 'bg-[#EFECE5] dark:bg-[#24211D]' : 'hover:bg-[#EFECE5] dark:hover:bg-[#24211D]'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-[#1A1917] text-[#F6D58E] text-[10px] font-bold flex items-center justify-center shrink-0">{l.n}</span>
+                    <span className="flex flex-col">
+                      <span className="font-semibold">{l.label}</span>
+                      <span className="text-[10px] text-[#7A7266] dark:text-[#9A9285]">{l.hint}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </>
           )}
