@@ -4,8 +4,8 @@
  * light and shade, and the same tile is used as a relief so the app's light plays over it.
  */
 
-export type ProceduralKind = 'fur' | 'nap' | 'leather' | 'paper' | 'cloth';
-export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد', paper: 'ورق', cloth: 'قماش' };
+export type ProceduralKind = 'fur' | 'nap' | 'leather' | 'paper' | 'cloth' | 'wood';
+export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = { fur: 'فرو', nap: 'وبر', leather: 'جلد', paper: 'ورق', cloth: 'قماش', wood: 'خشب' };
 
 /** The ones offered in the materials folder: each kind in cream, mid and dark tones. */
 export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; tone: string }> = [
@@ -26,7 +26,7 @@ export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; ton
 
 export const proceduralId = (kind: ProceduralKind, hex: string) => `gen:${kind}:${hex}`;
 export const parseProceduralId = (id: string): { kind: ProceduralKind; hex: string } | null => {
-  const m = /^gen:(fur|nap|leather|paper|cloth):(#[0-9a-f]{6})$/i.exec(id);
+  const m = /^gen:(fur|nap|leather|paper|cloth|wood):(#[0-9a-f]{6})$/i.exec(id);
   return m ? { kind: m[1] as ProceduralKind, hex: m[2] } : null;
 };
 
@@ -286,6 +286,56 @@ const drawCloth = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: 
   addGrain(ctx, S, 8, rand);
 };
 
+/** Planks of wood: a tone for each plank, long wavy grain, a few cathedral figures, dark seams. */
+const drawWood = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
+  const PLANKS = 4;
+  const H = S / PLANKS;
+  for (let i = 0; i < PLANKS; i++) {
+    const y0 = i * H;
+    // each plank has its own tone
+    ctx.fillStyle = shade(hex, (rand() - 0.5) * 0.16);
+    ctx.fillRect(0, y0, S, H);
+    // long grain lines running the plank's length (whole periods, so the tile repeats)
+    for (let g = 0; g < 70; g++) {
+      const y = y0 + rand() * H;
+      const amp = 0.3 + rand() * 1.8;
+      const k = 1 + Math.floor(rand() * 3);
+      const ph = rand() * Math.PI * 2;
+      ctx.strokeStyle = shade(hex, rand() > 0.5 ? 0.16 : -0.28, 0.07 + rand() * 0.2);
+      ctx.lineWidth = 0.4 + rand() * 1.5;
+      ctx.beginPath();
+      for (let x = 0; x <= S; x += 8) {
+        const yy = y + Math.sin((x / S) * Math.PI * 2 * k + ph) * amp;
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+    // cathedral figures: stretched rings where the grain bows
+    for (let f = 0; f < 2; f++) {
+      const cx = rand() * S;
+      const cy = y0 + H * (0.25 + rand() * 0.5);
+      const rx = 70 + rand() * 120;
+      const ry = 5 + rand() * 9;
+      for (let r = 1; r <= 5; r++) {
+        wrap(S, cx, cy, rx, (X, Y) => {
+          ctx.strokeStyle = shade(hex, -0.3, 0.1);
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.ellipse(X, Y, (rx * r) / 5, (ry * r) / 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+    }
+    // the seam between planks: a dark line with a lit edge under it
+    ctx.fillStyle = shade(hex, -0.6, 0.7);
+    ctx.fillRect(0, y0, S, 1.4);
+    ctx.fillStyle = shade(hex, 0.25, 0.22);
+    ctx.fillRect(0, y0 + 1.4, S, 1);
+  }
+  addGrain(ctx, S, 7, rand);
+};
+
 const cache = new Map<string, string>();
 
 /** The material as a picture (JPEG data URL), drawn once and kept. */
@@ -303,6 +353,7 @@ export const generateProcedural = (kind: ProceduralKind, hex: string, size = 512
   else if (kind === 'nap') drawNap(ctx, size, hex, rand);
   else if (kind === 'paper') drawPaper(ctx, size, hex, rand);
   else if (kind === 'cloth') drawCloth(ctx, size, hex, rand);
+  else if (kind === 'wood') drawWood(ctx, size, hex, rand);
   else drawLeather(ctx, size, hex, rand);
   const url = c.toDataURL('image/jpeg', 0.9);
   cache.set(key, url);

@@ -3,7 +3,7 @@
  * to call a dial out and put it back, and the button that pushes the desk's books aside.
  */
 import React from 'react';
-import { ArrowLeft, Brush, LayoutGrid, Pin, Settings2 } from 'lucide-react';
+import { ArrowLeft, LayoutGrid } from 'lucide-react';
 import { DIAL_TONES, DialId, setDialHidden, useDialHidden } from '../utils/dialVisibility';
 
 const DialButton: React.FC<{ id: DialId; label: string; Icon: React.FC<{ className?: string }> }> = ({ id, label, Icon }) => {
@@ -33,10 +33,7 @@ export const DialRailButtons: React.FC<{
   onToggleShelf: () => void;
 }> = ({ atFar, shelved, onToggleShelf }) => (
   <div className="flex flex-col items-center gap-1 py-1" role="group" aria-label="دوائر الصحيفة">
-    <DialButton id="format" label="التنسيق" Icon={Settings2} />
-    <DialButton id="add" label="الإضافة" Icon={LayoutGrid} />
-    <DialButton id="brushes" label="الفرش" Icon={Brush} />
-    <DialButton id="pins" label="الدبابيس" Icon={Pin} />
+    <DialButton id="elements" label="العناصر" Icon={LayoutGrid} />
     <span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5" />
     <button
       type="button"

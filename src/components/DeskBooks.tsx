@@ -110,9 +110,9 @@ const REST = [
 ];
 
 export const DEFAULT_DESK_BOOKS: DeskBook[] = [
-  { id: 'desk-square', shape: 'square', title: 'كتاب مربّع', color: BOOK_CLOTH_COLORS['desk-square'], pages: ['', ''] },
-  { id: 'desk-portrait', shape: 'portrait', title: 'كتاب طولي', color: BOOK_CLOTH_COLORS['desk-portrait'], pages: ['', ''] },
-  { id: 'desk-landscape', shape: 'landscape', title: 'كتاب عرضي', color: BOOK_CLOTH_COLORS['desk-landscape'], pages: ['', ''] },
+  { id: 'desk-square', shape: 'square', title: '', color: BOOK_CLOTH_COLORS['desk-square'], pages: ['', ''] },
+  { id: 'desk-portrait', shape: 'portrait', title: '', color: BOOK_CLOTH_COLORS['desk-portrait'], pages: ['', ''] },
+  { id: 'desk-landscape', shape: 'landscape', title: '', color: BOOK_CLOTH_COLORS['desk-landscape'], pages: ['', ''] },
 ];
 
 const SEND_AWAY_PX = 110;
@@ -600,10 +600,11 @@ const CoverFace: React.FC<{
     ) : (
       <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[14px] rounded-l-[6px] bg-black/20" />
     )}
-    <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
-      <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">{book.title}</span>
-      <span className="block mt-1 text-[#F4EFE6]/70 text-[11px]">{SHAPE[book.shape].label}</span>
-    </span>
+    {book.title && !['كتاب مربّع', 'كتاب طولي', 'كتاب عرضي'].includes(book.title) && (
+      <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+        <span className="block text-[#F4EFE6] font-alexandria font-bold text-[18px] leading-snug drop-shadow-sm">{book.title}</span>
+      </span>
+    )}
     {showOpen && (
       <button
         type="button"

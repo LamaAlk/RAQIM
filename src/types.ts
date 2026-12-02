@@ -301,6 +301,9 @@ export interface ProjectNotebookData {
   plateBgHex?: string;
   plateBorderHex?: string;
   plateTextHex?: string;
+  /** the name on the cover card: its font (css) and size (% of the automatic size) */
+  plateFontCss?: string;
+  plateFontScalePct?: number;
   plateCustomImageUrl?: string;
   plateImageScalePct?: number; // 25..220
   plateImageFit?: 'cover' | 'contain' | 'repeat';
@@ -733,6 +736,8 @@ export interface AppState {
   deskBooksShelved?: boolean;
   /** The felt pin-board under the desk books: pins, threads between them, and cards. */
   whiteboard?: WhiteboardData;
+  /** The wall behind the calendar part of the desk: paper and pictures pinned straight onto it. */
+  wallBoard?: WhiteboardData;
 }
 
 export type ActiveTab = 'inputs' | 'outputs';

@@ -19,9 +19,6 @@ import wAyahFlow from '../assets/brand/nav/w-ayahflow.svg?raw';
 import wQuran from '../assets/brand/nav/w-quran.svg?raw';
 import wMisbaha from '../assets/brand/nav/w-misbaha.svg?raw';
 import wDhikr from '../assets/brand/nav/w-dhikr.svg?raw';
-import wNote from '../assets/brand/nav/w-note.svg?raw';
-import wStickers from '../assets/brand/nav/w-stickers.svg?raw';
-import wImages from '../assets/brand/nav/w-images.svg?raw';
 
 const ART_W = 7370;
 const ART_H = 491;
@@ -90,11 +87,8 @@ const LIBRARY_SECTIONS: Array<{
   { id: 'dhikr', svg: wDhikr, box: [252, 178, 558, 359], label: 'ذكر' },
 ];
 
-const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label: string }> = [
-  { id: 'note', svg: wNote, box: [3319, 114, 3965, 368], label: 'إضافة مذكرة' },
-  { id: 'stickers', svg: wStickers, box: [2163, 155, 2932, 320], label: 'إضافة ملصق' },
-  { id: 'images', svg: wImages, box: [1268, 121, 1741, 365], label: 'إضافة صور' },
-];
+// The add buttons moved to the sahifa's add-bar (SahifaAddBar); the top bar keeps the name and the page marks.
+const SAHIFA_SECTIONS: Array<{ id: SahifaBarAction; svg: string; box: Box; label: string }> = [];
 
 interface RaqimNavPillProps {
   activeTab: ActiveTab;
@@ -215,6 +209,15 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
               </button>
             );
           })}
+
+        {/* the sahifa's three drop-down menus hang here (the space left of the page marks) */}
+        {page === 'sahifa' && (
+          <div
+            id="raqim-topbar-slot"
+            className="absolute flex items-center justify-start"
+            style={{ left: '3.5%', top: 0, bottom: 0, width: '58%' }}
+          />
+        )}
 
         {page === 'sahifa' &&
           SAHIFA_SECTIONS.map((s) => (

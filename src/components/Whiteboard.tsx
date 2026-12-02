@@ -12,10 +12,14 @@
  * Everything is kept in the account; positions are shares of the board, so it fits any screen.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
+import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
+import { useBoardStyle } from '../utils/boardStyle';
+import { useFx } from '../utils/surfaceFx';
 
 /** Lama's palette (Sherwin-Williams). */
 const PIN_COLORS = [
@@ -107,7 +111,21 @@ export const requestWhiteboard = (r: WhiteboardRequest) => window.dispatchEvent(
 export const Whiteboard: React.FC<{
   data?: WhiteboardData;
   onChange: (next: WhiteboardData) => void;
-}> = ({ data, onChange }) => {
+  /** Where the light comes from (the sahifa's light angle): it sweeps across the board and sets the way shadows fall. */
+  lightAngleDeg?: number;
+  /** Only the board that is in view answers the dials' requests (pin colours, picture, card, remove). */
+  listening?: boolean;
+  /** No felt and no frame: paper and pictures pinned straight onto the wall. */
+  bare?: boolean;
+  /** show the pins to take from (upright) even in the bare wall board */
+  pins?: boolean;
+}> = ({ data, onChange, lightAngleDeg = 45, listening = true, bare = false, pins = false }) => {
+  const listenRef = useRef(listening);
+  listenRef.current = listening;
+  // the light's direction: shadows fall away from it
+  const lr = (lightAngleDeg * Math.PI) / 180;
+  const shX = Math.round(-Math.cos(lr) * 5);
+  const shY = Math.round(Math.sin(lr) * 5) || 4;
   const board = data || { pins: [], threads: [], cards: [] };
   // the old bright pins (red and the rest) are dressed in her palette, once
   useEffect(() => {
@@ -133,14 +151,21 @@ export const Whiteboard: React.FC<{
     setBox({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  const tone = 2; // always the dark felt
-  const felt = React.useMemo(() => (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''), [tone]);
+  const bStyle = useBoardStyle();
+  const edgeK = useFx('board').edge / 100;
+  const tone = 1; // her light-grey felt (the black felt is gone; she dresses the board from the dial)
+  // her dark felt (a ready texture), large — not a tiny repeat
+  const felt = React.useMemo(
+    () => readyTextureById('felt-light')?.url || (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''),
+    [tone]
+  );
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const actRef = useRef<{ addCard: () => void; remove: () => void }>({ addCard: () => {}, remove: () => {} });
   useEffect(() => {
     const on = (e: Event) => {
+      if (!listenRef.current) return;
       const a = (e as CustomEvent<WhiteboardRequest>).detail?.action;
       if (a === 'panel') setPinMenu((v) => !v);
       else if (a === 'image') fileRef.current?.click();
@@ -202,26 +227,35 @@ export const Whiteboard: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const remove = () => {
-    if (!sel) return;
-    if (sel.kind === 'pin')
+  const removeItem = (item: { kind: 'pin' | 'thread' | 'card'; id: string }) => {
+    if (item.kind === 'pin')
       onChange({
         ...board,
-        pins: board.pins.filter((p) => p.id !== sel.id),
-        threads: board.threads.filter((t) => t.a !== sel.id && t.b !== sel.id),
+        pins: board.pins.filter((p) => p.id !== item.id),
+        threads: board.threads.filter((t) => t.a !== item.id && t.b !== item.id),
       });
-    if (sel.kind === 'thread') onChange({ ...board, threads: board.threads.filter((t) => t.id !== sel.id) });
-    if (sel.kind === 'card') {
-      const gone = new Set(board.pins.filter((p) => p.cardId === sel.id).map((p) => p.id));
+    if (item.kind === 'thread') onChange({ ...board, threads: board.threads.filter((t) => t.id !== item.id) });
+    if (item.kind === 'card') {
+      const gone = new Set(board.pins.filter((p) => p.cardId === item.id).map((p) => p.id));
       onChange({
         ...board,
-        cards: board.cards.filter((c) => c.id !== sel.id),
+        cards: board.cards.filter((c) => c.id !== item.id),
         pins: board.pins.filter((p) => !gone.has(p.id)),
         threads: board.threads.filter((t) => !gone.has(t.a) && !gone.has(t.b)),
       });
     }
     setSel(null);
   };
+  const remove = () => {
+    if (sel) removeItem(sel);
+  };
+  /** The trash can: anything dragged and let go over it is deleted. */
+  const trashRef = useRef<HTMLDivElement>(null);
+  const overTrash = (x: number, y: number) => {
+    const r = trashRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12;
+  };
+  const [trashHot, setTrashHot] = useState(false);
   const recolor = (hex: string) => {
     if (!sel) return;
     if (sel.kind === 'pin') onChange({ ...board, pins: board.pins.map((p) => (p.id === sel.id ? { ...p, color: hex } : p)) });
@@ -238,12 +272,20 @@ export const Whiteboard: React.FC<{
     if (moving) {
       const p = local(e);
       setMoving({ ...moving, x: p.x, y: p.y, moved: true });
+      setTrashHot(moving.kind !== 'new' && overTrash(e.clientX, e.clientY));
     }
   };
   const onBoardUp = (e: React.PointerEvent) => {
     if (!moving) return;
     handled.current = true;
     const p = local(e);
+    if (moving.moved && (moving.kind === 'pin' || moving.kind === 'card') && overTrash(e.clientX, e.clientY)) {
+      removeItem({ kind: moving.kind, id: moving.id });
+      setMoving(null);
+      setTrashHot(false);
+      return;
+    }
+    setTrashHot(false);
     const inside = p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
     if (moving.kind === 'new') {
       if (inside && moving.moved) {
@@ -371,21 +413,23 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          backgroundColor: TONES[tone],
-          backgroundImage: felt ? `url(${felt})` : undefined,
-          backgroundSize: '512px',
-          boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
+          backgroundColor: bStyle.hex || (bare ? '#ECE7DB' : TONES[tone]),
+          backgroundImage: bStyle.url ? `url(${bStyle.url})` : bare ? undefined : felt ? `url(${felt})` : undefined,
+          backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
+          boxShadow: bare
+            ? 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 5px #CFC8B8, 0 0 0 6px rgba(0,0,0,0.25), 0 16px 30px -14px rgba(0,0,0,0.5)'
+            : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
           cursor: pending ? 'crosshair' : undefined,
         }}
       >
         {/* the felt is a touch deeper in the middle, lighter toward its edges */}
         <span
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
+          className={`absolute inset-0 pointer-events-none ${bare ? 'hidden' : ''}`}
           style={{
-            background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${lightBoard ? 0.13 : 0.3}) 0%, rgba(0,0,0,${
-              lightBoard ? 0.05 : 0.12
-            }) 55%, rgba(255,255,255,${lightBoard ? 0.1 : 0.05}) 100%)`,
+            background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${(lightBoard ? 0.13 : 0.3) * edgeK}) 0%, rgba(0,0,0,${
+              (lightBoard ? 0.05 : 0.12) * edgeK
+            }) 55%, rgba(0,0,0,0) 100%)`,
           }}
         />
         {/* cards */}
@@ -414,19 +458,14 @@ export const Whiteboard: React.FC<{
                 width: px(c.w, 'x'),
                 height: px(c.h, 'y'),
                 background: c.url ? `center / cover no-repeat url(${c.url})` : c.color,
-                boxShadow: live ? '6px 14px 18px rgba(0,0,0,0.5)' : '2px 4px 8px rgba(0,0,0,0.45)',
+                boxShadow: live
+                  ? `${shX * 2}px ${shY * 3}px 18px rgba(0,0,0,0.5)`
+                  : `${shX}px ${shY}px 9px rgba(0,0,0,0.42), ${Math.round(shX / 3)}px ${Math.round(shY / 3)}px 2px rgba(0,0,0,0.35)`,
               }}
             >
               {!c.url && (
-              <textarea
-                value={c.text}
-                onChange={(e) =>
-                  onChange({ ...board, cards: board.cards.map((k) => (k.id === c.id ? { ...k, text: e.target.value.slice(0, 200) } : k)) })
-                }
-                placeholder="اكتب…"
-                aria-label="نص البطاقة"
-                className="w-full h-full resize-none bg-white/45 border border-black/10 outline-none p-1 text-[11px] text-[#1A1917] font-alexandria cursor-text"
-              />
+                // a photo-card's pressed inner border: the paper has a frame and a wider foot
+                <span aria-hidden="true" className="absolute pointer-events-none border border-black/10" style={{ inset: '4% 4% 15% 4%', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)' }} />
               )}
             </div>
           );
@@ -529,7 +568,7 @@ export const Whiteboard: React.FC<{
         )}
 
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
-        <div
+        {(!bare || pins) && <div
           data-wb="dish"
           className="absolute left-3 bottom-2 flex flex-row items-end gap-3"
           style={{ zIndex: 7 }}
@@ -548,11 +587,30 @@ export const Whiteboard: React.FC<{
               }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PushPin color={pinColor} lying={0} size={13} />
+              <PushPin color={pinColor} {...(bare ? { lean: { x: 0, y: 0 }, size: 22 } : { lying: 0, size: 13 })} />
             </button>
           ))}
-        </div>
+        </div>}
       </div>
+
+
+      {/* the floating trash can: drag a pin, card or picture onto it to delete it (only the board in view shows it) */}
+      {listening &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={trashRef}
+            data-wb="trash"
+            aria-label="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+            title="سلة المهملات — اسحبي أي شيء عليها ليُحذف"
+            className={`hidden sm:flex fixed right-[150px] bottom-6 z-[46] w-14 h-14 rounded-full items-center justify-center pointer-events-none transition-all duration-150 backdrop-blur-md ring-1 ring-white/20 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] ${
+              trashHot ? 'bg-[#9A2626] text-white scale-125 shadow-[0_0_0_5px_rgba(154,38,38,0.35)]' : 'bg-black/60 text-[#F3EFE6]/85'
+            }`}
+          >
+            <Trash2 className="w-6 h-6" />
+          </div>,
+          document.body
+        )}
 
       {/* the board's bar: pin settings, card colour, remove, picture, card, push the books aside */}
       <div className="absolute top-[18px] right-[24px] flex items-center gap-2 pointer-events-auto" data-wb="bar">

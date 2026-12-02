@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
 import {
@@ -71,10 +72,13 @@ import {
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
-import { LibraryPanel, PenLegendPanel } from './DialPanels';
+import { ElementsDial } from './ElementsDial';
+import { LibraryPanel } from './DialPanels';
+import { SahifaAddBar } from './SahifaAddBar';
 import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
+import { Bookmark as ElRibbonIcon, Book as ElCoverIcon, Cable as ElThreadsIcon, CalendarDays as ElCalendarIcon, Pin as ElPinIcon, RectangleHorizontal as ElBoardIcon, Table2 as ElTableIcon, Tablet as ElPadIcon } from 'lucide-react';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel, toAr as toArabicDigits } from './NotebookRibbons';
-import { MaterialTarget, READY_COVERS, READY_TEXTURES, requestMaterials } from '../utils/readyTextures';
+import { MaterialTarget, READY_COVERS, READY_TEXTURES, readyTextureById, requestMaterials } from '../utils/readyTextures';
 import {
   BookMarked as MatCoverIcon,
   Bookmark as MatPresetIcon,
@@ -86,10 +90,14 @@ import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from
 import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
-import { DeskPan } from './DeskPan';
 import { DeskBooks } from './DeskBooks';
+import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
+import { CameraRig } from './CameraRig';
+import { useBoardStyle } from '../utils/boardStyle';
+import { useFx } from '../utils/surfaceFx';
+import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
@@ -304,6 +312,207 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   /** The windows the dials open: the saved looks, and the brushes legend. */
+  /** The camera: looking down at the desk, or at the wall behind it; and the camera stick. */
+  const [deskPitch, setDeskPitch] = useState(0);
+  const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
+  const [camY, setCamY] = useState(0);
+  const [camZ, setCamZ] = useState(0);
+  const [camX, setCamX] = useState(0);
+  // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
+  const deskSlotRef = useRef<HTMLDivElement>(null);
+  const [deskInset, setDeskInset] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  useEffect(() => {
+    const el = deskSlotRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      // never under the app's side rail
+      const rail = document.querySelector('aside[aria-label="الشريط الجانبي"]')?.getBoundingClientRect();
+      const left = Math.max(Math.round(r.left), rail ? Math.round(rail.right) + 8 : 0);
+      setDeskInset({ left, top: Math.round(r.top), right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.bottom) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
+  // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
+  const boardStyle = useBoardStyle();
+  const tableFx = useFx('table');
+  const padFx = useFx('pad');
+  // The table (wood or her material) is part of the desk: it tips and slides with the camera.
+  const renderDeskFloor = () => (
+    <>
+          {/* The table is plain white, unless she chose another material for it */}
+          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                backgroundColor: isDark ? '#EDEAE4' : '#FFFFFF',
+              }}
+            />
+          )}
+          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
+          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
+            <div
+              aria-hidden="true"
+              style={
+                uncompressed4kTextures.workspace?.url
+                  ? {
+                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center center',
+                      opacity: isDark ? 0.45 : 0.78,
+                    }
+                  : {
+                      ...getCustomBackgroundImageStyle(
+                        calPrefs.workspaceBgImageUrl,
+                        calPrefs.workspaceBgImageScalePct ?? 100,
+                        calPrefs.workspaceBgImageFit || 'cover'
+                      ),
+                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
+                    }
+              }
+              className="pointer-events-none absolute inset-0 z-0"
+            />
+          )}
+          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
+          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
+            <div
+              aria-hidden="true"
+              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
+            />
+          )}
+          <SeamlessAlphaPbrLayer
+            config={calPrefs.alphaOverlays?.workspace}
+            lightAngleDeg={pbrSettings.lightAngleDeg}
+            roughnessIntensity={pbrSettings.grainIntensity}
+            isDark={isDark}
+            maxResolution={pbrTextureResolution}
+            zIndexClass="z-[1]"
+          />
+          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
+      {tableFx.edge > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2]"
+          style={{ background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(18,10,4,${(0.62 * tableFx.edge) / 100}) 100%)` }}
+        />
+      )}
+    </>
+  );
+  const boardBoxStyle: React.CSSProperties =
+    boardStyle.wPx && boardStyle.hPx
+      ? { width: boardStyle.wPx, height: boardStyle.hPx, maxWidth: '100cqw', maxHeight: '100cqh' }
+      : {
+          width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`,
+          height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`,
+        };
+  const WALL_BOARD_INSET = '8% 3% 9% 3%';
+  const [deskH, setDeskH] = useState(758);
+  const endH = () => Math.round((152 / 758) * deskH);
+  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
+  const poseNow = useRef({ p: 0, y: 0 });
+  poseNow.current = { p: deskPitch, y: camY };
+  // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
+  const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
+  const [jumping, setJumping] = useState(false);
+  // left/right: three stops along Y — 0, 10, 44. The last one is where the books are.
+  const Y_STOPS = [0, 10, 44];
+  const yIdx = useRef(0);
+  const [yGo, setYGo] = useState<{ f: number; n: number }>({ f: 0, n: 0 });
+  const yStep = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(Y_STOPS.length - 1, yIdx.current + dir));
+    if (next === yIdx.current) return;
+    yIdx.current = next;
+    setYGo((g) => ({ f: Y_STOPS[next] / 44, n: g.n + 1 }));
+  };
+  // the board's panel listens only from the front view: look at the wall first, then ask
+  const openBoardAction = (action: 'panel' | 'image' | 'card') => {
+    if (poseNow.current.p < 0.99) {
+      jumpTo(true);
+      window.setTimeout(() => requestWhiteboard({ action }), 1800);
+    } else requestWhiteboard({ action });
+  };
+  const openBoardPanel = () => openBoardAction('panel');
+  const zoomLvl = useRef(0);
+  const zoomRaf = useRef(0);
+  const camZRef = useRef(0);
+  camZRef.current = camZ;
+  const zoomStep = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(2, zoomLvl.current - dir));
+    zoomLvl.current = next;
+    // snap level, reached with a slow cinematic move
+    cancelAnimationFrame(zoomRaf.current);
+    const from = camZRef.current;
+    const to = ZOOM_Z[next];
+    const t0 = performance.now();
+    setJumping(true);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 1100);
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      setCamZ(from + (to - from) * e);
+      if (k < 1) zoomRaf.current = requestAnimationFrame(step);
+      else setJumping(false);
+    };
+    zoomRaf.current = requestAnimationFrame(step);
+  };
+  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 152)
+  const jumpRaf = useRef(0);
+  const jumpTo = (up: boolean) => {
+    cancelAnimationFrame(jumpRaf.current);
+    const from = { ...poseNow.current };
+    const to = up ? { p: 1, y: endH() } : { p: 0, y: 0 };
+    if (from.p === to.p && from.y === to.y) return;
+    setJumping(true);
+    const t0 = performance.now();
+    const D = 1700; // a slow, cinematic move
+    const ease = (k: number) => (k < 0.5 ? 16 * k ** 5 : 1 - Math.pow(-2 * k + 2, 5) / 2); // easeInOutQuint
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / D);
+      const e = ease(k);
+      setDeskPitch(from.p + (to.p - from.p) * e);
+      setCamY(from.y + (to.y - from.y) * e);
+      if (k < 1) jumpRaf.current = requestAnimationFrame(step);
+      else {
+        // the front view starts at the wall's threshold (its foot) whatever the screen: measure it and settle
+        if (up) {
+          const root = document.querySelector('[data-desk-surface="true"]') as HTMLElement | null;
+          const wall = document.querySelector('[data-desk-wall="near"],[data-desk-wall="far"]') as HTMLElement | null;
+          const wallEl = (document.querySelector('[data-desk-wall]:not([style*="pointer-events: none"])') as HTMLElement | null) || wall;
+          if (root && wallEl) {
+            const d = root.getBoundingClientRect().bottom - wallEl.getBoundingClientRect().bottom;
+            if (Math.abs(d) > 1 && Math.abs(d) < 600) {
+              const y0 = to.y;
+              const t1 = performance.now();
+              const fix = (n: number) => {
+                const kk = Math.min(1, (n - t1) / 500);
+                setCamY(y0 + d * (1 - Math.pow(1 - kk, 3)));
+                if (kk < 1) jumpRaf.current = requestAnimationFrame(fix);
+                else setJumping(false);
+              };
+              jumpRaf.current = requestAnimationFrame(fix);
+              return;
+            }
+          }
+        }
+        setJumping(false);
+      }
+    };
+    jumpRaf.current = requestAnimationFrame(step);
+  };
+  /** The walls are built the first time she looks up, and stay for the way back down. */
+  const [wallsReady, setWallsReady] = useState(false);
+  useEffect(() => {
+    if (deskPitch > 0.02) setWallsReady(true);
+  }, [deskPitch]);
+
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [deskAtFar, setDeskAtFar] = useState(false);
@@ -733,9 +942,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
   const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
   // The desk slides sideways on wide screens only (phones keep the stacked layout).
+  // (the camera's reset below, once the screen width is known)
   const [isWideScreen, setIsWideScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
   );
+  const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  useEffect(() => {
+    if (!camOn) setDeskPitch(0);
+  }, [camOn]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -1291,17 +1505,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   /** «نص»: an empty text box, from nothing, at a random place on the open page. */
-  const addPlainTextBox = () => {
+  const addPlainTextBox = (at?: { x: number; y: number }) => {
     openNotebookNow();
+    // dropped on an open page: the box lands exactly there
+    const pageEl = at ? (document.elementsFromPoint(at.x, at.y).find((el) => el.hasAttribute('data-nb-page')) as HTMLElement | undefined) : undefined;
+    const pr = pageEl?.getBoundingClientRect();
     const spreads = activeNotebook.spreads || [];
     const idx = Math.max(0, Math.min(Math.max(0, spreads.length - 1), activeNotebook.activeSpreadIndex ?? 0));
     const box: NotebookStickyNote = {
       id: `note_${Date.now()}`,
-      side: notebookActiveSide,
+      side: pageEl ? (pageEl.getAttribute('data-nb-page') === 'left' ? 'left' : 'right') : notebookActiveSide,
       text: '',
       color: 'plain',
-      x: 24 + Math.round(Math.random() * 200),
-      y: 24 + Math.round(Math.random() * 230),
+      x: pr && at ? Math.max(4, Math.round(at.x - pr.left - 40)) : 24 + Math.round(Math.random() * 200),
+      y: pr && at ? Math.max(4, Math.round(at.y - pr.top - 12)) : 24 + Math.round(Math.random() * 230),
     };
     handlePatchActiveNotebook({
       spreads: spreads.map((sp, i) => (i === idx ? { ...sp, stickies: [...(sp.stickies || []), box] } : sp)),
@@ -2074,7 +2291,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
             } as React.CSSProperties
           }
-          className={`relative w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+          className={`relative sm:z-10 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
             timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
           }`}
         >
@@ -2125,7 +2342,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
 
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
-        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
+        <div ref={deskSlotRef} className="relative flex-1 min-w-0 flex flex-col sm:block">
           <div
             style={
               !isDark && calPrefs.workspaceBgHex
@@ -2133,7 +2350,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 : undefined
             }
             data-material-surface="workspace"
-            className={`w-full rounded-xl sm:rounded-xl p-2.5 sm:p-4 min-h-[540px] sm:min-h-0 sm:h-[calc(100vh-40px)] relative ${
+            className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
+              camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
+            } ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
               isDark
@@ -2141,46 +2360,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 : 'studio-desk-surface sm:border-l-0'
             }`}
           >
-          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
-          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
-            <div
-              aria-hidden="true"
-              style={
-                uncompressed4kTextures.workspace?.url
-                  ? {
-                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center center',
-                      opacity: isDark ? 0.45 : 0.78,
-                    }
-                  : {
-                      ...getCustomBackgroundImageStyle(
-                        calPrefs.workspaceBgImageUrl,
-                        calPrefs.workspaceBgImageScalePct ?? 100,
-                        calPrefs.workspaceBgImageFit || 'cover'
-                      ),
-                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
-                    }
-              }
-              className="pointer-events-none absolute inset-0 z-0"
-            />
-          )}
-          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
-          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
-            />
-          )}
-          <SeamlessAlphaPbrLayer
-            config={calPrefs.alphaOverlays?.workspace}
-            lightAngleDeg={pbrSettings.lightAngleDeg}
-            roughnessIntensity={pbrSettings.grainIntensity}
-            isDark={isDark}
-            maxResolution={pbrTextureResolution}
-            zIndexClass="z-[1]"
-          />
-          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
+          {!camOn && renderDeskFloor()}
           <div
             aria-hidden="true"
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
@@ -2189,14 +2369,52 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             onSideChange={setDeskAtFar}
-            enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
+            pitch={deskPitch}
+            camY={camY}
+            goTo={yGo}
+            contentInset={camOn ? deskInset : undefined}
+            onSize={(_w, h) => setDeskH(h)}
+            camZ={camZ}
+            onOffset={(px, f) => setCamX(f * 44)}
+            live={jumping}
+            enabled={camOn}
+            floor={renderDeskFloor()}
+            wallNear={
+              wallsReady && (
+                <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
+                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
+                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
+                    <Whiteboard
+                      bare
+                      pins
+                      listening={deskView === 'front' && !deskAtFar}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      data={state.wallBoard}
+                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
+                    />
+                    </div>
+                  </div>
+                </WallSurface>
+              )
+            }
+            wallFar={
+              wallsReady && (
+                <WallSurface continued lightAngleDeg={pbrSettings.lightAngleDeg}>
+                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
+                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
+                    <Whiteboard
+                      listening={deskView === 'front' && deskAtFar}
+                      lightAngleDeg={pbrSettings.lightAngleDeg}
+                      data={state.whiteboard}
+                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
+                    />
+                    </div>
+                  </div>
+                </WallSurface>
+              )
+            }
             farSide={
               <>
-                {/* the felt pin-board under the books */}
-                <Whiteboard
-                  data={state.whiteboard}
-                  onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
-                />
                 <DeskBooks
                   books={state.deskBooks}
                   isDark={isDark}
@@ -2213,6 +2431,30 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
+              {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
+              {ganttMode !== 'plan' && (
+                <div
+                  aria-hidden="true"
+                  data-material-surface="desk_pad"
+                  className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"
+                  style={
+                    {
+                      '--cal-w': `${calPrefs.calendarWidthVw ?? 46}vw`,
+                      '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
+                      '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
+                      '--cal-y': `${calendarOffset.y}px`,
+                      transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
+                      transformOrigin: '50% 50%',
+                      // the pad under the calendar: her light-grey felt unless she dressed it (the «اللباد» tab)
+                      backgroundColor: padFx.hex || '#8F8C86',
+                      backgroundImage: `url(${padFx.url || readyTextureById('felt-light')?.url || ''})`,
+                      backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
+                      boxShadow:
+                        `inset 0 0 70px rgba(10,6,2,${(0.6 * padFx.edge) / 100}), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)`,
+                    } as React.CSSProperties
+                  }
+                />
+              )}
               <div
                 ref={deskStageRef}
                 data-material-surface="calendar_paper"
@@ -3063,144 +3305,59 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 }
               />
             )}
+            {camOn &&
+              createPortal(
+              <div className="hidden sm:block fixed right-3 bottom-4 z-[45]">
+                <CameraRig
+                  pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 90) }}
+                                    onJump={jumpTo}
+                  onZoom={zoomStep}
+                  onStep={yStep}
+                />
+              </div>,
+              document.body
+            )}
+            {ganttMode !== 'plans_tool' && !visitStickers && (
+              <SahifaAddBar
+                topView={deskView === 'down'}
+                onAgenda={() => setShowNewPlanModal(true)}
+                onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
+                onBookmark={(anchor) => requestRibbonsPanel(anchor)}
+                onText={(at) => addPlainTextBox(at)}
+                onNote={() => sahifaBarRef.current('note')}
+                onImage={() => sahifaBarRef.current('images')}
+                onSticker={() => sahifaBarRef.current('stickers')}
+                activeBrush={notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
+                erasing={notebookActiveTool === 'eraser' && !notebookIsClosed}
+                onPickBrush={pickBrush}
+                onEraser={() => {
+                  openNotebookNow();
+                  setNotebookActiveTool(notebookActiveTool === 'eraser' ? 'type' : 'eraser');
+                }}
+              />
+            )}
             {libraryAt && (
               <LibraryPanel anchor={libraryAt} onClose={() => setLibraryAt(null)} looks={calPrefs.savedAtelierPresets || []} />
             )}
-            {legendAt && (
-              <PenLegendPanel
-                anchor={legendAt}
-                onClose={() => setLegendAt(null)}
-                current={penKind}
-                onPick={(k) => {
-                  openNotebookNow();
-                  setPenKind(k);
-                  setPenKindState(k);
-                  setNotebookActiveTool('draw');
-                }}
-              />
-            )}
-            {/* «تنسيق»: shape what is already there — the materials (the table too), the straps, the
-                materials folder, the saved looks, the writing direction, the stickers, and a reset.
-                Every button opens its own window; nothing here adds anything new. */}
-            <div className="hidden sm:block absolute top-2 left-4 z-[35]">
-              <SahifaDial
-                compact={deskAtFar}
-                dialId="format"
-                name="تنسيق"
-                idleLabel="تنسيق"
-                storageKey="RAQIM_SAHIFA_MATERIAL_DIAL_OPEN_V1"
-                FoldedIcon={MatFoldedIcon}
-                activeTool={isEditingStickers ? 'arrange' : null}
+            {/* the element dial: every part of the sahifa that wears a material, one icon each —
+                it opens while the mouse is over it and each icon opens that element's editor */}
+            <div className="hidden sm:block absolute top-[60px] left-[56px] z-[35]">
+              <ElementsDial
                 onPick={{
-                  // the notebook, timeline board, calendar and table share one materials panel
-                  surfaces: (anchor) => requestMaterials({ action: 'panel', focus: 'notebook', anchor }),
-                  ribbons: (anchor) => requestRibbonsPanel(anchor),
-                  folder: (anchor) =>
-                    setMaterialsFolderAt({
-                      left: anchor.right != null ? anchor.right + 10 : anchor.left,
-                      top: anchor.dialTop ?? anchor.top,
-                    }),
-                  library: (anchor) => setLibraryAt(anchor),
-                  dir: () => setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl')),
-                  stickers: () => {
-                    openNotebookNow();
-                    window.dispatchEvent(new CustomEvent('raqim:open-notebook-stickers'));
-                  },
-                  arrange: () => {
-                    setIsEditingStickers((v) => !v);
-                    setActiveStickerId(null);
-                  },
-                  reset: () => handleResetDesign(),
+                  threads: (anchor) => requestMaterials({ action: 'panel', focus: 'thread', anchor }),
+                  cover: (anchor) => requestMaterials({ action: 'panel', focus: 'cover', anchor }),
+                  paper: (anchor) => requestMaterials({ action: 'panel', focus: 'paper', anchor }),
+                  ribbon: (anchor) => requestMaterials({ action: 'panel', focus: 'ribbon', anchor }),
+                  calendar: (anchor) => requestMaterials({ action: 'panel', focus: 'calendar', anchor }),
+                  pad: (anchor) => requestMaterials({ action: 'panel', focus: 'pad', anchor }),
+                  table: (anchor) => requestMaterials({ action: 'panel', focus: 'table', anchor }),
+                  board: (anchor) => requestMaterials({ action: 'panel', focus: 'board', anchor }),
+                  stickers: (anchor) => requestMaterials({ action: 'panel', focus: 'sticker', anchor }),
+                  pin: (anchor) => requestMaterials({ action: 'panel', focus: 'pin', anchor }),
+                  wall: (anchor) => requestMaterials({ action: 'panel', focus: 'wall', anchor }),
                 }}
-                items={[
-                  { id: 'surfaces', label: 'الخامات (الدفتر، اللوح الزمني، التقويم، الطاولة)', Icon: MatCoverIcon },
-                  { id: 'ribbons', label: 'الأشرطة', Icon: DialRibbonIcon },
-                  { id: 'folder', label: 'ملف الخامات', Icon: MatFolderIcon },
-                  { id: 'library', label: 'المكتبة (الأشكال المحفوظة)', Icon: MatPresetIcon },
-                  { id: 'dir', label: notebookTextDir === 'rtl' ? 'اتجاه الكتابة: من اليمين' : 'اتجاه الكتابة: من اليسار', Icon: DialDirIcon },
-                  { id: 'stickers', label: 'ستيكرات الصفحة', Icon: Sticker },
-                  { id: 'arrange', label: isEditingStickers ? 'إنهاء ترتيب ملصقات التقويم' : 'ترتيب ملصقات التقويم', Icon: DialArrangeIcon },
-                  { id: 'reset', label: 'تصفير التصميم', Icon: ResetDesignIcon },
-                ]}
               />
             </div>
-
-            {/* «إضافة»: put something new in — an event, a text box, a drawing, a notebook, a card */}
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[68px]' : 'left-[140px]'}`}>
-              <SahifaDial
-                dialId="add"
-                compact={deskAtFar}
-                name="إضافة"
-                idleLabel="إضافة"
-                storageKey="RAQIM_SAHIFA_ADD_DIAL_OPEN_V1"
-                FoldedIcon={DialAddIcon}
-                activeTool={(notebookActiveTool === 'draw' || notebookActiveTool === 'eraser') && !notebookIsClosed ? 'draw' : null}
-                onPick={{
-                  event: () => window.dispatchEvent(new CustomEvent('raqim:add-task')),
-                  text: () => addPlainTextBox(),
-                  draw: () => {
-                    openNotebookNow();
-                    setNotebookActiveTool('draw');
-                  },
-                  book: () => setShowNewPlanModal(true),
-                  card: () => requestWhiteboard({ action: 'card' }),
-                }}
-                items={[
-                  { id: 'event', label: 'حدث في اللوح الزمني (لمشروع)', Icon: DialEventIcon },
-                  { id: 'text', label: 'مربع نص', Icon: DialTypeIcon },
-                  { id: 'draw', label: 'رسم', Icon: DialPenIcon },
-                  { id: 'book', label: 'دفتر جديد', Icon: DialBookIcon },
-                  { id: 'card', label: 'بطاقة', Icon: PinCardIcon },
-                ]}
-              />
-            </div>
-
-            {/* «الفرش»: the brushes, by number; the «!» in the middle shows each one's stroke */}
-            <div className={`hidden sm:block absolute top-2 z-[35] ${deskAtFar ? 'left-[120px]' : 'left-[264px]'}`}>
-              <SahifaDial
-                dialId="brushes"
-                compact={deskAtFar}
-                name="الفرش"
-                idleLabel="الفرش"
-                storageKey="RAQIM_SAHIFA_BRUSHES_DIAL_OPEN_V1"
-                FoldedIcon={DialPenIcon}
-                activeTool={notebookActiveTool === 'eraser' ? 'eraser' : notebookActiveTool === 'draw' && !notebookIsClosed ? penKind : null}
-                legend={(anchor) => setLegendAt(anchor)}
-                onPick={{
-                  ...Object.fromEntries(PEN_KINDS.map((k) => [k, () => pickBrush(k)])),
-                  eraser: () => {
-                    openNotebookNow();
-                    setNotebookActiveTool(notebookActiveTool === 'eraser' ? 'type' : 'eraser');
-                  },
-                }}
-                items={[
-                  ...PEN_KINDS.map((k, i) => ({ id: k as string, label: PEN_NAMES[k], text: toArabicDigits(i + 1) })),
-                  { id: 'eraser', label: 'ممحاة', Icon: DialEraserIcon },
-                ]}
-              />
-            </div>
-
-            {/* the fourth round dial: the pin board's pins and threads, and its pictures (the far side only) */}
-            {deskAtFar && (
-              <div className="hidden sm:block absolute top-2 z-[35] left-[172px]">
-                <SahifaDial
-                  dialId="pins"
-                  name="دبابيس اللوح"
-                  storageKey="RAQIM_SAHIFA_PINS_DIAL_OPEN_V1"
-                  FoldedIcon={PinColorsIcon}
-                  onPick={{
-                    colors: () => requestWhiteboard({ action: 'panel' }),
-                    image: () => requestWhiteboard({ action: 'image' }),
-                    remove: () => requestWhiteboard({ action: 'remove' }),
-                  }}
-                  items={[
-                    { id: 'colors', label: 'ألوان الدبابيس والخيوط', Icon: PinColorsIcon },
-                    { id: 'image', label: 'صورة على اللوح', Icon: PinImageIcon },
-                    { id: 'remove', label: 'شيلي المحدد', Icon: PinRemoveIcon },
-                  ]}
-                />
-              </div>
-            )}
             </>
           )}
 

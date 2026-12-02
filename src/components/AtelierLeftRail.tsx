@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
+import { ElementStudio, type StudioAdapter } from './ElementStudio';
+import { getBoardStyle, setBoardStyle } from '../utils/boardStyle';
+import { getFx, setFx } from '../utils/surfaceFx';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural, parseProceduralId, proceduralFile } from '../utils/proceduralMaterials';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
@@ -369,7 +372,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     'cover', 'coverTintHex', 'patternEnabled', 'patternScalePct', 'frameWidthPx', 'sideGlowPct', 'shadowSoftnessPx',
     'shadowSpreadPx', 'plateStyle', 'plateOffsetPct', 'plateCentered', 'coverCustomImageUrl', 'coverImageScalePct',
     'coverImageFit', 'spineHidden', 'spineBgHex', 'spineWidthPx', 'spineStitchStyle', 'spineStitchHex', 'spineImageUrl',
-    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex',
+    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex', 'plateFontCss', 'plateFontScalePct',
     'plateCustomImageUrl', 'plateImageScalePct', 'plateImageFit',
   ] as const;
   const PAGE_KEYS = [
@@ -1226,19 +1229,54 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     );
   };
 
-  const PANEL_ROWS: Array<{
-    id: MaterialsPanelRow;
-    title: string;
-    paperWord: string;
-    cover: [SahifaBgTarget, TactileSurfaceId | undefined];
-    paper?: [SahifaBgTarget, TactileSurfaceId | undefined];
-    coverWord?: string;
-  }> = [
-    { id: 'notebook', title: 'الدفتر', paperWord: 'ورق', cover: ['cover', 'cover'], paper: ['paper', 'notebook'] },
-    { id: 'timeline', title: 'اللوح الزمني', paperWord: 'الورق', cover: ['timeline_frame', undefined], paper: ['timeline_paper', 'timeline'] },
-    // the calendar's cover is the big board it lies on (behind the calendar and the desk books)
-    { id: 'calendar', title: 'لوح التقويم', paperWord: 'الورق', coverWord: 'لبّاد', cover: ['workspace', 'workspace'], paper: ['calendar_paper', 'calendar'] },
-  ];
+  const studioAdapter: StudioAdapter = {
+    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#CFCDC8' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : t === 'pad' ? getFx('pad').hex || '#8F8C86' : colorOfTarget(t)),
+    setColor: (t, hex) =>
+      t === 'board' ? setBoardStyle({ hex, url: undefined }) : t === 'wall' || t === 'pad' ? setFx(t, { hex, url: undefined }) : setColorOfTarget(t, hex),
+    getCfg: (t) => {
+      if (t === 'board') {
+        const b = getBoardStyle();
+        return { imageUrl: b.url, scalePct: b.scalePct };
+      }
+      if (t === 'wall' || t === 'pad') {
+        const w = getFx(t);
+        return { imageUrl: w.url, scalePct: w.scalePct };
+      }
+      const c = getTargetBgConfig(t as SahifaBgTarget);
+      return c ? { imageUrl: c.imageUrl, scalePct: c.scalePct } : undefined;
+    },
+    setImage: (t, url) =>
+      t === 'board' ? setBoardStyle({ url }) : t === 'wall' || t === 'pad' ? setFx(t, { url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url),
+    setScale: (t, pct) =>
+      t === 'board' ? setBoardStyle({ scalePct: pct }) : t === 'wall' || t === 'pad' ? setFx(t, { scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct),
+    upload: async (t, f) => {
+      const url = await compressPicture(f);
+      if (t === 'board') setBoardStyle({ url });
+      else if (t === 'wall' || t === 'pad') setFx(t, { url });
+      else getTargetBgConfig(t as SahifaBgTarget).setImage(url);
+      return url;
+    },
+    setFit: (t, fit) => {
+      if (t === 'board' || t === 'wall' || t === 'pad') return; // these always tile
+      getTargetBgConfig(t as SahifaBgTarget).setFit(fit);
+    },
+    cover: {
+      get: () => ({
+        title: notebook?.coverTitle ?? selectedProject?.name ?? '',
+        plateShape: notebook?.plateShape,
+        plateHidden: notebook?.plateHidden,
+        plateBgHex: notebook?.plateBgHex,
+        plateBorderHex: notebook?.plateBorderHex,
+        plateTextHex: notebook?.plateTextHex,
+        plateFontCss: notebook?.plateFontCss,
+        plateFontScalePct: notebook?.plateFontScalePct,
+        spineBgHex: notebook?.spineBgHex,
+        spineImageUrl: notebook?.spineImageUrl,
+      }),
+      set: (patch) => commitCoverChange(patch as Partial<ProjectNotebookData>),
+      compress: (f) => compressPicture(f),
+    },
+  };
 
   const materialsPanel =
     matPanel && typeof document !== 'undefined'
@@ -1248,70 +1286,15 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             dir="rtl"
             role="dialog"
             aria-label="خامات الصحيفة"
-            className="raqim-materials-panel fixed z-[80] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm px-2.5 pt-2 pb-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="raqim-materials-panel fixed z-[80] rounded-[22px] bg-[#FAF9F6] border border-[#D6CFC5] shadow-[0_24px_50px_rgba(26,18,11,0.28)] overflow-hidden"
             style={{
-              left: Math.max(8, Math.min(matPanel.left, window.innerWidth - 728)),
-              top: matPanel.top,
-              width: Math.min(720, window.innerWidth - 16),
-              maxHeight: `calc(100vh - ${matPanel.top + 10}px)`,
+              left: Math.max(8, Math.min(matPanel.left, window.innerWidth - Math.min(1100, window.innerWidth - 16) - 8)),
+              top: Math.max(8, Math.min(matPanel.top, window.innerHeight - 520)),
+              width: Math.min(1100, window.innerWidth - 16),
+              height: Math.min(640, window.innerHeight - 24),
             }}
           >
-            <button
-              type="button"
-              onClick={() => setMatPanel(null)}
-              aria-label="إغلاق الخامات"
-              className="absolute top-2 left-2 w-6 h-6 rounded-full bg-white/80 dark:bg-[#24211D] flex items-center justify-center cursor-pointer text-[#57534E] dark:text-[#CFC8BC] hover:bg-white"
-            >
-              <X className="w-3 h-3" />
-            </button>
-            <div className="space-y-1">
-              {PANEL_ROWS.map((row) => (
-                <section
-                  key={row.id}
-                  aria-label={row.title}
-                  className={`rounded-xl transition-shadow ${
-                    matPanel.focus === row.id ? 'ring-2 ring-[#C5A572]/70' : ''
-                  }`}
-                >
-                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 px-2 pb-1 items-end">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="text-[13px] font-alexandria font-semibold text-[#8B6F47] dark:text-[#C5A572] leading-none">
-                        {row.title}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearSurfaceMaterials(row.cover[0]);
-                          if (row.paper) clearSurfaceMaterials(row.paper[0]);
-                        }}
-                        title={`امسحي كل خامات ${row.title}`}
-                        aria-label={`مسح خامات ${row.title}`}
-                        className="h-5 px-1.5 rounded bg-white/80 dark:bg-[#24211D] text-[9px] font-alexandria text-[#9A2626] cursor-pointer hover:bg-white"
-                      >
-                        مسح
-                      </button>
-                    </div>
-                    <span className="flex items-center gap-2">
-                      <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
-                        {row.coverWord || 'غلاف'}
-                      </span>
-                      {panelColors(row.cover[0] as MaterialTarget)}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="text-[12px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] leading-none">
-                        {row.paperWord}
-                      </span>
-                      {row.paper && panelColors(row.paper[0] as MaterialTarget)}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-[84px_1fr_1fr] gap-3 rounded-xl bg-[#FFFFFF] dark:bg-[#141311] px-2 py-1">
-                    <span aria-hidden="true" />
-                    {panelSurface(row.cover[0], row.cover[1])}
-                    {row.paper ? panelSurface(row.paper[0], row.paper[1]) : <span aria-hidden="true" />}
-                  </div>
-                </section>
-              ))}
-            </div>
+            <ElementStudio focus={matPanel.focus} adapter={studioAdapter} onClose={() => setMatPanel(null)} />
           </div>,
           document.body
         )
