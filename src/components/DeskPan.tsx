@@ -166,7 +166,6 @@ export const DeskPan: React.FC<{
         <SceneLight plane="desk" pitch={pitch} />
         <div style={wallStyle} data-desk-wall="far">
           {(atFar || dragX !== null) && wallFar}
-          <SceneLight plane="wall" />
         </div>
       </div>
     </div>

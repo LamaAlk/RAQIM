@@ -2398,7 +2398,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }
             wallFar={
               wallsReady && (
-                <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
+                <WallSurface continued lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
                     <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
                     <Whiteboard

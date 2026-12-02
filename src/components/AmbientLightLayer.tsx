@@ -17,7 +17,7 @@ const ON: Record<Exclude<AmbientId, 'none'>, On> = {
 // lamp positions (percent of the plane) on the desk and on the wall behind it
 const POS = {
   desk: { desk: [82, 24], floor: [3, 70] },
-  wall: { desk: [82, 84], floor: [4, 46] },
+  wall: { desk: [80, 84], floor: [18, 46] },
 } as const;
 
 // `s` = sharpness 0..100: how abruptly the light turns into shade (a soft, wide fall-off … a hard edge)
@@ -47,8 +47,8 @@ export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = 
   const veil = on.cool ? 'rgba(6,12,40,0.66)' : 'rgba(26,12,4,0.58)';
   const holes: string[] = [];
   const pools: string[] = [];
-  const dsz = plane === 'desk' ? [34, 44] : [30, 40];
-  const fsz = plane === 'desk' ? [40, 50] : [40, 64];
+  const dsz = plane === 'desk' ? [34, 44] : [20, 40];
+  const fsz = plane === 'desk' ? [40, 50] : [22, 64];
   if (on.desk) {
     holes.push(hole(P.desk[0], P.desk[1], dsz[0], dsz[1], amt.s));
     pools.push(pool(P.desk[0], P.desk[1], dsz[0], dsz[1], on.cool, 0.62, amt.s));
@@ -68,6 +68,13 @@ export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = 
         className={common}
         style={{ zIndex: 40, background: veil, opacity: amt.c / 100, WebkitMaskImage: holes.join(','), maskImage: holes.join(','), ...comp }}
       />
+      {plane === 'wall' && (
+        <>
+          {/* the shade carries on sideways in one plain colour, so the wall stays one continuous piece */}
+          <div aria-hidden="true" className="absolute pointer-events-none" style={{ zIndex: 40, left: '100%', width: '260%', top: 0, bottom: 0, background: veil, opacity: amt.c / 100 }} />
+          <div aria-hidden="true" className="absolute pointer-events-none" style={{ zIndex: 40, right: '100%', width: '260%', top: 0, bottom: 0, background: veil, opacity: amt.c / 100 }} />
+        </>
+      )}
       <div aria-hidden="true" className={common} style={{ zIndex: 41, background: pools.join(','), opacity: amt.b / 100 }} />
     </>
   );
