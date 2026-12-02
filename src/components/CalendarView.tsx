@@ -423,8 +423,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
   const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
   const [jumping, setJumping] = useState(false);
-  // left/right: five stops along Y — 0, 10, 24, 34, 44. The last one is where the books are.
-  const Y_STOPS = [0, 10, 24, 34, 44];
+  // left/right: three stops along Y — 0, 10, 44. The last one is where the books are.
+  const Y_STOPS = [0, 10, 44];
   const yIdx = useRef(0);
   const [yGo, setYGo] = useState<{ f: number; n: number }>({ f: 0, n: 0 });
   const yStep = (dir: 1 | -1) => {

@@ -154,7 +154,7 @@ export const CameraRig: React.FC<{
   onJump: (up: boolean) => void;
   /** The magnifier: +1 steps in (نحو Z 0), −1 steps out (Z −6°); three levels in all. */
   onZoom: (dir: 1 | -1) => void;
-  /** Left/right: step to the previous (-1) or next (+1) stop along Y (0, 10, 24, 34, 44). */
+  /** Left/right: step to the previous (-1) or next (+1) stop along Y (0, 10, 44). */
   onStep: (dir: 1 | -1) => void;
   className?: string;
 }> = ({ pose, onJump, onZoom, onStep, className = '' }) => {
