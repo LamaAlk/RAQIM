@@ -145,6 +145,9 @@ function toArDigits(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
 }
 
+/** التقويم: من الشاشة يُحذف يمين ١٥٪ ويسار ٣٥٪ وأعلى ١٠٪ وأسفل ٢٠٪ — الباقي (٥٠٪ × ٧٠٪) هو حجمه وموضعه */
+const CALENDAR_FRAME_DEFAULT = { t: 10, r: 15, b: 20, l: 35 };
+
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
   fontFamily: "'Alexandria', sans-serif",
   fontSize: 12,
@@ -547,7 +550,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
-  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarMargins, isSm && ganttMode !== 'plan', (m) => updateCalPrefs({ calendarMargins: m }));
+  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
   const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));

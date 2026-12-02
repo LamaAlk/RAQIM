@@ -3347,8 +3347,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   </div>
 
                   <MarginControls
-                    value={calPrefs.calendarMargins ?? { t: 1.5, r: 2, b: 98.5 - (calPrefs.calendarHeightVh ?? 83), l: 98 - (calPrefs.calendarWidthVw ?? 46) }}
-                    onChange={(m) => onUpdateCalPrefs({ calendarMargins: m })}
+                    value={calPrefs.calendarFrame ?? { t: 10, r: 15, b: 20, l: 35 }}
+                    onChange={(m) => onUpdateCalPrefs({ calendarFrame: m })}
                   />
                 </div>
 
