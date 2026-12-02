@@ -174,7 +174,7 @@ export const DeskPan: React.FC<{
         <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
           <SceneLight plane="desk" />
         </div>
-        <div style={wallStyle}>
+        <div style={{ ...wallStyle, pointerEvents: 'none' }}>
           <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
             <SceneLight plane="wall" />
           </div>
