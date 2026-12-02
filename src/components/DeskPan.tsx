@@ -135,7 +135,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={atFar}
       >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -40% -70% -40%' }}>{floor}</div>}
+        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 0 -70% 0' }}>{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
@@ -156,7 +156,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={!atFar}
       >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -40% -70% -40%' }}>{floor}</div>}
+        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 0 -70% 0' }}>{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
