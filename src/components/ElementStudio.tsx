@@ -11,8 +11,40 @@ import { Lock, Unlock, X } from 'lucide-react';
 import { READY_TEXTURES } from '../utils/readyTextures';
 import type { MaterialTarget } from '../utils/readyTextures';
 import { setBoardStyle, useBoardStyle } from '../utils/boardStyle';
+import { setFx, useFx, type FxKey } from '../utils/surfaceFx';
+import { PLATE_TEMPLATES } from '../utils/plateTemplates';
 
-export type StudioTarget = MaterialTarget | 'board';
+export type StudioTarget = MaterialTarget | 'board' | 'wall';
+/** What the notebook cover shows (name card, binding), read and written through the app's notebook. */
+export interface CoverInfo {
+  title: string;
+  plateShape?: string;
+  plateHidden?: boolean;
+  plateBgHex?: string;
+  plateBorderHex?: string;
+  plateTextHex?: string;
+  plateFontCss?: string;
+  plateFontScalePct?: number;
+  spineBgHex?: string;
+  spineImageUrl?: string;
+}
+const PLATE_SHAPES: { id: string; label: string }[] = [
+  { id: 'classic', label: 'كلاسيكية' },
+  { id: 'rounded', label: 'مدوّرة' },
+  { id: 'arch', label: 'قوس' },
+  { id: 'oval', label: 'بيضاوية' },
+  { id: 'chamfer', label: 'مشطوفة' },
+  { id: 'tilted', label: 'مائلة' },
+  ...PLATE_TEMPLATES.map((t) => ({ id: t.id as string, label: t.label })),
+];
+const PLATE_FONTS = [
+  { label: 'الافتراضي', css: '' },
+  { label: 'أميري الكلاسيكي', css: "'Amiri', serif" },
+  { label: 'رقعة يدوي', css: "'Aref Ruqaa', 'Amiri', serif" },
+  { label: 'كورمورانت فاخر', css: "'Cormorant Garamond', 'Amiri', serif" },
+  { label: 'الإسكندرية الحديث', css: "'Alexandria', sans-serif" },
+  { label: 'تجول متوازن', css: "'Tajawal', sans-serif" },
+];
 export interface StudioAdapter {
   getColor: (t: StudioTarget) => string;
   setColor: (t: StudioTarget, hex: string) => void;
@@ -20,6 +52,7 @@ export interface StudioAdapter {
   setImage: (t: StudioTarget, url: string | undefined) => void;
   setScale: (t: StudioTarget, pct: number) => void;
   upload: (t: StudioTarget, f: File) => Promise<string | undefined>;
+  cover: { get: () => CoverInfo; set: (patch: Partial<CoverInfo>) => void; compress: (f: File) => Promise<string> };
 }
 
 interface Tab {
@@ -33,6 +66,7 @@ interface Tab {
 const TABS: Tab[] = [
   { id: 'cover', name: 'الغلاف', icon: '📕', items: ['غلاف الدفتر'], target: 'cover' },
   { id: 'paper', name: 'الورق', icon: '📄', items: ['ورق الدفتر'], target: 'paper' },
+  { id: 'wall', name: 'الجدار', icon: '🧱', items: ['جدار الغرفة'], target: 'wall' },
   { id: 'ribbon', name: 'الشريط', icon: '🎗️', items: ['شريط الخطط', 'شريط العلامة'] },
   { id: 'sticker', name: 'الستيكرز', icon: '✨', items: ['ستيكر ١', 'ستيكر ٢'] },
   { id: 'notebook', name: 'الدفاتر', icon: '📓', items: ['الدفتر الحالي'], target: 'cover' },
@@ -99,6 +133,12 @@ export const ElementStudio: React.FC<{
   }, [tabId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bs = useBoardStyle();
+  const cov = adapter.cover.get();
+  const fxKey: FxKey | undefined = tabId === 'wall' ? 'wall' : tabId === 'board' ? 'board' : tabId === 'table' || tabId === 'pad' ? 'table' : undefined;
+  const fx = useFx(fxKey || 'wall');
+  const [localEdge, setLocalEdge] = useState(0);
+  const edge = fxKey ? fx.edge : localEdge;
+  const setEdge = (v: number) => (fxKey ? setFx(fxKey, { edge: v }) : setLocalEdge(v));
   const isBoard = tab.target === 'board';
   // the board's size on the wall right now (px), until she types her own
   const measured = (() => {
@@ -183,6 +223,107 @@ export const ElementStudio: React.FC<{
       >
         {/* right: controls */}
         <div className="border-l border-[#E5E0D8] p-3.5 overflow-y-auto flex flex-col gap-3 [scrollbar-width:thin]">
+          {(tab.id === 'cover' || tab.id === 'notebook') && (
+            <div className={card} data-cover-card="">
+              <div className="text-xs font-bold text-[#964112] border-b border-[#F0ECE4] pb-1">بطاقة الاسم والتجليدة</div>
+              <div>
+                <span className={lbl}>اسم الدفتر</span>
+                <input
+                  type="text"
+                  value={cov.title}
+                  onChange={(e) => adapter.cover.set({ title: e.target.value })}
+                  className="w-full bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className={lbl}>الخط</span>
+                  <select
+                    value={cov.plateFontCss || ''}
+                    onChange={(e) => adapter.cover.set({ plateFontCss: e.target.value || undefined })}
+                    className="w-full bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2 py-1.5 text-xs outline-none"
+                  >
+                    {PLATE_FONTS.map((f) => (
+                      <option key={f.label} value={f.css}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <span className={lbl}>شكل البطاقة</span>
+                  <select
+                    value={cov.plateHidden ? '__none' : cov.plateShape || 'classic'}
+                    onChange={(e) => (e.target.value === '__none' ? adapter.cover.set({ plateHidden: true }) : adapter.cover.set({ plateHidden: false, plateShape: e.target.value }))}
+                    className="w-full bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2 py-1.5 text-xs outline-none"
+                  >
+                    {PLATE_SHAPES.map((sh) => (
+                      <option key={sh.id} value={sh.id}>
+                        {sh.label}
+                      </option>
+                    ))}
+                    <option value="__none">بدون بطاقة</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div className={lbl}>
+                  <span>حجم الاسم</span>
+                  <strong>{cov.plateFontScalePct ?? 100}%</strong>
+                </div>
+                <input type="range" min={50} max={220} value={cov.plateFontScalePct ?? 100} onChange={(e) => adapter.cover.set({ plateFontScalePct: +e.target.value })} className="w-full accent-[#964112]" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {([['plateBgHex', 'خلفية البطاقة', '#F3EBDD'], ['plateBorderHex', 'إطارها', '#8B6F47'], ['plateTextHex', 'لون الاسم', '#2C241D']] as const).map(([k, t, d]) => (
+                  <label key={k} className="text-[10px] text-[#57534E]">
+                    {t}
+                    <input
+                      type="color"
+                      value={/^#[0-9a-f]{6}$/i.test(cov[k] || '') ? (cov[k] as string) : d}
+                      onChange={(e) => adapter.cover.set({ [k]: e.target.value })}
+                      className="w-full h-8 border border-[#D6CFC5] rounded-lg cursor-pointer bg-transparent mt-0.5"
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="border-t border-[#F0ECE4] pt-2 grid grid-cols-[1fr_auto] gap-2 items-end">
+                <label className="text-[10px] text-[#57534E]">
+                  خلفية التجليدة (الكعب الجانبي)
+                  <input
+                    type="color"
+                    value={/^#[0-9a-f]{6}$/i.test(cov.spineBgHex || '') ? (cov.spineBgHex as string) : '#3A2616'}
+                    onChange={(e) => adapter.cover.set({ spineBgHex: e.target.value })}
+                    className="w-full h-8 border border-[#D6CFC5] rounded-lg cursor-pointer bg-transparent mt-0.5"
+                  />
+                </label>
+                <label className={`${miniBtn} h-8 flex items-center`}>
+                  صورة
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void adapter.cover.compress(f).then((url) => adapter.cover.set({ spineImageUrl: url }));
+                    }}
+                  />
+                </label>
+              </div>
+              {cov.spineImageUrl && (
+                <button type="button" className={miniBtn} onClick={() => adapter.cover.set({ spineImageUrl: undefined })}>
+                  إزالة صورة التجليدة
+                </button>
+              )}
+            </div>
+          )}
+          <div className={card}>
+            <div className={lbl}>
+              <span className="font-bold text-[#7D6A54]">تغميق الحواف (تدرّج)</span>
+              <strong>{edge}%</strong>
+            </div>
+            <input type="range" min={0} max={100} value={edge} onChange={(e) => setEdge(+e.target.value)} className="w-full accent-[#964112]" />
+          </div>
           <div className={card}>
             <span className={`${lbl} font-bold text-[#7D6A54]`}>العنصر المحدد (في حال التكرار):</span>
             <select value={instance} onChange={(e) => setInstance(e.target.value)} className="w-full bg-[#FAF9F6] border border-[#D6CFC5] rounded-lg px-2.5 py-1.5 text-xs outline-none">
@@ -388,6 +529,13 @@ export const ElementStudio: React.FC<{
             className="relative flex items-center justify-center overflow-hidden rounded-[14px] border border-black/10 shadow-[0_18px_40px_rgba(0,0,0,0.25)]"
             style={{ width: 340, height: 220, transform, WebkitMaskImage: mask, maskImage: mask, transition: 'transform 0.05s linear', ...stageBg }}
           >
+            {edge > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{ background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(18,10,4,${(0.7 * edge) / 100}) 100%)` }}
+              />
+            )}
             {overlay && <img src={overlay} alt="صورة مضافة" className="max-w-[75%] max-h-[75%] object-contain pointer-events-none" style={{ mixBlendMode: bgRemoved ? 'multiply' : 'normal' }} />}
             <span className="absolute bottom-2 right-2 bg-black/55 text-white text-[10.5px] px-2 py-[3px] rounded-md">{instance}</span>
           </div>

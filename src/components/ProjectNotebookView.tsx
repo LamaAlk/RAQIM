@@ -2177,7 +2177,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                         style={{
                           color: notebook.plateTextHex || tpl.ink,
                           // the name's size follows the size of the paper
-                          fontSize: `${plateFontPx(tpl, tpl.width, notebook.coverTitle ?? project.name)}px`,
+                          fontSize: `${(plateFontPx(tpl, tpl.width, notebook.coverTitle ?? project.name) * (notebook.plateFontScalePct ?? 100)) / 100}px`,
+                          fontFamily: notebook.plateFontCss || undefined,
                         }}
                         className="w-full text-center bg-transparent font-alexandria font-bold leading-tight focus:outline-none"
                       />
@@ -2236,7 +2237,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                       onChange={(e) =>
                         commitNotebook((cur) => ({ ...cur, coverTitle: e.target.value }))
                       }
-                      style={notebook.plateTextHex ? { color: notebook.plateTextHex } : undefined}
+                      style={{
+                        ...(notebook.plateTextHex ? { color: notebook.plateTextHex } : undefined),
+                        fontFamily: notebook.plateFontCss || undefined,
+                        fontSize: notebook.plateFontScalePct ? `${(12 * notebook.plateFontScalePct) / 100}px` : undefined,
+                      }}
                       className={`w-full text-center bg-transparent font-alexandria font-bold text-xs focus:outline-none ${
                         !notebook.plateTextHex
                           ? plateStyle === 'dark_wide'

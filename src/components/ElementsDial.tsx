@@ -4,7 +4,7 @@
  * when the mouse leaves (or a tap lands elsewhere). Each icon opens the editor of its element.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { SquarePen } from 'lucide-react';
+import { BrickWall, SquarePen } from 'lucide-react';
 import art from '../assets/brand/elements-dial.png';
 import type { DialAnchor } from './SahifaDial';
 
@@ -109,6 +109,23 @@ export const ElementsDial: React.FC<{
           />
         );
       })}
+      {/* the wall: an eleventh round button on the ring's lower-right edge */}
+      <button
+        type="button"
+        aria-label="الجدار"
+        title="الجدار — لونه وخامته"
+        onMouseEnter={() => setHover('wall')}
+        onMouseLeave={() => setHover((h) => (h === 'wall' ? null : h))}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const d = root.current?.getBoundingClientRect();
+          onPick.wall?.({ left: r.left, top: r.bottom + 4, right: d ? d.right : r.right, dialTop: d ? d.top : r.top });
+        }}
+        className={`absolute rounded-full cursor-pointer flex items-center justify-center text-[#F3EFE6] ring-1 ring-white/20 transition-colors ${hover === 'wall' ? 'bg-[#3A3834]' : 'bg-[#1B1A18]'}`}
+        style={{ right: -6, bottom: -6, width: 30, height: 30 }}
+      >
+        <BrickWall className="w-4 h-4" />
+      </button>
       {/* the hollow hub: a tap folds the dial back */}
       <button
         type="button"

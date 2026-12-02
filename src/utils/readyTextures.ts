@@ -95,7 +95,7 @@ export type MaterialTarget =
 /** A row of the materials panel. */
 export type MaterialsPanelRow =
   | 'notebook' | 'timeline' | 'calendar' | 'workspace'
-  | 'cover' | 'paper' | 'ribbon' | 'sticker' | 'pin' | 'thread' | 'board' | 'table' | 'pad';
+  | 'cover' | 'paper' | 'ribbon' | 'sticker' | 'pin' | 'thread' | 'board' | 'table' | 'pad' | 'wall';
 export type MaterialsRequest =
   | { action: 'image' | 'texture' | 'color' | 'clear' | 'more'; target: MaterialTarget }
   | { action: 'ready-texture'; target: MaterialTarget; textureId: string }

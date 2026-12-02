@@ -301,6 +301,9 @@ export interface ProjectNotebookData {
   plateBgHex?: string;
   plateBorderHex?: string;
   plateTextHex?: string;
+  /** the name on the cover card: its font (css) and size (% of the automatic size) */
+  plateFontCss?: string;
+  plateFontScalePct?: number;
   plateCustomImageUrl?: string;
   plateImageScalePct?: number; // 25..220
   plateImageFit?: 'cover' | 'contain' | 'repeat';

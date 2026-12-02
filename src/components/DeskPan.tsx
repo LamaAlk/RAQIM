@@ -35,8 +35,10 @@ export const DeskPan: React.FC<{
   onSize?: (w: number, h: number) => void;
   /** What hangs on the wall behind each part of the desk. */
   wallNear?: React.ReactNode;
+  /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
+  floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, wallNear, wallFar }) => {
+}> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, wallNear, wallFar, floor }) => {
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -133,6 +135,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={atFar}
       >
+        {floor && <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-0">{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
@@ -151,6 +154,7 @@ export const DeskPan: React.FC<{
         style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
         aria-hidden={!atFar}
       >
+        {floor && <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-0">{floor}</div>}
         <div
           className={contentInset ? 'absolute' : 'absolute inset-0'}
           style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}

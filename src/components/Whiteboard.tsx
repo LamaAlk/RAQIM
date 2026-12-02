@@ -19,6 +19,7 @@ import { generateProcedural } from '../utils/proceduralMaterials';
 import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
 import { useBoardStyle } from '../utils/boardStyle';
+import { useFx } from '../utils/surfaceFx';
 
 /** Lama's palette (Sherwin-Williams). */
 const PIN_COLORS = [
@@ -149,6 +150,7 @@ export const Whiteboard: React.FC<{
     return () => ro.disconnect();
   }, []);
   const bStyle = useBoardStyle();
+  const edgeK = useFx('board').edge / 100;
   const tone = 2; // always the dark felt
   // her dark felt (a ready texture), large — not a tiny repeat
   const felt = React.useMemo(
@@ -423,8 +425,8 @@ export const Whiteboard: React.FC<{
           aria-hidden="true"
           className={`absolute inset-0 pointer-events-none ${bare ? 'hidden' : ''}`}
           style={{
-            background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${lightBoard ? 0.13 : 0.3}) 0%, rgba(0,0,0,${
-              lightBoard ? 0.05 : 0.12
+            background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,${(lightBoard ? 0.13 : 0.3) * edgeK}) 0%, rgba(0,0,0,${
+              (lightBoard ? 0.05 : 0.12) * edgeK
             }) 55%, rgba(0,0,0,0) 100%)`,
           }}
         />

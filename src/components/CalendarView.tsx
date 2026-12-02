@@ -96,6 +96,7 @@ import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { CameraRig } from './CameraRig';
 import { useBoardStyle } from '../utils/boardStyle';
+import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
 import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
@@ -342,6 +343,70 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
+  const tableFx = useFx('table');
+  // The table (wood or her material) is part of the desk: it tips and slides with the camera.
+  const renderDeskFloor = () => (
+    <>
+          {/* The table is wood, unless she chose another material for it */}
+          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                backgroundImage: `url(${generateProcedural('wood', isDark ? '#3A2616' : '#7A5233')})`,
+                backgroundSize: '720px',
+              }}
+            />
+          )}
+          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
+          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
+            <div
+              aria-hidden="true"
+              style={
+                uncompressed4kTextures.workspace?.url
+                  ? {
+                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center center',
+                      opacity: isDark ? 0.45 : 0.78,
+                    }
+                  : {
+                      ...getCustomBackgroundImageStyle(
+                        calPrefs.workspaceBgImageUrl,
+                        calPrefs.workspaceBgImageScalePct ?? 100,
+                        calPrefs.workspaceBgImageFit || 'cover'
+                      ),
+                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
+                    }
+              }
+              className="pointer-events-none absolute inset-0 z-0"
+            />
+          )}
+          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
+          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
+            <div
+              aria-hidden="true"
+              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
+            />
+          )}
+          <SeamlessAlphaPbrLayer
+            config={calPrefs.alphaOverlays?.workspace}
+            lightAngleDeg={pbrSettings.lightAngleDeg}
+            roughnessIntensity={pbrSettings.grainIntensity}
+            isDark={isDark}
+            maxResolution={pbrTextureResolution}
+            zIndexClass="z-[1]"
+          />
+          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
+      {tableFx.edge > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2]"
+          style={{ background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(18,10,4,${(0.62 * tableFx.edge) / 100}) 100%)` }}
+        />
+      )}
+    </>
+  );
   const boardBoxStyle: React.CSSProperties =
     boardStyle.wPx && boardStyle.hPx
       ? { width: boardStyle.wPx, height: boardStyle.hPx, maxWidth: '100cqw', maxHeight: '100cqh' }
@@ -2292,57 +2357,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 : 'studio-desk-surface sm:border-l-0'
             }`}
           >
-          {/* The table is wood, unless she chose another material for it */}
-          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0"
-              style={{
-                backgroundImage: `url(${generateProcedural('wood', isDark ? '#3A2616' : '#7A5233')})`,
-                backgroundSize: '720px',
-              }}
-            />
-          )}
-          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
-          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
-            <div
-              aria-hidden="true"
-              style={
-                uncompressed4kTextures.workspace?.url
-                  ? {
-                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center center',
-                      opacity: isDark ? 0.45 : 0.78,
-                    }
-                  : {
-                      ...getCustomBackgroundImageStyle(
-                        calPrefs.workspaceBgImageUrl,
-                        calPrefs.workspaceBgImageScalePct ?? 100,
-                        calPrefs.workspaceBgImageFit || 'cover'
-                      ),
-                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
-                    }
-              }
-              className="pointer-events-none absolute inset-0 z-0"
-            />
-          )}
-          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
-          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
-            />
-          )}
-          <SeamlessAlphaPbrLayer
-            config={calPrefs.alphaOverlays?.workspace}
-            lightAngleDeg={pbrSettings.lightAngleDeg}
-            roughnessIntensity={pbrSettings.grainIntensity}
-            isDark={isDark}
-            maxResolution={pbrTextureResolution}
-            zIndexClass="z-[1]"
-          />
-          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
+          {!camOn && renderDeskFloor()}
           <div
             aria-hidden="true"
             className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
@@ -2359,7 +2374,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
             live={jumping}
-            enabled={isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers}
+            enabled={camOn}
+            floor={renderDeskFloor()}
             wallNear={
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
@@ -3332,6 +3348,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   board: (anchor) => requestMaterials({ action: 'panel', focus: 'board', anchor }),
                   stickers: (anchor) => requestMaterials({ action: 'panel', focus: 'sticker', anchor }),
                   pin: (anchor) => requestMaterials({ action: 'panel', focus: 'pin', anchor }),
+                  wall: (anchor) => requestMaterials({ action: 'panel', focus: 'wall', anchor }),
                 }}
               />
             </div>

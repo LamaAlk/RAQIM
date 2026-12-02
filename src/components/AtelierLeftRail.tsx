@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { rotateImageUrl } from '../utils/rotateImage';
 import { ElementStudio, type StudioAdapter } from './ElementStudio';
 import { getBoardStyle, setBoardStyle } from '../utils/boardStyle';
+import { getFx, setFx } from '../utils/surfaceFx';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural, parseProceduralId, proceduralFile } from '../utils/proceduralMaterials';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
@@ -371,7 +372,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     'cover', 'coverTintHex', 'patternEnabled', 'patternScalePct', 'frameWidthPx', 'sideGlowPct', 'shadowSoftnessPx',
     'shadowSpreadPx', 'plateStyle', 'plateOffsetPct', 'plateCentered', 'coverCustomImageUrl', 'coverImageScalePct',
     'coverImageFit', 'spineHidden', 'spineBgHex', 'spineWidthPx', 'spineStitchStyle', 'spineStitchHex', 'spineImageUrl',
-    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex',
+    'spineImageScalePct', 'spineImageFit', 'plateHidden', 'plateShape', 'plateBgHex', 'plateBorderHex', 'plateTextHex', 'plateFontCss', 'plateFontScalePct',
     'plateCustomImageUrl', 'plateImageScalePct', 'plateImageFit',
   ] as const;
   const PAGE_KEYS = [
@@ -1229,23 +1230,47 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   };
 
   const studioAdapter: StudioAdapter = {
-    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : colorOfTarget(t)),
-    setColor: (t, hex) => (t === 'board' ? setBoardStyle({ hex, url: undefined }) : setColorOfTarget(t, hex)),
+    getColor: (t) => (t === 'board' ? getBoardStyle().hex || '#2B2826' : t === 'wall' ? getFx('wall').hex || '#B7A98A' : colorOfTarget(t)),
+    setColor: (t, hex) =>
+      t === 'board' ? setBoardStyle({ hex, url: undefined }) : t === 'wall' ? setFx('wall', { hex, url: undefined }) : setColorOfTarget(t, hex),
     getCfg: (t) => {
       if (t === 'board') {
         const b = getBoardStyle();
         return { imageUrl: b.url, scalePct: b.scalePct };
       }
+      if (t === 'wall') {
+        const w = getFx('wall');
+        return { imageUrl: w.url, scalePct: w.scalePct };
+      }
       const c = getTargetBgConfig(t as SahifaBgTarget);
       return c ? { imageUrl: c.imageUrl, scalePct: c.scalePct } : undefined;
     },
-    setImage: (t, url) => (t === 'board' ? setBoardStyle({ url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url)),
-    setScale: (t, pct) => (t === 'board' ? setBoardStyle({ scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct)),
+    setImage: (t, url) =>
+      t === 'board' ? setBoardStyle({ url }) : t === 'wall' ? setFx('wall', { url }) : getTargetBgConfig(t as SahifaBgTarget).setImage(url),
+    setScale: (t, pct) =>
+      t === 'board' ? setBoardStyle({ scalePct: pct }) : t === 'wall' ? setFx('wall', { scalePct: pct }) : getTargetBgConfig(t as SahifaBgTarget).setScale(pct),
     upload: async (t, f) => {
       const url = await compressPicture(f);
       if (t === 'board') setBoardStyle({ url });
+      else if (t === 'wall') setFx('wall', { url });
       else getTargetBgConfig(t as SahifaBgTarget).setImage(url);
       return url;
+    },
+    cover: {
+      get: () => ({
+        title: notebook?.coverTitle ?? selectedProject?.name ?? '',
+        plateShape: notebook?.plateShape,
+        plateHidden: notebook?.plateHidden,
+        plateBgHex: notebook?.plateBgHex,
+        plateBorderHex: notebook?.plateBorderHex,
+        plateTextHex: notebook?.plateTextHex,
+        plateFontCss: notebook?.plateFontCss,
+        plateFontScalePct: notebook?.plateFontScalePct,
+        spineBgHex: notebook?.spineBgHex,
+        spineImageUrl: notebook?.spineImageUrl,
+      }),
+      set: (patch) => commitCoverChange(patch as Partial<ProjectNotebookData>),
+      compress: (f) => compressPicture(f),
     },
   };
 
