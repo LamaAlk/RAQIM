@@ -827,8 +827,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
   // Cover Bookplate Card (بطاقة الغلاف)
   const plateHidden = Boolean(notebook.plateHidden);
-  const plateShape: NotebookPlateShape =
-    notebook.plateShape || (plateStyle === 'cream_tilted' ? 'tilted' : 'classic');
+  // the retired fur-envelope designs (tpl-env-*) fall back to the plain card
+  const plateShape: NotebookPlateShape = (() => {
+    const sh = (notebook.plateShape || (plateStyle === 'cream_tilted' ? 'tilted' : 'classic')) as string;
+    return (sh.startsWith('tpl-env') ? 'classic' : sh) as NotebookPlateShape;
+  })();
   const plateCustomBgStyle = notebook.plateCustomImageUrl
     ? getCustomBackgroundImageStyle(
         notebook.plateCustomImageUrl,

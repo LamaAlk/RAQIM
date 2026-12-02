@@ -321,8 +321,7 @@ export type NotebookPlateShape =
   | 'tpl-long-brown'
   | 'tpl-oval-pins'
   | 'tpl-hex'
-  | 'tpl-star'
-  | `tpl-env-${number}`;
+  | 'tpl-star';
 
 export interface ProjectPlan {
   id: string;
