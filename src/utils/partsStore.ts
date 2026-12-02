@@ -32,9 +32,9 @@ export interface PartDef {
 }
 
 export const PARTS: PartDef[] = [
-  { key: 'notebook-cover', label: 'الغلاف', def: '#1F6FE0', sel: '.cover-flat, .closed-book-page-edge, .front-cover', surface: true, view: 'top' },
-  { key: 'notebook-paper', label: 'الورق', def: '#FF8A00', sel: '[data-part="notebook-paper"], .paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right', surface: true, view: 'top' },
-  { key: 'notebook-binding', label: 'تجليدة', def: '#E02020', sel: '[data-part="notebook-binding"], .stitched-leather-spine, .book-spine-valley-cradle', surface: true, view: 'top' },
+  { key: 'notebook-cover', label: 'غلاف الدفتر', def: '#1F6FE0', sel: '.cover-flat, .closed-book-page-edge, .front-cover', surface: true, view: 'top' },
+  { key: 'notebook-paper', label: 'ورق الدفتر', def: '#FF8A00', sel: '[data-part="notebook-paper"], .paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right', surface: true, view: 'top' },
+  { key: 'notebook-binding', label: 'تجليدة الدفتر', def: '#E02020', sel: '[data-part="notebook-binding"], .stitched-leather-spine, .book-spine-valley-cradle', surface: true, view: 'top' },
   { key: 'calendar-paper', label: 'ورق التقويم', def: '#4FC3F7', sel: '.calendar-backdrop-panel', surface: true, frame: 'calendar', view: 'top' },
   { key: 'calendar-leather', label: 'جلد التقويم', def: '#8A3FD1', sel: '[data-part="calendar-leather"]', surface: true, frame: 'calendar', view: 'top' },
   { key: 'whiteboard', label: 'السبورة', def: '#00C2B8', sel: '[data-part="whiteboard"]', surface: true, view: 'front' },
@@ -45,10 +45,11 @@ export const PARTS: PartDef[] = [
   { key: 'wall', label: 'الجدر', def: '#2FB34A', sel: '[data-part="wall"]', surface: true, view: 'front' },
 ];
 
-export const PART_GROUPS: Array<{ label: string; tone: 'dark' | 'light' | 'blue'; keys: PartKey[] }> = [
-  { label: 'الدفتر', tone: 'dark', keys: ['notebook-cover', 'notebook-paper', 'notebook-binding'] },
-  { label: 'التقويم', tone: 'light', keys: ['calendar-paper', 'calendar-leather'] },
-  { label: 'السبورة', tone: 'dark', keys: ['whiteboard', 'board-frame', 'pins', 'notes'] },
+/** `parent`: the part the others in the group belong to (drawn nested under it); none = separate parts. */
+export const PART_GROUPS: Array<{ label: string; tone: 'dark' | 'light' | 'blue'; keys: PartKey[]; parent?: PartKey }> = [
+  { label: 'الدفتر', tone: 'dark', keys: ['notebook-cover', 'notebook-paper', 'notebook-binding'], parent: 'notebook-cover' },
+  { label: 'التقويم', tone: 'light', keys: ['calendar-paper', 'calendar-leather'], parent: 'calendar-leather' },
+  { label: 'السبورة', tone: 'dark', keys: ['whiteboard', 'board-frame', 'pins', 'notes'], parent: 'whiteboard' },
   { label: 'الغرفة', tone: 'blue', keys: ['table', 'wall'] },
 ];
 

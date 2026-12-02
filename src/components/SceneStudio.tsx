@@ -532,15 +532,12 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ 
           {/* left: the layers of the open group */}
           <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d] rounded-md p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
             <div className="text-[11px] font-bold text-white/80">{group.label}</div>
-            {group.keys.map((k, i) => {
+            {(group.parent ? [group.parent, ...group.keys.filter((k) => k !== group.parent)] : group.keys).map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
+              const nested = !!group.parent && k !== group.parent;
               return (
-                <div key={k} className={i > 0 ? 'mr-4 pr-2 border-r border-[#374151]' : ''}>
-                  <button
-                    type="button"
-                    onClick={() => setSel(k)}
-                    className={`flex items-center gap-2 w-full text-right cursor-pointer`}
-                  >
+                <div key={k} className={nested ? 'mr-4 pr-2 border-r border-[#374151]' : ''}>
+                  <button type="button" onClick={() => setSel(k)} className="flex items-center gap-2 w-full text-right cursor-pointer">
                     <span
                       className={`w-[56px] h-[56px] rounded-md border-2 shrink-0 ${sel === k ? 'border-[#00e676] shadow-[0_0_0_2px_rgba(0,230,118,0.3)]' : 'border-[#374151]'}`}
                       style={thumb(k)}
