@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
-import { RibbonCharm } from './RibbonCharm';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
 import { NotebookCoverItems } from './NotebookCoverItems';
@@ -30,7 +29,6 @@ import {
   NotebookPageSticker,
   NotebookPlateShape,
   NotebookSpread,
-  PlansRibbonShape,
   ProjectNotebookData,
   ProjectPlan,
   ProjectTask,
@@ -1717,121 +1715,36 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             isClosedCover ? 'is-closed' : ''
           }`}
         >
-          {/* Protruding Red Silk / Custom-Shape Bookmark Tab ("الخطط") rising from the top of the notebook */}
-          {onSetPlansOpen && (() => {
-            const ribbonShape: PlansRibbonShape =
-              calPrefs?.plansRibbonShape === 'custom' && calPrefs?.plansRibbonCustomImageUrl
-                ? 'custom'
-                : calPrefs?.plansRibbonShape && calPrefs.plansRibbonShape !== 'custom'
-                ? calPrefs.plansRibbonShape
-                : 'gutter';
-            const ribbonScale = Math.max(60, Math.min(160, calPrefs?.plansRibbonScalePct ?? 100));
-            const ribbonShowLabel = calPrefs?.plansRibbonShowLabel ?? true;
-            const customRibbonHex = calPrefs?.plansRibbonColorHex;
-            const customShapeHeightPx = Math.round(44 * (ribbonScale / 100));
-            const customShapeTopPx = -Math.round(customShapeHeightPx * 0.8);
-
-            if (ribbonShape === 'gutter') {
-              return (
-                <PlansStrap
-                  active={isPlansOpen && !isClosedCover}
-                  closed={isClosedCover}
-                  disabled={hoverClosed}
-                  charm={calPrefs?.plansRibbonCharm ?? 'tag'}
-                  charmImageUrl={calPrefs?.plansRibbonCharmImageUrl}
-                  heightShare={0.57 * (ribbonScale / 100)}
-                  bandImageUrl={calPrefs?.plansStrapBandImageUrl}
-                  offsetPx={calPrefs?.plansStrapOffsetPx}
-                  yPx={calPrefs?.plansStrapYPx}
-                  colorHex={calPrefs?.plansStrapColorHex}
-                  glossPct={calPrefs?.plansStrapGlossPct}
-                  depthPct={calPrefs?.plansStrapDepthPct}
-                  onPull={() => {
-                    playPaperRustleSound(soundOn);
-                    if (onOpenPlansManager) {
-                      onOpenPlansManager();
-                      return;
-                    }
-                    if (isClosedCover) {
-                      onSetClosedCover(false);
-                      onSetPlansOpen(true);
-                    } else {
-                      onSetPlansOpen(!isPlansOpen);
-                    }
-                  }}
-                />
-              );
-            }
-
-            return (
-              <button
-                type="button"
-                dir="rtl"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  playPaperRustleSound(soundOn);
-                  if (isClosedCover) {
-                    onSetClosedCover(false);
-                    onSetPlansOpen(true);
-                  } else {
-                    onSetPlansOpen(!isPlansOpen);
-                  }
-                }}
-                style={
-                  ribbonShape === 'custom'
-                    ? {
-                        top: isPlansOpen && !isClosedCover ? '-10px' : `${customShapeTopPx}px`,
-                      }
-                    : ribbonShape === 'leather'
-                    ? {
-                        // in the middle: over the spine when open, over the cover when closed
-                        left: isClosedCover ? '25%' : '50%',
-                        ...(customRibbonHex
-                          ? {
-                              background: `repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px), radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,0.16), transparent 60%), linear-gradient(180deg, ${customRibbonHex} 0%, ${customRibbonHex}cc 100%)`,
-                            }
-                          : {}),
-                      }
-                    : customRibbonHex
-                    ? {
-                        background: `repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 3px), linear-gradient(180deg, ${customRibbonHex} 0%, ${customRibbonHex}dd 100%)`,
-                      }
-                    : undefined
+          {/* «الخطط»: the one strap, lying in the middle of the book (its old tab shapes are gone) */}
+          {onSetPlansOpen && (
+            <PlansStrap
+              active={isPlansOpen && !isClosedCover}
+              closed={isClosedCover}
+              disabled={hoverClosed}
+              charm={calPrefs?.plansRibbonCharm ?? 'tag'}
+              charmImageUrl={calPrefs?.plansRibbonCharmImageUrl}
+              heightShare={0.57 * (Math.max(60, Math.min(160, calPrefs?.plansRibbonScalePct ?? 100)) / 100)}
+              bandImageUrl={calPrefs?.plansStrapBandImageUrl}
+              offsetPx={calPrefs?.plansStrapOffsetPx}
+              yPx={calPrefs?.plansStrapYPx}
+              colorHex={calPrefs?.plansStrapColorHex}
+              glossPct={calPrefs?.plansStrapGlossPct}
+              depthPct={calPrefs?.plansStrapDepthPct}
+              onPull={() => {
+                playPaperRustleSound(soundOn);
+                if (onOpenPlansManager) {
+                  onOpenPlansManager();
+                  return;
                 }
-                aria-pressed={isPlansOpen && !isClosedCover}
-                aria-label="الخطط — فتح قسم الخطط داخل الدفتر"
-                title="الخطط"
-                className={`notebook-plans-ribbon ribbon-shape-${ribbonShape} ${
-                  isPlansOpen && !isClosedCover ? 'is-active' : ''
-                } ${hoverClosed ? 'pointer-events-none' : ''}`}
-              >
-                {ribbonShape === 'custom' && calPrefs?.plansRibbonCustomImageUrl ? (
-                  <span className="relative inline-flex items-center justify-center">
-                    <img
-                      src={calPrefs.plansRibbonCustomImageUrl}
-                      alt="شريط الخطط"
-                      style={{ height: `${customShapeHeightPx}px`, maxWidth: `${Math.round(130 * (ribbonScale / 100))}px` }}
-                      className="w-auto object-contain select-none pointer-events-none block"
-                    />
-                    {ribbonShowLabel && (
-                      <span className="absolute inset-0 flex items-center justify-center px-2 font-alexandria font-bold text-[11px] leading-none text-[#FFF8F0] whitespace-nowrap drop-shadow-[0_1px_2px_rgba(20,8,4,0.85)]">
-                        الخطط
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <span className="font-alexandria font-bold text-[11.5px] leading-none tracking-tight whitespace-nowrap drop-shadow-[0_1px_1px_rgba(60,8,8,0.45)]">
-                    الخطط
-                  </span>
-                )}
-                <RibbonCharm
-                  charm={calPrefs?.plansRibbonCharm}
-                  imageUrl={calPrefs?.plansRibbonCharmImageUrl}
-                  scale={ribbonScale / 100}
-                />
-              </button>
-            );
-          })()}
+                if (isClosedCover) {
+                  onSetClosedCover(false);
+                  onSetPlansOpen(true);
+                } else {
+                  onSetPlansOpen(!isPlansOpen);
+                }
+              }}
+            />
+          )}
 
           {/* Photos and writing she laid on the closed cover */}
           {isClosedCover && !hoverClosed && (notebook?.coverItems?.length ?? 0) > 0 && (
