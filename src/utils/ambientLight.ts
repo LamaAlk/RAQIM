@@ -53,7 +53,7 @@ const readAmt = (): Partial<Record<AmbientId, Partial<AmbientAmt>>> => {
     return {};
   }
 };
-export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, s: 40, ...(readAmt()[id] || {}) });
+export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, s: 18, ...(readAmt()[id] || {}) });
 export const setAmt = (id: AmbientId, patch: Partial<AmbientAmt>) => {
   const all = readAmt();
   all[id] = { ...getAmt(id), ...patch };
