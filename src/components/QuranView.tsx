@@ -1,15 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  ChevronRight,
-  ChevronLeft,
-  RotateCcw,
-  Maximize2,
-  Minimize2,
-  Bookmark,
-  BookmarkCheck,
-  Plus,
-  Loader2,
-} from 'lucide-react';
+import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2 } from 'lucide-react';
 import {
   VerseItem,
   SURAHS_META,

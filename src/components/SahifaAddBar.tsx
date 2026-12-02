@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookPlus, Bookmark, Brush, CalendarPlus, ChevronDown, Eraser, Image as ImageIcon, Plus, StickyNote, Sticker, Type } from 'lucide-react';
+import { BookPlus, Bookmark, Brush, CalendarPlus, ChevronDown, Eraser, Image as ImageIcon, StickyNote, Sticker, Type } from 'lucide-react';
 import { PEN_KINDS, PEN_NAMES, PenKind, drawPenPreview } from '../utils/penKind';
 import { toAr } from './NotebookRibbons';
 import type { DialAnchor } from './SahifaDial';

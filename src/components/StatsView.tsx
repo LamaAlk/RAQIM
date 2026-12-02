@@ -1,27 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Award,
-  BarChart3,
-  BookOpen,
-  CalendarDays,
-  CheckCircle2,
-  Compass,
-  Gauge,
-  Lock,
-  Maximize2,
-  Moon,
-  RotateCcw,
-  Shield,
-  Sun,
-  Target,
-  TrendingDown,
-  TrendingUp,
-  Unlock,
-  X,
-  Zap,
-} from 'lucide-react';
+import { AlertTriangle, Award, BookOpen, CalendarDays, CheckCircle2, Compass, Gauge, Lock, Maximize2, Moon, RotateCcw, Shield, Sun, TrendingDown, TrendingUp, Unlock, X, Zap } from 'lucide-react';
 import { AppState, OutputsSubTab, SessionRecord } from '../types';
 import { computePeriodPerformance, computeProjectPerformance } from '../utils/cityPrayerTimes';
 import {

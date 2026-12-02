@@ -1,29 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
-import {
-  Award,
-  BookOpen,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  GripVertical,
-  Layers,
-  ListChecks,
-  Lock,
-  Menu,
-  Pencil,
-  Plus,
-  RotateCcw,
-  RotateCw,
-  Shield,
-  Sticker,
-  Trash2,
-  Unlock,
-  Users,
-  X,
-} from 'lucide-react';
+import { BookOpen, Calendar, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RotateCcw, RotateCw, Sticker, Trash2, Unlock, Users, X } from 'lucide-react';
 import {
   AppState,
   CalendarStylePreferences,
@@ -50,12 +28,7 @@ import {
 import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
 import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
 import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
-import {
-  CalendarSticker,
-  getStickerCategoryLabel,
-  loadCalendarStickers,
-  saveCalendarStickers,
-} from '../utils/stickerStorage';
+import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../utils/stickerStorage';
 import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import {
@@ -75,19 +48,10 @@ import { SahifaDial, DialAnchor } from './SahifaDial';
 import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
-import { BookmarkPlus as DialRibbonIcon } from 'lucide-react';
-import { Bookmark as ElRibbonIcon, Book as ElCoverIcon, Cable as ElThreadsIcon, CalendarDays as ElCalendarIcon, Pin as ElPinIcon, RectangleHorizontal as ElBoardIcon, Table2 as ElTableIcon, Tablet as ElPadIcon } from 'lucide-react';
-import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel, toAr as toArabicDigits } from './NotebookRibbons';
-import { MaterialTarget, READY_COVERS, READY_TEXTURES, readyTextureById, requestMaterials } from '../utils/readyTextures';
-import {
-  BookMarked as MatCoverIcon,
-  Bookmark as MatPresetIcon,
-  Palette as MatFoldedIcon,
-  FolderOpen as MatFolderIcon,
-} from 'lucide-react';
+import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
+import { readyTextureById, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
-import { FileText as LibPageIcon, RotateCcw as ResetDesignIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskBooks } from './DeskBooks';
@@ -98,19 +62,8 @@ import { CameraRig } from './CameraRig';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
-import { getPenKind, setPenKind, PenKind, PEN_KINDS, PEN_NAMES } from '../utils/penKind';
-import { Image as PinImageIcon, Palette as PinColorsIcon, Plus as PinCardIcon, Trash2 as PinRemoveIcon } from 'lucide-react';
+import { getPenKind, setPenKind, PenKind } from '../utils/penKind';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
-import {
-  ArrowLeftRight as DialDirIcon,
-  BookPlus as DialBookIcon,
-  Brush as DialPenIcon,
-  CalendarPlus as DialEventIcon,
-  Eraser as DialEraserIcon,
-  Move as DialArrangeIcon,
-  Type as DialTypeIcon,
-  Plus as DialAddIcon,
-} from 'lucide-react';
 import { PageRail } from './PageRail';
 import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';

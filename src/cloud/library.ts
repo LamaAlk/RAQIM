@@ -11,7 +11,7 @@
  * A brand-new account also starts with the basic plans (morning and evening adhkar,
  * a Quran khatma sized from the reading pace), all of which the user can edit.
  */
-import { AppState, CommunitySticker, ProjectPlan, SavedAtelierPreset } from '../types';
+import { AppState, CommunitySticker, SavedAtelierPreset } from '../types';
 import { createEmptyTemplateState } from '../utils/sampleWeekData';
 import { buildBasicPlans } from '../utils/basicPlans';
 

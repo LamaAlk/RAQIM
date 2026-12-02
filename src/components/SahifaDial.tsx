@@ -9,7 +9,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { LayoutGrid, SquarePen } from 'lucide-react';
-import { DIAL_TONES, DialId, setDialHidden, useDialHidden } from '../utils/dialVisibility';
+import { DIAL_TONES, DialId, useDialHidden } from '../utils/dialVisibility';
 
 export interface SahifaDialItem {
   id: string;

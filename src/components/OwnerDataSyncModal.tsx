@@ -35,7 +35,7 @@ import {
   MinimalDirectoryHandle,
   writeFilesToDirectoryHandle,
 } from '../utils/exportTools';
-import { loadCalendarStickers, STICKER_CATEGORIES } from '../utils/stickerStorage';
+import { loadCalendarStickers } from '../utils/stickerStorage';
 
 interface OwnerDataSyncModalProps {
   isOpen: boolean;
