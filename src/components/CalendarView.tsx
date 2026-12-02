@@ -311,68 +311,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
-  const tableFx = useFx('table');
   const padFx = useFx('pad');
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
-          {/* The table is plain white, unless she chose another material for it */}
-          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0"
-              style={{
-                backgroundColor: 'var(--part-table)',
-              }}
-            />
-          )}
-          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
-          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
-            <div
-              aria-hidden="true"
-              style={
-                uncompressed4kTextures.workspace?.url
-                  ? {
-                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center center',
-                      opacity: isDark ? 0.45 : 0.78,
-                    }
-                  : {
-                      ...getCustomBackgroundImageStyle(
-                        calPrefs.workspaceBgImageUrl,
-                        calPrefs.workspaceBgImageScalePct ?? 100,
-                        calPrefs.workspaceBgImageFit || 'cover'
-                      ),
-                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
-                    }
-              }
-              className="pointer-events-none absolute inset-0 z-0"
-            />
-          )}
-          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
-          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
-            />
-          )}
-          <SeamlessAlphaPbrLayer
-            config={calPrefs.alphaOverlays?.workspace}
-            lightAngleDeg={pbrSettings.lightAngleDeg}
-            roughnessIntensity={pbrSettings.grainIntensity}
-            isDark={isDark}
-            maxResolution={pbrTextureResolution}
-            zIndexClass="z-[1]"
-          />
-          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
-      {tableFx.edge > 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[2]"
-          style={{ background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(18,10,4,${(0.62 * tableFx.edge) / 100}) 100%)` }}
-        />
-      )}
+      {/* الطاولة: تعريف واحد، لون واحد (--part-table). لا خامات ولا طبقات فوقه */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
     </>
   );
   const boardBoxStyle: React.CSSProperties =
@@ -2316,11 +2260,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
         <div ref={deskSlotRef} className="relative flex-1 min-w-0 flex flex-col sm:block">
           <div
-            style={
-              !isDark && calPrefs.workspaceBgHex
-                ? { background: calPrefs.workspaceBgHex }
-                : undefined
-            }
             data-material-surface="workspace"
             className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
               camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
