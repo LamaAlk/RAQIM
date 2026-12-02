@@ -223,54 +223,6 @@ export const CameraRig: React.FC<{
 
   return (
     <div dir="ltr" data-sahifa-dial="" className={`flex flex-col items-end gap-2 select-none ${className}`} style={{ touchAction: 'none' }}>
-      {/* four boxes with the camera's coordinates, and the record button beside them */}
-      <div className="rounded-xl bg-black/75 backdrop-blur-md text-[#F3EFE6] p-1.5 font-mono shadow-[0_12px_24px_-10px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
-        <div className="flex items-stretch gap-1.5">
-          {([
-            // degrees, open: X = head tilt (0 = straight ahead, minus = bowed over the desk),
-            // Y = side slide, 0 to 44 across the desk (pose.x already holds degrees), Z = forward/back lean; H = height
-            ['X°', fmt(pose.p - 90)],
-            ['Y°', fmt(pose.x)],
-            ['Z°', fmt((Math.atan2(pose.z, 1500) * 180) / Math.PI)],
-            ['H', fmt(pose.y)],
-          ] as const).map(([k, v]) => (
-            <div key={k} className="w-[54px] rounded-lg bg-white/10 ring-1 ring-white/10 px-1 py-1 text-center">
-              <div className="text-[9px] tracking-widest text-white/55">{k}</div>
-              <div className="text-[13px] leading-tight tabular-nums">{v}</div>
-            </div>
-          ))}
-          {!rec.on ? (
-            <button type="button" onClick={start} title="ابدأ التسجيل" className="w-[54px] rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer font-sans text-[11px] flex flex-col items-center justify-center gap-0.5">
-              <span className="text-[#E5484D] text-[14px] leading-none">●</span>
-              <span>سجّلي</span>
-            </button>
-          ) : (
-            <button type="button" onClick={stop} title="إيقاف التسجيل" className="w-[54px] rounded-lg bg-[#8A2432] hover:bg-[#9d2a3a] cursor-pointer font-sans text-[11px] flex flex-col items-center justify-center gap-0.5">
-              <span className="text-[14px] leading-none">■</span>
-              <span>{rec.samples.length}</span>
-            </button>
-          )}
-        </div>
-        {done && !rec.on && (
-          <div className="mt-1 space-y-0.5 font-sans">
-            <div className="text-white/70">
-              {done.length} · {(done[done.length - 1].t / 1000).toFixed(1)}s
-            </div>
-            <div className="text-white/70 font-mono">
-              x {range('x')} · y {range('y')} · z {range('z')} · p {range('p')}
-            </div>
-            <div className="flex gap-1.5">
-              <button type="button" onClick={copy} className="flex-1 rounded-md bg-white/10 hover:bg-white/15 px-2 py-0.5 cursor-pointer text-[11px]">
-                {copied ? 'تم النسخ ✓' : 'نسخ'}
-              </button>
-              <button type="button" onClick={download} className="flex-1 rounded-md bg-white/10 hover:bg-white/15 px-2 py-0.5 cursor-pointer text-[11px]">
-                تنزيل
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* the one stick, like a game controller's: drag it to a side or into a corner (or pull it far out) */}
       <ViewStick onJump={onJump} onStep={onStep} onZoom={onZoom} />
     </div>

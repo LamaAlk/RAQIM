@@ -546,7 +546,7 @@ export const Whiteboard: React.FC<{
         {/* two pins lying side by side in the bottom-left corner: take one and another lies there */}
         <div
           data-wb="dish"
-          className="absolute left-3 bottom-2 flex flex-row items-end gap-3"
+          className={`absolute left-3 bottom-2 flex flex-row items-end gap-3 ${bare ? 'hidden' : ''}`}
           style={{ zIndex: 7 }}
           title="اسحبي دبوس — يطلع غيره مكانه"
         >

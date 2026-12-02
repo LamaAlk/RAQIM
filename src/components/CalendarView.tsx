@@ -406,7 +406,30 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       setDeskPitch(from.p + (to.p - from.p) * e);
       setCamY(from.y + (to.y - from.y) * e);
       if (k < 1) jumpRaf.current = requestAnimationFrame(step);
-      else setJumping(false);
+      else {
+        // the front view starts at the wall's threshold (its foot) whatever the screen: measure it and settle
+        if (up) {
+          const root = document.querySelector('[data-desk-surface="true"]') as HTMLElement | null;
+          const wall = document.querySelector('[data-desk-wall="near"],[data-desk-wall="far"]') as HTMLElement | null;
+          const wallEl = (document.querySelector('[data-desk-wall]:not([style*="pointer-events: none"])') as HTMLElement | null) || wall;
+          if (root && wallEl) {
+            const d = root.getBoundingClientRect().bottom - wallEl.getBoundingClientRect().bottom;
+            if (Math.abs(d) > 1 && Math.abs(d) < 600) {
+              const y0 = to.y;
+              const t1 = performance.now();
+              const fix = (n: number) => {
+                const kk = Math.min(1, (n - t1) / 500);
+                setCamY(y0 + d * (1 - Math.pow(1 - kk, 3)));
+                if (kk < 1) jumpRaf.current = requestAnimationFrame(fix);
+                else setJumping(false);
+              };
+              jumpRaf.current = requestAnimationFrame(fix);
+              return;
+            }
+          }
+        }
+        setJumping(false);
+      }
     };
     jumpRaf.current = requestAnimationFrame(step);
   };
@@ -2331,7 +2354,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             wallNear={
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute" style={{ inset: WALL_BOARD_INSET }}>
+                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
+                    <div style={{ width: 'min(100cqw, 150cqh)', height: 'min(100cqh, 66.667cqw)', position: 'relative' }}>
                     <Whiteboard
                       bare
                       listening={deskView === 'front' && !deskAtFar}
@@ -2339,6 +2363,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
                     />
+                    </div>
                   </div>
                 </WallSurface>
               )
@@ -2346,13 +2371,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             wallFar={
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute" style={{ inset: WALL_BOARD_INSET, filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
+                  <div className="absolute flex items-center justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size', filter: 'drop-shadow(0 22px 22px rgba(40,30,20,0.35))' }}>
+                    <div style={{ width: 'min(100cqw, 150cqh)', height: 'min(100cqh, 66.667cqw)', position: 'relative' }}>
                     <Whiteboard
                       listening={deskView === 'front' && deskAtFar}
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.whiteboard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, whiteboard: wb }))}
                     />
+                    </div>
                   </div>
                 </WallSurface>
               )
