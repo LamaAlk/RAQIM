@@ -6,7 +6,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
-import { DeskBook, DeskBookShape } from '../types';
+import { A5_PAGE_RATIO, DeskBook, DeskBookShape } from '../types';
+import { NOTEBOOK_FRAME_DEFAULT, readParts, useParts } from '../utils/partsStore';
+import { fitBox } from '../utils/screenFrame';
 import { playPaperRustleSound } from './ProjectNotebookView';
 import { playSettle, RubHandle } from '../utils/deskSounds';
 import { PatternLayer } from './PatternLayer';
@@ -86,19 +88,22 @@ const SHAPE: Record<DeskBookShape, { ratio: number; label: string }> = {
   landscape: { ratio: 1.5, label: 'مستطيل بالعرض' },
 };
 
-/** The sahifa notebook's height on this screen (same formula as .desk-open-book in index.css). */
-const notebookHeight = () =>
-  typeof window === 'undefined'
-    ? 480
-    : Math.min(0.8 * (window.innerHeight - 40), 0.68 * window.innerHeight) + 30;
+/** The sahifa notebook's height on this screen: its margins, with the A5 page shape kept inside (as ProjectNotebookView). */
+const notebookHeight = () => {
+  if (typeof window === 'undefined') return 480;
+  const m = readParts().frames?.notebook ?? NOTEBOOK_FRAME_DEFAULT;
+  return fitBox(m, window.innerWidth, window.innerHeight, 2 / A5_PAGE_RATIO).h;
+};
 
 const useNotebookHeight = () => {
+  const parts = useParts();
   const [h, setH] = useState(notebookHeight);
   useEffect(() => {
     const on = () => setH(notebookHeight());
+    on();
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
-  }, []);
+  }, [parts.frames?.notebook]);
   return h;
 };
 

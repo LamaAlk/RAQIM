@@ -1,0 +1,40 @@
+# Deep visual inspection of the dev site: screenshots + a paint audit of every element.
+# Runs when the "inspect" branch is pushed; results are uploaded as the "inspect" artifact.
+name: Inspect dev
+
+on:
+  push:
+    branches: ["inspect"]
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Inspect
+        run: node tools/inspect.mjs "https://lamaalk.github.io/RAQIM/dev/" out
+      - name: Keep results on the "inspect-results" branch
+        if: always()
+        run: |
+          cd out
+          git init -q -b inspect-results
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Inspection ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" inspect-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inspect
+          path: out

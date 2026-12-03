@@ -5,6 +5,7 @@ import { rotateImageUrl } from '../utils/rotateImage';
 import { ElementStudio, type StudioAdapter } from './ElementStudio';
 import { getBoardStyle, setBoardStyle } from '../utils/boardStyle';
 import { getFx, setFx } from '../utils/surfaceFx';
+import { CALENDAR_FRAME_DEFAULT, readParts, TIMELINE_FRAME_DEFAULT, useParts, writeLook, writeParts, type PartKey } from '../utils/partsStore';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural, parseProceduralId, proceduralFile } from '../utils/proceduralMaterials';
 import { CharmThumb, RIBBON_CHARMS } from './RibbonCharm';
@@ -35,6 +36,7 @@ import {
   ProjectPlan,
   SavedAtelierPreset,
 } from '../types';
+import { A5_PAGE_RATIO } from '../types';
 import { compressBackgroundImageFile } from '../utils/atelierTextures';
 import { processCustomRibbonShapeFile } from '../utils/stickerProcessor';
 import {
@@ -155,7 +157,10 @@ interface AtelierLeftRailProps {
   onUpdateNotebook: (patch: Partial<ProjectNotebookData>) => void;
   onApplyCoverToAllBooks: (patch: Partial<ProjectNotebookData>) => void;
   onApplyAtelierPreset?: (preset: SavedAtelierPreset) => void;
-  onUpdateCalPrefs: (patch: Partial<CalendarStylePreferences>) => void;
+  /** a patch, or a function of the latest prefs (for nested maps: alphaOverlays, patternOverlays) */
+  onUpdateCalPrefs: (
+    patch: Partial<CalendarStylePreferences> | ((prev: CalendarStylePreferences) => Partial<CalendarStylePreferences>)
+  ) => void;
   onResetCalPrefs: () => void;
   onChangeTool: (tool: NotebookActiveTool) => void;
   onToggleClosedCover: () => void;
@@ -201,6 +206,13 @@ const INK_COLOR_SWATCHES = [
   { id: 'forest', label: 'أخضر غابات', hex: '#1F4E37' },
   { id: 'crimson', label: 'عنابي عتيق', hex: '#7A2319' },
 ];
+
+/** One element's margins, read from and written to the parts store (the single definition of sizes). */
+const PartsMarginControls: React.FC<{ frame: 'calendar' | 'timeline' }> = ({ frame }) => {
+  const parts = useParts();
+  const value = parts.frames?.[frame] ?? (frame === 'calendar' ? CALENDAR_FRAME_DEFAULT : TIMELINE_FRAME_DEFAULT);
+  return <MarginControls value={value} onChange={(m) => writeParts({ frames: { ...readParts().frames, [frame]: m } })} />;
+};
 
 /** Margins in % of the full screen: top / bottom / right / left. Size = screen − margins (fits any screen, same proportions). */
 const MarginControls: React.FC<{
@@ -478,6 +490,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     cover: 'cover',
     paper: 'notebook',
     workspace: 'workspace',
+    table: 'workspace',
+    wall: 'workspace',
     timeline_frame: undefined,
     timeline_paper: 'timeline',
     calendar_frame: undefined,
@@ -487,6 +501,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     cover: 'notebook',
     paper: 'notebook',
     workspace: 'calendar',
+    table: 'other',
+    wall: 'other',
     timeline_frame: 'timeline',
     timeline_paper: 'timeline',
     calendar_frame: 'calendar',
@@ -545,12 +561,22 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     if (r.action === 'drop') {
       // a swatch from the materials folder, let go on a surface
       const t = r.target;
+      const partForTarget: Partial<Record<MaterialTarget, PartKey>> = {
+        workspace: 'table',
+        wall: 'wall',
+        table: 'table',
+        paper: 'notebook-paper',
+        calendar_paper: 'calendar-paper',
+      };
       if (r.item.kind === 'pattern') {
         // a clear layer goes over whatever is there
-        const next = { ...(calPrefs.patternOverlays || {}) };
-        if (r.item.id === 'none') delete next[t];
-        else next[t] = r.item.id as 'lines' | 'dots' | 'grid';
-        onUpdateCalPrefs({ patternOverlays: next });
+        const id = r.item.id;
+        onUpdateCalPrefs((cur) => {
+          const next = { ...(cur.patternOverlays || {}) };
+          if (id === 'none') delete next[t];
+          else next[t] = id as 'lines' | 'dots' | 'grid';
+          return { patternOverlays: next };
+        });
         return;
       }
       // a picture or a texture replaces what the surface wore before
@@ -560,6 +586,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         // fur / nap / leather drawn by code: the picture, laid as a repeating tile, and the same
         // tile as its relief so the light plays over the strands and the grain
         const d = generateProcedural(gen.kind, gen.hex);
+        const part = partForTarget[t];
+        if (part) writeLook(part, { img: d, bump: d, scale: 100, sharp: 105, rough: 20 });
         if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d, coverImageFit: 'repeat', coverImageScalePct: 100 });
         else {
           const cfg = getTargetBgConfig(t);
@@ -575,12 +603,16 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         const c = own ? { url: own.url } : readyCoverById(r.item.id);
         if (!c) return;
         void (own ? Promise.resolve(own.url) : urlToDataUrl(c.url)).then((d) => {
+          const part = partForTarget[t];
+          if (part) writeLook(part, { img: d, scale: 100, sharp: 105 });
           if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d });
           else getTargetBgConfig(t).setImage(d);
         });
       } else {
         const tex = readyTextureById(r.item.id);
         if (!tex) return;
+        const part = partForTarget[t];
+        if (part) writeLook(part, { img: tex.url, bump: tex.shade, scale: 100, sharp: 105, rough: 18 });
         const surf = SURFACE_OF[t];
         if (onLoad4kTexture && surf) void readyTextureFile(tex).then((f) => onLoad4kTexture(surf, f));
         else void readyTextureFile(tex).then((f) => handleTextureOverlayFileSelect(t, f));
@@ -859,19 +891,22 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           })
         : await compressBackgroundImageFile(file, activeTextureRes);
       if (!dataUrl) return;
-      const prevMap = calPrefs.alphaOverlays || {};
-      const existing = prevMap[target];
-      onUpdateCalPrefs({
-        alphaOverlays: {
-          ...prevMap,
-          [target]: {
-            imageUrl: dataUrl,
-            name: file.name,
-            scalePct: existing?.scalePct ?? 100,
-            intensity: existing?.intensity ?? 95,
-            fit: existing?.fit ?? 'cover',
+      // read the map AFTER the file has loaded, from the latest prefs, so other surfaces' layers survive
+      onUpdateCalPrefs((cur) => {
+        const prevMap = cur.alphaOverlays || {};
+        const existing = prevMap[target];
+        return {
+          alphaOverlays: {
+            ...prevMap,
+            [target]: {
+              imageUrl: dataUrl,
+              name: file.name,
+              scalePct: existing?.scalePct ?? 100,
+              intensity: existing?.intensity ?? 95,
+              fit: existing?.fit ?? 'cover',
+            },
           },
-        },
+        };
       });
     } finally {
       setUploadingBgKey(null);
@@ -882,26 +917,23 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     target: SahifaBgTarget,
     patch: { scalePct?: number; fit?: 'cover' | 'contain' | 'repeat'; intensity?: number }
   ) => {
-    const prevMap = calPrefs.alphaOverlays || {};
-    const existing = prevMap[target];
-    if (!existing?.imageUrl) return;
-    onUpdateCalPrefs({
-      alphaOverlays: {
-        ...prevMap,
-        [target]: {
-          ...existing,
-          ...patch,
-        },
-      },
+    if (!calPrefs.alphaOverlays?.[target]?.imageUrl) return;
+    onUpdateCalPrefs((cur) => {
+      const prevMap = cur.alphaOverlays || {};
+      const existing = prevMap[target];
+      if (!existing?.imageUrl) return {};
+      return { alphaOverlays: { ...prevMap, [target]: { ...existing, ...patch } } };
     });
   };
 
   const clearTextureOverlay = (target: SahifaBgTarget) => {
-    const prevMap = calPrefs.alphaOverlays || {};
-    if (!prevMap[target]) return;
-    const nextMap = { ...prevMap };
-    delete nextMap[target];
-    onUpdateCalPrefs({ alphaOverlays: nextMap });
+    onUpdateCalPrefs((cur) => {
+      const prevMap = cur.alphaOverlays || {};
+      if (!prevMap[target]) return {};
+      const nextMap = { ...prevMap };
+      delete nextMap[target];
+      return { alphaOverlays: nextMap };
+    });
   };
 
   // ── The materials panel (opened from the materials dial on the desk) ──
@@ -941,13 +973,16 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const clearSurfaceMaterials = (t: MaterialTarget | SahifaBgTarget, opts: { keepPattern?: boolean } = {}) => {
     const target = t as SahifaBgTarget;
     getTargetBgConfig(target).setImage(undefined);
-    if (calPrefs.alphaOverlays?.[target as keyof NonNullable<typeof calPrefs.alphaOverlays>]?.imageUrl) clearTextureOverlay(target);
+    clearTextureOverlay(target);
     const surf = SURFACE_OF[t as MaterialTarget];
     if (surf && onClear4kTexture && uncompressed4kTextures?.[surf]) onClear4kTexture(surf);
-    if (!opts.keepPattern && calPrefs.patternOverlays?.[t]) {
-      const next = { ...(calPrefs.patternOverlays || {}) };
-      delete next[t];
-      onUpdateCalPrefs({ patternOverlays: next });
+    if (!opts.keepPattern) {
+      onUpdateCalPrefs((cur) => {
+        if (!cur.patternOverlays?.[t]) return {};
+        const next = { ...(cur.patternOverlays || {}) };
+        delete next[t];
+        return { patternOverlays: next };
+      });
     }
   };
 
@@ -1191,7 +1226,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               const cur = prevMap[target];
               if (!cur?.imageUrl) return;
               void rotateImageUrl(cur.imageUrl, dir)
-                .then((d) => onUpdateCalPrefs({ alphaOverlays: { ...(calPrefs.alphaOverlays || {}), [target]: { ...cur, imageUrl: d } } }))
+                .then((d) =>
+                  onUpdateCalPrefs((latest) => {
+                    const m = latest.alphaOverlays || {};
+                    return m[target] ? { alphaOverlays: { ...m, [target]: { ...m[target]!, imageUrl: d } } } : {};
+                  })
+                )
                 .catch(() => undefined);
             },
             {
@@ -2641,9 +2681,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     const activeRibbonShape: PlansRibbonShape = 'gutter';
                     const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
                     const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
-                    const ribbonColorHex =
-                      calPrefs.plansRibbonColorHex || (activeRibbonShape === 'leather' ? '#5E3820' : '#B32020');
-                    const activeCharm = calPrefs.plansRibbonCharm ?? (activeRibbonShape === 'gutter' ? 'tag' : 'none');
+                    const ribbonColorHex = calPrefs.plansRibbonColorHex || '#B32020';
+                    const activeCharm = calPrefs.plansRibbonCharm ?? 'tag';
 
                     return (
                       <section className="space-y-2 pt-1">
@@ -2659,9 +2698,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                               onChange={(e) =>
                                 onUpdateCalPrefs({
                                   plansRibbonColorHex: e.target.value,
-                                  ...(activeRibbonShape === 'custom'
-                                    ? { plansRibbonShape: 'leather' }
-                                    : {}),
                                 })
                               }
                               className="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0"
@@ -3276,15 +3312,16 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   <p className="text-[9.5px] leading-relaxed opacity-75">
                     الارتفاع ثابت، والعرض يتغيّر بالنسبة (العرض : الارتفاع).
                   </p>
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-4 gap-1">
                     {(
                       [
+                        { r: A5_PAGE_RATIO, label: 'A5', hint: 'المقاس القياسي للدفاتر (148×210 مم)' },
                         { r: 1, label: '1:1', hint: 'الارتفاع = العرض' },
                         { r: 1.5, label: '1:1.5', hint: 'الارتفاع مرة ونصف العرض' },
                         { r: 2, label: '1:2', hint: 'الارتفاع ضعف العرض' },
                       ] as const
                     ).map((o) => {
-                      const on = (calPrefs.notebookPageRatio ?? 1.5) === o.r;
+                      const on = (calPrefs.notebookPageRatio ?? A5_PAGE_RATIO) === o.r;
                       return (
                         <button
                           key={o.r}
@@ -3318,10 +3355,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     لوح الشريط الزمني
                   </div>
 
-                  <MarginControls
-                    value={calPrefs.timelineMargins ?? { t: 15, r: 1.5, b: 4, l: 98.5 - (calPrefs.timelineWidthVw ?? 19) }}
-                    onChange={(m) => onUpdateCalPrefs({ timelineMargins: m })}
-                  />
+                  <PartsMarginControls frame="timeline" />
 
                   <div className="space-y-0.5">
                     <div className="flex items-center justify-between text-[9.5px]">
@@ -3346,10 +3380,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     ورق التقويم (مستقل عن الأيام)
                   </div>
 
-                  <MarginControls
-                    value={calPrefs.calendarFrame ?? { t: 10, r: 15, b: 20, l: 35 }}
-                    onChange={(m) => onUpdateCalPrefs({ calendarFrame: m })}
-                  />
+                  <PartsMarginControls frame="calendar" />
                 </div>
 
                 {/* Wall gap */}

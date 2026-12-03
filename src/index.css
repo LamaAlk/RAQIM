@@ -1097,12 +1097,12 @@
 
 
 .studio-desk-surface {
-  background: radial-gradient(circle at 52% 28%, #EFECE5 0%, #E7E2D8 65%, #DFD9CD 100%);
-  border: 1px solid #E5E1D8;
+  background: var(--part-table);
+  border: 0;
 }
 .dark .studio-desk-surface {
-  background: radial-gradient(circle at 52% 28%, #1A1815 0%, #12110F 100%);
-  border: 1px solid #2C2A26;
+  background: var(--part-table);
+  border: 0;
 }
 @media (min-width: 640px) {
   .studio-desk-surface {
@@ -1748,7 +1748,7 @@
 .timeline-leather-outer {
   background-color: #2B1E16;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 18px;
   box-shadow:
     0 14px 32px rgba(26, 25, 23, 0.16),
     inset 0 1px 1px rgba(255, 236, 212, 0.18),
@@ -1757,8 +1757,8 @@
 
 .timeline-leather-stitch {
   border: 0;
-  border-radius: 8px;
-  padding: 0;
+  border-radius: 12px;
+  padding: 8px; /* the leather shows as a frame around the paper */
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1767,7 +1767,7 @@
 .timeline-sheet-panel {
   background: #FFFFFF;
   border: 1px solid #E5E1D8;
-  border-radius: 6px;
+  border-radius: 11px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .dark .timeline-sheet-panel {
@@ -1856,7 +1856,7 @@
   .desk-open-book,
   .desk-closed-book {
     --nb-h: calc(min(0.8 * (100vh - 40px), 68vh) + 30px);
-    --nb-page-w: calc(var(--nb-h) / var(--nb-ratio, 1.5));
+    --nb-page-w: calc(var(--nb-h) / var(--nb-ratio, 1.4142)); /* default: ISO A5 (√2) */
   }
 
   .desk-back-cover-open,
@@ -2176,7 +2176,5 @@ img {
   --part-calendar-leather: #8A3FD1; /* جلدة التقويم */
   --part-whiteboard: #00C2B8;     /* السبورة */
 }
-.calendar-backdrop-panel { background: var(--part-calendar-paper); }
-.cover-flat, .closed-book-page-edge, .front-cover { background: var(--part-notebook-cover); }
-.paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right { background: var(--part-notebook-paper); }
-.stitched-leather-spine, .book-spine-valley-cradle { background: var(--part-notebook-binding); }
+/* paper surface layers (relief/grain) carry no colour of their own: hide, so each part shows its one colour */
+.pbr-relief-notebook, .pbr-relief-cover, .pbr-relief-calendar, .pbr-relief-workspace, .pbr-workspace-keylight { display: none; }

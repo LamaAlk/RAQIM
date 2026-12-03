@@ -2,10 +2,11 @@
  * Room light, fixed in the scene (never in the camera): a tall floor lamp standing beside the desk and a small desk lamp on it.
  * <SceneLight plane="desk"|"wall"> is placed INSIDE the tilted desk / wall so it travels and tips with them.
  * It paints a shade (a dark veil with soft holes around each lit lamp) and a warm pool under each lit lamp, and, on the desk,
- * The lamps themselves are never drawn (like studio softboxes): only their light and shade show.
+ * On the desk the lamps themselves stand at the heart of their pools (LampBodies), lit or not.
  */
 import React from 'react';
 import { useAmbient, useAmt, type AmbientId } from '../utils/ambientLight';
+import { DeskLampBody, FloorLampBody } from './LampBodies';
 
 type On = { desk: boolean; floor: boolean; cool: boolean };
 const ON: Record<Exclude<AmbientId, 'none'>, On> = {
@@ -14,9 +15,11 @@ const ON: Record<Exclude<AmbientId, 'none'>, On> = {
   candle: { desk: true, floor: true, cool: false },
   night: { desk: true, floor: true, cool: true },
 };
-// lamp positions (percent of the plane) on the desk and on the wall behind it
+// lamp positions (percent of the plane) on the desk and on the wall behind it.
+// The desk plane is twice the screen wide and its right half is what shows (screen x% = (plane x − 50) × 2):
+// both lamps stand on the bare wood to the left, so neither covers the calendar or the notebook, and their light falls on the work.
 const POS = {
-  desk: { desk: [82, 24], floor: [3, 70] },
+  desk: { desk: [60, 14], floor: [56, 86] },
   wall: { desk: [80, 84], floor: [18, 46] },
 } as const;
 
@@ -82,6 +85,12 @@ export const SceneLight: React.FC<{ plane: 'desk' | 'wall'; pitch?: number }> = 
         </>
       )}
       <div aria-hidden="true" className={common} style={{ zIndex: 41, background: pools.join(','), opacity: amt.b / 100 }} />
+      {plane === 'desk' && (
+        <>
+          <DeskLampBody x={P.desk[0]} y={P.desk[1]} lit={on.desk} cool={on.cool} />
+          <FloorLampBody x={P.floor[0]} y={P.floor[1]} lit={on.floor} cool={on.cool} />
+        </>
+      )}
     </>
   );
 };

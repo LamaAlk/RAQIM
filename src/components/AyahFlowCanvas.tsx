@@ -36,6 +36,9 @@ import {
 } from '../types';
 import { LibraryVerseItem } from '../data/libraryData';
 import { SURAHS_META } from '../utils/quranData';
+import { DuaRefsMark, VerseCheckMark } from './FlowMarks';
+import { mushafText, refsForDua, verifyVerse } from '../utils/flowVerify';
+import { createHisnNode, HISN_NODE_ID, hisnSeeded, markHisnSeeded } from '../data/hisnPath';
 import {
   ALL_FLOW_RECITERS,
   DISCIPLINED_RECITERS,
@@ -63,6 +66,8 @@ export interface AyahFlowCanvasHandle {
   togglePlayFullFlow: () => void;
   stopPlayback: () => void;
   addGroupBranch: (parentId?: string) => void;
+  /** Adds the ready «التحصين» path (if it isn't there already). */
+  addHisnPath: () => void;
   autoArrange: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -582,7 +587,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
             if (startFromItemId && item.id === startFromItemId) {
               include = true;
             }
-            if (include) {
+            // a dua is read, not recited: it has no audio
+            if (include && item.kind !== 'dua') {
               orderedPairs.push({ nodeId: node.id, item });
             }
           });
@@ -616,21 +622,25 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         let rotationStep = 0;
         orderedPairs.forEach(({ nodeId, item }) => {
           const reps = Math.max(1, Math.min(99, item.repetitions || 1));
+          // a run (e.g. الفاتحة ١–٧) is recited whole each time, by the same reciter
+          const last = Math.max(item.ayahNumber, item.ayahEnd ?? item.ayahNumber);
           for (let rep = 1; rep <= reps; rep++) {
             const reciter = playback.rotateReciterPerRep
               ? pool[(baseStartIdx + rotationStep) % pool.length]
               : pool[baseStartIdx];
-            queue.push({
-              kind: 'ayah',
-              nodeId,
-              itemId: item.id,
-              surahNumber: item.surahNumber,
-              ayahNumber: item.ayahNumber,
-              surahName: item.surahName,
-              repIndex: rep,
-              totalReps: reps,
-              reciter,
-            });
+            for (let a = item.ayahNumber; a <= last; a++) {
+              queue.push({
+                kind: 'ayah',
+                nodeId,
+                itemId: item.id,
+                surahNumber: item.surahNumber,
+                ayahNumber: a,
+                surahName: item.surahName,
+                repIndex: rep,
+                totalReps: reps,
+                reciter,
+              });
+            }
             rotationStep += 1;
           }
         });
@@ -930,6 +940,91 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
     };
     const [dropTargetNodeId, setDropTargetNodeId] = useState<string | null>(null);
 
+    // ── checking: every verse that comes in (picked, dropped, imported, or a ready path) is matched against the
+    // mushaf; one with no text yet is filled from the mushaf itself. A dua carries its sources if we know them.
+    const patchItem = useCallback(
+      (nodeId: string, itemId: string, patch: Partial<AyahFlowItem>) =>
+        onChangeFlowState((prev) => ({
+          ...prev,
+          nodes: prev.nodes.map((n) =>
+            n.id !== nodeId ? n : { ...n, items: n.items.map((it) => (it.id !== itemId ? it : { ...it, ...patch })) }
+          ),
+        })),
+      [onChangeFlowState]
+    );
+    const checkingRef = useRef<Set<string>>(new Set());
+    // the checks run on while the canvas is open (each fill changes the nodes, which must not stop the rest)
+    const aliveRef = useRef(true);
+    useEffect(() => {
+      aliveRef.current = true;
+      return () => {
+        aliveRef.current = false;
+      };
+    }, []);
+    useEffect(() => {
+      const todo: Array<{ nodeId: string; item: AyahFlowItem }> = [];
+      nodes.forEach((n) =>
+        n.items.forEach((it) => {
+          const key = `${it.id}|${it.surahNumber}:${it.ayahNumber}-${it.ayahEnd ?? ''}|${it.text.length}`;
+          if (checkingRef.current.has(key)) return;
+          if (it.kind === 'dua') {
+            if (it.refs === undefined) {
+              const refs = refsForDua(it.text);
+              if (refs) {
+                checkingRef.current.add(key);
+                patchItem(n.id, it.id, { refs });
+              }
+            }
+            return;
+          }
+          if (it.verified !== undefined && it.text) return;
+          checkingRef.current.add(key);
+          todo.push({ nodeId: n.id, item: it });
+        })
+      );
+      if (!todo.length) return;
+      void (async () => {
+        for (const { nodeId, item } of todo) {
+          if (!aliveRef.current) return;
+          try {
+            if (!item.text) {
+              const text = await mushafText(item);
+              if (text) patchItem(nodeId, item.id, { text, verified: true });
+            } else {
+              const { ok } = await verifyVerse(item);
+              patchItem(nodeId, item.id, { verified: ok });
+            }
+          } catch {
+            // the Quran couldn't be reached: it stays unchecked and is tried again next time
+            checkingRef.current.forEach((k) => k.startsWith(`${item.id}|`) && checkingRef.current.delete(k));
+          }
+        }
+      })();
+    }, [nodes, patchItem]);
+
+    const handleUseMushafText = useCallback(
+      (nodeId: string, item: AyahFlowItem) => {
+        void mushafText(item)
+          .then((text) => text && patchItem(nodeId, item.id, { text, verified: true }))
+          .catch(() => flashNotice('تعذّر الوصول إلى المصحف الآن'));
+      },
+      [flashNotice, patchItem]
+    );
+
+    // «التحصين»: put once into her flow by itself; the button brings it back (or shows it) any time
+    const handleAddHisnPath = useCallback(() => {
+      onChangeFlowState((prev) => {
+        if (prev.nodes.some((n) => n.id === HISN_NODE_ID)) return prev;
+        const x = prev.nodes.length ? Math.max(...prev.nodes.map((n) => n.x)) + COLUMN_FOOTPRINT_W + 72 : 80;
+        const y = prev.nodes.length ? prev.nodes[0].y : 44;
+        return { ...prev, nodes: [...prev.nodes, createHisnNode(Math.round(x), Math.round(y))] };
+      });
+      markHisnSeeded();
+    }, [onChangeFlowState]);
+    useEffect(() => {
+      if (!hisnSeeded()) handleAddHisnPath();
+    }, [handleAddHisnPath]);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -937,6 +1032,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         togglePlayFullFlow: handleTogglePlayFullFlow,
         stopPlayback,
         addGroupBranch: handleAddGroupBranch,
+        addHisnPath: handleAddHisnPath,
         autoArrange: handleAutoArrange,
         zoomIn: () => setZoom((z) => Math.min(MAX_ZOOM, Math.round((z + 0.12) * 100) / 100)),
         zoomOut: () => setZoom((z) => Math.max(MIN_ZOOM, Math.round((z - 0.12) * 100) / 100)),
@@ -945,6 +1041,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
       [
         fitTreeToViewport,
         handleAddGroupBranch,
+        handleAddHisnPath,
         handleAutoArrange,
         handleTogglePlayFullFlow,
         stopPlayback,
@@ -1118,6 +1215,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       surahName: payload.surahName,
                       text: payload.text,
                       repetitions: reps,
+                      ayahEnd: undefined,
+                      kind: 'ayah',
+                      verified: undefined,
                     }
               ),
             };
@@ -1506,6 +1606,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                         isItemPlaying && activePlayback?.entry.kind === 'ayah';
                       const repKey = `${node.id}__${item.id}`;
                       const isRepOpen = openRepBadgeKey === repKey;
+                      const isDua = item.kind === 'dua';
+                      const isRun = !isDua && item.ayahEnd != null && item.ayahEnd !== item.ayahNumber;
 
                       return (
                         <React.Fragment key={item.id}>
@@ -1538,6 +1640,11 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                   {idx + 1}
                                 </span>
 
+                                {isDua ? (
+                                  <span dir="rtl" className="font-alexandria text-[11px] leading-none text-[#7A766F] dark:text-[#9E978B]">
+                                    دعاء
+                                  </span>
+                                ) : (
                                 <span
                                   dir="rtl"
                                   className={`font-quran text-[11px] leading-none transition-colors ${
@@ -1548,6 +1655,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 >
                                   بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
                                 </span>
+                                )}
 
                                 {/* Quiet Hover-Only CRUD & Reorder Controls */}
                                 <div className="flex items-center justify-end gap-0.5 min-w-[24px] opacity-0 group-hover/card:opacity-100 transition-opacity">
@@ -1571,6 +1679,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                       <ArrowDown className="w-2.5 h-2.5" />
                                     </button>
                                   )}
+                                  {!isDua && (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1584,6 +1693,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                   >
                                     <Edit3 className="w-2.5 h-2.5" />
                                   </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => handleDuplicateItem(node.id, item)}
@@ -1608,17 +1718,31 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 dir="rtl"
                                 className="my-2.5 flex items-center justify-center gap-2 px-1"
                               >
-                                <FlowAyahBracket
+                                {!isDua && <FlowAyahBracket
                                   side="right"
                                   className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
-                                />
-                                <p className="font-quran text-[19px] leading-[2.2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text">
-                                  {item.text}
-                                </p>
-                                <FlowAyahBracket
+                                />}
+                                {isDua ? (
+                                  <p className="font-alexandria text-[14px] leading-[2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text">
+                                    «{item.text}»
+                                  </p>
+                                ) : item.text ? (
+                                  <p
+                                    className={`font-quran text-[19px] leading-[2.2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text ${
+                                      isRun ? 'max-h-[232px] overflow-y-auto pe-1' : ''
+                                    }`}
+                                  >
+                                    {item.text}
+                                  </p>
+                                ) : (
+                                  <p className="font-alexandria text-[11.5px] text-center text-[#8A857C] py-3">
+                                    يُجلب النص من المصحف…
+                                  </p>
+                                )}
+                                {!isDua && <FlowAyahBracket
                                   side="left"
                                   className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
-                                />
+                                />}
                               </div>
 
                               {/* Card Bottom Row (LTR): [Rosette + Surah + Open in Quran] Left | [ReciterSwap Shuffle Repeat Play] Right */}
@@ -1626,6 +1750,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 dir="ltr"
                                 className="flex items-center justify-between gap-2 pt-0.5"
                               >
+                                {isDua ? (
+                                  <DuaRefsMark refs={item.refs} />
+                                ) : (
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
@@ -1643,7 +1770,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                       className="w-4 h-4 text-[#4A4742] dark:text-[#BDB6A8]"
                                     />
                                     <span dir="rtl" className="font-quran text-[12px] leading-none">
-                                      {item.surahName}
+                                      {item.surahName}{isRun ? ` ${toAr(item.ayahNumber)}–${toAr(item.ayahEnd as number)}` : ''}
                                     </span>
                                   </button>
 
@@ -1660,7 +1787,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                       <BookOpen className="w-3 h-3" />
                                     </button>
                                   )}
+                                  <VerseCheckMark verified={item.verified} onUseMushaf={() => handleUseMushafText(node.id, item)} />
                                 </div>
+                                )}
 
                                 {/* 4 Crisp Control Icons (Exact Order: ReciterSwap | Shuffle | Repeat | Play) */}
                                 <div className="flex items-center gap-2.5">

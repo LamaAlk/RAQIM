@@ -1,0 +1,616 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Eye, EyeOff } from 'lucide-react';
+import { MARGIN_LABELS, type ScreenMargins } from '../utils/screenFrame';
+import {
+  BOOKS_FRAME_DEFAULT,
+  NOTEBOOK_FRAME_DEFAULT,
+  CALENDAR_FRAME_DEFAULT,
+  PARTS,
+  PART_GROUPS,
+  TIMELINE_FRAME_DEFAULT,
+  partColor,
+  readParts,
+  resetParts,
+  useParts,
+  writeLook,
+  writeParts,
+  type PartKey,
+  type PartShadow,
+} from '../utils/partsStore';
+import { SizesOverlay, SizesPanel, sizeItemForPart, useLiveSizes, type SizeItemId } from './SizesTab';
+import { MaterialPicker } from './MaterialPicker';
+import type { MaterialCategory } from '../utils/materialLibrary';
+
+/** Which library shelves suit each part first. */
+const PREFER: Partial<Record<PartKey, MaterialCategory[]>> = {
+  'notebook-cover': ['leather', 'wood'],
+  'notebook-binding': ['leather'],
+  'notebook-paper': ['paper'],
+  'calendar-paper': ['paper'],
+  'calendar-leather': ['leather', 'wood'],
+  whiteboard: ['wood', 'paper'],
+  'board-frame': ['frame', 'wood'],
+  table: ['wood', 'leather'],
+  wall: ['wall', 'wood'],
+};
+
+/**
+ * «ستديو» (admin): edits the scene's parts live — each part's one colour, its surface (picture, texture
+ * read as shading, grain, sharpness, darkened edges, shadow), and the space of the elements that have one
+ * (margins taken off the screen). Everything is written to the parts store: the single definition.
+ */
+
+type FrameKey = 'calendar' | 'timeline' | 'books' | 'notebook';
+const FRAME_DEFAULTS: Record<FrameKey, ScreenMargins> = {
+  calendar: CALENDAR_FRAME_DEFAULT,
+  timeline: TIMELINE_FRAME_DEFAULT,
+  books: BOOKS_FRAME_DEFAULT,
+  notebook: NOTEBOOK_FRAME_DEFAULT,
+};
+const FRAME_LABELS: Record<FrameKey, string> = { calendar: 'التقويم', timeline: 'اللوح الزمني', books: 'الكتب الجانبية', notebook: 'الدفتر' };
+const FRAME_COLORS: Record<FrameKey, string> = { calendar: '#FF3B6B', timeline: '#FFB020', books: '#3BA7FF', notebook: '#7C4DFF' };
+
+const SHADOW_DEFAULT: PartShadow = { opacity: 40, size: 0, blur: 10, x: 0, y: 0, color: '#000000' };
+
+/** Pictures are shrunk before they are kept, so the store stays small. */
+const readPicture = (file: File, max = 1024): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(fr.error);
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('image'));
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/webp', 0.86));
+      };
+      img.src = String(fr.result);
+    };
+    fr.readAsDataURL(file);
+  });
+
+const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, children }) => (
+  <div className="bg-white border border-[#d1d5db] rounded-lg px-3 py-2.5 flex flex-col gap-[7px]">
+    {title && <div className="text-[12px] font-bold text-[#1f2937]">{title}</div>}
+    {children}
+  </div>
+);
+
+const Row: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({ label, children }) => (
+  <label className="flex items-center justify-between gap-2 text-[12px] text-[#374151]">
+    <span>{label}</span>
+    {children}
+  </label>
+);
+
+const Num: React.FC<{ value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; w?: number }> = ({
+  value,
+  onChange,
+  min = 0,
+  max = 100,
+  step = 0.5,
+  w = 85,
+}) => (
+  <input
+    type="number"
+    value={Number.isFinite(value) ? value : 0}
+    min={min}
+    max={max}
+    step={step}
+    onChange={(e) => onChange(Math.max(min, Math.min(max, Number(e.target.value) || 0)))}
+    style={{ width: w }}
+    className="px-1.5 py-[3px] border border-[#d1d5db] rounded text-[12px] text-center"
+  />
+);
+
+const Slider: React.FC<{ value: number; onChange: (v: number) => void; min: number; max: number; step?: number }> = ({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+}) => (
+  <input
+    type="range"
+    min={min}
+    max={max}
+    step={step}
+    value={value}
+    onChange={(e) => onChange(Number(e.target.value))}
+    className="w-[110px] accent-[#00b85c] cursor-pointer"
+  />
+);
+
+const Hint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="text-[10px] text-[#6b7280] leading-relaxed border-t border-dashed border-[#e5e7eb] pt-1.5">{children}</div>
+);
+
+const FileBtn: React.FC<{ onFile: (f: File) => void; label?: string }> = ({ onFile, label = 'اختيار صورة' }) => (
+  <label className="mini-btn cursor-pointer bg-[#f3f4f6] border border-[#d1d5db] px-2 py-1 rounded text-[11px] hover:bg-[#e5e7eb]">
+    {label}
+    <input
+      type="file"
+      accept="image/*"
+      className="hidden"
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) onFile(f);
+        e.target.value = '';
+      }}
+    />
+  </label>
+);
+
+const MiniBtn: React.FC<{ onClick: () => void; children: React.ReactNode }> = ({ onClick, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="bg-[#f3f4f6] border border-[#d1d5db] px-2 py-1 rounded text-[11px] hover:bg-[#e5e7eb] cursor-pointer"
+  >
+    {children}
+  </button>
+);
+
+/** Margins (and the move/size fields that work through them) for one element's space. */
+const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame, view }) => {
+  const parts = useParts();
+  const m = parts.frames?.[frame] ?? FRAME_DEFAULTS[frame];
+  const set = (n: ScreenMargins) => writeParts({ frames: { ...readParts().frames, [frame]: n } });
+  const w = Math.max(5, 100 - m.l - m.r);
+  const h = Math.max(5, 100 - m.t - m.b);
+  const axis = view === 'top' ? 'X' : 'H';
+  return (
+    <>
+      <Card title={`نسبة الهامش — ${FRAME_LABELS[frame]}`}>
+        {MARGIN_LABELS.map(([k, label]) => (
+          <Row key={k} label={`من ال${label === 'أعلى' ? 'اعلى' : label === 'أسفل' ? 'اسفل' : label}`}>
+            <span className="flex items-center gap-1.5">
+              <Slider value={m[k]} min={0} max={90} step={0.5} onChange={(v) => set({ ...m, [k]: v })} />
+              <Num value={m[k]} w={58} max={90} onChange={(v) => set({ ...m, [k]: v })} />
+            </span>
+          </Row>
+        ))}
+        <Hint>
+          الشاشة كاملة هي المرجع: يُطرح من كل جهة النسبة المكتوبة، والباقي هو حجم العنصر وموضعه. الحجم الآن {w.toFixed(1)}% ×{' '}
+          {h.toFixed(1)}%.
+        </Hint>
+      </Card>
+      <Card title="الموضع :">
+        <Row label="Y">
+          <Num
+            value={m.t}
+            min={0}
+            max={90}
+            onChange={(v) => {
+              const d = v - m.t;
+              set({ ...m, t: v, b: Math.max(0, m.b - d) });
+            }}
+          />
+        </Row>
+        <Row label={axis}>
+          <Num
+            value={m.l}
+            min={0}
+            max={90}
+            onChange={(v) => {
+              const d = v - m.l;
+              set({ ...m, l: v, r: Math.max(0, m.r - d) });
+            }}
+          />
+        </Row>
+        <Hint>
+          * اذا منظور أمامي H<br />* اذا منظور رأسي X<br />
+          تحريك الموضع ينقل العنصر بدون ما يغيّر حجمه.
+        </Hint>
+      </Card>
+      <Card title="الأبعاد (٪ من الشاشة)">
+        <Row label="العرض">
+          <Num value={w} min={5} max={100} onChange={(v) => set({ ...m, r: Math.max(0, 100 - m.l - v) })} />
+        </Row>
+        <Row label="الطول">
+          <Num value={h} min={5} max={100} onChange={(v) => set({ ...m, b: Math.max(0, 100 - m.t - v) })} />
+        </Row>
+      </Card>
+    </>
+  );
+};
+
+export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+  const parts = useParts();
+  const [sel, setSel] = useState<PartKey>('notebook-cover');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes'>('coords');
+  const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
+  // picking a part at the top also picks its element in «الأحجام»
+  useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
+  const [peek, setPeek] = useState(false);
+  const [note, setNote] = useState('');
+  const part = PARTS.find((p) => p.key === sel)!;
+  const group = PART_GROUPS.find((g) => g.keys.includes(sel))!;
+  const look = parts.looks?.[sel] || {};
+  const shadow = look.shadow ?? SHADOW_DEFAULT;
+
+  // outline the selected part on the live scene while the studio is open
+  useEffect(() => {
+    if (!open) return;
+    const tag = document.createElement('style');
+    tag.id = 'raqim-studio-sel';
+    tag.textContent = part.sel ? `${part.sel} { outline: 2px solid #facc15 !important; outline-offset: 2px; }` : '';
+    document.head.appendChild(tag);
+    return () => tag.remove();
+  }, [open, part.sel]);
+
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+
+  const saved = (ok: boolean) => setNote(ok ? '' : 'الصورة كبيرة على الحفظ: طُبّقت الحين لكنها ما بتبقى بعد إعادة التحميل.');
+  const setColor = (v: string) => writeParts({ colors: { ...readParts().colors, [sel]: v } });
+  const setShadow = (p: Partial<PartShadow>) => saved(writeLook(sel, { shadow: { ...shadow, ...p } }));
+
+  const frames = useMemo(
+    () =>
+      (Object.keys(FRAME_DEFAULTS) as FrameKey[]).map((k) => ({
+        k,
+        m: parts.frames?.[k] ?? FRAME_DEFAULTS[k],
+      })),
+    [parts.frames],
+  );
+
+  if (!open || typeof document === 'undefined') return null;
+  return <SceneStudioBody {...{ parts, sel, setSel, tab, setTab, sizeSel, setSizeSel, peek, setPeek, note, part, group, look, shadow, saved, setColor, setShadow, frames, onClose }} />;
+};
+
+/** The open studio (split out so the live size reader only runs while it is open). */
+const SceneStudioBody: React.FC<{
+  parts: ReturnType<typeof useParts>;
+  sel: PartKey;
+  setSel: (k: PartKey) => void;
+  tab: 'coords' | 'texture' | 'addons' | 'sizes';
+  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes') => void;
+  sizeSel: SizeItemId;
+  setSizeSel: (id: SizeItemId) => void;
+  peek: boolean;
+  setPeek: React.Dispatch<React.SetStateAction<boolean>>;
+  note: string;
+  part: (typeof PARTS)[number];
+  group: (typeof PART_GROUPS)[number];
+  look: NonNullable<ReturnType<typeof useParts>['looks']>[string];
+  shadow: PartShadow;
+  saved: (ok: boolean) => void;
+  setColor: (v: string) => void;
+  setShadow: (p: Partial<PartShadow>) => void;
+  frames: Array<{ k: FrameKey; m: ScreenMargins }>;
+  onClose: () => void;
+}> = ({ parts, sel, setSel, tab, setTab, sizeSel, setSizeSel, peek, setPeek, note, part, group, look, shadow, saved, setColor, setShadow, frames, onClose }) => {
+  const live = useLiveSizes();
+
+  const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
+
+  const thumb = (k: PartKey) => {
+    const L = parts.looks?.[k];
+    return {
+      backgroundColor: partColor(k, parts),
+      backgroundImage: L?.img ? `url("${L.img}")` : undefined,
+      backgroundSize: 'cover',
+    } as React.CSSProperties;
+  };
+
+  return createPortal(
+    <div dir="rtl" data-scene-studio="" className="fixed inset-0 z-[10000] pointer-events-none font-[system-ui]" style={{ color: '#1f2937' }}>
+      {tab === 'sizes' && <SizesOverlay live={live} sel={sizeSel} />}
+      {tab !== 'sizes' && parts.showFrames && (
+        <div className="absolute inset-0" aria-hidden="true">
+          {frames.map(({ k, m }) => (
+            <div
+              key={k}
+              className="absolute rounded-md"
+              style={{
+                left: `${m.l}vw`,
+                top: `${m.t}vh`,
+                width: `${Math.max(5, 100 - m.l - m.r)}vw`,
+                height: `${Math.max(5, 100 - m.t - m.b)}vh`,
+                border: `2px dashed ${FRAME_COLORS[k]}`,
+                background: `${FRAME_COLORS[k]}12`,
+              }}
+            >
+              <span className="absolute top-1 right-1 text-[11px] font-bold px-1.5 py-0.5 rounded text-white" style={{ background: FRAME_COLORS[k] }}>
+                {FRAME_LABELS[k]}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* top bar: the parts in their groups */}
+      <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
+        {PART_GROUPS.map((g) => (
+          <div key={g.label} className="flex gap-[2px]" title={g.label}>
+            {g.keys.map((k) => {
+              const p = PARTS.find((x) => x.key === k)!;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setSel(k)}
+                  className={`${tone[g.tone]} text-white text-[12px] px-3.5 py-[7px] rounded-[3px] whitespace-nowrap cursor-pointer ${
+                    sel === k ? 'outline outline-2 outline-[#00e676] font-bold' : ''
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+        <div className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setPeek((v) => !v)}
+          className="h-8 px-2.5 rounded-md bg-[#f3f4f6] border border-[#d1d5db] text-[11px] flex items-center gap-1 cursor-pointer"
+          title="إخفاء الألواح لرؤية المشهد كاملاً"
+        >
+          {peek ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          {peek ? 'إظهار الألواح' : 'رؤية المشهد'}
+        </button>
+        <button type="button" onClick={onClose} className="w-8 h-8 rounded-md hover:bg-[#f3f4f6] flex items-center justify-center cursor-pointer" title="إغلاق الستديو">
+          <X className="w-4 h-4" />
+        </button>
+      </header>
+
+      {!peek && (
+        <>
+          {/* right: the inspector */}
+          <aside className="pointer-events-auto absolute top-[52px] bottom-2 right-2 w-[330px] flex bg-white rounded-lg border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+            <div className="w-[34px] bg-[#f9fafb] border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
+              {(
+                [
+                  ['coords', 'الاحداثيات'],
+                  ['texture', 'الخامة'],
+                  ['addons', 'الاضافات'],
+                  ['sizes', 'الأحجام'],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTab(k)}
+                  className={`[writing-mode:vertical-rl] px-1.5 py-4 text-white text-[12px] font-bold rounded-l-md cursor-pointer ${
+                    tab === k ? 'bg-[#4b5563]' : 'bg-[#9ca3af]'
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 p-2.5 overflow-y-auto flex flex-col gap-2.5">
+              <div className="text-[12.5px] font-bold">
+                {group.label} ← {part.label}
+              </div>
+
+              {tab === 'coords' && (
+                <>
+                  <Card>
+                    <Row label="إظهار المساحات على الشاشة">
+                      <input
+                        type="checkbox"
+                        checked={!!parts.showFrames}
+                        onChange={(e) => writeParts({ showFrames: e.target.checked })}
+                        className="w-4 h-4 accent-[#00b85c]"
+                      />
+                    </Row>
+                  </Card>
+                  {part.frame ? (
+                    <FrameCard frame={part.frame} view={part.view} />
+                  ) : part.key === 'wall' ? (
+                    <Card title="الجدار">
+                      <Row label="فجوة الظل عن الطاولة (أسفل) ٪">
+                        <span className="flex items-center gap-1.5">
+                          <Slider
+                            value={parts.wallGapVh ?? 2.5}
+                            min={0}
+                            max={12}
+                            step={0.5}
+                            onChange={(v) => writeParts({ wallGapVh: v })}
+                          />
+                          <Num value={parts.wallGapVh ?? 2.5} w={50} max={12} onChange={(v) => writeParts({ wallGapVh: v })} />
+                        </span>
+                      </Row>
+                      <Hint>يمين ويسار وأعلى: كامل بلا طرح.</Hint>
+                    </Card>
+                  ) : (
+                    <Card>
+                      <Hint>«{part.label}» يتبع عنصره ويأخذ مكانه منه، فما له هوامش مستقلة.</Hint>
+                    </Card>
+                  )}
+                  <div className="text-[11px] font-bold text-[#6b7280] mt-1">مساحات العناصر الأخرى</div>
+                  {(['notebook', 'timeline', 'books'] as FrameKey[])
+                    .filter((k) => k !== part.frame)
+                    .map((k) => (
+                      <FrameCard key={k} frame={k} view="top" />
+                    ))}
+                </>
+              )}
+
+              {tab === 'texture' && (
+                <>
+                  <Card title="الخامة :">
+                    <Row label="او لون :">
+                      <span className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={partColor(sel, parts)}
+                          onChange={(e) => /^#[0-9a-fA-F]{6}$/.test(e.target.value.trim()) && setColor(e.target.value.trim())}
+                          className="w-[74px] px-1 py-[3px] border border-[#d1d5db] rounded text-[11px] font-mono text-center"
+                        />
+                        <input type="color" value={partColor(sel, parts)} onChange={(e) => setColor(e.target.value)} className="w-8 h-7 cursor-pointer" />
+                      </span>
+                    </Row>
+                    {part.surface ? (
+                      <>
+                        <div className="text-[11px] text-[#374151]">
+                          مكتبة الخامات (دقة عالية، حجمها ثابت في المشهد كله){look.img ? ' — مغطاة الآن بصورة' : ''}:
+                        </div>
+                        <MaterialPicker
+                          value={look.mat}
+                          def={part.defMat}
+                          prefer={PREFER[sel]}
+                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
+                        />
+                        <Row label="صورة :">
+                          <span className="flex gap-1">
+                            <FileBtn onFile={async (f) => saved(writeLook(sel, { img: await readPicture(f) }))} />
+                            {look.img && <MiniBtn onClick={() => writeLook(sel, { img: undefined })}>حذف</MiniBtn>}
+                          </span>
+                        </Row>
+                        <Row label="تصغير مع تكرار الصورة وتكبير">
+                          <Slider value={look.scale ?? 100} min={10} max={150} onChange={(v) => writeLook(sel, { scale: v })} />
+                        </Row>
+                      </>
+                    ) : (
+                      <Hint>
+                        {sel === 'pins'
+                          ? 'لون الدبوس الجديد اللي يطلع من الصحن.'
+                          : sel === 'notes'
+                            ? 'لون الملاحظة الجديدة على السبورة.'
+                            : 'لون إطار السبورة.'}
+                      </Hint>
+                    )}
+                  </Card>
+
+                  {part.surface && (
+                    <>
+                      <Card title="خامة الملمس :">
+                        <Row label="صورة (تُقرأ كطبقة ظلالية) :">
+                          <span className="flex gap-1">
+                            <FileBtn onFile={async (f) => saved(writeLook(sel, { bump: await readPicture(f, 768) }))} />
+                            {look.bump && <MiniBtn onClick={() => writeLook(sel, { bump: undefined })}>حذف</MiniBtn>}
+                          </span>
+                        </Row>
+                      </Card>
+                      <Card>
+                        <Row label="خشونة الملمس :">
+                          <Slider value={look.rough ?? 0} min={0} max={100} onChange={(v) => writeLook(sel, { rough: v })} />
+                        </Row>
+                        <Row label="دقة الصورة :">
+                          <Slider value={look.sharp ?? 100} min={50} max={150} onChange={(v) => writeLook(sel, { sharp: v })} />
+                        </Row>
+                        <Row label="تغميق الحواف :">
+                          <Slider value={look.vignette ?? 0} min={0} max={80} onChange={(v) => writeLook(sel, { vignette: v })} />
+                        </Row>
+                      </Card>
+                      <Card title="الظل :">
+                        <Row label="الشفافية :">
+                          <Slider value={shadow.opacity} min={0} max={100} onChange={(v) => setShadow({ opacity: v })} />
+                        </Row>
+                        <Row label="الحجم :">
+                          <Slider value={shadow.size} min={-30} max={50} onChange={(v) => setShadow({ size: v })} />
+                        </Row>
+                        <Row label="الضبابية :">
+                          <Slider value={shadow.blur} min={0} max={80} onChange={(v) => setShadow({ blur: v })} />
+                        </Row>
+                        <Row label="إزاحة يمين يسار :">
+                          <Slider value={shadow.x} min={-80} max={80} onChange={(v) => setShadow({ x: v })} />
+                        </Row>
+                        <Row label="إزاحة فوق تحت :">
+                          <Slider value={shadow.y} min={-80} max={80} onChange={(v) => setShadow({ y: v })} />
+                        </Row>
+                        <Row label="اللون">
+                          <input type="color" value={shadow.color} onChange={(e) => setShadow({ color: e.target.value })} className="w-8 h-7 cursor-pointer" />
+                        </Row>
+                        {look.shadow && (
+                          <div>
+                            <MiniBtn onClick={() => writeLook(sel, { shadow: undefined })}>بدون ظل</MiniBtn>
+                          </div>
+                        )}
+                      </Card>
+                    </>
+                  )}
+                </>
+              )}
+
+              {tab === 'addons' && (
+                <>
+                  {part.surface ? (
+                    <Card>
+                      <Row label="إزالة خلفية (الصورة والملمس)">
+                        <MiniBtn onClick={() => writeLook(sel, { img: undefined, bump: undefined, rough: 0 })}>تطبيق</MiniBtn>
+                      </Row>
+                      <Row label="نعومة الحواف">
+                        <Slider value={look.radius ?? 0} min={0} max={50} onChange={(v) => writeLook(sel, { radius: v })} />
+                      </Row>
+                      <Row label="إرجاع هذا الجزء لافتراضيه">
+                        <MiniBtn
+                          onClick={() => {
+                            const s = readParts();
+                            const looks = { ...s.looks };
+                            delete looks[sel];
+                            const colors = { ...s.colors };
+                            delete colors[sel];
+                            writeParts({ looks, colors });
+                          }}
+                        >
+                          تطبيق
+                        </MiniBtn>
+                      </Row>
+                    </Card>
+                  ) : (
+                    <Card>
+                      <Hint>«{part.label}» لون فقط.</Hint>
+                    </Card>
+                  )}
+                  <Card>
+                    <Hint>
+                      إضافة صورة أو نص فوق جزء، وإزالة لون معيّن من الصورة، وتحميل خط: ما زالت غير موجودة في هذا الستديو.
+                    </Hint>
+                  </Card>
+                  <MiniBtn
+                    onClick={() => {
+                      if (window.confirm('إرجاع كل الأجزاء والمساحات لافتراضيها؟')) resetParts();
+                    }}
+                  >
+                    إرجاع كل شيء لافتراضيه
+                  </MiniBtn>
+                </>
+              )}
+
+              {tab === 'sizes' && <SizesPanel live={live} sel={sizeSel} onSel={setSizeSel} />}
+
+              {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
+            </div>
+          </aside>
+
+          {/* left: the layers of the open group */}
+          <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d] rounded-md p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+            <div className="text-[11px] font-bold text-white/80">{group.label}</div>
+            {(group.parent ? [group.parent, ...group.keys.filter((k) => k !== group.parent)] : group.keys).map((k) => {
+              const p = PARTS.find((x) => x.key === k)!;
+              const nested = !!group.parent && k !== group.parent;
+              return (
+                <div key={k} className={nested ? 'mr-4 pr-2 border-r border-[#374151]' : ''}>
+                  <button type="button" onClick={() => setSel(k)} className="flex items-center gap-2 w-full text-right cursor-pointer">
+                    <span
+                      className={`w-[56px] h-[56px] rounded-md border-2 shrink-0 ${sel === k ? 'border-[#00e676] shadow-[0_0_0_2px_rgba(0,230,118,0.3)]' : 'border-[#374151]'}`}
+                      style={thumb(k)}
+                    />
+                    <span className="text-[11px] text-white leading-tight">{p.label}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </aside>
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+};

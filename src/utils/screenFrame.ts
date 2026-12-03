@@ -18,11 +18,55 @@ export const MARGIN_LABELS: Array<[keyof ScreenMargins, string]> = [
   ['l', 'يسار'],
 ];
 
+/** A box on the screen, in px. */
+export interface FitBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The area the margins leave on a W×H screen; with `aspect` (width ÷ height) the element's own shape is kept:
+ * the largest box of that shape that fits in the area, centred in it. The margins are the definition —
+ * px are only what they come to on this screen.
+ */
+export const fitBox = (m: ScreenMargins, W: number, H: number, aspect?: number): FitBox => {
+  const ax = (m.l / 100) * W;
+  const ay = (m.t / 100) * H;
+  const aw = Math.max(20, ((100 - m.l - m.r) / 100) * W);
+  const ah = Math.max(20, ((100 - m.t - m.b) / 100) * H);
+  if (!aspect || !isFinite(aspect) || aspect <= 0) return { x: ax, y: ay, w: aw, h: ah };
+  const w = Math.min(aw, ah * aspect);
+  const h = w / aspect;
+  return { x: ax + (aw - w) / 2, y: ay + (ah - h) / 2, w, h };
+};
+
+const screenSize = () => ({
+  W: typeof window !== 'undefined' ? window.innerWidth : 1280,
+  H: typeof window !== 'undefined' ? window.innerHeight : 800,
+});
+
 /**
  * Style for an absolutely positioned element whose box is the screen minus the margins.
  * `origin` is where its containing block starts on the screen (px), so the element lands where the screen says.
+ * With `aspect` the element keeps its shape inside that area (see fitBox).
  */
-export const frameStyle = (m: ScreenMargins, origin = { x: 0, y: 0 }): CSSProperties => {
+export const frameStyle = (m: ScreenMargins, origin = { x: 0, y: 0 }, aspect?: number): CSSProperties => {
+  if (aspect) {
+    const { W, H } = screenSize();
+    const b = fitBox(m, W, H, aspect);
+    return {
+      position: 'absolute',
+      left: `${Math.round(b.x - origin.x)}px`,
+      top: `${Math.round(b.y - origin.y)}px`,
+      right: 'auto',
+      bottom: 'auto',
+      width: `${Math.round(b.w)}px`,
+      height: `${Math.round(b.h)}px`,
+      maxWidth: 'none',
+    };
+  }
   const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const h = typeof window !== 'undefined' ? window.innerHeight : 800;
   return {
@@ -46,7 +90,8 @@ export function useScreenFrame(
   saved: ScreenMargins | undefined,
   enabled = true,
   onCalibrate?: (m: ScreenMargins) => void,
-): [CSSProperties | undefined, (el: HTMLElement | null) => void] {
+  aspect?: number,
+): [CSSProperties | undefined, (el: HTMLElement | null) => void, { x: number; y: number }] {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [, bump] = useState(0);
@@ -87,5 +132,5 @@ export function useScreenFrame(
       cancelAnimationFrame(raf2);
     };
   }, [el, enabled, saved, onCalibrate]);
-  return [enabled && saved ? frameStyle(saved, origin) : undefined, ref];
+  return [enabled && saved ? frameStyle(saved, origin, aspect) : undefined, ref, origin];
 }

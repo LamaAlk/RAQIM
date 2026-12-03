@@ -30,9 +30,11 @@ import cow2 from '../assets/covers/cow-2.jpg';
 import deer from '../assets/covers/deer.jpg';
 import cowhide from '../assets/covers/cowhide.jpg';
 import tricolor from '../assets/covers/tricolor.jpg';
+import mainCowhide from '../assets/covers/main-cowhide.png';
 
 /** Ready-made cover pictures (from Lama). */
 export const READY_COVERS: Array<{ id: string; label: string; url: string }> = [
+  { id: 'main-cowhide', label: 'جلد بقري أبيض وبني', url: mainCowhide },
   { id: 'cow-1', label: 'بقري بني', url: cow1 },
   { id: 'zebra', label: 'حمار وحشي', url: zebra },
   { id: 'cow-2', label: 'بقري غامق', url: cow2 },
@@ -88,6 +90,8 @@ export type MaterialTarget =
   | 'cover'
   | 'paper'
   | 'workspace'
+  | 'wall'
+  | 'table'
   | 'timeline_frame'
   | 'timeline_paper'
   | 'calendar_frame'

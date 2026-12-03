@@ -25,6 +25,8 @@ const LABEL: Record<MaterialTarget, string> = {
   cover: 'غلاف الدفتر',
   paper: 'ورق الدفتر',
   workspace: 'لبّاد التقويم',
+  wall: 'الجدار',
+  table: 'الطاولة',
   timeline_frame: 'غلاف اللوح الزمني',
   timeline_paper: 'ورق اللوح الزمني',
   calendar_frame: 'غلاف لوح التقويم',

@@ -1,0 +1,78 @@
+import React, { useEffect, useState } from 'react';
+import { MATERIAL_CATEGORY_LABEL, MATERIAL_LIBRARY, materialThumb, type MaterialCategory } from '../utils/materialLibrary';
+
+/** Thumbnails are drawn one by one after the panel opens, so it never freezes. */
+const thumbs = new Map<string, string>();
+
+/** «مكتبة الخامات» in the studio: pick the material a part wears (or none: colour only). */
+export const MaterialPicker: React.FC<{
+  value?: string;
+  /** the part's default material, marked as such */
+  def?: string;
+  /** which categories suit this part first (the rest stay reachable) */
+  prefer?: MaterialCategory[];
+  onPick: (id: string | undefined) => void;
+}> = ({ value, def, prefer = [], onPick }) => {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const todo = MATERIAL_LIBRARY.filter((m) => !thumbs.has(m.id));
+    let i = 0;
+    const step = () => {
+      if (!alive || i >= todo.length) return;
+      const m = todo[i++];
+      thumbs.set(m.id, materialThumb(m));
+      bump((n) => n + 1);
+      window.setTimeout(step, 0);
+    };
+    window.setTimeout(step, 0);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const cats = Object.keys(MATERIAL_CATEGORY_LABEL) as MaterialCategory[];
+  const order = [...prefer, ...cats.filter((c) => !prefer.includes(c))];
+  const current = value ?? def;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => onPick('none')}
+        className={`self-start text-[11px] px-2 py-1 rounded border cursor-pointer ${value === 'none' ? 'bg-[#1f2937] text-white border-[#1f2937]' : 'bg-[#f3f4f6] border-[#d1d5db]'}`}
+      >
+        بدون خامة (اللون فقط)
+      </button>
+      {order.map((c) => (
+        <div key={c}>
+          <div className="text-[11px] font-bold text-[#6b7280] mb-1">{MATERIAL_CATEGORY_LABEL[c]}</div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {MATERIAL_LIBRARY.filter((m) => m.category === c).map((m) => {
+              const on = current === m.id && value !== 'none';
+              const t = thumbs.get(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  title={m.label}
+                  onClick={() => onPick(m.id === def ? undefined : m.id)}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer"
+                >
+                  <span
+                    className={`block w-full aspect-square rounded-md border-2 bg-[#e5e7eb] bg-cover ${on ? 'border-[#00b85c] shadow-[0_0_0_2px_rgba(0,184,92,0.3)]' : 'border-[#e5e7eb]'}`}
+                    style={t ? { backgroundImage: `url(${t})` } : { backgroundColor: m.hex }}
+                  />
+                  <span className="text-[9.5px] leading-tight text-[#374151] text-center">
+                    {m.label}
+                    {m.id === def && <span className="text-[#00b85c]"> ●</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};

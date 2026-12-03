@@ -18,6 +18,7 @@ import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
+import { readParts } from '../utils/partsStore';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 
@@ -177,7 +178,7 @@ export const Whiteboard: React.FC<{
   }, []);
 
   const [sel, setSel] = useState<Sel>(null);
-  const [pinColor, setPinColor] = useState(PIN_COLORS[1]);
+  const [pinColor, setPinColor] = useState(() => readParts().colors['pins'] || PIN_COLORS[1]);
   const [threadColor, setThreadColor] = useState(THREAD_COLORS[0]);
   /** A thread on its way: from this pin to the pointer. */
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -360,7 +361,7 @@ export const Whiteboard: React.FC<{
   actRef.current.remove = () => remove();
   const addCard = () => {
     const n = board.cards.length;
-    const card = { id: uid('card'), x: 0.18 + (n % 5) * 0.12, y: 0.12 + (n % 3) * 0.16, w: 0.13, h: 0.2, text: '', color: CARD_COLORS[0] };
+    const card = { id: uid('card'), x: 0.18 + (n % 5) * 0.12, y: 0.12 + (n % 3) * 0.16, w: 0.13, h: 0.2, text: '', color: readParts().colors['notes'] || CARD_COLORS[0] };
     onChange({ ...board, cards: [...board.cards, card] });
     setSel({ kind: 'card', id: card.id });
   };
@@ -403,22 +404,36 @@ export const Whiteboard: React.FC<{
   const selCard = sel?.kind === 'card' ? board.cards.find((c) => c.id === sel.id) : undefined;
 
   return (
-    <div className="absolute inset-0" dir="rtl">
-      {/* the felt board */}
+    <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'clamp(14px, 2.4vmin, 34px)' }}>
+      {/* the frame: a real band of wood (it wears a material, carved Arabic wood by default), its width
+          a share of the screen; the felt sits recessed inside it */}
       <div
+        data-part="board-frame"
+        aria-hidden="true"
+        className="absolute inset-0 rounded-[8px] pointer-events-none"
+        style={{
+          backgroundColor: 'var(--part-board-frame, #3A2A1C)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -2px 3px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6)',
+        }}
+      />
+      {/* the felt board */}
+      <div data-part="whiteboard"
         ref={ref}
         data-wb-felt="1"
         onClick={onBoardClick}
         onPointerMove={onBoardMove}
         onPointerUp={onBoardUp}
-        className="absolute inset-[10px] rounded-[5px] overflow-hidden transition-[background-color] duration-300"
+        className="absolute rounded-[3px] overflow-hidden transition-[background-color] duration-300"
         style={{
+          inset: 'var(--board-frame-w)',
           backgroundColor: 'var(--part-whiteboard)',
           backgroundImage: 'none',
           backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
+          // recessed into the frame: shadow under its top and left inner edges
           boxShadow: bare
-            ? 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 5px #CFC8B8, 0 0 0 6px rgba(0,0,0,0.25), 0 16px 30px -14px rgba(0,0,0,0.5)'
-            : 'inset 0 1px 4px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6), 0 0 0 6px #3A2A1C, 0 0 0 7px rgba(0,0,0,0.35)',
+            ? 'inset 0 2px 5px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(0,0,0,0.25)'
+            : 'inset 0 3px 7px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(0,0,0,0.3)',
           cursor: pending ? 'crosshair' : undefined,
         }}
       >

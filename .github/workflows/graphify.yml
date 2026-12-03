@@ -1,0 +1,40 @@
+# Builds the Graphify knowledge graph of the code (code only, offline: tree-sitter, no AI calls)
+# and keeps graphify-out/ on the "graph" branch, so Claude reads the graph instead of every file.
+name: Graphify
+
+on:
+  push:
+    branches: ["dev", "graphify"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build the graph (code only)
+        env:
+          GRAPHIFY_BACKEND: none
+        run: |
+          printf 'node_modules/\n.git/\ndist/\ngraphify-out/\npublic/\n' > .graphifyignore
+          uvx --python 3.12 --from graphifyy graphify --help > help.txt 2>&1 || true
+          ( uvx --python 3.12 --from graphifyy graphify extract src --code-only \
+            || uvx --python 3.12 --from graphifyy graphify update src \
+            || uvx --python 3.12 --from graphifyy graphify build src ) > log.txt 2>&1 || true
+          uvx --python 3.12 --from graphifyy graphify cluster-only src >> log.txt 2>&1 || true
+          mkdir -p graphify-out && cp -r src/graphify-out/. graphify-out/ 2>/dev/null || true
+          mv help.txt log.txt graphify-out/
+          ls -la graphify-out
+      - name: Keep graphify-out on the "graph" branch
+        run: |
+          cd graphify-out
+          git init -q -b graph
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Graph of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" graph

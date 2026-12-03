@@ -63,6 +63,9 @@ export interface SessionRecord {
   entrySource?: 'manual' | 'auto' | 'voice'; // مصدر الإدخال (جاهز للصوت مستقبلاً)
 }
 
+/** The standard notebook page (ISO A5, 148 × 210 mm): height ÷ width = √2. */
+export const A5_PAGE_RATIO = Math.SQRT2;
+
 export type TaskEntityType = 'surah_ayah' | 'khatma' | 'text';
 
 export interface IndependentTask {
@@ -596,8 +599,8 @@ export interface CalendarStylePreferences {
   calendarFrame?: { t: number; r: number; b: number; l: number };
   timelineMargins?: { t: number; r: number; b: number; l: number };
   calendarWidthVw?: number; // 20..70 (خلفية التقويم مستقلة)
-  /** مقاس صفحة الدفتر: الارتفاع ثابت، والعرض = الارتفاع ÷ هذه النسبة (1 = مربع، 1.5، 2) */
-  notebookPageRatio?: 1 | 1.5 | 2;
+  /** مقاس صفحة الدفتر: الارتفاع ثابت، والعرض = الارتفاع ÷ هذه النسبة (√2 ≈ 1.414 = A5 القياسي، 1 = مربع، 1.5، 2) */
+  notebookPageRatio?: number;
   calendarHeightVh?: number; // 30..85 (خلفية التقويم مستقلة)
   dayCellWidthPx?: number; // 28..130 px (عرض المربع الواحد)
   dayCellHeightPx?: number; // 28..130 px (طول المربع الواحد)
@@ -650,6 +653,21 @@ export interface AyahFlowItem {
   surahName: string;
   text: string;
   repetitions: number; // 1..99
+  /** A run of verses: ayahNumber … ayahEnd recited together as one repetition. */
+  ayahEnd?: number;
+  /** 'dua': a written supplication — no surah, no audio. Missing = a verse. */
+  kind?: 'ayah' | 'dua';
+  /** A dua's sources (each opens a search for it). */
+  refs?: DuaReference[];
+  /** A verse's text checked against the mushaf: true = matches, false = differs, missing = not checked yet. */
+  verified?: boolean;
+}
+
+export interface DuaReference {
+  /** e.g. «صحيح مسلم (٢١٨٦)» */
+  label: string;
+  /** what is searched for to show the source */
+  query: string;
 }
 
 export interface AyahFlowNode {

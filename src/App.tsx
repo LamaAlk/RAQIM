@@ -166,8 +166,11 @@ export default function App() {
   }, []);
 
   const applySyncedBundleToApp = useCallback(
-    (bundle: RaqimSyncedDatasetBundle, newStickers?: CommunitySticker[]) => {
+    (bundle: RaqimSyncedDatasetBundle, newStickers?: CommunitySticker[], opts: { applyCustomState?: boolean } = {}) => {
       setSyncedBundle(bundle);
+      // The imported state snapshot is applied once, when it is imported. At startup it must not be laid
+      // again over the live state, or every launch brings back the old looks and notebooks.
+      const customState = opts.applyCustomState === false ? null : bundle.customState;
 
       const bgPhotoTokens = bundle.photos
         .filter((p) => p.category === 'background' || p.category === 'frame')
@@ -196,7 +199,7 @@ export default function App() {
         bundle.verses.length > 0 ||
         bundle.projects.length > 0 ||
         bgPhotoTokens.length > 0 ||
-        Boolean(bundle.customState);
+        Boolean(customState);
 
       if (!hasDatasetUpdates) return;
 
@@ -211,7 +214,7 @@ export default function App() {
       }));
 
       setState((prev) => {
-        const mergedCustomState = bundle.customState || {};
+        const mergedCustomState = customState || {};
         const currentSelectedBgs = prev.duaPreferences?.selectedBackgrounds || [
           'frame:embroidery',
           'frame:watercolor',
@@ -262,7 +265,7 @@ export default function App() {
     loadRaqimSyncedData()
       .then((bundle) => {
         if (!active) return;
-        applySyncedBundleToApp(bundle);
+        applySyncedBundleToApp(bundle, undefined, { applyCustomState: false });
       })
       .catch(console.error);
     return () => {

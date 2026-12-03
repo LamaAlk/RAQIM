@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {cleanupLegacyStorage} from './utils/legacyCleanup';
+import { applyParts } from './utils/partsStore';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './fonts-offline.css';
@@ -8,6 +9,7 @@ import './index.css';
 import {installUiFeedback} from './utils/uiFeedback';
 import {installAppFeel} from './utils/appFeel';
 import {installFullscreenLock} from './utils/fullscreenLock';
+import {installAppInstall} from './utils/installApp';
 
 // soft button clicks + full screen on the first tap
 installUiFeedback();
@@ -15,8 +17,11 @@ installUiFeedback();
 installAppFeel();
 // «تقييد ملء الشاشة»
 installFullscreenLock();
+// home-screen install: the browser's prompt, and <html data-app-mode="installed|browser">
+installAppInstall();
 
 cleanupLegacyStorage();
+applyParts();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

@@ -26,6 +26,10 @@ import {
   RemoteProfileDoc,
 } from '../firebase';
 import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
+
+type CalPrefsPatch =
+  | Partial<CalendarStylePreferences>
+  | ((prev: CalendarStylePreferences) => Partial<CalendarStylePreferences>);
 import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
 import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
 import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../utils/stickerStorage';
@@ -69,6 +73,7 @@ import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import { useScreenFrame } from '../utils/screenFrame';
+import { BOOKS_FRAME_DEFAULT, CALENDAR_FRAME_DEFAULT, TIMELINE_FRAME_DEFAULT, useParts } from '../utils/partsStore';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -144,9 +149,6 @@ const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '
 function toArDigits(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
 }
-
-/** التقويم: من الشاشة يُحذف يمين ١٥٪ ويسار ٣٥٪ وأعلى ١٠٪ وأسفل ٢٠٪ — الباقي (٥٠٪ × ٧٠٪) هو حجمه وموضعه */
-const CALENDAR_FRAME_DEFAULT = { t: 10, r: 15, b: 20, l: 35 };
 
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
   fontFamily: "'Alexandria', sans-serif",
@@ -311,68 +313,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
   // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
-  const tableFx = useFx('table');
   const padFx = useFx('pad');
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
-          {/* The table is plain white, unless she chose another material for it */}
-          {!calPrefs.workspaceBgHex && !uncompressed4kTextures.workspace?.url && !calPrefs.workspaceBgImageUrl && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0"
-              style={{
-                backgroundColor: 'var(--part-table)',
-              }}
-            />
-          )}
-          {/* Optional Zero-Compression 4K or Custom Workspace Background Texture */}
-          {(uncompressed4kTextures.workspace?.url || calPrefs.workspaceBgImageUrl) && (
-            <div
-              aria-hidden="true"
-              style={
-                uncompressed4kTextures.workspace?.url
-                  ? {
-                      backgroundImage: `url("${uncompressed4kTextures.workspace.url}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center center',
-                      opacity: isDark ? 0.45 : 0.78,
-                    }
-                  : {
-                      ...getCustomBackgroundImageStyle(
-                        calPrefs.workspaceBgImageUrl,
-                        calPrefs.workspaceBgImageScalePct ?? 100,
-                        calPrefs.workspaceBgImageFit || 'cover'
-                      ),
-                      opacity: calPrefs.workspaceBgImageOpacity ?? 1, // a picture on the board shows full; she can thin it
-                    }
-              }
-              className="pointer-events-none absolute inset-0 z-0"
-            />
-          )}
-          {/* Procedural Architectural Desk Normal/Bump Micro-Grain (suppressed when custom texture map is active) */}
-          {!calPrefs.alphaOverlays?.workspace?.imageUrl && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-workspace pointer-events-none absolute inset-0 z-[1]"
-            />
-          )}
-          <SeamlessAlphaPbrLayer
-            config={calPrefs.alphaOverlays?.workspace}
-            lightAngleDeg={pbrSettings.lightAngleDeg}
-            roughnessIntensity={pbrSettings.grainIntensity}
-            isDark={isDark}
-            maxResolution={pbrTextureResolution}
-            zIndexClass="z-[1]"
-          />
-          <PatternLayer kind={calPrefs.patternOverlays?.workspace} />
-      {tableFx.edge > 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[2]"
-          style={{ background: `radial-gradient(ellipse 72% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(18,10,4,${(0.62 * tableFx.edge) / 100}) 100%)` }}
-        />
-      )}
+      {/* الطاولة: تعريف واحد، لون واحد (--part-table). لا خامات ولا طبقات فوقه */}
+      <div data-part="table" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
     </>
   );
   const boardBoxStyle: React.CSSProperties =
@@ -550,23 +496,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     ...DEFAULT_CAL_PREFS,
     ...normalizedStoredCalPrefs,
   };
-  const [calFrame, calFrameRef] = useScreenFrame(calPrefs.calendarFrame ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
-  const [tlFrame, tlFrameRef] = useScreenFrame(calPrefs.timelineMargins, isSm, (m) => updateCalPrefs({ timelineMargins: m }));
+  // the studio's store is the one definition of each element's space; the older saved values are the fallback
+  const parts = useParts();
+  const booksFrame = parts.frames?.books ?? BOOKS_FRAME_DEFAULT;
+  const wallGapVh = parts.wallGapVh ?? calPrefs.wallGapVh;
+  const [calFrame, calFrameRef] = useScreenFrame(parts.frames?.calendar ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
+  const [tlFrame, tlFrameRef] = useScreenFrame(parts.frames?.timeline ?? TIMELINE_FRAME_DEFAULT, isSm);
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
   const dk = (hex: string) => darkenHex(hex, calDarkness);
 
-  const updateCalPrefs = (patch: Partial<CalendarStylePreferences>) => {
-    setLocalCalPrefs((prev) => ({ ...prev, ...patch }));
+  /** A patch, or a function of the LATEST prefs (use it for nested maps such as alphaOverlays, so two quick
+   *  edits on different surfaces don't overwrite each other with a stale copy). */
+  const updateCalPrefs = (patch: CalPrefsPatch) => {
+    const resolve = (cur: CalendarStylePreferences) => (typeof patch === 'function' ? patch(cur) : patch);
+    setLocalCalPrefs((prev) => ({ ...prev, ...resolve(prev) }));
     if (onUpdateState) {
-      onUpdateState((prev) => ({
-        ...prev,
-        calendarPreferences: {
-          ...DEFAULT_CAL_PREFS,
-          ...(prev.calendarPreferences || {}),
-          ...patch,
-        },
-      }));
+      onUpdateState((prev) => {
+        const cur = { ...DEFAULT_CAL_PREFS, ...(prev.calendarPreferences || {}) } as CalendarStylePreferences;
+        return { ...prev, calendarPreferences: { ...cur, ...resolve(cur) } };
+      });
     }
   };
 
@@ -933,6 +882,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const nbStickerInputRef = useRef<HTMLInputElement | null>(null);
 
   // Studio Desk Interactive Positioning (تحريك التقويم، سحب التقويم يساراً، إنزال الدفتر)
+  // a temporary nudge of the calendar (reset by «استعادة الموضع»), in % of the screen so it keeps proportion
   const [calendarOffset, setCalendarOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [calendarShiftLeft, setCalendarShiftLeft] = useState<boolean>(false);
   const [notebookLowered, setNotebookLowered] = useState<boolean>(false);
@@ -1194,8 +1144,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const st = calendarDragRef.current;
     if (!st) return;
     setCalendarOffset({
-      x: Math.max(-220, Math.min(220, Math.round(st.origX + (e.clientX - st.startX)))),
-      y: Math.max(-70, Math.min(180, Math.round(st.origY + (e.clientY - st.startY)))),
+      x: Math.max(-11.5, Math.min(11.5, st.origX + ((e.clientX - st.startX) / window.innerWidth) * 100)),
+      y: Math.max(-6.5, Math.min(16.5, st.origY + ((e.clientY - st.startY) / window.innerHeight) * 100)),
     });
   };
 
@@ -1287,8 +1237,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return createDefaultNotebookForProject(effectiveProject, selectedDateStr);
   }, [effectiveProject, selectedDateStr]);
 
+  /** Patch the notebook of the project open NOW, on top of its latest saved copy (not this render's copy):
+   *  two quick edits, or one that lands after a picture finishes loading, must not undo each other. */
   const handlePatchActiveNotebook = (patch: Partial<ProjectNotebookData>) => {
-    handleUpdateProjectNotebook(effectiveProject.id, { ...activeNotebook, ...patch });
+    if (!onUpdateState) return;
+    const projectId = effectiveProject.id;
+    const notebookOf = (proj: ProjectPlan) =>
+      proj.notebook && proj.notebook.spreads?.length > 0 ? proj.notebook : createDefaultNotebookForProject(proj, selectedDateStr);
+    onUpdateState((prev) => {
+      const list = prev.projects || [];
+      const proj = list.find((p) => p.id === projectId);
+      if (!proj) {
+        if (projectId !== studioShowcaseProject.id) return prev;
+        return { ...prev, projects: [{ ...studioShowcaseProject, notebook: { ...notebookOf(studioShowcaseProject), ...patch } }, ...list] };
+      }
+      return { ...prev, projects: list.map((p) => (p.id === projectId ? { ...p, notebook: { ...notebookOf(p), ...patch } } : p)) };
+    });
+    if (projectId === studioShowcaseProject.id && !selectedProject) setSelectedProjectId(studioShowcaseProject.id);
   };
 
   /** «تصفير التصميم»: every look back to the start — the notebook, its paper and straps, the
@@ -2316,11 +2281,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
         <div ref={deskSlotRef} className="relative flex-1 min-w-0 flex flex-col sm:block">
           <div
-            style={
-              !isDark && calPrefs.workspaceBgHex
-                ? { background: calPrefs.workspaceBgHex }
-                : undefined
-            }
             data-material-surface="workspace"
             className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
               camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
@@ -2345,7 +2305,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             camY={camY}
             goTo={yGo}
             contentInset={camOn ? deskInset : undefined}
-            wallGapVh={calPrefs.wallGapVh}
+            wallGapVh={wallGapVh}
+            farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
             onOffset={(px, f) => setCamX(f * 44)}
@@ -2390,16 +2351,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
               {ganttMode !== 'plan' && (
-                <div
+                <div data-part="calendar-leather"
                   aria-hidden="true"
                   data-material-surface="desk_pad"
                   className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"
                   style={
                     {
-                      '--cal-w': `${calPrefs.calendarWidthVw ?? 46}vw`,
-                      '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
-                      '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
-                      '--cal-y': `${calendarOffset.y}px`,
+                      '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
+                      '--cal-y': `${calendarOffset.y}vh`,
                       ...calFrame,
                       transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
                       transformOrigin: '50% 50%',
@@ -2424,10 +2383,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 onMouseLeave={() => setCalendarHovered(false)}
                 style={
                   {
-                    '--cal-w': `${calPrefs.calendarWidthVw ?? 46}vw`,
-                    '--cal-h': `${calPrefs.calendarHeightVh ?? 83}vh`,
-                    '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -68 : 0)}px`,
-                    '--cal-y': `${calendarOffset.y}px`,
+                    '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
+                    '--cal-y': `${calendarOffset.y}vh`,
                     ...calFrame,
                     boxShadow: pbrPhysics.calendarShadow,
                   } as React.CSSProperties
@@ -2630,45 +2587,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
                 >
-                {(uncompressed4kTextures.calendar?.url || calPrefs.calendarBgImageUrl) && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      ...(uncompressed4kTextures.calendar?.url
-                        ? {
-                            backgroundImage: `url("${uncompressed4kTextures.calendar.url}")`,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center center',
-                            opacity: 0.7,
-                          }
-                        : {
-                            ...getCustomBackgroundImageStyle(
-                              calPrefs.calendarBgImageUrl,
-                              calPrefs.calendarBgImageScalePct ?? 100,
-                              calPrefs.calendarBgImageFit || 'cover'
-                            ),
-                            opacity: calPrefs.calendarBgImageOpacity ?? 0.5,
-                          }),
-                    }}
-                    className="pointer-events-none absolute inset-0 z-0"
-                  />
-                )}
-                {/* Procedural Thick Uncoated Cardstock Embossed Micro-Relief (suppressed when custom texture map is active) */}
-                {!calPrefs.alphaOverlays?.calendar_paper?.imageUrl && (
-                  <div
-                    aria-hidden="true"
-                    className="pbr-relief-calendar pointer-events-none absolute inset-0 z-[1]"
-                  />
-                )}
-                <SeamlessAlphaPbrLayer
-                  config={calPrefs.alphaOverlays?.calendar_paper}
-                  lightAngleDeg={pbrSettings.lightAngleDeg}
-                  roughnessIntensity={pbrSettings.grainIntensity}
-                  isDark={isDark}
-                  maxResolution={pbrTextureResolution}
-                  zIndexClass="z-[1]"
-                />
-                <PatternLayer kind={calPrefs.patternOverlays?.calendar_paper} />
+                {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
                 </div>
 
                 <div className="relative z-10 flex flex-col flex-1 min-h-0">
@@ -3276,7 +3195,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>,
               document.body
             )}
-            {ganttMode !== 'plans_tool' && !visitStickers && (
+            {!visitStickers && (
               <SahifaAddBar
                 topView={deskView === 'down'}
                 onAgenda={() => setShowNewPlanModal(true)}

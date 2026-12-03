@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookHeart, BookOpen, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FolderClosed, FolderOpen, GitBranch, GitBranchPlus, Volume2, Heart, ImagePlus, Layers, LayoutGrid, Loader2, Maximize2, Minus, Network, Palette, Pause, Play, Plus, Repeat, RotateCcw, Search, Shield, Shuffle, Square, Trash2, Type, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookHeart, BookOpen, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FolderClosed, FolderOpen, GitBranch, GitBranchPlus, Volume2, Heart, ImagePlus, Layers, LayoutGrid, Loader2, Maximize2, Minus, Network, Palette, Pause, Play, Plus, Repeat, RotateCcw, Search, Shield, ShieldCheck, Shuffle, Square, Trash2, Type, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   AppState,
   AyahFlowState,
@@ -2642,6 +2642,16 @@ export const DuasView: React.FC<DuasViewProps> = ({
               className="w-6 h-6 rounded-md flex items-center justify-center text-[#686259] dark:text-[#A69E91] hover:bg-[#EFECE5] dark:hover:bg-[#24211D] cursor-pointer"
             >
               <GitBranchPlus className="w-3 h-3" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => flowCanvasRef.current?.addHisnPath()}
+              data-tip="مسار التحصين"
+              aria-label="إضافة مسار التحصين"
+              className="w-6 h-6 rounded-md flex items-center justify-center text-[#5E7A66] dark:text-[#A9C4B0] hover:bg-[#EFECE5] dark:hover:bg-[#24211D] cursor-pointer"
+            >
+              <ShieldCheck className="w-3 h-3" />
             </button>
 
             <button
