@@ -378,11 +378,11 @@ const SceneStudioBody: React.FC<{
             <div className="w-[34px] bg-[#f9fafb] border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
               {(
                 [
-                  ['texture', 'الخامة'],
-                  ['addons', 'الاضافات'],
-                  ['sizes', 'الحجم'],
-                  ['motion', 'تحريك'],
-                  ['lighting', 'الإضاءة'],
+                  ['texture', 'الخامات'],
+                  
+                  ['sizes', 'التحريك والحجم'],
+                  
+                  ['lighting', 'الاستديو الضوئي'],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -592,7 +592,7 @@ const SceneStudioBody: React.FC<{
 
               {tab === 'lighting' && <LightingStudio />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}
-              {tab === 'motion' && <Card title="تحريك العناصر كمجموعة">{(Object.keys(FRAME_DEFAULTS) as FrameKey[]).map(k=><Row key={k} label={FRAME_LABELS[k]}><input type="checkbox" checked={moving.includes(k)} onChange={e=>setMoving(v=>e.target.checked?[...v,k]:v.filter(x=>x!==k))}/></Row>)}<div className="flex flex-wrap gap-2"><MiniBtn onClick={()=>move(-1,0)}>←</MiniBtn><MiniBtn onClick={()=>move(1,0)}>→</MiniBtn><MiniBtn onClick={()=>move(0,-1)}>↑</MiniBtn><MiniBtn onClick={()=>move(0,1)}>↓</MiniBtn></div><Hint>كل ضغطة تحرك العناصر المحددة بنسبة 1% دون تغيير أبعادها.</Hint></Card>}
+              {tab === 'sizes' && <Card title="تحريك العناصر كمجموعة">{(Object.keys(FRAME_DEFAULTS) as FrameKey[]).map(k=><Row key={k} label={FRAME_LABELS[k]}><input type="checkbox" checked={moving.includes(k)} onChange={e=>setMoving(v=>e.target.checked?[...v,k]:v.filter(x=>x!==k))}/></Row>)}<div className="flex flex-wrap gap-2"><MiniBtn onClick={()=>move(-1,0)}>←</MiniBtn><MiniBtn onClick={()=>move(1,0)}>→</MiniBtn><MiniBtn onClick={()=>move(0,-1)}>↑</MiniBtn><MiniBtn onClick={()=>move(0,1)}>↓</MiniBtn></div><Hint>كل ضغطة تحرك العناصر المحددة بنسبة 1% دون تغيير أبعادها.</Hint></Card>}
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
