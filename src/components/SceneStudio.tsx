@@ -19,6 +19,7 @@ import {
   type PartShadow,
 } from '../utils/partsStore';
 import { SizesOverlay, SizesPanel, sizeItemForPart, useLiveSizes, type SizeItemId } from './SizesTab';
+import { LightingStudio } from './LightingStudio';
 import { MaterialPicker } from './MaterialPicker';
 import type { MaterialCategory } from '../utils/materialLibrary';
 
@@ -223,7 +224,7 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
 export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes'>('coords');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting'>('coords');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
@@ -273,8 +274,8 @@ const SceneStudioBody: React.FC<{
   parts: ReturnType<typeof useParts>;
   sel: PartKey;
   setSel: (k: PartKey) => void;
-  tab: 'coords' | 'texture' | 'addons' | 'sizes';
-  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes') => void;
+  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting';
+  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting') => void;
   sizeSel: SizeItemId;
   setSizeSel: (id: SizeItemId) => void;
   peek: boolean;
@@ -376,6 +377,7 @@ const SceneStudioBody: React.FC<{
                   ['texture', 'الخامة'],
                   ['addons', 'الاضافات'],
                   ['sizes', 'الأحجام'],
+                  ['lighting', 'الإضاءة'],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -583,6 +585,7 @@ const SceneStudioBody: React.FC<{
                 </>
               )}
 
+              {tab === 'lighting' && <LightingStudio />}
               {tab === 'sizes' && <SizesPanel live={live} sel={sizeSel} onSel={setSizeSel} />}
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
