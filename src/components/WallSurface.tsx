@@ -4,10 +4,9 @@
  * a soft shade toward its top. Whatever hangs on it goes in as children.
  */
 import React from 'react';
-import { WallLamp } from './WallLamp';
+import { LightingScene } from './LightingStudio';
 
 export const WallSurface: React.FC<{ lightAngleDeg?: number; continued?: boolean; children?: React.ReactNode }> = ({
-  lightAngleDeg = 45,
   continued = false,
   children,
 }) => (
@@ -16,7 +15,7 @@ export const WallSurface: React.FC<{ lightAngleDeg?: number; continued?: boolean
     {!continued && (
       <div data-part="wall" data-material-surface="wall" className="absolute pointer-events-none" style={{ inset: '-80% -260% 0 -260%', backgroundColor: 'var(--part-wall)' }} />
     )}
-    <WallLamp lightAngleDeg={lightAngleDeg} />
     <div className="absolute inset-0">{children}</div>
+    {!continued && <LightingScene />}
   </div>
 );
