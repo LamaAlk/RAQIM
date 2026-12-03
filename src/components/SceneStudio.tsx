@@ -18,8 +18,8 @@ import {
   type PartKey,
   type PartShadow,
 } from '../utils/partsStore';
-import { SizesOverlay, SizesPanel, sizeItemForPart, useLiveSizes, type SizeItemId } from './SizesTab';
-import { LightingStudio } from './LightingStudio';
+import { SIZE_ITEMS, SizesOverlay, SizesPanel, sizeItemForPart, useLiveSizes, type SizeItemId } from './SizesTab';
+import { LightingStudio, useLamps } from './LightingStudio';
 import { MaterialPicker } from './MaterialPicker';
 import type { MaterialCategory } from '../utils/materialLibrary';
 
@@ -224,7 +224,7 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
 export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting'>('coords');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion'>('coords');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
@@ -274,8 +274,8 @@ const SceneStudioBody: React.FC<{
   parts: ReturnType<typeof useParts>;
   sel: PartKey;
   setSel: (k: PartKey) => void;
-  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting';
-  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting') => void;
+  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion';
+  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion') => void;
   sizeSel: SizeItemId;
   setSizeSel: (id: SizeItemId) => void;
   peek: boolean;
@@ -292,6 +292,10 @@ const SceneStudioBody: React.FC<{
   onClose: () => void;
 }> = ({ parts, sel, setSel, tab, setTab, sizeSel, setSizeSel, peek, setPeek, note, part, group, look, shadow, saved, setColor, setShadow, frames, onClose }) => {
   const live = useLiveSizes();
+  const lamps = useLamps();
+  const [lampSel,setLampSel]=useState('');
+  const [moving,setMoving]=useState<FrameKey[]>(['notebook']);
+  const move=(dx:number,dy:number)=>{const old=readParts().frames||{};const next={...old};for(const k of moving){const m=old[k]||FRAME_DEFAULTS[k];const x=Math.max(-m.l,Math.min(m.r,dx));const y=Math.max(-m.t,Math.min(m.b,dy));next[k]={l:m.l+x,r:m.r-x,t:m.t+y,b:m.b-y};}writeParts({frames:next});};
 
   const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
 
@@ -306,7 +310,7 @@ const SceneStudioBody: React.FC<{
 
   return createPortal(
     <div dir="rtl" data-scene-studio="" className="fixed inset-0 z-[10000] pointer-events-none font-[system-ui]" style={{ color: '#1f2937' }}>
-      {tab === 'sizes' && <SizesOverlay live={live} sel={sizeSel} />}
+      {tab === 'sizes' && !lampSel && <SizesOverlay live={live} sel={sizeSel} />}
       {tab !== 'sizes' && parts.showFrames && (
         <div className="absolute inset-0" aria-hidden="true">
           {frames.map(({ k, m }) => (
@@ -376,7 +380,8 @@ const SceneStudioBody: React.FC<{
                   ['coords', 'الاحداثيات'],
                   ['texture', 'الخامة'],
                   ['addons', 'الاضافات'],
-                  ['sizes', 'الأحجام'],
+                  ['sizes', 'الحجم'],
+                  ['motion', 'تحريك'],
                   ['lighting', 'الإضاءة'],
                 ] as const
               ).map(([k, l]) => (
@@ -586,7 +591,8 @@ const SceneStudioBody: React.FC<{
               )}
 
               {tab === 'lighting' && <LightingStudio />}
-              {tab === 'sizes' && <SizesPanel live={live} sel={sizeSel} onSel={setSizeSel} />}
+              {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}
+              {tab === 'motion' && <Card title="تحريك العناصر كمجموعة">{(Object.keys(FRAME_DEFAULTS) as FrameKey[]).map(k=><Row key={k} label={FRAME_LABELS[k]}><input type="checkbox" checked={moving.includes(k)} onChange={e=>setMoving(v=>e.target.checked?[...v,k]:v.filter(x=>x!==k))}/></Row>)}<div className="flex flex-wrap gap-2"><MiniBtn onClick={()=>move(-1,0)}>←</MiniBtn><MiniBtn onClick={()=>move(1,0)}>→</MiniBtn><MiniBtn onClick={()=>move(0,-1)}>↑</MiniBtn><MiniBtn onClick={()=>move(0,1)}>↓</MiniBtn></div><Hint>كل ضغطة تحرك العناصر المحددة بنسبة 1% دون تغيير أبعادها.</Hint></Card>}
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
