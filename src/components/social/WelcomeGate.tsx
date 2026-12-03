@@ -5,7 +5,7 @@
  *          a note about how data is kept, the dedication and the contact e-mail.
  *   X (and the page marks beside it) = explore without an account.
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import {
   CloudError,
@@ -70,11 +70,22 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
   const [reservedCode, setReservedCode] = useState<string | null>(null);
   const [emailCopied, setEmailCopied] = useState(false);
 
+  const [intro,setIntro]=useState(false);
+  const [slide,setSlide]=useState(0);
+  const [visitedLast,setVisitedLast]=useState(false);
+  const [tip,setTip]=useState(false);
+  const touch=useRef(0);
+  const pendingPage=useRef<Page|undefined>(undefined);
+  useEffect(()=>{if(!intro||slide===2)return;const timer=window.setTimeout(()=>setSlide(s=>Math.min(2,s+1)),8000);return()=>clearTimeout(timer)},[intro,slide]);
+  useEffect(()=>{if(slide===2)setVisitedLast(true)},[slide]);
+  const pages=[{title:'رقيم RAQIM',sections:[['تصنيف الخطط','ختم القرآن • التحصين • الاستغفار'],['تحليل السلوك والتنبؤ','تحليل نمط النشاط الزمني • نقاط ذروة النشاط والانقطاع • مؤشرات الالتزام والاتزان • مناطق النمو والتراجع'],['التسجيل التلقائي','المنجز والمتبقي نسبة وعدداً • متوسط مدة قراءة الصفحة • متوسط القراءة اليومية • سجل النشاط الزمني الكامل']]},{title:'تصنيف الاستيراد والتحقق',sections:[['الاستيراد الذكي','رفع لقطات الشاشة وتحويلها إلى نصوص مصنفة: دعاء، آية، سورة، ذكر، ملاحظات'],['التحقق','المراجع البحثية والمطابقة مع القرآن والربط بالمحتوى السمعي للقراء'],['آية فلو — تحفيز الذاكرة الصوتية','التكرار بصوت قارئ محدد • كل كرة بصوت قارئ مختلف • كل آية بصوت قارئ مختلف']]},{title:'رقيم RAQIM',sections:[['المفكرة الرقمية','المخطط الزمني للمهام • مخطط جانت • التقويم الرقمي'],['قرآن','سبحة • آية فلو • الراصد الصوتي للقراءة والذكر • المكتبة الصوتية للقرآن'],['أدوات رقيم','الملاحظات • البطاقات • الملصقات • السبورة • المشاركة والتفاعل • إدارة الخصوصية • الرسم']]}];
+  if(intro||tip)return <div dir="rtl" role="dialog" aria-modal="true" className="fixed inset-0 z-[90] bg-white text-black flex flex-col items-center justify-center p-6">{tip?<><h2 className="text-2xl font-bold">اجعل رقيم قريباً منك</h2><p className="my-5 text-center">لحفظ رقيم كتطبيق، افتح قائمة المتصفح واختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية. على آيفون استخدم قائمة المشاركة.</p><button className="rounded bg-[#1E5A2A] text-white p-3" onClick={()=>{setTip(false);if(pendingPage.current)window.dispatchEvent(new CustomEvent('raqim:go',{detail:pendingPage.current}))}}>متابعة إلى رقيم</button></>:<><div className="w-full max-w-5xl flex-1 flex flex-col justify-center overflow-y-auto" onTouchStart={e=>{touch.current=e.touches[0].clientX}} onTouchEnd={e=>{const d=e.changedTouches[0].clientX-touch.current;if(Math.abs(d)>35)setSlide(s=>Math.max(0,Math.min(2,s+(d>0?1:-1))))}}><h1 className="text-4xl font-bold mb-10">{pages[slide].title}</h1><div className="grid grid-cols-1 md:grid-cols-3 gap-8">{pages[slide].sections.map(([h,t])=><section key={h}><h2 className="font-bold text-xl mb-3">{h}</h2><p>{t}</p></section>)}</div></div>{visitedLast&&<button className="absolute top-4 right-4 text-red-700" aria-label="إغلاق التعريف" onClick={()=>{setIntro(false);setTip(true)}}><X/></button>}<div className="flex items-center gap-5 p-4"><button disabled={slide===0} onClick={()=>setSlide(s=>s-1)}>السابق</button>{pages.map((_,i)=><button key={i} aria-label={`صفحة ${i+1}`} onClick={()=>setSlide(i)} className={`w-3 h-3 rounded-full ${slide===i?'bg-black':'bg-gray-300'}`}/>)}<button disabled={slide===2} onClick={()=>setSlide(s=>s+1)}>التالي</button></div></>}</div>;
   if (!session.configured || !session.authReady || session.user || session.guest) return null;
 
   const explore = (page?: Page) => {
+    pendingPage.current=page;
+    setIntro(true);
     session.setGuest(true);
-    if (page) window.dispatchEvent(new CustomEvent('raqim:go', { detail: page }));
   };
 
   const submitLogin = async (e: React.FormEvent) => {
@@ -82,6 +93,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
     setLoginError(null);
     setLoginBusy(true);
     try {
+      setIntro(true);
       if (loginMode === 'admin') {
         await loginAsAdmin(adminName, password);
         await session.refreshProfile();
@@ -90,6 +102,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       }
       setPassword('');
     } catch (err) {
+      setIntro(false);
       setLoginError(errText(err));
     } finally {
       setLoginBusy(false);
@@ -106,11 +119,13 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
     setCreateBusy(true);
     try {
       // A newcomer starts clean (plus the basic plans and the public library).
+      setIntro(true);
       markNextAccountFresh();
       const prof = await reserveCodeAccount({ name, password: newPassword, preferredCode: offeredCode });
       setReservedCode(prof.code);
       await session.refreshProfile();
     } catch (err) {
+      setIntro(false);
       setCreateError(errText(err));
     } finally {
       setCreateBusy(false);
