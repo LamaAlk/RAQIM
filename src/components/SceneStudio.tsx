@@ -224,7 +224,7 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
 export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion'>('coords');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion'>('sizes');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
@@ -237,13 +237,13 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ 
 
   // outline the selected part on the live scene while the studio is open
   useEffect(() => {
-    if (!open) return;
+    if (!open || (tab !== 'texture' && tab !== 'addons')) return;
     const tag = document.createElement('style');
     tag.id = 'raqim-studio-sel';
     tag.textContent = part.sel ? `${part.sel} { outline: 2px solid #facc15 !important; outline-offset: 2px; }` : '';
     document.head.appendChild(tag);
     return () => tag.remove();
-  }, [open, part.sel]);
+  }, [open, part.sel, tab]);
 
   useEffect(() => {
     if (!open) return;
@@ -295,7 +295,7 @@ const SceneStudioBody: React.FC<{
   const lamps = useLamps();
   const [lampSel,setLampSel]=useState('');
   const [moving,setMoving]=useState<FrameKey[]>(['notebook']);
-  const move=(dx:number,dy:number)=>{const old=readParts().frames||{};const next={...old};for(const k of moving){const m=old[k]||FRAME_DEFAULTS[k];const x=Math.max(-m.l,Math.min(m.r,dx));const y=Math.max(-m.t,Math.min(m.b,dy));next[k]={l:m.l+x,r:m.r-x,t:m.t+y,b:m.b-y};}writeParts({frames:next});};
+  const move=(dx:number,dy:number)=>{if(!moving.length)return;const old=readParts().frames||{};const next={...old};const selected=moving.map(k=>old[k]||FRAME_DEFAULTS[k]);const x=Math.max(-Math.min(...selected.map(m=>m.l)),Math.min(Math.min(...selected.map(m=>m.r)),dx));const y=Math.max(-Math.min(...selected.map(m=>m.t)),Math.min(Math.min(...selected.map(m=>m.b)),dy));for(const k of moving){const m=old[k]||FRAME_DEFAULTS[k];next[k]={l:m.l+x,r:m.r-x,t:m.t+y,b:m.b-y};}writeParts({frames:next});};
 
   const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
 
@@ -336,7 +336,7 @@ const SceneStudioBody: React.FC<{
 
       {/* top bar: the parts in their groups */}
       <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
-        {PART_GROUPS.map((g) => (
+        {(tab === 'texture' || tab === 'addons') && PART_GROUPS.map((g) => (
           <div key={g.label} className="flex gap-[2px]" title={g.label}>
             {g.keys.map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
@@ -355,6 +355,7 @@ const SceneStudioBody: React.FC<{
             })}
           </div>
         ))}
+        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'lighting' ? 'الإضاءة — المصابيح' : 'الإحداثيات'}</strong>}
         <div className="flex-1" />
         <button
           type="button"
@@ -377,7 +378,6 @@ const SceneStudioBody: React.FC<{
             <div className="w-[34px] bg-[#f9fafb] border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
               {(
                 [
-                  ['coords', 'الاحداثيات'],
                   ['texture', 'الخامة'],
                   ['addons', 'الاضافات'],
                   ['sizes', 'الحجم'],
@@ -400,7 +400,7 @@ const SceneStudioBody: React.FC<{
 
             <div className="flex-1 p-2.5 overflow-y-auto flex flex-col gap-2.5">
               <div className="text-[12.5px] font-bold">
-                {group.label} ← {part.label}
+                {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : 'مصادر الإضاءة'}
               </div>
 
               {tab === 'coords' && (
@@ -598,8 +598,8 @@ const SceneStudioBody: React.FC<{
             </div>
           </aside>
 
-          {/* left: the layers of the open group */}
-          <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d] rounded-md p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+          {/* left: surface layers only for surface commands */}
+          {(tab === 'texture' || tab === 'addons') && <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d] rounded-md p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
             <div className="text-[11px] font-bold text-white/80">{group.label}</div>
             {(group.parent ? [group.parent, ...group.keys.filter((k) => k !== group.parent)] : group.keys).map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
@@ -616,7 +616,7 @@ const SceneStudioBody: React.FC<{
                 </div>
               );
             })}
-          </aside>
+          </aside>}
         </>
       )}
     </div>,
