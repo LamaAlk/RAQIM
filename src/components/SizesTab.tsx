@@ -60,6 +60,7 @@ interface Live {
   W: number;
   H: number;
   boxes: Partial<Record<SizeItemId, Box>>;
+  layoutBoxes: Partial<Record<SizeItemId, Box>>;
 }
 
 /** The union of the boxes on screen of everything the selector matches (the studio itself left out). */
@@ -80,6 +81,16 @@ const measure = (sel: string): Box | undefined => {
   return l === Infinity ? undefined : { l, t, r, b };
 };
 
+/** Layout dimensions exclude CSS camera transforms; coordinates are relative to the layout root. */
+const measureLayout = (sel:string): Box|undefined => {
+  const elements=Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(el=>!el.closest('[data-scene-studio]')&&el.offsetWidth>0&&el.offsetHeight>0);
+  if(!elements.length)return undefined;
+  const el=elements.reduce((a,b)=>a.offsetWidth*a.offsetHeight>=b.offsetWidth*b.offsetHeight?a:b);
+  let l=0,t=0;let node:HTMLElement|null=el;
+  while(node){l+=node.offsetLeft;t+=node.offsetTop;node=node.offsetParent as HTMLElement|null;}
+  return {l,t,r:l+el.offsetWidth,b:t+el.offsetHeight};
+};
+
 const fromMargins = (m: ScreenMargins, W: number, H: number): Box => ({
   l: (m.l / 100) * W,
   t: (m.t / 100) * H,
@@ -94,11 +105,14 @@ export function useLiveSizes(): Live {
     const W = window.innerWidth;
     const H = window.innerHeight;
     const boxes: Live['boxes'] = {};
+    const layoutBoxes: Live['layoutBoxes'] = {};
     for (const it of SIZE_ITEMS) {
       const box = it.frame ? fromMargins(parts.frames?.[it.frame] ?? FRAME_DEFAULTS[it.frame], W, H) : it.sel ? measure(it.sel) : undefined;
       if (box) boxes[it.id] = box;
+      const layout=it.frame?box:it.sel?measureLayout(it.sel):undefined;
+      if(layout)layoutBoxes[it.id]=layout;
     }
-    return { W, H, boxes };
+    return { W, H, boxes, layoutBoxes };
   };
   const [live, setLive] = useState<Live>(read);
   useEffect(() => {
@@ -223,9 +237,9 @@ const Head: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /** The inspector side: the principle, the element picker, and the chosen element's numbers. */
 export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: SizeItemId) => void }> = ({ live, sel, onSel }) => {
-  const { W, H, boxes } = live;
+  const { W, H, layoutBoxes } = live;
   const it = SIZE_ITEMS.find((i) => i.id === sel)!;
-  const box = boxes[sel];
+  const box = layoutBoxes[sel];
   const m = box ? marginsOf(box, W, H) : undefined;
   // the worked example from the notebook sketch, on this screen
   const ex = { t: 20, b: 5, l: 20, r: 30 };
@@ -269,7 +283,7 @@ export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: Siz
         <div className={`text-[10.5px] rounded px-2 py-1 mb-1 ${it.frame ? 'bg-[#ecfdf5] text-[#047857]' : 'bg-[#fffbeb] text-[#92400e]'}`}>
           {it.frame
             ? 'معرّف بالهوامش (القاعدة). للتعديل: تبويب الاحداثيات.'
-            : 'لم يُربط بالقاعدة بعد: الأرقام مقاسة من مكانه الحالي ومحسوبة عكسيًا.'}
+            : 'قياس التخطيط الأصلي قبل تحويلات الكاميرا؛ النسب مرجعية للشاشة وليست هوامش محفوظة.'}
         </div>
         {box && m ? (
           <>
@@ -277,9 +291,9 @@ export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: Siz
             <Row k="العرض" v={`${px(box.r - box.l)} · ${pct(100 - m.l - m.r)}`} />
             <Row k="الطول" v={`${px(box.b - box.t)} · ${pct(100 - m.t - m.b)}`} />
             <Head>الإحداثيات</Head>
-            <Row k="Y" v={`${px(box.t)} · ${pct(m.t)}`} />
-            <Row k={it.view === 'top' ? 'X (الأمام)' : 'H (الارتفاع)'} v={`${px(box.l)} · ${pct(m.l)}`} />
-            <Head>تعريف الحجم والموضع من نسبة الهوامش</Head>
+            <Row k="X (أفقي)" v={`${px(box.l)} · ${pct(m.l)}`} />
+            <Row k="Y (رأسي)" v={`${px(box.t)} · ${pct(m.t)}`} />
+            <Head>{it.frame ? "تعريف الحجم والموضع من نسبة الهوامش" : "المسافات المرجعية للشاشة (ليست إعدادات محفوظة)"}</Head>
             <Row k="الأعلى" v={`${pct(m.t)} · ${px(box.t)}`} />
             <Row k="الأسفل" v={`${pct(m.b)} · ${px(H - box.b)}`} />
             <Row k="اليمين" v={`${pct(m.r)} · ${px(W - box.r)}`} />
