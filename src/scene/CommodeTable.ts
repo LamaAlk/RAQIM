@@ -55,3 +55,34 @@ export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, a
   root.position.y += tabletopY - size.y * .5;
   return root;
 }
+
+export function bindCommodeDrawers(model: THREE.Object3D) {
+  const drawers = new Map<string, { node: THREE.Object3D; closed: number; open: boolean; frame: number }>();
+  for (const number of [1, 2, 3]) {
+    const node = model.getObjectByName(`chinese_commode_drawer_0${number}`);
+    if (!node) continue;
+    const id = `desk-drawer-${number}`;
+    node.userData.sceneId = id;
+    drawers.set(id, { node, closed: node.position.z, open: false, frame: 0 });
+  }
+  return {
+    toggle(id: string) {
+      const drawer = drawers.get(id);
+      if (!drawer) return;
+      cancelAnimationFrame(drawer.frame);
+      drawer.open = !drawer.open;
+      const start = performance.now();
+      const from = drawer.node.position.z;
+      const to = drawer.closed + (drawer.open ? .24 : 0);
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - start) / 290);
+        drawer.node.position.z = THREE.MathUtils.lerp(from, to, progress * (2 - progress));
+        if (progress < 1) drawer.frame = requestAnimationFrame(step);
+      };
+      drawer.frame = requestAnimationFrame(step);
+    },
+    dispose() {
+      for (const drawer of drawers.values()) cancelAnimationFrame(drawer.frame);
+    },
+  };
+}

@@ -1,8 +1,8 @@
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { STUDIO_LIGHTING, type StudioLightingId } from '../scene/StudioLighting';
-import { loadCommodeTable } from '../scene/CommodeTable';
+import { bindCommodeDrawers, loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
-import { readParts } from '../utils/partsStore';
+import { readParts, useParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
@@ -21,7 +21,7 @@ import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
  const host=useRef<HTMLDivElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [notebookFocus,setNotebookFocus]=useState(false);
+ const lamps=useLamps();const parts=useParts();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [view,setView]=useState<'desk'|'top'|'notebook'>('desk');
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -88,14 +88,19 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.set(p[0],p[1],current?p[2]:p[2]*tableDepth/5);
  }
  }catch{}
+ let drawers:ReturnType<typeof bindCommodeDrawers>|undefined;
  const interaction=new InteractionManager(scene,(id,materialIndex)=>{
- setSelected(id==='binder-sample'?'دفتر Binder':id||'');
+ setSelected(id==='binder-sample'?'دفتر Binder':id?.startsWith('desk-drawer-')?`درج ${id.slice(-1)}`:id||'');
  window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}));
  if(id==='binder-sample'&&materialIndex!==undefined){
   requestAnimationFrame(()=>{if(alive)window.dispatchEvent(new CustomEvent(BINDER_REGION_SELECT,{detail:materialIndex}))});
  }
- },id=>movable.includes(id),()=>{
+ },id=>movable.includes(id)||id==='binder-sample',()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
+ },id=>{
+ if(id==='notebook')setView('notebook');
+ else if(id==='books')book.setOpen(true);
+ else drawers?.toggle(id);
  });
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  const diffusers=new Map<THREE.MeshStandardMaterial,{level:number;source:THREE.SpotLight}>();
@@ -117,7 +122,15 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  let environment:THREE.Texture|undefined;
  let requestedStudio:StudioLightingId|undefined;
  let studioRequest=0;
+ const roomBackground=new THREE.Color('#211913');
+ const syncBackground=()=>{
+  const showSky=readParts().studioBackground!==false;
+  scene.scene.background=showSky&&environment?environment:roomBackground;
+  scene.scene.backgroundIntensity=.36;
+  scene.scene.backgroundBlurriness=.20;
+ };
  const syncEnvironment=()=>{
+  syncBackground();
   const preset=STUDIO_LIGHTING.find(item=>item.id===readParts().studioLighting)??STUDIO_LIGHTING[0];
   if(requestedStudio===preset.id)return;
   requestedStudio=preset.id;
@@ -128,6 +141,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
    scene.scene.environmentIntensity=preset.intensity;
    const previous=environment;
    scene.scene.environment=environment=texture;
+   syncBackground();
    previous?.dispose();
   }).catch(error=>{
    if(alive&&request===studioRequest){requestedStudio=undefined;setError(String(error))}
@@ -148,14 +162,14 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),
  ).then(model=>{
  if(!alive){disposeModel(model);return}
- add('table',model);imported.push(model);
+ add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;environment?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
- useEffect(()=>{const r=runtime.current;if(!r)return;if(notebookFocus)r.camera.focus('notebook','angled');else r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset,notebookFocus]);
+ useEffect(()=>{const r=runtime.current;if(!r)return;if(view==='notebook')r.camera.focus('notebook','angled');else if(pitch>.5||view==='top')r.scene.lockFrame(pitch>.5?'wall':'table',offset);else r.camera.focus('table','angled')},[pitch,offset,view]);
  const entries=agenda?.entries,paper=agenda?.paper,font=agenda?.font;
  useEffect(()=>{
  const r=runtime.current;if(!r||!entries||!paper||!font)return;
@@ -179,5 +193,27 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  }
  r.syncSupplemental();
  },[lamps]);
- return <div style={{position:'absolute',inset:0,background:'#070605'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:48,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button type="button" aria-pressed={notebookFocus} onClick={()=>setNotebookFocus(value=>!value)}>{notebookFocus?'عرض المكتب':'تقريب الدفتر'}</button><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:90,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
+ return <div className="absolute inset-0 bg-[#211913]">
+  <div ref={host} className="h-full w-full touch-none" />
+  <div dir="rtl" className="absolute left-3 top-12 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
+   <label className="flex items-center gap-1.5">نمط السماء
+    <select className="rounded bg-[#3b3028] px-2 py-1" value={parts.studioLighting??1}
+      onChange={event=>writeParts({studioLighting:Number(event.target.value) as StudioLightingId})}>
+     {STUDIO_LIGHTING.map(studio=><option key={studio.id} value={studio.id}>{studio.label}</option>)}
+    </select>
+   </label>
+   <label className="flex items-center gap-1"><input type="checkbox" checked={parts.studioBackground!==false}
+    onChange={event=>writeParts({studioBackground:event.target.checked})} />إظهار خلفية السماء</label>
+   <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>
+   <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>عرض علوي</button>
+   <button type="button" aria-pressed={view==='notebook'} onClick={()=>setView('notebook')}>تقريب الدفتر</button>
+   <button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button>
+   <button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button>
+   <button onClick={()=>runtime.current?.book.turn(1)}>التالي</button>
+   <button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button>
+   <span>صفحة {page}</span>
+  </div>
+  {error&&<div role="alert" className="absolute left-3 top-28 text-white">{error}</div>}
+  {selected&&<div className="pointer-events-none absolute bottom-3 left-3 text-white">{selected}</div>}
+ </div>;
 }
