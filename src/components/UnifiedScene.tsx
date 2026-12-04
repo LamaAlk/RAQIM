@@ -22,7 +22,9 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
- add('floor',solid({width:14,height:.12,depth:10},materials.get('wall')));
+ const plainFloor=new THREE.MeshPhysicalMaterial({color:'#77736e',roughness:.9});
+ const plainWall=new THREE.MeshPhysicalMaterial({color:'#dedbd5',roughness:.95});
+ add('floor',solid({width:14,height:.12,depth:10},plainFloor));
  graph.get('floor').position.set(0,-.06,0);
  add('table',solid({width:10,height:.22,depth:5},materials.get('table'),.045));
  graph.get('table').position.y=.8;
@@ -32,7 +34,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  leg.position.set(x,-.455,z);legs.add(leg);
  }
  add('table',legs);
- add('wall',solid({width:10,height:4,depth:.15},materials.get('wall')));
+ add('wall',solid({width:10,height:4,depth:.15},plainWall));
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
@@ -61,7 +63,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  return()=>{runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset]);
- useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(0);
  for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
  const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
  r.lights.set(l.id,{kind:l.beam??'spot',on:true,color:l.color,power:l.power,position:[x,y,z],target:[x+(l.beamX??0)/10,.8,z+(l.beamY??0)/10],angle:(l.spread??60)/2,distance:(l.beamHeight??100)/10,width:(l.spread??60)/50,height:.3});
