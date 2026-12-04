@@ -44,7 +44,7 @@ export const MaterialPicker: React.FC<{
         <strong>إضافة خامة إلى مكتبتي</strong>
         <input value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الخامة"/>
         <select value={category} onChange={e=>setCategory(e.target.value as MaterialCategory)}>{Object.entries(MATERIAL_CATEGORY_LABEL).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
-        <input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const m=addLibraryMaterial(name.trim()||f.name,category,String(reader.result));thumbs.set(m.id,materialThumb(m));bump(n=>n+1);setError('');onPick(m.id);}catch{setError('تعذر الحفظ: مساحة التخزين المحلية غير كافية');}};reader.onerror=()=>setError('تعذرت قراءة الصورة');reader.readAsDataURL(f);}}/>
+        <input type="file" accept="image/*" multiple onChange={async e=>{const files=Array.from(e.target.files||[]);e.target.value='';setError('');const failed:string[]=[];for(const f of files){try{const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(f);});const m=addLibraryMaterial(files.length===1&&name.trim()?name.trim():f.name,category,data);thumbs.set(m.id,materialThumb(m));bump(n=>n+1);}catch{failed.push(f.name);}}if(failed.length)setError('تعذر حفظ: '+failed.join('، ')+' — تحقق من مساحة التخزين');}}/>
         {error&&<span role="alert">{error}</span>}
       </div>
       <button
