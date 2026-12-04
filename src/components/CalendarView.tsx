@@ -1744,6 +1744,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return cells;
   }, [viewYear, viewMonth, sessionsByDate, activeProjects, todayStr]);
 
+  /** The month and the open notebook, handed to the 3D desk so its calendar and book show the same content. */
+  const deskCalendarSheet = useMemo(() => ({
+    title: monthLabel,
+    weekdays: WEEKDAY_NAMES_AR,
+    font: calPrefs.fontFamily || "'Amiri', serif",
+    cells: calendarGridDays.map((c) => ({
+      date: c.dateStr, day: c.dayNum, inMonth: c.inCurrentMonth, today: c.isToday,
+      selected: c.dateStr === selectedDateStr, plans: c.plans.map((p) => p.name), sessions: c.sessions.length,
+    })),
+  }), [monthLabel, calendarGridDays, selectedDateStr, calPrefs.fontFamily]);
+  const deskNotebookPages = useMemo(() => ({
+    spreads: activeNotebook.spreads,
+    paper: activeNotebook.paperStyle ?? 'ruled',
+    font: activeNotebook.fontCss || calPrefs.fontFamily || "'Amiri', serif",
+    ink: activeNotebook.inkColorHex || '#2C241D',
+    startIndex: Math.max(0, activeNotebook.activeSpreadIndex ?? 0),
+  }), [activeNotebook, calPrefs.fontFamily]);
+
   const monthStats = useMemo(() => {
     const activeCells = calendarGridDays.filter((c) => c.inCurrentMonth && c.sessions.length > 0);
     const totalMonthMins = activeCells.reduce((acc, c) => acc + c.totalMinutes, 0);
@@ -2342,6 +2360,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             previewCover={previewCover}
+            calendarSheet={deskCalendarSheet}
+            notebookPages={deskNotebookPages}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
             notebookAgenda={{
               entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,
