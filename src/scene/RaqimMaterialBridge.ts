@@ -1,0 +1,30 @@
+import { MaterialManager, type SurfaceKind } from './MaterialManager';
+import { PARTS, readParts, partColor, partMaterial, type PartKey, type PartsState } from '../utils/partsStore';
+import { materialTile } from '../utils/materialLibrary';
+const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
+export class RaqimMaterialBridge {
+ readonly manager=new MaterialManager();
+ private signatures=new Map<string,string>();
+ private listener=()=>{void this.sync().catch(this.onError)};
+ constructor(private onError:(error:unknown)=>void=console.error){
+ for(const p of PARTS)this.manager.create(p.key,kinds[p.key]);
+ window.addEventListener('raqim-parts-change',this.listener);
+ }
+ async sync(state:PartsState=readParts()){
+ const tasks:Promise<void>[]=[];
+ for(const p of PARTS){
+ const l=state.looks?.[p.key]||{},lib=partMaterial(p.key,state),source=l.img||(lib?materialTile(lib):null),pattern=l.repeatPattern||{};
+ const repeat=100/Math.max(1,l.scale??100);
+ this.manager.update(p.key,{color:source?'#ffffff':partColor(p.key,state),repeatX:repeat,repeatY:repeat,rotation:pattern.angle??0,mirrorX:!!pattern.mirror,mirrorY:!!pattern.mirror,flipX:!!pattern.flipX,flipY:!!pattern.flipY,roughness:(l.rough??70)/100,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
+ for(const [kind,url] of [['map',source],['bumpMap',l.bump||null]] as const){
+ const key=p.key+'/'+kind,signature=JSON.stringify([url,l.textureResolution??0]);
+ if(this.signatures.get(key)===signature)continue;
+ this.signatures.set(key,signature);
+ tasks.push(this.manager.setMap(p.key,kind,url).catch(error=>{if(this.signatures.get(key)===signature)this.signatures.delete(key);throw error}));
+ }
+ }
+ await Promise.all(tasks);
+ }
+ get(key:PartKey){return this.manager.get(key)}
+ dispose(){window.removeEventListener('raqim-parts-change',this.listener);this.manager.dispose();this.signatures.clear()}
+}
