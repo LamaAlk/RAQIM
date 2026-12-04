@@ -2,6 +2,18 @@ import { MaterialManager, type SurfaceKind } from './MaterialManager';
 import { PARTS, readParts, partColor, partMaterial, repeatTile, type PartKey, type PartsState } from '../utils/partsStore';
 import { finishColor, finishMaps } from './SurfaceMaps';
 import { materialTile } from '../utils/materialLibrary';
+import { STORAGE_KEY } from '../utils/storage';
+import { paperWearEnabled, paperWearFromSessions, paperWearLook } from './PaperWear';
+
+function loadSessions(): import('../types').SessionRecord[] {
+ try {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const sessions = raw ? JSON.parse(raw)?.sessions : [];
+  return Array.isArray(sessions) ? sessions : [];
+ } catch {
+  return [];
+ }
+}
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
  wall: 'plaster', 'notebook-paper': 'paper', 'calendar-paper': 'paper',
@@ -51,6 +63,14 @@ export class RaqimMaterialBridge {
  this.signatures.set(key,signature);
  tasks.push(this.manager.setMap(p.key,kind,url).catch(error=>{if(this.signatures.get(key)===signature)this.signatures.delete(key);throw error}));
  }
+ }
+ if(paperWearEnabled()){
+  // Experimental: paper shows the real reading log (see PaperWear.ts). Only the paper parts.
+  const wear=paperWearFromSessions(loadSessions());
+  for(const key of ['notebook-paper','calendar-paper'] as const){
+   const base=state.colors[key]||previewColors[key]||partColor(key,state);
+   this.manager.update(key,paperWearLook(base,wear));
+  }
  }
  await Promise.all(tasks);
  }
