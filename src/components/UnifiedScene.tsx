@@ -57,10 +57,10 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
- camera.overview();
+ scene.lockFrame('table');
  return()=>{runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
- useEffect(()=>{const r=runtime.current;if(!r)return;r.camera.focus(pitch>.5?'board':offset>.5?'books':'table',pitch>.5?'front':'top')},[pitch,offset]);
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.scene.lockFrame(pitch>.5?'wall':'table')},[pitch,offset]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
  for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
  const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
