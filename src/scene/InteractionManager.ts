@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import { SceneManager } from './SceneManager';
+export class InteractionManager {
+ private canvas:HTMLCanvasElement;
+ private drag:{id:string;object:THREE.Object3D;plane:THREE.Plane;offset:THREE.Vector3;pointer:number}|null=null;
+ private ray=new THREE.Raycaster();
+ constructor(private manager:SceneManager,private onSelect:(id:string|null)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{}){
+ this.canvas=manager.renderer.domElement;
+ this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
+ }
+ private down=(e:PointerEvent)=>{
+ if(e.button!==0||this.drag)return;
+ const hit=this.manager.pick(e.clientX,e.clientY);this.onSelect(hit?.id??null);
+ if(!hit||!this.canDrag(hit.id))return;
+ const origin=hit.object.getWorldPosition(new THREE.Vector3());
+ const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),hit.point);
+ this.drag={id:hit.id,object:hit.object,plane,offset:origin.sub(hit.point),pointer:e.pointerId};
+ this.canvas.setPointerCapture(e.pointerId);e.preventDefault();
+ };
+ private move=(e:PointerEvent)=>{
+ const d=this.drag;if(!d||d.pointer!==e.pointerId)return;
+ const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
+ this.ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),this.manager.camera);
+ const p=this.ray.ray.intersectPlane(d.plane,new THREE.Vector3());if(!p)return;
+ p.add(d.offset);d.object.parent?.worldToLocal(p);d.object.position.copy(p);d.object.updateMatrixWorld(true);e.preventDefault();
+ };
+ private up=(e:PointerEvent)=>{const d=this.drag;if(!d||d.pointer!==e.pointerId)return;this.drag=null;this.onCommit(d.id,d.object.position.clone());if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId)};
+ private cancel=(e:PointerEvent)=>{if(this.drag?.pointer===e.pointerId)this.up(e)};
+ dispose(){this.canvas.removeEventListener('pointerdown',this.down);this.canvas.removeEventListener('pointermove',this.move);this.canvas.removeEventListener('pointerup',this.up);this.canvas.removeEventListener('pointercancel',this.cancel);this.canvas.removeEventListener('lostpointercapture',this.cancel);this.drag=null}
+}
