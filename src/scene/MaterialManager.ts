@@ -8,6 +8,7 @@ type Entry={material:THREE.MeshPhysicalMaterial;settings:SurfaceSettings;maps:Ma
 export class MaterialManager {
  private entries=new Map<string,Entry>();
  private loader=new THREE.TextureLoader();
+ constructor(private maxAnisotropy=8,private maxTextureSize=4096){}
  create(id:string,kind:SurfaceKind,patch:Partial<SurfaceSettings>={}){
  if(this.entries.has(id))throw Error('Duplicate material: '+id);
  const e:Entry={material:new THREE.MeshPhysicalMaterial(),settings:{...base,...presets[kind],...patch},maps:new Map(),versions:new Map()};
@@ -28,8 +29,9 @@ export class MaterialManager {
  if(!url){e.maps.get(kind)?.dispose();e.maps.delete(kind);e.material[kind]=null;e.material.needsUpdate=true;return}
  const t=await this.loader.loadAsync(url);
  if(this.entries.get(id)!==e||e.versions.get(kind)!==version){t.dispose();return}
- const limit=e.settings.resolution;
+ const limit=Math.min(this.maxTextureSize,e.settings.resolution>0?e.settings.resolution:this.maxTextureSize);
  if(limit>0&&t.image?.width&&t.image?.height){const k=Math.min(1,limit/Math.max(t.image.width,t.image.height));if(k<1){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(t.image.width*k));canvas.height=Math.max(1,Math.round(t.image.height*k));const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(t.image,0,0,canvas.width,canvas.height);(t as THREE.Texture).image=canvas}}}
+ t.anisotropy=Math.max(1,Math.min(16,this.maxAnisotropy));t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
  t.colorSpace=kind==='map'?THREE.SRGBColorSpace:THREE.NoColorSpace;this.transform(t,e.settings);
  e.maps.get(kind)?.dispose();e.maps.set(kind,t);e.material[kind]=t;e.material.needsUpdate=true;
  }
