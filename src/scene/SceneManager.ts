@@ -63,7 +63,9 @@ export class SceneManager {
   if(!root)throw Error('Unknown parent: '+parent);
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
- moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.08,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
+ zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.frameSurface=null;this.camera.up.set(0,1,0);this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
   if(this.disposed||this.contextLost||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
