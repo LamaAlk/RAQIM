@@ -234,6 +234,7 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       blends.push('normal');
     }
     d.push(`background-image: ${layers.length ? layers.join(', ') : 'none'} !important`);
+    if (!layers.length) d.push('background-size: auto !important', 'background-repeat: no-repeat !important', 'background-blend-mode: normal !important');
     if (layers.length) {
       d.push(`background-size: ${sizes.join(', ')} !important`, 'background-repeat: repeat !important', `background-blend-mode: ${blends.join(', ')} !important`);
     }
@@ -284,8 +285,16 @@ export const writeLook = (k: PartKey, patch: Partial<PartLook>) => {
   const s = readParts();
   const previous = s.looks?.[k] || {};
   const replacesSurface = Object.prototype.hasOwnProperty.call(patch, 'mat') || Object.prototype.hasOwnProperty.call(patch, 'img');
-  const base = replacesSurface ? { radius: previous.radius, shadow: previous.shadow } : previous;
+  const base = replacesSurface ? {} : previous;
   return writeParts({ looks: { ...s.looks, [k]: { ...base, ...patch } } });
+};
+
+/** Reset only the selected surface; keep its geometry and all other parts intact. */
+export const resetPartSurface = (k: PartKey) => {
+  const s = readParts();
+  const colors = { ...s.colors };
+  delete colors[k];
+  return writeParts({ colors, looks: { ...s.looks, [k]: { mat: 'none' } } });
 };
 
 export const resetParts = () => writeParts({ colors: {}, looks: {}, frames: {}, booksFrame: undefined, wallGapVh: undefined });
