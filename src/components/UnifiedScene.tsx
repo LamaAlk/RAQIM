@@ -38,13 +38,17 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
- add('notebook',solid({width:2,height:.12,depth:1.5},materials.get('notebook-paper')));
+ const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
+ const notebookBase=solid({width:2,height:.035,depth:1.5},notebookCover,.016,3);notebookBase.position.y=-.065;add('notebook',notebookBase);
+ for(const x of [-.48,.48]){const block=solid({width:.94,height:.09,depth:1.44},notebookPaper,.025,3);block.position.set(x,0,0);add('notebook',block)}
+ const spine=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.48,16),materials.get('notebook-binding'));spine.rotation.x=Math.PI/2;spine.position.y=-.025;spine.castShadow=true;spine.receiveShadow=true;add('notebook',spine);
  graph.get('notebook').position.set(2,.18,0);
  add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper'),.012));
  graph.get('calendar').position.set(-1,.15,0);
  const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
  const rear=solid({width:1.5,height:.04,depth:1.8},coverMat,.015);rear.position.set(.75,-.08,0);add('books',rear);
  const stack=solid({width:1.44,height:.12,depth:1.74},paperMat,.012);stack.position.set(.75,0,0);add('books',stack);
+ const binding=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,1.8,16),materials.get('notebook-binding'));binding.rotation.x=Math.PI/2;binding.position.set(.025,0,0);binding.castShadow=true;binding.receiveShadow=true;add('books',binding);
  const hinge=new THREE.Group();hinge.position.y=.09;const front=solid({width:1.5,height:.04,depth:1.8},coverMat);front.position.x=.75;hinge.add(front);add('books',hinge);
  const pageMat=paperMat.clone();pageMat.side=THREE.DoubleSide;
  const turning=bookPage(1.44,1.74,pageMat);turning.position.y=.065;turning.visible=false;add('books',turning);
