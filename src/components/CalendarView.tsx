@@ -328,7 +328,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`,
           height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`,
         };
-  const WALL_BOARD_INSET = '0 0 10px 0';
+  const WALL_BOARD_INSET = `${boardStyle.marginTop ?? 100}px ${boardStyle.marginRight ?? 40}px ${boardStyle.marginBottom ?? 10}px ${boardStyle.marginLeft ?? 40}px`;
   const [deskH, setDeskH] = useState(758);
   const endH = () => Math.round((152 / 758) * deskH);
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
@@ -2314,7 +2314,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               wallsReady && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-end justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
-                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative' }}>
+                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative', maxWidth:'100%', maxHeight:'100%', minHeight:0, minWidth:0 }}>
                     <Whiteboard
                       pins
                       listening={deskView === 'front' && !deskAtFar}
