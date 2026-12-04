@@ -407,16 +407,18 @@ export const Whiteboard: React.FC<{
     <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'inherit' }}>
       {/* the frame: a real band of wood (it wears a material, carved Arabic wood by default), its width
           a share of the screen; the felt sits recessed inside it */}
-      <div
-        data-part="board-frame"
-        aria-hidden="true"
-        className="absolute inset-0 rounded-[8px] pointer-events-none"
-        style={{
-          backgroundColor: 'var(--part-board-frame, #3A2A1C)',
-          boxShadow:
-            'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -2px 3px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.35), 0 18px 34px -18px rgba(0,0,0,0.6)',
-        }}
-      />
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{filter:'drop-shadow(0 5px 6px rgba(0,0,0,.35))'}}>
+        {(['top','right','bottom','left'] as const).map((side,i)=>{
+          const w='var(--board-frame-w, 40px)';
+          const horizontal=i%2===0;
+          const clip=horizontal?'polygon(0 0,100% 0,calc(100% - '+w+') 100%,'+w+' 100%)':'polygon(0 0,100% 0,100% 100%,0 100%)';
+          const shape=side==='top'?clip:side==='bottom'?'polygon('+w+' 0,calc(100% - '+w+') 0,100% 100%,0 100%)':side==='left'?'polygon(0 0,100% '+w+',100% calc(100% - '+w+'),0 100%)':'polygon(0 '+w+',100% 0,100% 100%,0 calc(100% - '+w+'))';
+          const pos:React.CSSProperties=horizontal?{left:0,right:0,height:w,[side]:0}:{top:0,bottom:0,width:w,[side]:0};
+          return <div key={side} style={{position:'absolute',...pos,clipPath:shape,overflow:'hidden'}}>
+            <div data-part="board-frame" style={{position:'absolute',left:'50%',top:'50%',width:horizontal?'100%':'max(100cqh, 100%)',height:w,transform:'translate(-50%,-50%) rotate('+(i*90)+'deg)',backgroundColor:'var(--part-board-frame, #3A2A1C)',borderRadius:0}}/>
+          </div>;
+        })}
+      </div>
       {/* the felt board */}
       <div data-part="whiteboard"
         ref={ref}
