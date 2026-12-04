@@ -37,6 +37,8 @@ jobs:
         run: bun install
       - name: Type-check (required)
         run: npx tsc --noEmit
+      - name: Scene foundation tests (required)
+        run: npx tsx --test scripts/scene-foundation.test.ts
       - name: Build
         run: bun run build
       - name: Keep the test build on the "preview" branch (dev only, not deployed)
