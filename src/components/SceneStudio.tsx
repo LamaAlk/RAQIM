@@ -230,7 +230,7 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
 export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration'>('sizes');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration'>('texture');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
@@ -588,16 +588,6 @@ const SceneStudioBody: React.FC<{
                 </div>
               )}
 
-              {tab === 'texture' && <Card title="مكتبة الخامات">                        <div className="text-[11px] text-[#374151]">
-                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
-                        </div>
-                        <MaterialPicker
-                          value={look.mat}
-                          def={undefined}
-                          prefer={[]}
-                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
-                        />
-</Card>}
               {tab === 'addons' && (
                 <>
                   {part.surface ? (
@@ -655,6 +645,17 @@ const SceneStudioBody: React.FC<{
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
           </div>
+              {tab === 'texture' && <div className="shrink-0 max-h-[40vh] overflow-y-auto border-t bg-white p-2" dir="rtl"><Card title="مكتبة الخامات">                        <div className="text-[11px] text-[#374151]">
+                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
+                        </div>
+                        <MaterialPicker
+                          value={look.mat}
+                          def={undefined}
+                          prefer={[]}
+                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
+                        />
+</Card></div>}
+
           {/* left: surface layers only for surface commands */}
           {(tab === 'texture' || tab === 'addons') && <aside className="shrink-0 border-t border-[#d1d5db] bg-white/80 p-2 flex gap-3 items-center overflow-x-auto" dir="rtl">
             <div className="text-[11px] font-bold text-[#55555d]">{group.label}</div>
