@@ -1,0 +1,24 @@
+import * as THREE from 'three';
+export type Dimensions={width:number;height:number;depth:number};
+export function solid(d:Dimensions,material:THREE.Material){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(d.width,d.height,d.depth),material);
+ mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
+}
+export function framedBoard(width:number,height:number,depth:number,rail:number,frame:THREE.Material,surface:THREE.Material){
+ if(rail<=0||rail*2>=Math.min(width,height))throw Error('Invalid frame width');
+ const group=new THREE.Group();
+ const panel=solid({width:width-2*rail,height:height-2*rail,depth:depth*.6},surface);group.add(panel);
+ const points=[[-width/2,-height/2],[width/2,-height/2],[width/2,height/2],[-width/2,height/2]];
+ const inner=points.map(([x,y])=>[x-Math.sign(x)*rail,y-Math.sign(y)*rail]);
+ for(let i=0;i<4;i++){const j=(i+1)%4;const shape=new THREE.Shape();[points[i],points[j],inner[j],inner[i]].forEach(([x,y],k)=>k?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});g.translate(0,0,-depth/2);const mesh=new THREE.Mesh(g,frame);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)}
+ return group;
+}
+export function bookPage(width:number,height:number,material:THREE.Material){
+ const g=new THREE.PlaneGeometry(width,height,48,16);g.rotateX(-Math.PI/2);g.translate(width/2,0,0);
+ const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
+}
+export function bendPage(mesh:THREE.Mesh<THREE.PlaneGeometry>,width:number,angle:number,curve:number){
+ const p=mesh.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){const u=(i%49)/48;const x=u*width;const a=angle+curve*u;const dx=Math.abs(curve)<1e-6?x*Math.cos(angle):width*(Math.sin(a)-Math.sin(angle))/curve;const y=Math.abs(curve)<1e-6?x*Math.sin(angle):width*(Math.cos(angle)-Math.cos(a))/curve;p.setX(i,dx);p.setY(i,y)}
+ p.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingSphere();
+}
