@@ -381,12 +381,11 @@ export const DeskBooks: React.FC<{
     // room kept free above (the page's top bar + the book's own bar) and below (page turning)
     const TOP = 104;
     const BOTTOM = 52;
-    void bw;
-    void bh;
+    const fitted = Math.min(1, Math.max(1, room.w - 24) / bw, Math.max(1, room.h - TOP - BOTTOM) / bh);
     const p = Math.max(0, Math.min(1, swing));
-    // never shrunk: the books keep their size, the camera only centres the spread
-    const cy = (TOP - BOTTOM) / 2; // centre of the free room, below the screen centre
-    return { s: 1, tx: -fx * p, ty: (cy - fy) * p };
+    const s = 1 + (fitted - 1) * p;
+    const cy = (TOP - BOTTOM) / 2;
+    return { s, tx: -fx * s * p, ty: (cy - fy * s) * p };
   })();
   const uiOn = !!open && !closingId && swing > 0.6;
 

@@ -9,7 +9,8 @@ export function SkyLightControls() {
     <label className="flex items-center justify-between gap-2">نمط السماء
       <select className="min-w-24 rounded border border-current/30 bg-transparent px-2 py-1 [color-scheme:light]"
         value={parts.studioLighting ?? 1}
-        onChange={event => writeParts({ studioLighting: Number(event.target.value) as StudioLightingId })}>
+        onChange={event => writeParts({ studioLighting: event.target.value === 'custom' ? 'custom' : Number(event.target.value) as StudioLightingId })}>
+        {parts.customStudioSky && <option className="text-black" value="custom">صورة السماء الخاصة</option>}
         {STUDIO_LIGHTING.map(studio => <option className="text-black" key={studio.id} value={studio.id}>{studio.label}</option>)}
       </select>
     </label>

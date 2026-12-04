@@ -1,5 +1,6 @@
 import {useAmbient,setAmbient} from '../utils/ambientLight';
 import * as THREE from 'three';
+import { applyStudioBeam, type StudioBeam } from '../scene/StudioBeam';
 import React, {useEffect,useState,useRef} from 'react';
 import {loadSharedLibrary,publishSharedLibrary} from '../cloud/cloud';
 import {useCloudSession} from '../cloud/CloudSession';
@@ -41,7 +42,11 @@ function Beam({l}:{l:Lamp}){
 }
 
 /** Actual WebGL lighting preview. It does not pretend to illuminate the existing HTML desk. */
-function PhysicalLightPreview({list}:{list:Lamp[]}){
+const emptyPreviewLamps: Lamp[] = [];
+
+export function PhysicalLightPreview({ list = emptyPreviewLamps, studioBeam }: { list?: Lamp[]; studioBeam?: StudioBeam }) {
+ const beamApplier=useRef<((beam:StudioBeam)=>void)|null>(null);
+ const hasStudioBeam=!!studioBeam;
  const host=useRef<HTMLDivElement>(null);
  const [error,setError]=useState('');
  useEffect(()=>{
@@ -51,12 +56,12 @@ function PhysicalLightPreview({list}:{list:Lamp[]}){
   setError('');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x111111);
   const camera=new THREE.PerspectiveCamera(45,1,.1,100);camera.position.set(7,6,9);camera.lookAt(0,1,0);
   const dark=Math.max(0,...list.map(l=>l.dark));
-  scene.add(new THREE.AmbientLight(0xffffff,Math.max(0,1-dark/100)*1.5));
+  scene.add(new THREE.AmbientLight(0xffffff,hasStudioBeam ? .22 : Math.max(0,1-dark/100)*1.5));
   const materials:THREE.Material[]=[];const geometries:THREE.BufferGeometry[]=[];
   const mesh=(geometry:THREE.BufferGeometry,color:number,roughness:number,metalness=0)=>{
    const material=new THREE.MeshPhysicalMaterial({color,roughness,metalness});materials.push(material);geometries.push(geometry);
@@ -83,8 +88,9 @@ function PhysicalLightPreview({list}:{list:Lamp[]}){
   const draw=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};
   const observer=new ResizeObserver(draw);observer.observe(el);draw();
   return()=>{observer.disconnect();lights.forEach(l=>{if(l instanceof THREE.PointLight||l instanceof THREE.SpotLight)l.shadow.dispose();l.dispose();});materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());renderer.dispose();renderer.domElement.remove();};
- },[list]);
- return <><div ref={host} style={{height:220,width:'100%'}}/>{error&&<span role="alert">{error}</span>}</>;
+ },[list,hasStudioBeam]);
+ useEffect(()=>{if(studioBeam)beamApplier.current?.(studioBeam)},[studioBeam]);
+ return <><div ref={host} data-light-preview style={{height:220,width:'100%'}}/>{error&&<span role="alert">{error}</span>}</>;
 }
 
 export function LightingScene(){const list=useLamps();

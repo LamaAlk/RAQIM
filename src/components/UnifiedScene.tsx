@@ -1,7 +1,11 @@
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { SkyLightControls } from './SkyLightControls';
+import { DeskDirectionPad, type DeskDirection } from './DeskDirectionPad';
+import { DeskBookLoading } from './DeskBookLoading';
+import { applyStudioBeam } from '../scene/StudioBeam';
+import { loadStudioSky } from '../scene/CustomStudioSky';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { STUDIO_LIGHTING, skyLightDefaults, type StudioLightingId } from '../scene/StudioLighting';
+import { STUDIO_LIGHTING, skyLightDefaults } from '../scene/StudioLighting';
 import { bindCommodeDrawers, loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts, writeParts } from '../utils/partsStore';
@@ -28,6 +32,8 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
+ const [loading,setLoading]=useState(true);
+ const [side,setSide]=useState(0);
  const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'front'|'free'|'notebook'>('desk');
@@ -178,14 +184,28 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
    if(object.material.emissive.getHex()!==0)diffusers.set(object.material,{level:object.material.emissiveIntensity,source});
   });
  }
+ const originalBeams=new Map<THREE.SpotLight,{distance:number;angle:number;penumbra:number;target:THREE.Vector3}>();
  const syncSupplemental=()=>{
-  const {supplementalLighting,lampOverrides}=readParts();
+  const {supplementalLighting,lampOverrides,studioBeams}=readParts();
   lampSources.window.visible=supplementalLighting===true;
   for(const id of ['board','floor','desk'] as const){
    const source=lampSources[id],on=lampOverrides?.[id];
    source.visible=on??supplementalLighting===true;
    const power=Number(source.userData.configuredPower);
    source.intensity=on===true&&power===0?defaultPowers.get(source)??0:power;
+   const settings=studioBeams?.[id];
+   const original=originalBeams.get(source);
+   if(settings){
+    const base=original??{distance:source.distance,angle:source.angle,penumbra:source.penumbra,target:source.target.position.clone()};
+    if(!original)originalBeams.set(source,base);
+    applyStudioBeam(source,settings,base.target);
+   }else if(original){
+    source.distance=original.distance;
+    source.angle=original.angle;
+    source.penumbra=original.penumbra;
+    source.target.position.copy(original.target);
+    originalBeams.delete(source);
+   }
   }
   for(const [material,{level,source}] of diffusers)material.emissiveIntensity=source.visible&&source.intensity>0?level:0;
  };
@@ -210,7 +230,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  let environment:THREE.Texture|undefined;
  let background:THREE.Texture|undefined;
  let activeStudio=STUDIO_LIGHTING[0] as typeof STUDIO_LIGHTING[number];
- let requestedStudio:StudioLightingId|undefined;
+ let requestedStudio:string|undefined;
  let studioRequest=0;
  let lastTint='',lastOpacity=-1;
  const backdrop=new THREE.Color('#211913');
@@ -245,11 +265,16 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  };
  const syncEnvironment=()=>{
   updateSky();
-  const preset=STUDIO_LIGHTING.find(item=>item.id===readParts().studioLighting)??STUDIO_LIGHTING[0];
-  if(requestedStudio===preset.id)return;
-  requestedStudio=preset.id;
+  const settings=readParts();
+  const preset=STUDIO_LIGHTING.find(item=>item.id===settings.studioLighting)??STUDIO_LIGHTING[0];
+  const custom=settings.studioLighting==='custom'?settings.customStudioSky:undefined;
+  const key=custom?.id??String(preset.id);
+  if(requestedStudio===key)return;
+  requestedStudio=key;
   const request=++studioRequest;
-  void new HDRLoader().setDataType(THREE.FloatType).loadAsync(preset.url).then(texture=>{
+  const loadPreset=()=>new HDRLoader().setDataType(THREE.FloatType).loadAsync(preset.url);
+  const load=custom?loadStudioSky(custom.id).catch(loadPreset):loadPreset();
+  return load.then(texture=>{
    if(!alive||request!==studioRequest){texture.dispose();return}
    sourceSky?.dispose();
    sourceSky=texture;activeStudio=preset;lastTint='';lastOpacity=-1;
@@ -260,17 +285,18 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
    if(alive&&request===studioRequest){requestedStudio=undefined;setError(String(error))}
   });
  };
- window.addEventListener('raqim-parts-change',syncEnvironment);syncEnvironment();
+ window.addEventListener('raqim-parts-change',syncEnvironment);
+ const initialSky=syncEnvironment();
  let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
  const syncBinder=()=>binder?.apply(readParts().binderLooks);
  window.addEventListener('raqim-parts-change',syncBinder);
- void loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
+ const initialBinder=loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
   if(!alive){model.dispose();return}
   binder=model;model.root.position.set(-3.83,.111,-1.02);
   scene.register('binder-sample',model.root,'table');syncBinder();
  }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
- void loadCommodeTable(
+ const initialTable=loadCommodeTable(
  new THREE.Vector3(tableWidth,tableHeight+tabletopY-floorY,tableDepth),
  tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),materials.get('table'),
  ).then(model=>{
@@ -278,7 +304,15 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ const initialMaterials=materials.setNotebookCover(cover??{});
+ let readyFrame=0;
+ void Promise.allSettled([initialSky,initialBinder,initialTable,initialMaterials]).then(results=>{
+  if(!alive)return;
+  const materialLoad=results[3];
+  if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
+  readyFrame=requestAnimationFrame(()=>{if(alive)setLoading(false)});
+ });
+ return()=>{alive=false;cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -287,9 +321,17 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  freeCamera.current=view==='free';
  if(view==='free'){r.scene.releaseCamera();return}
  if(view==='notebook'){r.camera.focus('notebook','angled');return}
- if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',offset);return}
- r.camera.focusDesk(view);
- },[pitch,offset,view,renderSize.width,renderSize.height]);
+ if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1));return}
+ r.camera.focusDesk(view,false,side);
+ },[pitch,offset,view,side,renderSize.width,renderSize.height]);
+ const moveDesk=(direction:DeskDirection)=>{
+  if(direction==='left'||direction==='right'){
+   setSide(value=>THREE.MathUtils.clamp(value+(direction==='left'?-.5:.5),-1,1));
+   setView(value=>value==='free'||value==='notebook'?'desk':value);
+   return;
+  }
+  setView(value=>direction==='up'?(value==='top'?'desk':'front'):(value==='front'?'desk':'top'));
+ };
  const entries=agenda?.entries,paper=agenda?.paper,font=agenda?.font;
  useEffect(()=>{
  const r=runtime.current;if(!r||!entries||!paper||!font)return;
@@ -315,14 +357,16 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  },[lamps]);
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="h-full w-full touch-none" />
-  <div dir="rtl" className="absolute left-3 top-12 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
+  {loading && !error && <DeskBookLoading />}
+  {!loading && <DeskDirectionPad onDirection={moveDesk} />}
+  <div dir="rtl" className="absolute inset-x-3 top-12 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
    <details className="relative">
     <summary className="cursor-pointer rounded bg-[#3b3028] px-2 py-1">الضوء</summary>
-    <div className="absolute right-0 z-10 mt-2 w-60 rounded-lg bg-[#211913] p-3 shadow-lg">
+    <div className="absolute right-0 z-10 mt-2 max-h-[max(88px,calc(100dvh-145px))] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg bg-[#211913] p-3 shadow-lg">
      <SkyLightControls />
     </div>
    </details>
-   <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>
+   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setView('desk')}}>عرض المكتب</button>
    <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>رأسي</button>
    <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
    <button type="button" aria-pressed={view==='free'} onClick={()=>setView('free')}>كاميرا حرة</button>
@@ -336,6 +380,6 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
    {renderSize.width>0&&<span className="whitespace-nowrap text-white/75">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
   </div>
   {error&&<div role="alert" className="absolute left-3 top-28 text-white">{error}</div>}
-  {selected&&<div className="pointer-events-none absolute bottom-3 left-3 text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
+  {selected&&<div className="pointer-events-none absolute bottom-3 right-3 max-w-[calc(100%-180px)] truncate text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
  </div>;
 }

@@ -2397,6 +2397,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             pitch={deskPitch}
             camY={camY}
             goTo={yGo}
+            onDirection={direction => {
+              if (direction === 'left' || direction === 'right') yStep(direction === 'left' ? 1 : -1);
+              else jumpTo(direction === 'up');
+            }}
             contentInset={camOn ? deskInset : undefined}
             wallGapVh={wallGapVh}
             farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}

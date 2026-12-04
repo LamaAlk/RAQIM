@@ -10,6 +10,7 @@ import type { NotebookAgenda } from '../scene/NotebookAgenda';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
 import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
 import { UnifiedScene } from './UnifiedScene';
+import { DeskDirectionPad, type DeskDirection } from './DeskDirectionPad';
 import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ export const DeskPan: React.FC<{
   previewCover?: PreviewCover;
   notebookAgenda?: NotebookAgenda;
   onBookOptions?: (id: string) => void;
+  onDirection?: (direction: DeskDirection) => void;
   /** What lies on the far (left) part of the desk. */
   farSide: React.ReactNode;
   children: React.ReactNode;
@@ -50,7 +52,7 @@ export const DeskPan: React.FC<{
   /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, previewCover, notebookAgenda, onBookOptions, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+}> = ({ enabled, previewCover, notebookAgenda, onBookOptions, onDirection, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
   const phone = usePhoneWorkspace();
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const front = pitch > 0.5;
@@ -144,6 +146,7 @@ export const DeskPan: React.FC<{
     >
       <button type="button" onClick={()=>setUnified(v=>!v)} style={{position:'absolute',top:8,left:8,zIndex:20,background:'#24211e',color:'white',padding:'6px 10px',borderRadius:8}}>{unified?'العودة للمشهد الأصلي':'معاينة 3D'}</button>
       {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
+      {!unified && onDirection && <DeskDirectionPad onDirection={onDirection} />}
       {/* A single continuous world: both work areas share the same transform and floor. */}
       <div data-desk-world="true" className="absolute top-0 bottom-0"
         style={{ visibility:unified?'hidden':'visible', left: -width, width: width * 2, transform: projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>

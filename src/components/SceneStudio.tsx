@@ -1,4 +1,5 @@
 import { SkyLightControls } from './SkyLightControls';
+import { StudioLightEditor } from './StudioLightEditor';
 import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -46,6 +47,8 @@ const PREFER: Partial<Record<PartKey, MaterialCategory[]>> = {
  * read as shading, grain, sharpness, darkened edges, shadow), and the space of the elements that have one
  * (margins taken off the screen). Everything is written to the parts store: the single definition.
  */
+
+type StudioTab = 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration' | 'libraries' | 'lightedit';
 
 type FrameKey = 'calendar' | 'timeline' | 'books' | 'notebook';
 const FRAME_DEFAULTS: Record<FrameKey, ScreenMargins> = {
@@ -230,11 +233,12 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
   );
 };
 
-export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const SceneStudio: React.FC<{ open: boolean; onClose: () => void; lightingRequest?: number }> = ({ open, onClose, lightingRequest }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration'>('texture');
+  const [tab, setTab] = useState<StudioTab>('texture');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
+  useEffect(() => { if (lightingRequest) setTab('lightedit'); }, [lightingRequest]);
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
   useEffect(() => {
@@ -293,8 +297,8 @@ const SceneStudioBody: React.FC<{
   parts: ReturnType<typeof useParts>;
   sel: PartKey;
   setSel: (k: PartKey) => void;
-  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration';
-  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration') => void;
+  tab: StudioTab;
+  setTab: (t: StudioTab) => void;
   sizeSel: SizeItemId;
   setSizeSel: (id: SizeItemId) => void;
   peek: boolean;
@@ -315,6 +319,11 @@ const SceneStudioBody: React.FC<{
   const [lampSel,setLampSel]=useState('');
   const [panel,setPanel]=useState({x:Math.max(8,window.innerWidth-780),y:52});
   const panelDrag=React.useRef<{x:number;y:number;left:number;top:number}|null>(null);
+
+  const panelWidth = Math.min(760, Math.max(1, live.W - 16));
+  const panelHeight = Math.min(680, Math.max(1, live.H - 65));
+  const safeLeft = Math.max(8, Math.min(panel.x, live.W - panelWidth - 8));
+  const safeTop = Math.max(44, Math.min(panel.y, live.H - panelHeight - 8));
 
   const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
 
@@ -356,7 +365,7 @@ const SceneStudioBody: React.FC<{
 
       {/* top bar: the parts in their groups */}
       <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white/80 border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
-        {(tab === 'texture' || tab === 'addons') && PART_GROUPS.map((g) => (
+        {(tab === 'texture' || tab === 'addons' || tab === 'libraries') && PART_GROUPS.map((g) => (
           <div key={g.label} className="flex gap-[2px]" title={g.label}>
             {g.keys.map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
@@ -375,7 +384,7 @@ const SceneStudioBody: React.FC<{
             })}
           </div>
         ))}
-        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة' : 'الإحداثيات'}</strong>}
+        {tab !== 'texture' && tab !== 'addons' && tab !== 'libraries' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة' : tab === 'lightedit' ? 'تحرير الاستديو الضوئي' : 'الإحداثيات'}</strong>}
         <div className="flex-1" />
         <button
           type="button"
@@ -394,15 +403,17 @@ const SceneStudioBody: React.FC<{
       {!peek && (
         <>
           {/* right: the inspector */}
-          <aside className="pointer-events-auto absolute flex flex-col bg-white rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:panel.x,top:panel.y,width:'min(760px, calc(100vw - 16px))',height:'min(680px, calc(100vh - 65px))',minWidth:240,minHeight:180,maxWidth:'100vw',maxHeight:'100vh',resize:'both',direction:'ltr'}}>
-            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#242424',color:'white',textAlign:'center',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:panel.x,top:panel.y};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
+          <aside className="pointer-events-auto absolute flex flex-col bg-white rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:safeLeft,top:safeTop,width:panelWidth,height:panelHeight,maxWidth:`calc(100vw - ${safeLeft+8}px)`,maxHeight:`calc(100dvh - ${safeTop+8}px)`,resize:'both',direction:'ltr'}}>
+            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#242424',color:'white',textAlign:'center',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:safeLeft,top:safeTop};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
             <div dir="rtl" className="flex flex-1 min-h-0">
             <div className="w-[52px] shrink-0 bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-2 gap-1 overflow-y-auto">
               {(
                 [
                   ['texture', 'الخامات'],
+                  ['libraries', 'المكتبات'],
                   ['decoration', 'الزينة'],
                   ['lighting', 'الضوء'],
+                  ['lightedit', 'تحرير الاستديو الضوئي'],
                   
                   ['sizes', 'الحجم'],
                   ['motion', 'التحريك'],
@@ -415,6 +426,7 @@ const SceneStudioBody: React.FC<{
                 <button
                   key={k}
                   type="button"
+                  aria-pressed={tab === k}
                   onClick={() => setTab(k)}
                   className={`px-1 py-3 text-[10px] font-semibold rounded-lg mx-1 cursor-pointer ${
                     tab === k ? 'bg-white text-[#007aff] shadow-sm' : 'text-[#55555d] hover:bg-white/60'
@@ -427,7 +439,7 @@ const SceneStudioBody: React.FC<{
 
             <div className="flex-1 p-2.5 overflow-y-auto flex flex-col gap-2.5">
               <div className="text-[12.5px] font-bold">
-                {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'decoration' ? 'الزينة الحرة وأشرطة الأقسام' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : 'مصادر الإضاءة'}
+                {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'decoration' ? 'الزينة الحرة وأشرطة الأقسام' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : tab === 'libraries' ? `خامات ${part.label}` : tab === 'lightedit' ? 'معاينة وتوجيه الضوء' : 'مصادر الإضاءة'}
               </div>
 
               {tab === 'texture' && <BinderAtlasEditor />}
@@ -649,6 +661,15 @@ const SceneStudioBody: React.FC<{
                 </>
               )}
 
+              {tab === 'libraries' && <Card title="مكتبة الخامات">
+                <MaterialPicker
+                  value={look.mat}
+                  def={undefined}
+                  prefer={PREFER[sel]}
+                  onPick={id => saved(writeLook(sel, { mat: id, img: undefined }))}
+                />
+              </Card>}
+              {tab === 'lightedit' && <StudioLightEditor />}
               {tab === 'lighting' && <>
                 <Card title="الإضاءة الأساسية">
                   <SkyLightControls />
@@ -669,17 +690,6 @@ const SceneStudioBody: React.FC<{
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
           </div>
-              {tab === 'texture' && <div className="shrink-0 max-h-[40vh] overflow-y-auto border-t bg-white p-2" dir="rtl"><Card title="مكتبة الخامات">                        <div className="text-[11px] text-[#374151]">
-                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
-                        </div>
-                        <MaterialPicker
-                          value={look.mat}
-                          def={undefined}
-                          prefer={sel === 'table' ? PREFER.table : []}
-                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
-                        />
-</Card></div>}
-
           {/* left: surface layers only for surface commands */}
           {(tab === 'texture' || tab === 'addons') && <aside className="shrink-0 border-t border-[#d1d5db] bg-white/80 p-2 flex gap-3 items-center overflow-x-auto" dir="rtl">
             <div className="text-[11px] font-bold text-[#55555d]">{group.label}</div>

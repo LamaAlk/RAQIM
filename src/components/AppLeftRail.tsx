@@ -233,6 +233,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+  const [studioLightingRequest, setStudioLightingRequest] = useState(0);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
   const ambient = useAmbient();
@@ -309,7 +310,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       aria-label="الشريط الجانبي"
       className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
-      <SceneStudio open={studioOpen} onClose={() => setStudioOpen(false)} />
+      <SceneStudio open={studioOpen} lightingRequest={studioLightingRequest} onClose={() => setStudioOpen(false)} />
       <InstallGuide open={showInstallHint} onClose={() => setShowInstallHint(false)} />
       
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
@@ -508,7 +509,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 className="absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
                 <LightingPresetMenu />
-                <button type="button" onClick={()=>{setAmbient('none');setShowLightMenu(false);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
+                <button type="button" onClick={()=>{setAmbient('none');setShowLightMenu(false);setStudioLightingRequest(n=>n+1);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
               </div>
             </>
           )}

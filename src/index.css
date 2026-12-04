@@ -2196,3 +2196,16 @@ img {
   src: url('./assets/fonts/7sn-yad-italic.ttf') format('truetype');
   font-display: swap;
 }
+
+@keyframes desk-loading-book-turn {
+  from { transform: perspective(360px) rotateY(0deg); }
+  to { transform: perspective(360px) rotateY(360deg); }
+}
+
+.desk-loading-book {
+  animation: desk-loading-book-turn 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-loading-book { animation: none; }
+}

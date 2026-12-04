@@ -33,7 +33,7 @@ const DB_VERSION = 1;
 const STORE_DATASETS = 'datasets';
 const STORE_PHOTOS = 'photos';
 
-export type DatasetKey = 'duas' | 'dhikr' | 'verses' | 'projects' | 'customState';
+export type DatasetKey = 'duas' | 'dhikr' | 'verses' | 'projects' | 'customState' | 'studioSky';
 
 function openRaqimDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -66,7 +66,7 @@ export async function saveRaqimDataset<T>(key: DatasetKey, value: T): Promise<vo
   });
 }
 
-async function getRaqimDataset<T>(key: DatasetKey): Promise<T | null> {
+export async function getRaqimDataset<T>(key: DatasetKey): Promise<T | null> {
   try {
     const db = await openRaqimDb();
     return await new Promise<T | null>((resolve, reject) => {

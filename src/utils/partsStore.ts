@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StudioLightingId } from '../scene/StudioLighting';
+import type { StudioBeam, StudioLampId } from '../scene/StudioBeam';
 import type { BinderRegionLook } from '../scene/BinderAtlas';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
@@ -106,7 +107,9 @@ export interface PartLook {
 }
 
 export interface PartsState {
-  studioLighting?: StudioLightingId;
+  studioLighting?: StudioLightingId | 'custom';
+  customStudioSky?: { id: string; name: string };
+  studioBeams?: Partial<Record<StudioLampId, StudioBeam>>;
   studioBackground?: boolean;
   studioLightColor?: string;
   studioExposure?: number;
