@@ -653,27 +653,28 @@ const SceneStudioBody: React.FC<{
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
-          </div></aside>
-
+          </div>
           {/* left: surface layers only for surface commands */}
-          {(tab === 'texture' || tab === 'addons') && <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d]/85 rounded-2xl p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
-            <div className="text-[11px] font-bold text-white/80">{group.label}</div>
+          {(tab === 'texture' || tab === 'addons') && <aside className="shrink-0 border-t border-[#d1d5db] bg-white/80 p-2 flex gap-3 items-center overflow-x-auto" dir="rtl">
+            <div className="text-[11px] font-bold text-[#55555d]">{group.label}</div>
             {(group.parent ? [group.parent, ...group.keys.filter((k) => k !== group.parent)] : group.keys).map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
               const nested = !!group.parent && k !== group.parent;
               return (
-                <div key={k} className={nested ? 'mr-4 pr-2 border-r border-[#374151]' : ''}>
+                <div key={k} className={nested ? 'pr-2 border-r border-[#d1d5db]' : ''}>
                   <button type="button" onClick={() => setSel(k)} className="flex items-center gap-2 w-full text-right cursor-pointer">
                     <span
                       className={`w-[56px] h-[56px] rounded-md border-2 shrink-0 ${sel === k ? 'border-[#00e676] shadow-[0_0_0_2px_rgba(0,230,118,0.3)]' : 'border-[#374151]'}`}
                       style={thumb(k)}
                     />
-                    <span className="text-[11px] text-white leading-tight">{p.label}</span>
+                    <span className="text-[11px] text-[#374151] leading-tight">{p.label}</span>
                   </button>
                 </div>
               );
             })}
           </aside>}
+          </aside>
+
         </>
       )}
     </div>,
