@@ -15,13 +15,16 @@ export class SceneManager {
  private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number}|null=null;
  private previous=0;
  private frameSurface:'table'|'wall'|null=null;
- lockFrame(surface:'table'|'wall'){this.frameSurface=surface;this.destination=null;this.constrainFrame()}
+ private frameOffset=0;
+ private frameOffsetGoal=0;
+ lockFrame(surface:'table'|'wall',offset=0){const changed=this.frameSurface!==surface;this.frameSurface=surface;this.frameOffsetGoal=THREE.MathUtils.clamp(Number.isFinite(offset)?offset:0,0,1);if(changed)this.frameOffset=this.frameOffsetGoal;this.destination=null;this.constrainFrame()}
  private constrainFrame(){
  if(!this.frameSurface)return;
  const root=this.objects.get(this.frameSurface);const mesh=root?.children.find(o=>o instanceof THREE.Mesh);if(!mesh)return;
  mesh.updateWorldMatrix(true,false);const box=new THREE.Box3().setFromObject(mesh);const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
  const top=this.frameSurface==='table',halfW=size.x*.5,halfH=(top?size.z:size.y)*.5;
  const tangent=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));const distance=.995*Math.min(halfH,halfW/Math.max(.001,this.camera.aspect))/tangent;
+ const travel=Math.max(0,halfW-distance*tangent*this.camera.aspect);center.x+=travel*(2*this.frameOffset-1);
  if(top){center.y=box.max.y;this.camera.position.set(center.x,center.y+distance,center.z);this.camera.up.set(0,0,-1)}else{center.z=box.max.z;this.camera.position.set(center.x,center.y,center.z+distance);this.camera.up.set(0,1,0)}
  this.target.copy(center);this.camera.lookAt(center);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true);
  }
@@ -78,7 +81,7 @@ export class SceneManager {
   if(this.disposed||this.contextLost||document.hidden||this.failed)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
   if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);if(this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){this.camera.position.copy(d.position);this.target.copy(d.target);this.camera.fov=d.fov;this.destination=null}this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
-  this.constrainFrame();
+  this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,1-Math.exp(-9*dt));this.constrainFrame();
   try{this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
  dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
