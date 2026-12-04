@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 export type Dimensions={width:number;height:number;depth:number};
 function positive(...values:number[]){if(values.some(v=>!Number.isFinite(v)||v<=0))throw Error('Invalid geometry dimensions')}
-export function solid(d:Dimensions,material:THREE.Material){
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+export function solid(d:Dimensions,material:THREE.Material,radius=0){
  positive(d.width,d.height,d.depth);
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(d.width,d.height,d.depth),material);
+ const mesh=new THREE.Mesh(radius>0?new RoundedBoxGeometry(d.width,d.height,d.depth,1,Math.min(radius,d.width/2,d.height/2,d.depth/2)):new THREE.BoxGeometry(d.width,d.height,d.depth),material);
  mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
 export function framedBoard(width:number,height:number,depth:number,rail:number,frame:THREE.Material,surface:THREE.Material){
@@ -18,11 +19,11 @@ export function framedBoard(width:number,height:number,depth:number,rail:number,
 }
 export function bookPage(width:number,height:number,material:THREE.Material){
  positive(width,height);
- const g=new THREE.PlaneGeometry(width,height,48,16);g.rotateX(-Math.PI/2);g.translate(width/2,0,0);
+ const g=new THREE.PlaneGeometry(width,height,24,1);g.rotateX(-Math.PI/2);g.translate(width/2,0,0);
  const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
 export function bendPage(mesh:THREE.Mesh<THREE.PlaneGeometry>,width:number,angle:number,curve:number){
  const p=mesh.geometry.attributes.position;
- for(let i=0;i<p.count;i++){const u=(i%49)/48;const x=u*width;const a=angle+curve*u;const dx=Math.abs(curve)<1e-6?x*Math.cos(angle):width*(Math.sin(a)-Math.sin(angle))/curve;const y=Math.abs(curve)<1e-6?x*Math.sin(angle):width*(Math.cos(angle)-Math.cos(a))/curve;p.setX(i,dx);p.setY(i,y)}
+ for(let i=0;i<p.count;i++){const u=(i%25)/24;const x=u*width;const a=angle+curve*u;const dx=Math.abs(curve)<1e-6?x*Math.cos(angle):width*(Math.sin(a)-Math.sin(angle))/curve;const y=Math.abs(curve)<1e-6?x*Math.sin(angle):width*(Math.cos(angle)-Math.cos(a))/curve;p.setX(i,dx);p.setY(i,y)}
  p.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingSphere();
 }
