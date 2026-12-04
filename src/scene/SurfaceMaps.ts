@@ -1,6 +1,6 @@
 import { Color, SRGBColorSpace } from 'three';
 
-type Finish = 'wood' | 'paper' | 'plaster';
+type Finish = 'paper' | 'plaster';
 
 const pigments = new Map<string, string>();
 const cache = new Map<Finish, { normal: string; roughness: string }>();
@@ -17,9 +17,7 @@ export function finishMaps(finish: Finish) {
     for (let x = 0; x < size; x++) {
       const u = x / size * tau;
       const v = y / size * tau;
-      height[y * size + x] = finish === 'wood'
-        ? .65 * Math.sin(17 * v + .75 * Math.sin(2 * u)) + .22 * Math.sin(39 * v + Math.sin(3 * u))
-        : .35 * Math.sin(17 * u + 23 * v) * Math.cos(13 * u - 19 * v)
+      height[y * size + x] = .35 * Math.sin(17 * u + 23 * v) * Math.cos(13 * u - 19 * v)
           + .25 * Math.cos(31 * u + 29 * v) + .2 * Math.sin(11 * u - 7 * v);
     }
   }
@@ -41,7 +39,7 @@ export function finishMaps(finish: Finish) {
   ctx.putImageData(image, 0, 0);
   const normal = canvas.toDataURL();
   height.forEach((value, index) => {
-    const roughness = 236 + value * (finish === 'wood' ? 19 : 10);
+    const roughness = 236 + value * 10;
     image.data.set([roughness, roughness, roughness, 255], index * 4);
   });
   ctx.putImageData(image, 0, 0);
@@ -67,16 +65,8 @@ export function finishColor(finish: Finish, color: string) {
       const u = x / size * tau;
       const v = y / size * tau;
       const fibers = Math.sin(71 * u - 43 * v) * Math.sin(47 * u + 67 * v);
-      let variation;
-      if (finish === 'wood') {
-        const warp = .75 * Math.sin(2 * u);
-        const growth = Math.sin(17 * v + warp);
-        const pores = Math.pow(Math.max(0, Math.sin(39 * v + Math.sin(3 * u))), 6);
-        variation = .065 * Math.sin(4 * v + .3 * Math.sin(u)) + .05 * growth - .045 * pores + .013 * fibers;
-      } else {
-        const mottling = Math.sin(3 * u + 2 * v) * Math.sin(2 * u - 3 * v);
-        variation = finish === 'paper' ? .009 * mottling + .012 * fibers : .024 * mottling + .022 * fibers;
-      }
+      const mottling = Math.sin(3 * u + 2 * v) * Math.sin(2 * u - 3 * v);
+      const variation = finish === 'paper' ? .009 * mottling + .012 * fibers : .024 * mottling + .022 * fibers;
       const tint = 1 + variation;
       image.data.set([255 * rgb.r * tint, 255 * rgb.g * tint, 255 * rgb.b * tint, 255], (y * size + x) * 4);
     }
