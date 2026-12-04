@@ -7,8 +7,18 @@ export class InteractionManager {
  private wheel=(e:WheelEvent)=>{if(!this.canOrbit())return;e.preventDefault();this.manager.zoomCamera(e.deltaY*.025)};
  private press:{pointer:number;x:number;y:number;id:string|null;moved:boolean}|null=null;
  private ray=new THREE.Raycaster();
- constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string)=>void=()=>{},private canOrbit:()=>boolean=()=>true){
+ private touchTap:{id:string;x:number;y:number;time:number}|null=null;
+ private openContext=(e:MouseEvent)=>{
+  const hit=this.manager.pick(e.clientX,e.clientY);
+  if(hit&&this.bookActions?.context(hit.id))e.preventDefault();
+ };
+ private doubleClick=(e:MouseEvent)=>{
+  const hit=this.manager.pick(e.clientX,e.clientY);
+  if(hit)this.bookActions?.lift(hit.id);
+ };
+ constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string,event:PointerEvent)=>void=()=>{},private canOrbit:()=>boolean=()=>true,private bookActions?:{context:(id:string)=>boolean;lift:(id:string)=>void}){
  this.canvas=manager.renderer.domElement;this.canvas.addEventListener('wheel',this.wheel,{passive:false});
+ this.canvas.addEventListener('contextmenu',this.openContext);this.canvas.addEventListener('dblclick',this.doubleClick);
  this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
  }
  private down=(e:PointerEvent)=>{
@@ -38,9 +48,18 @@ export class InteractionManager {
  const press=this.press;
  if(press?.pointer===e.pointerId){
   this.press=null;
-  if(!press.moved&&press.id)this.onActivate(press.id);
+  if(!press.moved&&press.id){
+   const tap=this.touchTap;
+   if(e.pointerType==='touch'&&tap?.id===press.id&&e.timeStamp-tap.time<340&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<22){
+    this.touchTap=null;
+    this.bookActions?.lift(press.id);
+   }else{
+    this.touchTap=e.pointerType==='touch'?{id:press.id,x:e.clientX,y:e.clientY,time:e.timeStamp}:null;
+    this.onActivate(press.id,e);
+   }
+  }
  }
- if(this.orbit?.pointer===e.pointerId){this.orbit=null;if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId);return;}const d=this.drag;if(!d||d.pointer!==e.pointerId)return;this.drag=null;this.onCommit(d.id,d.object.position.clone());if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId)};
+ if(this.orbit?.pointer===e.pointerId){this.orbit=null;if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId);return;}const d=this.drag;if(!d||d.pointer!==e.pointerId)return;this.drag=null;if(press?.moved)this.onCommit(d.id,d.object.position.clone());if(this.canvas.hasPointerCapture(e.pointerId))this.canvas.releasePointerCapture(e.pointerId)};
  private cancel=(e:PointerEvent)=>{if(this.press?.pointer===e.pointerId)this.press=null;if(this.drag?.pointer===e.pointerId||this.orbit?.pointer===e.pointerId)this.up(e)};
- dispose(){this.canvas.removeEventListener('wheel',this.wheel);this.orbit=null;this.press=null;this.canvas.removeEventListener('pointerdown',this.down);this.canvas.removeEventListener('pointermove',this.move);this.canvas.removeEventListener('pointerup',this.up);this.canvas.removeEventListener('pointercancel',this.cancel);this.canvas.removeEventListener('lostpointercapture',this.cancel);this.drag=null}
+ dispose(){this.canvas.removeEventListener('contextmenu',this.openContext);this.canvas.removeEventListener('dblclick',this.doubleClick);this.canvas.removeEventListener('wheel',this.wheel);this.orbit=null;this.press=null;this.canvas.removeEventListener('pointerdown',this.down);this.canvas.removeEventListener('pointermove',this.move);this.canvas.removeEventListener('pointerup',this.up);this.canvas.removeEventListener('pointercancel',this.cancel);this.canvas.removeEventListener('lostpointercapture',this.cancel);this.drag=null}
 }

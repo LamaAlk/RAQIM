@@ -126,6 +126,7 @@ export const DeskBooks: React.FC<{
   shelfMode?:boolean;
   books: DeskBook[] | undefined;
   onChange: (books: DeskBook[]) => void;
+  onBookOptions?: (id: string) => void;
   isDark: boolean;
   /** Paper and leather sounds (follows the notebook's sound setting). */
   soundOn?: boolean;
@@ -134,7 +135,7 @@ export const DeskBooks: React.FC<{
   onUnshelve?: () => void;
   /** Dragged to the left: the books move aside. */
   onShelve?: () => void;
-}> = ({ shelfMode=false, books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
+}> = ({ shelfMode=false, books: booksProp, onChange, onBookOptions, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   useEffect(() => {
     if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;
@@ -163,6 +164,7 @@ export const DeskBooks: React.FC<{
   const [openId, setOpenId] = useState<string | null>(null);
   const [closingId, setClosingId] = useState<string | null>(null);
   const start = useRef<{ x: number; y: number; id: string } | null>(null);
+  const lastTap = useRef<{ id: string; x: number; y: number; time: number } | null>(null);
 
   const top = books[0];
 
@@ -172,7 +174,7 @@ export const DeskBooks: React.FC<{
   };
 
   const onDown = (e: React.PointerEvent, id: string) => {
-    if (id !== top.id) return;
+    if (id !== top.id || e.button !== 0 || (e.target as HTMLElement).closest('button,input')) return;
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -411,7 +413,8 @@ export const DeskBooks: React.FC<{
         )
       : null;
 
-  if(shelfMode&&!open)return <div ref={rootRef} style={{display:'flex',alignItems:'end',gap:5,minHeight:150,overflowX:'auto',padding:'8px 4px 0'}}>{books.map((b,i)=><button key={b.id} onClick={()=>openBook(b.id)} style={{...coverStyle(b),position:'relative',width:36,flexShrink:0,height:110+(i%3)*12,borderRadius:'3px 2px 2px 3px',boxShadow:'inset 4px 0 5px #0004,2px 2px 4px #0005',color:'#fff5df',writingMode:'vertical-rl',padding:6}}>{b.title||'دفتر '+(i+1)}</button>)}</div>;
+  if(shelfMode&&!open)return <div ref={rootRef} style={{display:'flex',alignItems:'end',gap:5,minHeight:150,overflowX:'auto',padding:'8px 4px 0'}}>{books.map((b,i)=><div key={b.id} className="relative"><button onContextMenu={e=>{if(onBookOptions){e.preventDefault();onBookOptions(b.id)}}} onClick={()=>openBook(b.id)} style={{...coverStyle(b),position:'relative',width:36,flexShrink:0,height:110+(i%3)*12,borderRadius:'3px 2px 2px 3px',boxShadow:'inset 4px 0 5px #0004,2px 2px 4px #0005',color:'#fff5df',writingMode:'vertical-rl',padding:6}}>{b.title||'دفتر '+(i+1)}</button>
+    {onBookOptions && <button type="button" className="absolute inset-x-0 top-0 rounded-t bg-black/55 text-white" aria-label={`خيارات ${b.title || 'دفتر '+(i+1)}`} onClick={()=>onBookOptions(b.id)}>⋯</button>}</div>)}</div>;
   return (
     <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none" style={shelfMode?{position:"fixed",zIndex:100,background:"#40372e",pointerEvents:"auto"}:undefined}>
       {shelfEdge}
@@ -478,10 +481,29 @@ export const DeskBooks: React.FC<{
                     if (dy < -70 && Math.abs(dy) > Math.abs(dx)) closeBook(sendBack);
                     return;
                   }
+                  const first = start.current;
+                  if (e.pointerType === 'touch' && first?.id === b.id && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 8) {
+                    const tap = lastTap.current;
+                    if (tap?.id === b.id && e.timeStamp - tap.time < 340 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 22) {
+                      lastTap.current = null;
+                      openBook(b.id);
+                    } else {
+                      lastTap.current = { id: b.id, x: e.clientX, y: e.clientY, time: e.timeStamp };
+                    }
+                  } else {
+                    lastTap.current = null;
+                  }
                   onUp(e);
                 }}
                 onPointerCancel={onUp}
-                onDoubleClick={() => canTouch && openBook(b.id)}
+                onContextMenu={(e) => {
+                  if (!onBookOptions || (e.target as HTMLElement).closest('textarea,input')) return;
+                  e.preventDefault();
+                  onBookOptions(b.id);
+                }}
+                onDoubleClick={(e) => {
+                  if (!onShelf && !(e.target as HTMLElement).closest('button,input,textarea')) openBook(b.id);
+                }}
                 onClick={() => onShelf && onUnshelve?.()}
                 onKeyDown={(e) => {
                   if (!canTouch) return;
@@ -499,7 +521,7 @@ export const DeskBooks: React.FC<{
                   left: -size.w / 2,
                   top: -size.h / 2,
                   zIndex: isLeaving ? 0 : isOpen ? 20 : 10 - layer,
-                  transform: `translate(${rest.x + dx}px, ${rest.y + dy}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
+                  transform: `translate(${rest.x + dx}px, ${rest.y + dy - (isOpen ? 18 : 0)}px) rotate(${rest.r + (dragging ? dx / 40 : 0)}deg)`,
                   transition: dragging ? 'none' : 'transform 520ms cubic-bezier(0.22,1,0.36,1)',
                   ...coverStyle(b),
                   boxShadow: dragging
@@ -518,6 +540,12 @@ export const DeskBooks: React.FC<{
                 }}
               >
                 <CoverTexture book={b} />
+                {onBookOptions && !onShelf && <button type="button" aria-label={`خيارات ${b.title || 'الكتاب ' + (layer + 1)}`}
+                  className="absolute right-2 top-0 z-10 min-h-7 min-w-9 rounded-b-md bg-black/55 px-2 text-white"
+                  onPointerDown={e => e.stopPropagation()} onClick={e => {
+                    e.stopPropagation();
+                    onBookOptions(b.id);
+                  }}>⋯</button>}
                 {/* pages showing at the fore-edge (left) and the spine (right) — an Arabic book */}
                 {opensUpBook(b) ? (
                   // bound at the top: the pages show at the bottom edge

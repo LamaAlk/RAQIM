@@ -103,6 +103,7 @@ export interface ProjectTask {
   ayahRange?: string;
   textContent?: string;
   dailyTarget: number; // التكرار اليومي أو الصفحات اليومية
+  dueDate?: string;
   totalProjectTarget: number; // يُستنتج تلقائياً: dailyTarget × مدة المشروع (أو 604 للختمة)
   completedCount: number;
   isDone: boolean;
@@ -170,6 +171,8 @@ export interface NotebookSpread {
 
 export interface DailyTimelineEntry {
   id: string;
+  deskBookId?: string;
+  projectTaskId?: string;
   hourLabel: string;
   hourNum: number;
   startMinute?: number;
@@ -754,6 +757,7 @@ export interface AppState {
   publicLibrarySeen?: string[];
   /** The three books on the far side of the sahifa desk (top of the pile first). */
   deskBooks?: DeskBook[];
+  deskBookProjectIds?: Record<string, string>;
   /** The books put away small on the shelf (the pin-board free). */
   deskBooksShelved?: boolean;
   /** The felt pin-board under the desk books: pins, threads between them, and cards. */

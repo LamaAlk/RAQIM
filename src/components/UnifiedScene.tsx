@@ -20,7 +20,13 @@ import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
-export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
+const deskBookIds: Record<string,string> = {
+ books:'desk-square', 'binder-sample':'desk-portrait', notebook:'desk-landscape',
+};
+
+export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda;onBookOptions?:(id:string)=>void}){
+ const bookOptions=useRef(onBookOptions);
+ bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
@@ -100,15 +106,49 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  }
  }catch{}
  let drawers:ReturnType<typeof bindCommodeDrawers>|undefined;
+ const liftTracks=new Map<string,{base:number;frame:number}>();
+ let raisedBook:string|null=null;
+ const animateBook=(id:string,raise:boolean)=>{
+  const model=scene.objects.get(id);
+  if(!model)return;
+  const old=liftTracks.get(id);
+  if(old)cancelAnimationFrame(old.frame);
+  const track={base:old?.base??model.position.y,frame:0};
+  liftTracks.set(id,track);
+  const from=model.position.y;
+  const to=track.base+(raise ? .38 : 0);
+  const start=performance.now();
+  const step=(now:number)=>{
+   const t=Math.min(1,(now-start)/320);
+   model.position.y=THREE.MathUtils.lerp(from,to,1-(1-t)**3);
+   if(t<1)track.frame=requestAnimationFrame(step);
+   else if(!raise)liftTracks.delete(id);
+  };
+  track.frame=requestAnimationFrame(step);
+ };
+ const showBookOptions=(id:string)=>{
+  const key=deskBookIds[id];
+  if(!key||!bookOptions.current)return false;
+  bookOptions.current(key);
+  return true;
+ };
  const interaction=new InteractionManager(scene,(id,materialIndex)=>{
- setSelected(id==='binder-sample'?'دفتر Binder':id?.startsWith('desk-drawer-')?`درج ${id.slice(-1)}`:id||'');
+ setSelected(id || '');
  window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}));
  if(id==='binder-sample'&&materialIndex!==undefined){
   requestAnimationFrame(()=>{if(alive)window.dispatchEvent(new CustomEvent(BINDER_REGION_SELECT,{detail:materialIndex}))});
  }
- },id=>movable.includes(id)||id==='binder-sample',()=>{
- try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
- },id=>{
+ },id=>!liftTracks.has(id)&&(movable.includes(id)||id==='binder-sample'),()=>{
+ try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>{const p=graph.get(id).position;return [id,[p.x,liftTracks.get(id)?.base??p.y,p.z]]}))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
+ },(id,event)=>{
+ if(deskBookIds[id]&&bookOptions.current){
+  const hit=scene.pick(event.clientX,event.clientY);
+  if(hit?.id===id){
+   const bounds=new THREE.Box3().setFromObject(hit.object);
+   if(hit.point.z<=bounds.min.z+(bounds.max.z-bounds.min.z)*.18)showBookOptions(id);
+  }
+  return;
+ }
  if(id==='notebook')setView('notebook');
  else if(id==='books')book.setOpen(true);
  else if(id==='lamp-board'||id==='lamp-floor'||id==='lamp-desk'){
@@ -118,7 +158,16 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
   writeParts({lampOverrides:{...settings.lampOverrides,[lampId]:!(source.visible&&source.intensity>0)}});
  }
  else drawers?.toggle(id);
- },()=>freeCamera.current);
+ },()=>freeCamera.current,{
+  context:showBookOptions,
+  lift:id=>{
+   if(!deskBookIds[id])return;
+   const previous=raisedBook;
+   if(previous)animateBook(previous,false);
+   raisedBook=previous===id?null:id;
+   if(raisedBook)animateBook(raisedBook,true);
+  },
+ });
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  const defaultPowers=new Map(Object.values(lampSources).map(source=>[source,source.intensity]));
  for(const source of Object.values(lampSources))source.userData.configuredPower=source.intensity;
@@ -229,7 +278,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -278,6 +327,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
    <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
    <button type="button" aria-pressed={view==='free'} onClick={()=>setView('free')}>كاميرا حرة</button>
    <button type="button" aria-pressed={view==='notebook'} onClick={()=>setView('notebook')}>تقريب الدفتر</button>
+   {onBookOptions && deskBookIds[selected] && <button onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}
    <button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button>
    <button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button>
    <button onClick={()=>runtime.current?.book.turn(1)}>التالي</button>
@@ -286,6 +336,6 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
    {renderSize.width>0&&<span className="whitespace-nowrap text-white/75">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
   </div>
   {error&&<div role="alert" className="absolute left-3 top-28 text-white">{error}</div>}
-  {selected&&<div className="pointer-events-none absolute bottom-3 left-3 text-white">{selected}</div>}
+  {selected&&<div className="pointer-events-none absolute bottom-3 left-3 text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
  </div>;
 }

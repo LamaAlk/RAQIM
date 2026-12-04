@@ -58,7 +58,8 @@ import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
-import { DeskBooks } from './DeskBooks';
+import { DEFAULT_DESK_BOOKS, DeskBooks } from './DeskBooks';
+import { DeskBookProject, type BookScheduleItem } from './DeskBookProject';
 import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
@@ -731,7 +732,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setIsEditingStickers(true);
   };
 
-  const projects = state.projects || [];
+  const projects: ProjectPlan[] = state.projects || [];
   const sessions = state.sessions || [];
 
   const activeProjects = useMemo(
@@ -1213,6 +1214,82 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
 
   const effectiveProject = selectedProject || studioShowcaseProject;
+  const [selectedDeskBook, setSelectedDeskBook] = useState<string | null>(null);
+  const bookProject = projects.find(project => project.id === state.deskBookProjectIds?.[selectedDeskBook ?? '']);
+  const deskBookTitle = (state.deskBooks ?? DEFAULT_DESK_BOOKS).find(book => book.id === selectedDeskBook)?.title;
+  const bookCalendarItems = useMemo(() => {
+    const indexed = new Map<string, { id: string; projectId: string; title: string }[]>();
+    for (const project of projects) {
+      for (const [date, entries] of Object.entries(project.notebook?.timelineEntriesByDate ?? {})) {
+        const bookEntries = entries.filter(entry => entry.deskBookId);
+        if (!bookEntries.length) continue;
+        indexed.set(date, [...(indexed.get(date) ?? []), ...bookEntries.map(entry => ({
+          id: entry.id, projectId: project.id, title: entry.title,
+        }))]);
+      }
+    }
+    return indexed;
+  }, [projects]);
+
+  const linkDeskBook = (projectId: string, name: string, deadline: string) => {
+    if (!selectedDeskBook || !onUpdateState) return;
+    const id = projectId || `proj_${crypto.randomUUID()}`;
+    const bookId = selectedDeskBook;
+    onUpdateState(prev => {
+      const list = prev.projects ?? [];
+      const project = list.find(item => item.id === projectId);
+      if (projectId && !project) return prev;
+      const startDate = project?.startDate ?? selectedDateStr;
+      if (deadline && deadline < startDate) return prev;
+      const durationDays = deadline
+        ? Math.round((Date.parse(deadline) - Date.parse(startDate)) / 86400000) + 1
+        : project?.durationDays ?? 1;
+      const linked: ProjectPlan = {
+        ...(project ?? { id, name, recurrence: 'daily', tasks: [], isComplete: false }),
+        durationDays,
+        ...(deadline ? { startDate, endDate: deadline, isActivated: true } : {}),
+      };
+      return {
+        ...prev,
+        deskBookProjectIds: { ...prev.deskBookProjectIds, [bookId]: id },
+        projects: project ? list.map(item => item.id === id ? linked : item) : [...list, linked],
+      };
+    });
+    setSelectedProjectId(id);
+  };
+
+  const addDeskBookItem = ({ kind, title, date, time }: BookScheduleItem) => {
+    if (!selectedDeskBook || !bookProject || !onUpdateState) return;
+    const bookId = selectedDeskBook;
+    const projectId = bookProject.id;
+    const id = crypto.randomUUID();
+    const [hourNum, startMinute] = time.split(':').map(Number);
+    const projectTaskId = kind === 'task' ? `task_${id}` : undefined;
+    onUpdateState(prev => ({
+      ...prev,
+      projects: (prev.projects ?? []).map(project => {
+        if (project.id !== projectId) return project;
+        const notebook = project.notebook ?? createDefaultNotebookForProject(project, date);
+        const byDate = notebook.timelineEntriesByDate ?? {};
+        const entries = [...(byDate[date] ?? []), {
+          id: `tl_${id}`, deskBookId: bookId, projectTaskId, title, hourNum, startMinute,
+          hourLabel: time.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]),
+          durationHours: Math.min(1, (1440 - hourNum * 60 - startMinute) / 60),
+          visibility: 'only_me' as const,
+        }];
+        const tasks = projectTaskId ? [...project.tasks, {
+          id: projectTaskId, projectId, title, taskType: 'text' as const, dueDate: date,
+          dailyTarget: 1, totalProjectTarget: 1, completedCount: 0, isDone: false,
+        }] : project.tasks;
+        return { ...project, tasks, notebook: { ...notebook, timelineEntriesByDate: { ...byDate, [date]: entries } } };
+      }),
+    }));
+    setSelectedProjectId(projectId);
+    setSelectedDateStr(date);
+    const [year, month] = date.split('-').map(Number);
+    setViewYear(year);
+    setViewMonth(month - 1);
+  };
 
   const handleUpdateProjectNotebook = (projectId: string, notebook: ProjectNotebookData) => {
     if (!onUpdateState) return;
@@ -2307,6 +2384,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             previewCover={previewCover}
+            onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
             notebookAgenda={{
               entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,
               paper: calPrefs.patternOverlays?.paper === 'lines' ? 'ruled'
@@ -2348,6 +2426,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             farSide={
               <>
                 <DeskBooks
+                  onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
                   shelfMode={phoneWorkspace}
                   books={state.deskBooks}
                   isDark={isDark}
@@ -2884,6 +2963,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             )}
 
                             <div className="space-y-0.5 mt-0.5 min-h-0 overflow-hidden">
+                              {(bookCalendarItems.get(cell.dateStr) ?? []).slice(0, 1).map(item => (
+                                <button key={item.id} type="button" className="block max-w-full truncate rounded bg-[#e1d7c1] px-1 text-[9px] text-[#413525]"
+                                  title={item.title} onClick={e => {
+                                    e.stopPropagation();
+                                    setSelectedProjectId(item.projectId);
+                                    setSelectedDateStr(cell.dateStr);
+                                    setGanttMode('daily');
+                                  }}>{item.title}</button>
+                              ))}
                               {cell.plans.slice(0, 1).map((plan) => {
                                 const pTheme = getPlanTheme(plan.colorTheme, calDarkness);
                                 const miniCover = plan.notebook?.cover || 'cowhide';
@@ -3927,6 +4015,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       )}
 
       {/* DAY DETAILS & COMMUNITY MODAL */}
+      {selectedDeskBook && <React.Fragment key={selectedDeskBook + ':' + (bookProject?.id ?? '')}><DeskBookProject
+        title={deskBookTitle || bookProject?.name || 'إعدادات الكتاب'}
+        date={selectedDateStr}
+        project={bookProject}
+        projects={projects}
+        link={linkDeskBook}
+        add={addDeskBookItem}
+        close={() => setSelectedDeskBook(null)}
+        showProject={() => {
+          if (!bookProject) return;
+          setSelectedProjectId(bookProject.id);
+          setGanttMode('daily');
+          setSelectedDeskBook(null);
+        }}
+      /></React.Fragment>}
       {dayModalDateStr && (
         <div
           className="fixed inset-0 z-50 bg-[#191512]/40 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
@@ -3954,6 +4057,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </button>
             </div>
 
+            {bookCalendarItems.has(dayModalDateStr) && (
+              <ul className="space-y-1 text-xs">
+                {bookCalendarItems.get(dayModalDateStr)?.map(item => (
+                  <li key={item.id}>
+                    <button type="button" className="underline" onClick={() => {
+                      setSelectedProjectId(item.projectId);
+                      setSelectedDateStr(dayModalDateStr);
+                      setGanttMode('daily');
+                      setDayModalDateStr(null);
+                    }}>{item.title}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* Quick Action Buttons */}
             <div className="grid grid-cols-2 gap-2">
               {onOpenManualEntry && (
