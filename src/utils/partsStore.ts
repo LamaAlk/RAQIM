@@ -91,6 +91,10 @@ export interface PartLook {
   sharp?: number; // 50..150 (contrast %)
   vignette?: number; // 0..80 px of darkened edges
   shadow?: PartShadow;
+  cornerType?: 'sharp' | 'round' | 'bevel';
+  frameWidth?: number;
+  frameHeight?: number;
+  frameThickness?: number;
   radius?: number; // soft corners, px
 }
 
@@ -337,7 +341,16 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
     if (L.vignette) shadows.push(`inset 0 0 ${L.vignette}px rgba(0,0,0,0.85)`);
     if (shadows.length) d.push(`box-shadow: ${shadows.join(', ')} !important`);
     if (L.sharp && L.sharp !== 100) d.push(`filter: contrast(${L.sharp}%) !important`);
-    if (L.radius != null) d.push(`border-radius: ${L.radius}px !important`);
+    if (L.cornerType === 'sharp') d.push('border-radius: 0 !important','clip-path: none !important');
+    else if (L.cornerType === 'bevel') {
+      const n = Math.max(0,Math.min(50,L.radius ?? 12));
+      d.push('border-radius: 0 !important',`clip-path: polygon(${n}px 0, calc(100% - ${n}px) 0, 100% ${n}px, 100% calc(100% - ${n}px), calc(100% - ${n}px) 100%, ${n}px 100%, 0 calc(100% - ${n}px), 0 ${n}px) !important`);
+    } else if (L.radius != null || L.cornerType === 'round') d.push(`border-radius: ${L.radius ?? 12}px !important`, 'clip-path: none !important');
+    if (p.key === 'board-frame') {
+      if (L.frameWidth != null) d.push(`width: ${L.frameWidth}% !important`);
+      if (L.frameHeight != null) d.push(`height: ${L.frameHeight}% !important`);
+      if (L.frameThickness != null) d.push(`padding: ${L.frameThickness}px !important`, 'box-sizing: border-box !important');
+    }
     out.push(`${p.sel} { ${d.join('; ')}; }`);
   }
   return out.join('\n');
