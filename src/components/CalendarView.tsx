@@ -278,23 +278,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
-  const [panY, setPanY] = useState(0);
-  const panYGoal = useRef(0);
-  const panYRaf = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(panYRaf.current), []);
-  const stepVertical = (direction: 1 | -1) => {
-    const next = Math.max(-96, Math.min(96, panYGoal.current + direction * 48));
-    if (next === panYGoal.current) return;
-    panYGoal.current = next;
-    cancelAnimationFrame(panYRaf.current);
-    const start = performance.now();
-    const frame = (time: number) => {
-      const progress = Math.min(1, (time - start) / 280);
-      setPanY(panY + (next - panY) * (1 - (1 - progress) ** 3));
-      if (progress < 1) panYRaf.current = requestAnimationFrame(frame);
-    };
-    panYRaf.current = requestAnimationFrame(frame);
-  };
   // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
   const deskSlotRef = useRef<HTMLDivElement>(null);
   // Auto Full Screen: the screen is the reference, the margins (in %) decide each part's size
@@ -2410,12 +2393,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
-            camY={camY + panY}
+            camY={camY}
             onPose={jumpTo}
             goTo={yGo}
             onDirection={direction => {
               if (direction === 'left' || direction === 'right') yStep(direction === 'left' ? 1 : -1);
-              else if (direction === 'up' || direction === 'down') stepVertical(direction === 'up' ? 1 : -1);
               else zoomStep(direction === 'forward' ? 1 : -1);
             }}
             contentInset={camOn ? deskInset : undefined}

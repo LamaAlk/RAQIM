@@ -21,15 +21,12 @@ export class SceneManager {
  private frameOffsetGoal=0;
  private frameDepth=0;
  private frameDepthGoal=0;
- private frameLift=0;
- private frameLiftGoal=0;
- lockFrame(surface:'table'|'wall',offset=0,depth=0,lift=0){
+ lockFrame(surface:'table'|'wall',offset=0,depth=0){
   const changed=this.frameSurface!==surface;
   this.frameSurface=surface;
   this.frameOffsetGoal=THREE.MathUtils.clamp(Number.isFinite(offset)?offset:0,0,1);
   this.frameDepthGoal=Number.isFinite(depth)?THREE.MathUtils.clamp(depth,-2,2):0;
-  this.frameLiftGoal=Number.isFinite(lift)?THREE.MathUtils.clamp(lift,-1,1):0;
-  if(changed){this.frameOffset=this.frameOffsetGoal;this.frameDepth=this.frameDepthGoal;this.frameLift=this.frameLiftGoal}
+  if(changed){this.frameOffset=this.frameOffsetGoal;this.frameDepth=this.frameDepthGoal}
   this.destination=null;
   this.constrainFrame();
  }
@@ -41,7 +38,7 @@ export class SceneManager {
  const tangent=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));const framingDistance=.995*Math.min(halfH,halfW/Math.max(.001,this.camera.aspect))/tangent;
  const distance=framingDistance * deskDepthScale(this.frameDepth);
  const travel=Math.max(0,halfW-framingDistance*tangent*this.camera.aspect);center.x+=travel*(2*this.frameOffset-1);
- if(top){center.z-=size.z*.18*this.frameLift;center.y=box.max.y;this.camera.position.set(center.x,center.y+distance,center.z);this.camera.up.set(0,0,-1)}else{center.y+=size.y*.18*this.frameLift;center.z=box.max.z;this.camera.position.set(center.x,center.y,center.z+distance);this.camera.up.set(0,1,0)}
+ if(top){center.y=box.max.y;this.camera.position.set(center.x,center.y+distance,center.z);this.camera.up.set(0,0,-1)}else{center.z=box.max.z;this.camera.position.set(center.x,center.y,center.z+distance);this.camera.up.set(0,1,0)}
  this.target.copy(center);this.camera.lookAt(center);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true);
  }
  private contextLost=false;
@@ -83,21 +80,20 @@ export class SceneManager {
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
  orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.08,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
- stepCamera(direction:'left'|'right'|'up'|'down'|'back'|'forward'){
+ stepCamera(direction:'left'|'right'|'back'|'forward'){
   const current=this.destination;
   const target=(current?.target??this.target).clone();
   const position=(current?.position??this.camera.position).clone();
   const fov=current?.fov??this.camera.fov;
   const fromTarget=position.clone().sub(target);
-  if(direction==='forward'||direction==='back'){
+  if(direction==='left'||direction==='right'){
+   const right=new THREE.Vector3().crossVectors(this.camera.up,fromTarget).normalize();
+   right.multiplyScalar((direction==='right'?1:-1)*fromTarget.length()*.12);
+   position.add(right);target.add(right);
+  }else{
    const range=fromTarget.length();
    const distance=THREE.MathUtils.clamp(range*deskDepthScale(direction==='forward'?1:-1),.5,Math.max(45,range));
    position.copy(target).add(fromTarget.setLength(distance));
-  }else{
-   const right=new THREE.Vector3().crossVectors(this.camera.up,fromTarget).normalize();
-   const axis=direction==='up'||direction==='down'?new THREE.Vector3().crossVectors(fromTarget,right).normalize():right;
-   axis.multiplyScalar((direction==='right'||direction==='up'?1:-1)*fromTarget.length()*.12);
-   position.add(axis);target.add(axis);
   }
   this.moveCamera(position,target,fov,{orbit:true});
  }
@@ -157,7 +153,6 @@ export class SceneManager {
   const easing=1-Math.exp(-9*dt);
   this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,easing);
   this.frameDepth=THREE.MathUtils.lerp(this.frameDepth,this.frameDepthGoal,easing);
-  this.frameLift=THREE.MathUtils.lerp(this.frameLift,this.frameLiftGoal,easing);
   this.constrainFrame();
   try{this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
