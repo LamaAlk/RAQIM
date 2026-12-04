@@ -466,17 +466,17 @@ const SceneStudioBody: React.FC<{
                         <input type="color" value={partColor(sel, parts)} onChange={(e) => setColor(e.target.value)} className="w-8 h-7 cursor-pointer" />
                       </span>
                     </Row>
-                    {part.surface ? (
-                      <>
                         <div className="text-[11px] text-[#374151]">
-                          مكتبة الخامات (دقة عالية، حجمها ثابت في المشهد كله){look.img ? ' — مغطاة الآن بصورة' : ''}:
+                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
                         </div>
                         <MaterialPicker
                           value={look.mat}
                           def={undefined}
-                          prefer={PREFER[sel]}
+                          prefer={[]}
                           onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
                         />
+                    {part.surface ? (
+                      <>
                         <Row label="صورة :">
                           <span className="flex gap-1">
                             <FileBtn onFile={async (f) => saved(writeLook(sel, { img: await readPicture(f) }))} />
