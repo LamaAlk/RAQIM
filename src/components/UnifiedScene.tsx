@@ -1,3 +1,4 @@
+import { loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
@@ -25,7 +26,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
- const tableWidth=10,tableDepth=5;
+ const tableWidth=10,tableDepth=3.4;
  const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize,tableWidth/tableDepth,()=>scene.host.clientWidth);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene);
  const windowLight=new THREE.SpotLight(0xffe7c7,115,13,Math.PI/5,.82,2);
@@ -37,8 +38,8 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('floor',solid({width:14,height:.12,depth:10},plainFloor));
  // The existing tabletop coordinates stay fixed. Five scene units represent one metre.
  graph.get('floor').position.set(0,-2.95,0);
- const tableHeight=.8;
- const table=tableModel(materials.get('table'),tableWidth,tableDepth,-2.89-tableHeight);
+ const tableHeight=.8,tabletopY=.11,floorY=-2.89;
+ const table=tableModel(materials.get('table'),tableWidth,tableDepth,floorY-tableHeight);
  add('table',table.surface);
  add('table',table.supports);
  graph.get('table').position.y=tableHeight;
@@ -56,14 +57,14 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('board',framedBoard(tableWidth*.5,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
  const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
- const cornerLamp=lampModel('corner');cornerLamp.position.set(5.36,-3.69,-1.95);add('table',cornerLamp);
+ const cornerLamp=lampModel('corner');cornerLamp.position.set(5.36,-3.69,-1.43);add('table',cornerLamp);
  const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.55,.11,.2);notebookLamp.scale.setScalar(3);add('table',notebookLamp);
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
  const ink={left:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0}),right:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0})};
  add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'),ink));
  graph.get('notebook').position.set(2,.18,0);
  add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
- graph.get('calendar').position.set(-1,.15,0);
+ graph.get('calendar').position.set(-.85,.15,-.13);
  const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
  const rear=solid({width:1.5,height:.04,depth:1.8},coverMat,.015);rear.position.set(.75,-.08,0);add('books',rear);
  const stack=new THREE.Group();const leaf=solid({width:1.44,height:.003,depth:1.74},paperMat,.001,1);for(let i=0;i<36;i++){const sheet=leaf.clone();sheet.position.set(.75,-.055+i*.0032,0);stack.add(sheet)}add('books',stack);
@@ -72,12 +73,19 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  paperMat.side=THREE.DoubleSide;
  const turning=bookPage(1.44,1.74,paperMat,48,8);turning.position.y=.065;turning.visible=false;add('books',turning);
  const book=new BookEngine(hinge,turning,1.44,d=>setPage(p=>Math.max(1,p+d)));
- graph.get('books').position.set(-3.5,.22,0);
+ graph.get('books').position.set(-3.5,.22,.52);
  add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
- graph.get('timeline').position.set(0,.14,1.65);
+ graph.get('timeline').position.set(0,.14,1.18);
  const movable=['notebook','calendar','books','timeline'];
- const storageKey='raqim.webgl.positions.v1';
- try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
+ const storageKey='raqim.webgl.positions.v2';
+ try{
+ const current=localStorage.getItem(storageKey);
+ const saved=JSON.parse(current||localStorage.getItem('raqim.webgl.positions.v1')||'{}');
+ for(const id of movable){
+ const p=saved[id];
+ if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.set(p[0],p[1],current?p[2]:p[2]*tableDepth/5);
+ }
+ }catch{}
  const interaction=new InteractionManager(scene,(id,materialIndex)=>{
  setSelected(id==='binder-sample'?'دفتر Binder':id||'');
  window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}));
@@ -96,11 +104,19 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  window.addEventListener('raqim-parts-change',syncBinder);
  void loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
   if(!alive){model.dispose();return}
-  binder=model;model.root.position.set(-3.4,.111,-1.73);
+  binder=model;model.root.position.set(-3.83,.111,-1.02);
   scene.register('binder-sample',model.root,'table');syncBinder();
  }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
- void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
+ void loadCommodeTable(
+ new THREE.Vector3(tableWidth,tableHeight+tabletopY-floorY,tableDepth),
+ tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),
+ ).then(model=>{
+ if(!alive){disposeModel(model);return}
+ table.surface.visible=false;table.supports.visible=false;
+ add('table',model);imported.push(model);
+ }).catch(error=>{if(alive)setError(String(error))});
+ void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
  return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
