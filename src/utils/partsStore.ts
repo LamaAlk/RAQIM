@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { StudioLightingId } from '../scene/StudioLighting';
 import type { BinderRegionLook } from '../scene/BinderAtlas';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
@@ -105,6 +106,7 @@ export interface PartLook {
 }
 
 export interface PartsState {
+  studioLighting?: StudioLightingId;
   binderLooks?: Record<number, BinderRegionLook>;
   colors: Record<string, string>;
   looks?: Record<string, PartLook>;

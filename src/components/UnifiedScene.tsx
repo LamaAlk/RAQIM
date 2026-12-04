@@ -1,3 +1,5 @@
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { STUDIO_LIGHTING, type StudioLightingId } from '../scene/StudioLighting';
 import { loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts } from '../utils/partsStore';
@@ -13,7 +15,7 @@ import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
 import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {notebookModel} from '../scene/NotebookModel';
-import {calendarModel,tableModel} from '../scene/DeskModels';
+import {calendarModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
@@ -39,9 +41,9 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  // The existing tabletop coordinates stay fixed. Five scene units represent one metre.
  graph.get('floor').position.set(0,-2.95,0);
  const tableHeight=.8,tabletopY=.11,floorY=-2.89;
- const table=tableModel(materials.get('table'),tableWidth,tableDepth,floorY-tableHeight);
- add('table',table.surface);
- add('table',table.supports);
+ const tabletopBounds=new THREE.Mesh(new THREE.BoxGeometry(tableWidth,.22,tableDepth));
+ tabletopBounds.visible=false;
+ add('table',tabletopBounds);
  graph.get('table').position.y=tableHeight;
  const wall=solid({width:10,height:4,depth:.15},materials.get('wall'),.01,3);
  add('wall',wall);
@@ -99,6 +101,26 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  runtime.current={scene,camera,lamps:lampSources,book,materials,ink};
  scene.lockFrame('table');
  let alive=true;
+ let environment:THREE.Texture|undefined;
+ let requestedStudio:StudioLightingId|undefined;
+ let studioRequest=0;
+ const syncEnvironment=()=>{
+  const preset=STUDIO_LIGHTING.find(item=>item.id===readParts().studioLighting)??STUDIO_LIGHTING[0];
+  if(requestedStudio===preset.id)return;
+  requestedStudio=preset.id;
+  const request=++studioRequest;
+  void new HDRLoader().loadAsync(preset.url).then(texture=>{
+   if(!alive||request!==studioRequest){texture.dispose();return}
+   texture.mapping=THREE.EquirectangularReflectionMapping;
+   scene.scene.environmentIntensity=preset.intensity;
+   const previous=environment;
+   scene.scene.environment=environment=texture;
+   previous?.dispose();
+  }).catch(error=>{
+   if(alive&&request===studioRequest){requestedStudio=undefined;setError(String(error))}
+  });
+ };
+ window.addEventListener('raqim-parts-change',syncEnvironment);syncEnvironment();
  let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
  const syncBinder=()=>binder?.apply(readParts().binderLooks);
  window.addEventListener('raqim-parts-change',syncBinder);
@@ -113,11 +135,10 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),
  ).then(model=>{
  if(!alive){disposeModel(model);return}
- table.surface.visible=false;table.supports.visible=false;
  add('table',model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;environment?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);

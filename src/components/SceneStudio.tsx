@@ -1,3 +1,4 @@
+import { STUDIO_LIGHTING } from '../scene/StudioLighting';
 import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -373,7 +374,7 @@ const SceneStudioBody: React.FC<{
             })}
           </div>
         ))}
-        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة — المصابيح' : 'الإحداثيات'}</strong>}
+        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة' : 'الإحداثيات'}</strong>}
         <div className="flex-1" />
         <button
           type="button"
@@ -641,7 +642,19 @@ const SceneStudioBody: React.FC<{
                 </>
               )}
 
-              {tab === 'lighting' && <LightingStudio />}
+              {tab === 'lighting' && <>
+                <Card title="إضاءة الاستديو الثلاثي">
+                  <div className="flex flex-wrap gap-2">
+                    {STUDIO_LIGHTING.map(studio => <button key={studio.id} type="button"
+                      aria-pressed={(parts.studioLighting ?? 1) === studio.id}
+                      onClick={() => writeParts({ studioLighting: studio.id })}
+                      className="rounded-md border px-3 py-2 text-xs aria-pressed:bg-[#242424] aria-pressed:text-white">
+                      {studio.label}
+                    </button>)}
+                  </div>
+                </Card>
+                <LightingStudio />
+              </>}
                {tab === 'bookdesign' && <BookDesignStudio key="design" />}
                {tab === 'decoration' && <BookDesignStudio key="decoration" decoration />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}
