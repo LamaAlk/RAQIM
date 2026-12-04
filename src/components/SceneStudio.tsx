@@ -584,6 +584,7 @@ const SceneStudioBody: React.FC<{
                       </Row>
                       <Row label="نوع الزاوية"><select value={look.cornerType ?? (look.radius ? 'round' : '')} onChange={e=>saved(writeLook(sel,{cornerType:e.target.value as 'sharp'|'round'|'bevel',radius:look.radius??12}))}><option value="" disabled>اختر نوع الزاوية</option><option value="sharp">حادة</option><option value="round">بيضاوية</option><option value="bevel">مشطوفة</option></select></Row>
                       <Row label="مقدار الزاوية (px)"><Slider value={look.radius??12} min={0} max={50} onChange={v=>saved(writeLook(sel,{radius:v,cornerType:look.cornerType==='bevel'?'bevel':'round'}))}/><span>{look.radius??12}</span></Row>
+                      {sel==='whiteboard'&&<Row label="سماكة السبورة — العمق Z (px)"><Slider value={look.boardDepth??20} min={0} max={100} onChange={v=>saved(writeLook(sel,{boardDepth:v}))}/><span>{look.boardDepth??20}</span></Row>}
                       {sel==='board-frame'&&<Card title="أبعاد إطار السبورة">
                         {([['frameWidth','عرض الإطار (%)',100,200],['frameHeight','ارتفاع الإطار (%)',100,200],['frameThickness','سماكة الإطار (px)',12,80]] as const).map(([key,label,def,max])=><Row key={key} label={label}><Slider value={look[key]??def} min={key==='frameThickness'?0:10} max={max} onChange={v=>saved(writeLook(sel,{[key]:v}))}/><span>{look[key]??def}</span></Row>)}
                         <MiniBtn onClick={()=>saved(writeLook(sel,{frameWidth:undefined,frameHeight:undefined,frameThickness:undefined}))}>استعادة أبعاد الإطار</MiniBtn>
