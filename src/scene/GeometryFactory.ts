@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 export type Dimensions={width:number;height:number;depth:number};
+function positive(...values:number[]){if(values.some(v=>!Number.isFinite(v)||v<=0))throw Error('Invalid geometry dimensions')}
 export function solid(d:Dimensions,material:THREE.Material){
+ positive(d.width,d.height,d.depth);
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(d.width,d.height,d.depth),material);
  mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
 export function framedBoard(width:number,height:number,depth:number,rail:number,frame:THREE.Material,surface:THREE.Material){
+ positive(width,height,depth,rail);
  if(rail<=0||rail*2>=Math.min(width,height))throw Error('Invalid frame width');
  const group=new THREE.Group();
  const panel=solid({width:width-2*rail,height:height-2*rail,depth:depth*.6},surface);group.add(panel);
@@ -14,6 +17,7 @@ export function framedBoard(width:number,height:number,depth:number,rail:number,
  return group;
 }
 export function bookPage(width:number,height:number,material:THREE.Material){
+ positive(width,height);
  const g=new THREE.PlaneGeometry(width,height,48,16);g.rotateX(-Math.PI/2);g.translate(width/2,0,0);
  const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
