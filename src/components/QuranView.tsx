@@ -9,6 +9,9 @@ import {
 } from '../utils/quranData';
 import { AppState, PageLog, SessionRecord } from '../types';
 import { SvgAyahRosette, SvgSurahHeader } from './SvgEffects';
+import { Gift } from 'lucide-react';
+import { loadSharedLibrary,publishSharedLibrary } from '../cloud/cloud';
+import { useCloudSession } from '../cloud/CloudSession';
 import { PageRail } from './PageRail';
 
 const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -37,6 +40,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
   highlightedVerseKey,
   onClearHighlightedVerse,
 }) => {
+  const {isAdmin}=useCloudSession();
+  type GiftVerse={key:string;text:string;surah:string;number:number};
+  const [gifts,setGifts]=useState<GiftVerse[]>([]);
+  const [gift,setGift]=useState<GiftVerse|null>(null);
+  const [giftStatus,setGiftStatus]=useState('');
+  const [giftBusy,setGiftBusy]=useState(false);
+  useEffect(()=>{let live=true;loadSharedLibrary().then(raw=>{if(live&&raw){const data=JSON.parse(raw);if(Array.isArray(data.dailyQuranGifts))setGifts(data.dailyQuranGifts)}}).catch(()=>{if(live)setGiftStatus('تعذر تحميل هدايا القرآن')});return()=>{live=false}},[]);
+  async function toggleGift(v:GiftVerse){if(!isAdmin||giftBusy)return;setGiftBusy(true);try{const raw=await loadSharedLibrary();if(!raw)throw Error('المكتبة غير متاحة');const data=JSON.parse(raw);const old:GiftVerse[]=Array.isArray(data.dailyQuranGifts)?data.dailyQuranGifts:[];const next=old.some(x=>x.key===v.key)?old.filter(x=>x.key!==v.key):[...old,v];await publishSharedLibrary(JSON.stringify({...data,dailyQuranGifts:next}));setGifts(next);setGiftStatus('تم تحديث مجموعة الهدايا')}catch{setGiftStatus('تعذر حفظ الهدية')}finally{setGiftBusy(false)}}
+  async function openGift(){if(giftBusy)return;setGiftBusy(true);try{const raw=await loadSharedLibrary();if(!raw)throw Error();const data=JSON.parse(raw);const pool:GiftVerse[]=Array.isArray(data.dailyQuranGifts)?data.dailyQuranGifts:[];setGifts(pool);if(!pool.length){setGift(null);setGiftStatus('لم تُضف هدايا بعد');return}const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});const key='raqim.quran.gift.'+day;const saved=localStorage.getItem(key);const selected=pool.find(v=>v.key===saved)||pool[Math.floor(Math.random()*pool.length)];localStorage.setItem(key,selected.key);setGift(selected);setGiftStatus('')}catch{setGiftStatus('تعذر فتح الهدية، حاولي مجدداً')}finally{setGiftBusy(false)}}
   const [verses, setVerses] = useState<VerseItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -257,6 +269,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
       <div className={`flex-1 min-w-0 max-w-[760px] mx-auto px-3 sm:px-6 pt-3 min-h-0 flex flex-col ${isImmersive ? 'pb-4' : 'pb-10'}`}>
+        <div className="rounded-xl border border-[#C9B289]/50 p-3 mb-2 text-center shrink-0"><button type="button" disabled={giftBusy} onClick={()=>void openGift()} className="inline-flex items-center gap-2"><Gift size={20}/> هدية اليوم من القرآن</button>{isAdmin&&<div className="text-xs">الآيات المختارة: {gifts.length}</div>}{gift&&<div className="mt-2"><p dir="rtl" className="font-quran text-xl leading-loose">{gift.text}</p><small>سورة {gift.surah} — الآية {gift.number}</small></div>}{giftStatus&&<p role="status" className="text-xs">{giftStatus}</p>}</div>
         <div
           ref={containerRef}
           id="qView"
@@ -367,6 +380,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                                 color={isDark ? '#C5A572' : '#8B6F47'}
                                 badgeBg={isDark ? '#24211D' : '#FAF5E7'}
                               />{' '}
+                              {isAdmin&&<button type="button" disabled={giftBusy} aria-label="إضافة أو إزالة الآية من الهدايا" aria-pressed={gifts.some(g=>g.key===verse.verse_key)} onClick={e=>{e.stopPropagation();void toggleGift({key:verse.verse_key,text:verse.text_uthmani,surah:segMeta.name,number:verse.verse_number})}} className={gifts.some(g=>g.key===verse.verse_key)?'text-amber-600':'text-gray-400'}><Gift size={15} className="inline"/></button>}
                             </span>
                           );
                         })}
