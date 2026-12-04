@@ -1,3 +1,4 @@
+import { useBoardStyle, setBoardStyle } from '../utils/boardStyle';
 import React, { useEffect, useState } from 'react';
 import type { ScreenMargins } from '../utils/screenFrame';
 import {
@@ -237,6 +238,7 @@ const Head: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /** The inspector side: the principle, the element picker, and the chosen element's numbers. */
 export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: SizeItemId) => void }> = ({ live, sel, onSel }) => {
+  const boardStyle = useBoardStyle();
   const { W, H, layoutBoxes } = live;
   const it = SIZE_ITEMS.find((i) => i.id === sel)!;
   const box = layoutBoxes[sel];
@@ -285,6 +287,7 @@ export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: Siz
             ? 'معرّف بالهوامش (القاعدة). للتعديل: تبويب الاحداثيات.'
             : 'قياس التخطيط الأصلي قبل تحويلات الكاميرا؛ النسب مرجعية للشاشة وليست هوامش محفوظة.'}
         </div>
+        {sel==='board' && <><Head>تحرير هوامش السبورة (بكسل)</Head>{([['marginTop','الأعلى',100],['marginBottom','الأسفل',10],['marginRight','اليمين',40],['marginLeft','اليسار',40]] as const).map(([key,label,def])=><label key={key} className="flex items-center justify-between gap-2 py-1">{label}<input className="border rounded w-20 p-1" type="number" min={0} max={500} value={boardStyle[key]??def} onChange={e=>setBoardStyle({[key]:Math.max(0,Math.min(500,Number(e.target.value)||0))})}/></label>)}<button className="border rounded p-1" onClick={()=>setBoardStyle({marginTop:100,marginBottom:10,marginLeft:40,marginRight:40})}>إعادة الهوامش</button></>}
         {box && m ? (
           <>
             <Head>الحجم</Head>
