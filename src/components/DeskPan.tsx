@@ -6,6 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
+import {MobileShelves,usePhoneWorkspace} from './MobileShelves';
 import { UnifiedScene } from './UnifiedScene';
 import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
@@ -45,6 +46,7 @@ export const DeskPan: React.FC<{
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
 }> = ({ enabled, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+  const phone=usePhoneWorkspace();
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
@@ -112,6 +114,7 @@ export const DeskPan: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offsetNow]);
 
+  if(phone && wallNear) return <MobileShelves board={wallNear} books={farSide}>{children}</MobileShelves>;
   if (!enabled) return <>{children}</>;
 
   const projection = cameraBridge.project(width,height,pitch,offsetNow,camY,camZ);
