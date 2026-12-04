@@ -51,7 +51,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const movable=['notebook','calendar','books','timeline'];
  const storageKey='raqim.webgl.positions.v1';
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
- const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>movable.includes(id),()=>{
+ const interaction=new InteractionManager(scene,id=>{setSelected(id||'');window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
