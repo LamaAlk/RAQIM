@@ -95,6 +95,7 @@ export interface PartLook {
   frameWidth?: number;
   frameHeight?: number;
   frameThickness?: number;
+  boardDepth?: number;
   radius?: number; // soft corners, px
 }
 
@@ -346,6 +347,7 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       const n = Math.max(0,Math.min(50,L.radius ?? 12));
       d.push('border-radius: 0 !important',`clip-path: polygon(${n}px 0, calc(100% - ${n}px) 0, 100% ${n}px, 100% calc(100% - ${n}px), calc(100% - ${n}px) 100%, ${n}px 100%, 0 calc(100% - ${n}px), 0 ${n}px) !important`);
     } else if (L.radius != null || L.cornerType === 'round') d.push(`border-radius: ${L.radius ?? 12}px !important`, 'clip-path: none !important');
+    if (p.key === 'whiteboard' && L.boardDepth != null) out.push(`[data-board-box] { --board-depth: ${Math.max(0,Math.min(100,L.boardDepth))}px; }`);
     if (p.key === 'board-frame') {
       if (L.frameWidth != null) out.push(`[data-board-box] { width: ${L.frameWidth}% !important; }`);
       if (L.frameHeight != null) out.push(`[data-board-box] { height: ${L.frameHeight}% !important; }`);
