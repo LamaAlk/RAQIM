@@ -9,6 +9,7 @@ import {
   BOOKS_FRAME_DEFAULT,
   NOTEBOOK_FRAME_DEFAULT,
   CALENDAR_FRAME_DEFAULT,
+  DEFAULT_PART_LOOKS,
   PARTS,
   PART_GROUPS,
   TIMELINE_FRAME_DEFAULT,
@@ -495,24 +496,24 @@ const SceneStudioBody: React.FC<{
                       <>
                         <Row label="صورة :">
                           <span className="flex gap-1">
-                            <FileBtn onFile={async (f) => saved(writeLook(sel, { img: await readPicture(f) }))} />
+                            <FileBtn onFile={async (f) => saved(writeLook(sel, { img: await readPicture(f, sel === 'table' ? 2048 : 1024) }))} />
                             {look.img && <MiniBtn onClick={() => writeLook(sel, { img: undefined })}>حذف</MiniBtn>}
                           </span>
                         </Row>
-                        <Row label="تصغير مع تكرار الصورة وتكبير">
+                        <Row label={sel === 'table' ? 'التكرار الاتجاهي حسب أسطح المجسم' : 'تصغير مع تكرار الصورة وتكبير'}>
                           <Slider value={look.scale ?? 100} min={10} max={150} onChange={(v) => writeLook(sel, { scale: v })} />
                         </Row>
                         <Card title="نمط تكرار الخامة">
                           {([
                             ['angle', 'تدوير الصورة', 360],
                             ['turn', 'تدوير النسخ بالتناوب', 360],
-                            ['overlap', 'تداخل وتلاشي الحواف', 45],
+                            ['overlap', sel === 'table' ? 'تداخل وتضاؤل حواف التكرار' : 'تداخل وتلاشي الحواف', 45],
                             ['taper', 'تضاؤل النسخ بالتناوب', 60],
                             ['offset', 'إزاحة الصفوف', 100],
                           ] as const).map(([key, label, max]) => (
                             <Row key={key} label={label}>
-                              <Slider value={look.repeatPattern?.[key] ?? 0} min={0} max={max} onChange={(v) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: v } }))} />
-                              <span>{look.repeatPattern?.[key] ?? 0}</span>
+                              <Slider value={look.repeatPattern?.[key] ?? (sel === 'table' && key === 'overlap' ? 18 : 0)} min={0} max={max} onChange={(v) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: v } }))} />
+                              <span>{look.repeatPattern?.[key] ?? (sel === 'table' && key === 'overlap' ? 18 : 0)}</span>
                             </Row>
                           ))}
                           {([['flipX', 'عكس أفقي'], ['flipY', 'عكس عمودي'], ['mirror', 'عكس متناوب كالمرآة']] as const).map(([key, label]) => (
@@ -520,9 +521,15 @@ const SceneStudioBody: React.FC<{
                               <input type="checkbox" checked={!!look.repeatPattern?.[key]} onChange={(e) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: e.target.checked } }))} />
                             </Row>
                           ))}
-                          <Row label="اختر الدقة التي تظهر عليها الخامة"><select value={look.textureResolution ?? 0} onChange={e => saved(writeLook(sel, { textureResolution: Number(e.target.value) || undefined }))}>{[[0,'أصلية'],[256,'256 — منخفضة'],[512,'512 — متوسطة'],[1024,'1024 — عالية'],[2048,'2048 — 2K'],[4096,'4096 — 4K']].map(([v,label]) => <option key={v} value={v}>{label}</option>)}</select></Row>
-                          <MiniBtn onClick={() => saved(writeLook(sel, { repeatPattern: undefined }))}>تكرار عادي — تصفير النمط</MiniBtn>
-                          <Hint>يمكن الجمع بين الخيارات. تتغير صورة الخامة فقط، دون أبعاد العنصر.</Hint>
+                          <Row label="اختر الدقة التي تظهر عليها الخامة"><select value={look.textureResolution ?? 0} onChange={e => saved(writeLook(sel, { textureResolution: Number(e.target.value) || undefined }))}>{[[0,sel === 'table' ? 'تلقائية (2K)' : 'أصلية'],[256,'256 — منخفضة'],[512,'512 — متوسطة'],[1024,'1024 — عالية'],[2048,'2048 — 2K'],[4096,'4096 — 4K']].map(([v,label]) => <option key={v} value={v}>{label}</option>)}</select></Row>
+                          <MiniBtn onClick={() => saved(writeLook(sel, { repeatPattern: sel === 'table' ? { overlap: 0 } : undefined }))}>تكرار عادي — تصفير النمط</MiniBtn>
+                          <Hint>{sel === 'table' ? 'تتبع عروق الخشب اتجاه السطح وتمتزج عند الحواف وحول الأدراج.' : 'يمكن الجمع بين خيارات التكرار.'}</Hint>
+                          {sel === 'table' && <MiniBtn onClick={() => {
+                            const current = readParts();
+                            const colors = { ...current.colors };
+                            delete colors.table;
+                            saved(writeParts({ colors, looks: { ...current.looks, table: DEFAULT_PART_LOOKS.table! } }));
+                          }}>استعادة خشب المجسم</MiniBtn>}
                         </Card>
                       </>
                     ) : (
@@ -545,7 +552,7 @@ const SceneStudioBody: React.FC<{
                       <Card title="خامة الملمس :">
                         <Row label="خريطة تضاريس (بدون لون) :">
                           <span className="flex gap-1">
-                            <FileBtn onFile={async (f) => saved(writeLook(sel, { bump: await readPicture(f, 768) }))} />
+                            <FileBtn onFile={async (f) => saved(writeLook(sel, { bump: await readPicture(f, sel === 'table' ? 2048 : 768) }))} />
                             {look.bump && <MiniBtn onClick={() => writeLook(sel, { bump: undefined })}>حذف</MiniBtn>}
                           </span>
                         </Row>
@@ -668,7 +675,7 @@ const SceneStudioBody: React.FC<{
                         <MaterialPicker
                           value={look.mat}
                           def={undefined}
-                          prefer={[]}
+                          prefer={sel === 'table' ? PREFER.table : []}
                           onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
                         />
 </Card></div>}

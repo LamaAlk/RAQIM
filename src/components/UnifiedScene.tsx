@@ -36,7 +36,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  setRenderSize({width:initialSize.x,height:initialSize.y});
  scene.host.addEventListener('raqim:render-size',onRenderSize);
  const tableWidth=10,tableDepth=3.4;
- const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize,tableWidth/tableDepth,()=>scene.host.clientWidth);
+ const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene);
  const windowLight=new THREE.SpotLight(0xffe7c7,115,13,Math.PI/5,.82,2);
  windowLight.position.set(-2.4,4.5,-1.9);windowLight.target.position.set(1.8,.86,.25);
@@ -223,7 +223,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  const imported:THREE.Object3D[]=[];
  void loadCommodeTable(
  new THREE.Vector3(tableWidth,tableHeight+tabletopY-floorY,tableDepth),
- tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),
+ tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),materials.get('table'),
  ).then(model=>{
  if(!alive){disposeModel(model);return}
  add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);

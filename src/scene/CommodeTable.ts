@@ -5,8 +5,9 @@ import colorUrl from '../assets/commode/color.webp';
 import normalUrl from '../assets/commode/normal.webp';
 import surfaceUrl from '../assets/commode/surface.webp';
 import { disposeModel } from './OpenModels';
+import { bindCommodeWood, projectCommodeWood } from './CommodeWood';
 
-export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, anisotropy: number) {
+export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, anisotropy: number, wood: THREE.MeshPhysicalMaterial) {
   const loader = new THREE.TextureLoader();
   const [asset, ...maps] = await Promise.allSettled([
     new GLTFLoader().loadAsync(modelUrl),
@@ -40,19 +41,23 @@ export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, a
     map: color, normalMap: normal, roughnessMap: surface, metalnessMap: surface,
     roughness: 1, metalness: 1,
   });
+  root.name = 'chinese_commode_table';
+  root.scale.copy(size).divide(originalSize);
+  root.position.copy(bounds.getCenter(new THREE.Vector3()).multiply(root.scale)).negate();
+  root.position.y += tabletopY - size.y * .5;
+  root.updateMatrixWorld(true);
+  bindCommodeWood(material, wood, color);
+
   const originals = new Set<THREE.Material>();
   root.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
     for (const entry of Array.isArray(object.material) ? object.material : [object.material]) originals.add(entry);
+    projectCommodeWood(object);
     object.material = material;
     object.castShadow = object.receiveShadow = true;
   });
   originals.forEach(entry => entry.dispose());
 
-  root.name = 'chinese_commode_table';
-  root.scale.copy(size).divide(originalSize);
-  root.position.copy(bounds.getCenter(new THREE.Vector3()).multiply(root.scale)).negate();
-  root.position.y += tabletopY - size.y * .5;
   return root;
 }
 

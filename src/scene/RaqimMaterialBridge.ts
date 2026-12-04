@@ -1,6 +1,7 @@
 import { MaterialManager, type SurfaceKind } from './MaterialManager';
 import { PARTS, readParts, partColor, partMaterial, repeatTile, type PartKey, type PartsState } from '../utils/partsStore';
 import { finishColor, finishMaps } from './SurfaceMaps';
+import { commodeWoodSources } from './CommodeWood';
 import { materialTile } from '../utils/materialLibrary';
 import corkColor from '../assets/textures/cork-board/color.webp';
 import corkNormal from '../assets/textures/cork-board/normal-gl.webp';
@@ -23,7 +24,7 @@ export class RaqimMaterialBridge {
  private notebookCover:PreviewCover={};
  setNotebookCover(cover:PreviewCover){this.notebookCover=cover;return this.sync()}
  private listener=()=>{void this.sync().catch(this.onError)};
- constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096,private tabletopAspect=2,private deskWidthPx=()=>window.innerWidth){
+ constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096){
  this.manager=new MaterialManager(anisotropy,maxTextureSize);
  for(const p of PARTS)this.manager.create(p.key,kinds[p.key]);
  window.addEventListener('raqim-parts-change',this.listener);
@@ -39,23 +40,23 @@ export class RaqimMaterialBridge {
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
  const plainWall=p.key==='wall';
  const cork=p.key==='whiteboard'&&!l.img&&!lib&&l.mat!=='none';
- const bump=plainWall||cork?null:l.bump||null;
- const rawSource=plainWall?null:l.img||cover?.colorUrl||(cork?corkColor:lib?materialTile(lib):finish?finishColor(finish,color):null);
  const table=p.key==='table';
- const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l,true):null;
- const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution,undefined,true):null;
+ const wood=table?commodeWoodSources(l):null;
+ const bump=plainWall||cork||wood?.height===false?null:l.bump||null;
+ const rawSource=plainWall||wood?.color===false?null:l.img||cover?.colorUrl||(cork?corkColor:lib?materialTile(lib):finish?finishColor(finish,color):null);
+ const tablePattern={overlap:18,...l.repeatPattern};
+ const resolution=l.textureResolution??(table?2048:0);
+ const tableColor=table&&rawSource?repeatTile(rawSource,tablePattern,resolution,l,true):null;
+ const tableBump=table&&bump?repeatTile(bump,tablePattern,resolution,undefined,true):null;
  const source=tableColor?.url||rawSource;
  const maps=finish&&!l.img&&!lib?.image?finishMaps(finish):null;
  const repeat=100/Math.max(1,l.scale??100);
  const tileFactor=tableColor?.factor??tableBump?.factor??1;
- const viewportUnit=Math.min(window.innerWidth,window.innerHeight)/100;
- const tableRepeat=lib&&!l.img&&lib.tileVmin>0
-  ?(this.deskWidthPx()*2+130)/Math.max(1,lib.tileVmin*viewportUnit)*repeat/tileFactor
-  :repeat/tileFactor;
- const textureRepeat=table?tableRepeat:repeat;
- this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
+ const textureRepeat=repeat/tileFactor;
+ const mapLimit=resolution*tileFactor;
+ this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:mapLimit,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
  for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??(cork?corkNormal:maps?.normal??null)],['roughnessMap',cork?corkRoughness:maps?.roughness??null],['displacementMap',cork?corkHeight:null],['aoMap',cork?corkAO:null]] as const){
- const key=p.key+'/'+kind,signature=JSON.stringify([url,l.textureResolution??0]);
+ const key=p.key+'/'+kind,signature=JSON.stringify([url,mapLimit]);
  if(this.signatures.get(key)===signature)continue;
  this.signatures.set(key,signature);
  tasks.push(this.manager.setMap(p.key,kind,url).catch(error=>{if(this.signatures.get(key)===signature)this.signatures.delete(key);throw error}));
