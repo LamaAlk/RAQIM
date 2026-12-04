@@ -36,7 +36,6 @@ jobs:
       - name: Install dependencies
         run: bun install
       - name: Type-check (report only)
-        if: github.ref != 'refs/heads/main'
         continue-on-error: true
         run: npx tsc --noEmit
       - name: Build
