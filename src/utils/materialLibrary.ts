@@ -28,8 +28,8 @@ export interface LibraryMaterial {
   tileVmin: number;
 }
 
-const KEY='raqim.custom.materials.v1';
-function loadMaterials(): LibraryMaterial[] {try {const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[];}catch{return [];}}
+const KEY='raqim.custom.materials.v2';
+function loadMaterials(): LibraryMaterial[] {try {localStorage.removeItem('raqim.custom.materials.v1');const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v:[];}catch{return [];}}
 export const MATERIAL_LIBRARY: LibraryMaterial[] = loadMaterials();
 export function addLibraryMaterial(label:string,category:MaterialCategory,image:string):LibraryMaterial {
  const mat:LibraryMaterial={id:'custom-'+crypto.randomUUID(),label,category,image,kind:'paper_smooth',hex:'#ffffff',tileVmin:30};
