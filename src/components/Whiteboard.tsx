@@ -404,9 +404,17 @@ export const Whiteboard: React.FC<{
   const selCard = sel?.kind === 'card' ? board.cards.find((c) => c.id === sel.id) : undefined;
 
   return (
-    <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'inherit' }}>
+    <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'inherit', transformStyle:'preserve-3d' }}>
       {/* the frame: a real band of wood (it wears a material, carved Arabic wood by default), its width
           a share of the screen; the felt sits recessed inside it */}
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{transformStyle:'preserve-3d'}}>
+        {(['top','bottom','left','right'] as const).map(side=>{
+          const horizontal=side==='top'||side==='bottom';
+          const depth='var(--board-depth, 20px)';
+          const pos:React.CSSProperties=horizontal?{left:0,right:0,height:depth,[side]:0,transformOrigin:side==='top'?'top':'bottom',transform:side==='top'?'rotateX(-90deg)':'rotateX(90deg)'}:{top:0,bottom:0,width:depth,[side]:0,transformOrigin:side==='left'?'left':'right',transform:side==='left'?'rotateY(90deg)':'rotateY(-90deg)'};
+          return <div key={side} style={{position:'absolute',...pos,backgroundColor:'var(--part-board-frame, #3A2A1C)',filter:'brightness(.72)'}}/>;
+        })}
+      </div>
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{containerType:'size',filter:'drop-shadow(0 5px 6px rgba(0,0,0,.35))'}}>
         {(['top','right','bottom','left'] as const).map((side,i)=>{
           const w='var(--board-frame-w, 40px)';
