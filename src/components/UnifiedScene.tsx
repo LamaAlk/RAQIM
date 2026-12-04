@@ -19,19 +19,29 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const materials=new RaqimMaterialBridge(e=>setError(String(e)));
  const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
+ add('floor',solid({width:14,height:.12,depth:10},materials.get('wall')));
+ graph.get('floor').position.set(0,-.06,0);
  add('table',solid({width:10,height:.22,depth:5},materials.get('table')));
  graph.get('table').position.y=.8;
+ const legs=new THREE.Group();
+ for(const x of [-4.5,4.5])for(const z of [-2,2]){
+ const leg=solid({width:.18,height:.69,depth:.18},materials.get('table'));
+ leg.position.set(x,-.455,z);legs.add(leg);
+ }
+ add('table',legs);
  add('wall',solid({width:10,height:4,depth:.15},materials.get('wall')));
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
- graph.get('board').position.set(0,.35,.16);
+ graph.get('board').position.set(0,.42,.16);
  add('notebook',solid({width:2,height:.12,depth:1.5},materials.get('notebook-paper')));
  graph.get('notebook').position.set(2,.18,0);
  add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper')));
  graph.get('calendar').position.set(-1,.15,0);
  add('books',solid({width:1.5,height:.2,depth:1.8},materials.get('notebook-cover')));
  graph.get('books').position.set(-3.5,.22,0);
- const movable=['notebook','calendar','books'];
+ add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
+ graph.get('timeline').position.set(0,.14,1.65);
+ const movable=['notebook','calendar','books','timeline'];
  const storageKey='raqim.webgl.positions.v1';
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
  const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>movable.includes(id),()=>{
