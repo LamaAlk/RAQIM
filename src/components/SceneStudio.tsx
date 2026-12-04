@@ -125,7 +125,7 @@ const Slider: React.FC<{ value: number; onChange: (v: number) => void; min: numb
     step={step}
     value={value}
     onChange={(e) => onChange(Number(e.target.value))}
-    className="w-[110px] accent-[#007aff] cursor-pointer"
+    className="w-[110px] accent-[#16865b] cursor-pointer"
   />
 );
 
@@ -390,22 +390,22 @@ const SceneStudioBody: React.FC<{
       {!peek && (
         <>
           {/* right: the inspector */}
-          <aside className="pointer-events-auto absolute flex flex-col bg-[#f2f2f7]/95 rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:panel.x,top:panel.y,width:'min(760px, calc(100vw - 16px))',height:'min(680px, calc(100vh - 65px))',minWidth:240,minHeight:180,maxWidth:'100vw',maxHeight:'100vh',resize:'both',direction:'ltr'}}>
-            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#e5e5ea',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:panel.x,top:panel.y};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
+          <aside className="pointer-events-auto absolute flex flex-col bg-white rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:panel.x,top:panel.y,width:'min(760px, calc(100vw - 16px))',height:'min(680px, calc(100vh - 65px))',minWidth:240,minHeight:180,maxWidth:'100vw',maxHeight:'100vh',resize:'both',direction:'ltr'}}>
+            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#242424',color:'white',textAlign:'center',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:panel.x,top:panel.y};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
             <div dir="rtl" className="flex flex-1 min-h-0">
             <div className="w-[52px] shrink-0 bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-2 gap-1 overflow-y-auto">
               {(
                 [
                   ['texture', 'الخامات'],
+                  ['decoration', 'الزينة'],
+                  ['lighting', 'الضوء'],
                   
                   ['sizes', 'الحجم'],
                   ['motion', 'التحريك'],
                   ['coords', 'الإحداثيات'],
                   ['addons', 'الإضافات'],
                   
-                  ['lighting', 'الاستديو الضوئي'],
                   ['bookdesign', 'تصميم الكتب'],
-                  ['decoration', 'الزينة'],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -471,7 +471,7 @@ const SceneStudioBody: React.FC<{
               )}
 
               {tab === 'texture' && (
-                <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-3 items-start">
+                <div className="grid grid-cols-2 gap-2 items-start">
                   <Card title="الخامة :">
                     <MiniBtn onClick={() => { if (window.confirm("تصفير خامة وستايل العنصر المحدد فقط؟ لن تتغير أبعاده أو بياناته.")) saved(resetPartSurface(sel)); }}>تصفير النموذج</MiniBtn>
                     <Row label="او لون :">
@@ -486,15 +486,6 @@ const SceneStudioBody: React.FC<{
                         <input type="color" value={partColor(sel, parts)} onChange={(e) => setColor(e.target.value)} className="w-8 h-7 cursor-pointer" />
                       </span>
                     </Row>
-                        <div className="text-[11px] text-[#374151]">
-                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
-                        </div>
-                        <MaterialPicker
-                          value={look.mat}
-                          def={undefined}
-                          prefer={[]}
-                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
-                        />
                     {part.surface ? (
                       <>
                         <Row label="صورة :">
@@ -506,10 +497,6 @@ const SceneStudioBody: React.FC<{
                         <Row label="تصغير مع تكرار الصورة وتكبير">
                           <Slider value={look.scale ?? 100} min={10} max={150} onChange={(v) => writeLook(sel, { scale: v })} />
                         </Row>
-                        <Card title="ألوان الخامة">
-                          {([['saturation','التشبع'],['contrast','التباين'],['brightness','السطوع']] as const).map(([key,label])=><Row key={key} label={label}><Slider value={look[key]??100} min={0} max={200} onChange={v=>saved(writeLook(sel,{[key]:v}))}/><span>{look[key]??100}%</span></Row>)}
-                          <MiniBtn onClick={()=>saved(writeLook(sel,{saturation:100,contrast:100,brightness:100}))}>استعادة ألوان الخامة الأصلية</MiniBtn>
-                        </Card>
                         <Card title="نمط تكرار الخامة">
                           {([
                             ['angle', 'تدوير الصورة', 360],
@@ -546,6 +533,10 @@ const SceneStudioBody: React.FC<{
 
                   {part.surface && (
                     <div className="flex flex-col gap-3">
+                        <Card title="ألوان الخامة">
+                          {([['saturation','التشبع'],['contrast','التباين'],['brightness','السطوع']] as const).map(([key,label])=><Row key={key} label={label}><Slider value={look[key]??100} min={0} max={200} onChange={v=>saved(writeLook(sel,{[key]:v}))}/><span>{look[key]??100}%</span></Row>)}
+                          <MiniBtn onClick={()=>saved(writeLook(sel,{saturation:100,contrast:100,brightness:100}))}>استعادة ألوان الخامة الأصلية</MiniBtn>
+                        </Card>
                       <Card title="خامة الملمس :">
                         <Row label="خريطة تضاريس (بدون لون) :">
                           <span className="flex gap-1">
@@ -597,6 +588,16 @@ const SceneStudioBody: React.FC<{
                 </div>
               )}
 
+              {tab === 'texture' && <Card title="مكتبة الخامات">                        <div className="text-[11px] text-[#374151]">
+                          مكتبة الخامات العامة — مشتركة بين جميع العناصر{look.img ? ' — مغطاة الآن بصورة' : ''}:
+                        </div>
+                        <MaterialPicker
+                          value={look.mat}
+                          def={undefined}
+                          prefer={[]}
+                          onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
+                        />
+</Card>}
               {tab === 'addons' && (
                 <>
                   {part.surface ? (
