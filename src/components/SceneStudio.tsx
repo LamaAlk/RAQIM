@@ -162,6 +162,10 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
   const parts = useParts();
   const m = parts.frames?.[frame] ?? FRAME_DEFAULTS[frame];
   const set = (n: ScreenMargins) => writeParts({ frames: { ...readParts().frames, [frame]: n } });
+  const margin = (k: keyof ScreenMargins, v: number) => {
+    const opposite = { l: "r", r: "l", t: "b", b: "t" } as const;
+    set({ ...m, [k]: Math.max(0, Math.min(95 - m[opposite[k]], v)) });
+  };
   const w = Math.max(5, 100 - m.l - m.r);
   const h = Math.max(5, 100 - m.t - m.b);
   const axis = view === 'top' ? 'X' : 'H';
@@ -171,8 +175,8 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
         {MARGIN_LABELS.map(([k, label]) => (
           <Row key={k} label={`من ال${label === 'أعلى' ? 'اعلى' : label === 'أسفل' ? 'اسفل' : label}`}>
             <span className="flex items-center gap-1.5">
-              <Slider value={m[k]} min={0} max={90} step={0.5} onChange={(v) => set({ ...m, [k]: v })} />
-              <Num value={m[k]} w={58} max={90} onChange={(v) => set({ ...m, [k]: v })} />
+              <Slider value={m[k]} min={0} max={90} step={0.5} onChange={(v) => margin(k, v)} />
+              <Num value={m[k]} w={58} max={90} onChange={(v) => margin(k, v)} />
             </span>
           </Row>
         ))}
@@ -188,8 +192,8 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
             min={0}
             max={90}
             onChange={(v) => {
-              const d = v - m.t;
-              set({ ...m, t: v, b: Math.max(0, m.b - d) });
+              const t = Math.max(0, Math.min(100 - h, v));
+              set({ ...m, t, b: 100 - h - t });
             }}
           />
         </Row>
@@ -199,8 +203,8 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
             min={0}
             max={90}
             onChange={(v) => {
-              const d = v - m.l;
-              set({ ...m, l: v, r: Math.max(0, m.r - d) });
+              const l = Math.max(0, Math.min(100 - w, v));
+              set({ ...m, l, r: 100 - w - l });
             }}
           />
         </Row>
