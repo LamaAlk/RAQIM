@@ -133,59 +133,23 @@ export const DeskPan: React.FC<{
       className="absolute inset-0 z-[3] overflow-hidden"
       style={{ touchAction: 'pan-y', perspective: '1500px', perspectiveOrigin: '50% 30%' }}
     >
-      {/* This part of the desk */}
-      <div
-        data-desk-surface="true"
-        className="absolute inset-0"
-        style={{ transform: tilt(offset), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
-        aria-hidden={atFar}
-      >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
-        <div
-          className={contentInset ? 'absolute' : 'absolute inset-0'}
-          style={{ pointerEvents: front ? 'none' : undefined, ...(contentInset ? contentInset : undefined) }}
-        >
-          {children}
+      {/* A single continuous world: both work areas share the same transform and floor. */}
+      <div data-desk-world="true" className="absolute top-0 bottom-0"
+        style={{ left: -width, width: width * 2, transform: tilt(offset), transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>
+        {floor && <div aria-hidden="true" className="absolute pointer-events-none" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
+        <div className="absolute top-0 bottom-0 right-0" style={{ width }} aria-hidden={atFar}>
+          <div className="absolute" style={{ inset: 0, ...contentInset, pointerEvents: front ? 'none' : undefined }}>{children}</div>
         </div>
-        <div style={wallStyle} data-desk-wall="near">
-          {wallNear}
+        <div className="absolute top-0 bottom-0 left-0" style={{ width }} aria-hidden={!atFar}>
+          <div className="absolute" style={{ inset: 0, ...(farInset ?? contentInset), pointerEvents: front ? 'none' : undefined }}>{farSide}</div>
         </div>
-      </div>
-
-      {/* The far part, to the left */}
-      <div
-        data-desk-surface="true"
-        className="absolute inset-0"
-        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
-        aria-hidden={!atFar}
-      >
-        {floor && <div aria-hidden="true" className="absolute pointer-events-none z-0" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
-        <div
-          className={farInset || contentInset ? 'absolute' : 'absolute inset-0'}
-          style={{ pointerEvents: front ? 'none' : undefined, ...(farInset ?? contentInset ?? undefined) }}
-        >
-          {(atFar || dragX !== null) && farSide}
+        <div style={wallStyle} data-desk-wall="continuous">
+          <div className="absolute inset-y-0 right-0" style={{ width }}>{wallNear}</div>
+          <div className="absolute inset-y-0 left-0" style={{ width }}>{wallFar}</div>
+          <div className="absolute inset-0 pointer-events-none"><SceneLight plane="wall" /></div>
         </div>
-        <div style={wallStyle} data-desk-wall="far">
-          {(atFar || dragX !== null) && wallFar}
-        </div>
-      </div>
-      {/* ONE light over both parts of the desk and the wall behind them, so it never looks like two separate pieces */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{ transform: tilt(offset - width), transformOrigin: '50% 0%', transformStyle: 'preserve-3d', transition: 'none' }}
-      >
-        {/* the gap between the table and the wall, dark where the shadow falls */}
-        <div className="absolute pointer-events-none" style={{ left: -400, right: -400, top: -wallGap, height: wallGap, background: 'linear-gradient(180deg, #17110b 0%, #2c2218 70%, rgba(44,34,24,0.7) 100%)' }} />
-        <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
-          <SceneLight plane="desk" />
-        </div>
-        <div style={{ ...wallStyle, pointerEvents: 'none' }}>
-          <div className="absolute top-0 bottom-0 left-0 pointer-events-none" style={{ width: '200%' }}>
-            <SceneLight plane="wall" />
-          </div>
-        </div>
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none"><SceneLight plane="desk" /></div>
+        <div aria-hidden="true" className="absolute pointer-events-none" style={{ left: 0, right: 0, top: -wallGap, height: wallGap, background: 'linear-gradient(180deg, #17110b, #2c2218)' }} />
       </div>
     </div>
   );
