@@ -10,7 +10,7 @@ import type { NotebookAgenda } from '../scene/NotebookAgenda';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
 import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
 import { UnifiedScene } from './UnifiedScene';
-import { DeskDirectionPad, type DeskDirection } from './DeskDirectionPad';
+import { DeskDirectionPad, deskAxisOrder, type DeskAxis, type DeskDirection } from './DeskDirectionPad';
 import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -59,6 +59,23 @@ export const DeskPan: React.FC<{
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [unified,setUnified]=useState(false);
+  const [activeAxes, setActiveAxes] = useState<DeskAxis[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem('raqim.desk.camera-axes.v1') ?? 'null');
+      if (Array.isArray(saved)) {
+        const valid = [...new Set(saved.filter((axis): axis is DeskAxis => deskAxisOrder.includes(axis)))].slice(-2);
+        if (valid.length) return valid;
+      }
+    } catch {}
+    return ['X', 'Z'];
+  });
+  useEffect(() => {
+    try { localStorage.setItem('raqim.desk.camera-axes.v1', JSON.stringify(activeAxes)); } catch {}
+  }, [activeAxes]);
+  const selectAxis = (axis: DeskAxis) => setActiveAxes(current => {
+    if (current.includes(axis)) return current.length === 1 ? current : current.filter(value => value !== axis);
+    return [...current.slice(-1), axis];
+  });
   const [cameraBridge] = useState(()=>new DeskCameraBridge());
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
@@ -152,8 +169,8 @@ export const DeskPan: React.FC<{
           <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>onPose(true)}>عرض السبورة</button>
         </>}
       </div>
-      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
-      {!unified && onDirection && <DeskDirectionPad onDirection={onDirection} />}
+      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene activeAxes={activeAxes} onAxis={selectAxis} onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
+      {!unified && onDirection && <DeskDirectionPad activeAxes={activeAxes} onAxis={selectAxis} onDirection={onDirection} />}
       {/* A single continuous world: both work areas share the same transform and floor. */}
       <div data-desk-world="true" className="absolute top-0 bottom-0"
         style={{ visibility:unified?'hidden':'visible', left: -width, width: width * 2, transform: projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>

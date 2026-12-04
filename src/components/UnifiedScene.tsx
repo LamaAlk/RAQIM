@@ -1,6 +1,6 @@
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { SkyLightControls } from './SkyLightControls';
-import { DeskDirectionPad, type DeskDirection } from './DeskDirectionPad';
+import { DeskDirectionPad, type DeskAxis, type DeskDirection } from './DeskDirectionPad';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
 import { loadStudioSky } from '../scene/CustomStudioSky';
@@ -28,13 +28,14 @@ const deskBookIds: Record<string,string> = {
  books:'desk-square', 'binder-sample':'desk-portrait', notebook:'desk-landscape',
 };
 
-export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda;onBookOptions?:(id:string)=>void}){
+export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes,onAxis}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda;onBookOptions?:(id:string)=>void;activeAxes:DeskAxis[];onAxis:(axis:DeskAxis)=>void}){
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const [side,setSide]=useState(0);
  const [depth,setDepth]=useState(0);
+ const [lift,setLift]=useState(0);
  const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'front'|'free'|'notebook'>('desk');
@@ -165,7 +166,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
   writeParts({lampOverrides:{...settings.lampOverrides,[lampId]:!(source.visible&&source.intensity>0)}});
  }
  else drawers?.toggle(id);
- },()=>freeCamera.current,{
+ },pointerType=>freeCamera.current||pointerType==='touch',{
   context:showBookOptions,
   lift:id=>{
    if(!deskBookIds[id])return;
@@ -174,7 +175,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
    raisedBook=previous===id?null:id;
    if(raisedBook)animateBook(raisedBook,true);
   },
- });
+ },()=>{freeCamera.current=true;setView('free')});
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  const defaultPowers=new Map(Object.values(lampSources).map(source=>[source,source.intensity]));
  for(const source of Object.values(lampSources))source.userData.configuredPower=source.intensity;
@@ -320,11 +321,11 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  useEffect(()=>{
  const r=runtime.current;if(!r)return;
  freeCamera.current=view==='free';
- if(view==='free'){r.scene.releaseCamera();return}
+ if(view==='free')return;
  if(view==='notebook'){r.camera.focus('notebook','angled');return}
- if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1),depth);return}
- r.camera.focusDesk(view,false,side,depth);
- },[pitch,offset,view,side,depth,renderSize.width,renderSize.height]);
+ if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1),depth,lift);return}
+ r.camera.focusDesk(view,false,side,depth,lift);
+ },[pitch,offset,view,side,depth,lift,renderSize.width,renderSize.height]);
  const moveDesk=(direction:DeskDirection)=>{
   if(view==='free'||view==='notebook'){
    runtime.current?.scene.stepCamera(direction);
@@ -332,6 +333,8 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
   }
   if(direction==='left'||direction==='right'){
    setSide(value=>THREE.MathUtils.clamp(value+(direction==='left'?-.5:.5),-1,1));
+  }else if(direction==='up'||direction==='down'){
+   setLift(value=>THREE.MathUtils.clamp(value+(direction==='up' ? .5 : -.5),-1,1));
   }else{
    setDepth(value=>THREE.MathUtils.clamp(value+(direction==='forward'?1:-1),-2,2));
   }
@@ -362,7 +365,11 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="h-full w-full touch-none" />
   {loading && !error && <DeskBookLoading />}
-  {!loading && <DeskDirectionPad onDirection={moveDesk} />}
+  {!loading && <DeskDirectionPad activeAxes={activeAxes} onAxis={onAxis} onDirection={moveDesk} onRotate={direction=>{
+   freeCamera.current=true;
+   setView('free');
+   runtime.current?.scene.rotateCamera(direction);
+  }} />}
   <div dir="rtl" className="absolute inset-x-3 top-12 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
    <details className="relative">
     <summary className="cursor-pointer rounded bg-[#3b3028] px-2 py-1">الضوء</summary>
@@ -370,10 +377,10 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
      <SkyLightControls />
     </div>
    </details>
-   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setDepth(0);setView('desk')}}>عرض المكتب</button>
+   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setDepth(0);setLift(0);setView('desk')}}>عرض المكتب</button>
    <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>رأسي</button>
    <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
-   <button type="button" aria-pressed={view==='free'} onClick={()=>setView('free')}>كاميرا حرة</button>
+   <button type="button" aria-pressed={view==='free'} onClick={()=>{runtime.current?.scene.releaseCamera();setView('free')}}>كاميرا حرة</button>
    <button type="button" aria-pressed={view==='notebook'} onClick={()=>setView('notebook')}>تقريب الدفتر</button>
    {onBookOptions && deskBookIds[selected] && <button onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}
    <button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button>
