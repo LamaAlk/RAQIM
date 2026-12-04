@@ -6,6 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
+import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -46,6 +47,7 @@ export const DeskPan: React.FC<{
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
+  const [cameraBridge] = useState(()=>new DeskCameraBridge());
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
   const [atFar, setAtFar] = useState(false);
@@ -110,9 +112,7 @@ export const DeskPan: React.FC<{
 
   if (!enabled) return <>{children}</>;
 
-  const THETA = 90;
-  const shiftY = pitch * height * 0.8;
-  const tilt = (x: number) => `translate3d(${x}px, ${shiftY + camY}px, ${camZ}px) rotateX(${pitch * THETA}deg)`;
+  const projection = cameraBridge.project(width,height,pitch,offsetNow,camY,camZ);
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -124,18 +124,17 @@ export const DeskPan: React.FC<{
     pointerEvents: front ? 'auto' : 'none',
   };
 
-  const offset = dragX ?? (atFar ? width : 0);
 
   return (
     <div
       ref={ref}
       data-desk-surface="true"
       className="absolute inset-0 z-[3] overflow-hidden"
-      style={{ touchAction: 'pan-y', perspective: '1500px', perspectiveOrigin: '50% 30%' }}
+      style={{ touchAction: 'pan-y', perspective: `${projection.perspective}px`, perspectiveOrigin: '50% 30%' }}
     >
       {/* A single continuous world: both work areas share the same transform and floor. */}
       <div data-desk-world="true" className="absolute top-0 bottom-0"
-        style={{ left: -width, width: width * 2, transform: tilt(offset), transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>
+        style={{ left: -width, width: width * 2, transform: projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>
         {floor && <div aria-hidden="true" className="absolute pointer-events-none" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
         <div className="absolute top-0 bottom-0 right-0" style={{ width }} aria-hidden={atFar}>
           <div className="absolute" style={{ inset: 0, ...contentInset, pointerEvents: front ? 'none' : undefined }}>{children}</div>
