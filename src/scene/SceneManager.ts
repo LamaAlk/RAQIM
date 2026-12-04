@@ -14,6 +14,9 @@ export class SceneManager {
  private target = new THREE.Vector3(0,0.8,0);
  private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number}|null=null;
  private previous=0;
+ private contextLost=false;
+ private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.previous=0};
+ private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.frame=requestAnimationFrame(this.tick)};
  constructor(readonly host:HTMLElement){
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
   this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
@@ -25,6 +28,8 @@ export class SceneManager {
   this.camera.lookAt(this.target);
   try{this.effects=new RenderEffects(this)}catch(error){this.renderer.dispose();throw error}
   host.appendChild(this.renderer.domElement);
+  this.renderer.domElement.addEventListener('webglcontextlost',this.onContextLost);
+  this.renderer.domElement.addEventListener('webglcontextrestored',this.onContextRestored);
   this.observer=new ResizeObserver(()=>this.resize());
   this.observer.observe(host);this.resize();
   this.frame=requestAnimationFrame(this.tick);
@@ -36,7 +41,7 @@ export class SceneManager {
   if(!root)throw Error('Unknown parent: '+parent);
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
- moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
   if(this.disposed||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
@@ -50,10 +55,10 @@ export class SceneManager {
   }return null;
  }
  private tick=(time:number)=>{
-  if(this.disposed)return;
+  if(this.disposed||this.contextLost)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
   if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
   this.effects.render();this.frame=requestAnimationFrame(this.tick);
  };
- dispose(){if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){if(this.disposed)return;this.disposed=true;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
