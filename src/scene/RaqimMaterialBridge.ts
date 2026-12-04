@@ -3,10 +3,11 @@ import { PARTS, readParts, partColor, partMaterial, type PartKey, type PartsStat
 import { materialTile } from '../utils/materialLibrary';
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 export class RaqimMaterialBridge {
- readonly manager=new MaterialManager();
+ readonly manager:MaterialManager;
  private signatures=new Map<string,string>();
  private listener=()=>{void this.sync().catch(this.onError)};
- constructor(private onError:(error:unknown)=>void=console.error){
+ constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096){
+ this.manager=new MaterialManager(anisotropy,maxTextureSize);
  for(const p of PARTS)this.manager.create(p.key,kinds[p.key]);
  window.addEventListener('raqim-parts-change',this.listener);
  }
