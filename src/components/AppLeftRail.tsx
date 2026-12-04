@@ -1,3 +1,4 @@
+import { LightingPresetMenu } from './LightingStudio';
 import { SceneStudio } from './SceneStudio';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -506,9 +507,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 aria-label="إضاءة الغرفة"
                 className="absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
-                {AMBIENT_LIGHTS.map((l) => (
-                  <AmbientRow key={l.id} l={l} active={ambient === l.id} onPick={() => { setAmbient(l.id); setShowLightMenu(false); }} />
-                ))}
+                <LightingPresetMenu />
+                <button type="button" onClick={()=>{setAmbient('none');setShowLightMenu(false);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
               </div>
             </>
           )}
