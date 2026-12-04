@@ -30,3 +30,21 @@ export class CameraManager {
  overview(){this.focus('room','angled')}
  snapshot(){return {focusId:this.focusId,view:this.view,fov:this.fov,padding:this.padding}}
 }
+
+/** Transitional DOM adapter: preserve the interactive desk while its meshes are migrated. */
+export class DeskCameraBridge {
+ readonly camera=new THREE.PerspectiveCamera(45,1,.01,20000);
+ private fovOverride:number|null=null;
+ setFov(value:number|null){this.fovOverride=value===null?null:THREE.MathUtils.clamp(value,15,90)}
+ project(width:number,height:number,pitch:number,offset:number,camY:number,camZ:number){
+  const w=Math.max(1,width),h=Math.max(1,height);
+  this.camera.aspect=w/h;
+  this.camera.fov=this.fovOverride??THREE.MathUtils.radToDeg(2*Math.atan(h/3000));
+  this.camera.updateProjectionMatrix();
+  const perspective=h*this.camera.projectionMatrix.elements[5]/2;
+  this.camera.position.set(-offset,-camY,perspective-camZ);
+  this.camera.rotation.set(THREE.MathUtils.degToRad(-pitch*90),0,0);
+  this.camera.updateMatrixWorld(true);
+  return {perspective,transform:`translate3d(${offset}px, ${pitch*height*.8+camY}px, ${camZ}px) rotateX(${pitch*90}deg)`};
+ }
+}
