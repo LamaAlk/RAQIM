@@ -323,12 +323,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const boardBoxStyle: React.CSSProperties =
     boardStyle.wPx && boardStyle.hPx
-      ? { width: boardStyle.wPx, height: boardStyle.hPx, maxWidth: '100cqw', maxHeight: '100cqh' }
+      ? { width: boardStyle.wPx, height: boardStyle.hPx, flexShrink: 0 }
       : {
           width: `calc(min(100cqw, 150cqh) * ${boardStyle.sizePct / 100})`,
           height: `calc(min(100cqh, 66.667cqw) * ${boardStyle.sizePct / 100})`,
         };
-  const WALL_BOARD_INSET = '8% 3% 9% 3%';
+  const WALL_BOARD_INSET = '0';
   const [deskH, setDeskH] = useState(758);
   const endH = () => Math.round((152 / 758) * deskH);
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
@@ -422,10 +422,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     jumpRaf.current = requestAnimationFrame(step);
   };
   /** The walls are built the first time she looks up, and stay for the way back down. */
-  const [wallsReady, setWallsReady] = useState(false);
-  useEffect(() => {
-    if (deskPitch > 0.02) setWallsReady(true);
-  }, [deskPitch]);
+  const wallsReady = true;
 
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
