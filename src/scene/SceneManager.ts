@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+
+export class SceneManager {
+ readonly scene = new THREE.Scene();
+ readonly camera = new THREE.PerspectiveCamera(45,1,0.01,200);
+ readonly renderer: THREE.WebGLRenderer;
+ readonly objects = new Map<string,THREE.Object3D>();
+ readonly raycaster = new THREE.Raycaster();
+ private observer: ResizeObserver;
+ private frame = 0;
+ private disposed = false;
+ private target = new THREE.Vector3(0,0.8,0);
+ private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number}|null=null;
+ private previous=0;
+ constructor(readonly host:HTMLElement){
+  this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  this.renderer.shadowMap.enabled=true;
+  this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  this.renderer.outputColorSpace=THREE.SRGBColorSpace;
+  this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  this.camera.position.set(0,4,6);
+  this.camera.lookAt(this.target);
+  host.appendChild(this.renderer.domElement);
+  this.observer=new ResizeObserver(()=>this.resize());
+  this.observer.observe(host);this.resize();
+  this.frame=requestAnimationFrame(this.tick);
+ }
+ private resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix()}
+ register(id:string,object:THREE.Object3D,parent?:string){
+  if(this.objects.has(id))throw Error('Duplicate scene object: '+id);
+  const root=parent?this.objects.get(parent):this.scene;
+  if(!root)throw Error('Unknown parent: '+parent);
+  object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
+ }
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ pick(clientX:number,clientY:number){
+  const r=this.renderer.domElement.getBoundingClientRect();
+  this.raycaster.setFromCamera(new THREE.Vector2((clientX-r.left)/r.width*2-1,1-(clientY-r.top)/r.height*2),this.camera);
+  for(const hit of this.raycaster.intersectObjects(this.scene.children,true)){
+   let obj:THREE.Object3D|null=hit.object;
+   while(obj){if(obj.userData.sceneId)return {id:String(obj.userData.sceneId),point:hit.point,object:obj};obj=obj.parent}
+  }return null;
+ }
+ private tick=(time:number)=>{
+  if(this.disposed)return;
+  const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
+  if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
+  this.renderer.render(this.scene,this.camera);this.frame=requestAnimationFrame(this.tick);
+ };
+ dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.renderer.dispose();this.renderer.domElement.remove()}
+}
