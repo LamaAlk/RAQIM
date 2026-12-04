@@ -33,9 +33,15 @@ export class CameraManager {
  if(!table)return;
  const target=table.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(THREE.MathUtils.clamp(side,-1,1)*2.65,-.12,.12));
  const fov=45;
+ if(view==='top'){
+  const position=new THREE.Vector3(0,5,0);
+  const tilt=THREE.MathUtils.degToRad(85);
+  const target=position.clone().add(new THREE.Vector3(0,-Math.sin(tilt),-Math.cos(tilt)).multiplyScalar(4.1));
+  return {position,target,fov};
+ }
  const overviewDistance=Math.max(6.65,5/(Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.1,this.manager.camera.aspect)*.90));
  const distance=view==='top-close' ? overviewDistance*.55 : overviewDistance;
- const elevation=THREE.MathUtils.degToRad(view==='top'||view==='top-close'?89.7:view==='front'?34:55);
+ const elevation=THREE.MathUtils.degToRad(view==='top-close'?89.7:view==='front'?34:55);
  const screenUp=new THREE.Vector3(0,Math.cos(elevation),-Math.sin(elevation));
  target.addScaledVector(screenUp,THREE.MathUtils.clamp(lift,-1,1)*1.45);
  const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance * deskDepthScale(depth));

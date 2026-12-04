@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {solid} from './GeometryFactory';
-export function calendarModel(paper:THREE.Material,leather:THREE.Material){
+export function calendarModel(paper:THREE.Material,leather:THREE.Material,print?:THREE.Material){
  const root=new THREE.Group();
  const base=solid({width:2,height:.045,depth:1.7},leather,.02,4);base.position.y=-.025;root.add(base);
  // The stack is one volume. Pigmented edge bands keep the paper strata visible
@@ -20,6 +20,14 @@ export function calendarModel(paper:THREE.Material,leather:THREE.Material){
  stack.position.set(0,.03105,.035);
  stack.castShadow=stack.receiveShadow=true;
  root.add(stack);
+ if(print){
+  const sheet=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.55),print);
+  sheet.rotation.x=-Math.PI/2;
+  sheet.position.set(0,.0645,.035);
+  sheet.receiveShadow=true;
+  sheet.userData.calendarSheet=true;
+  root.add(sheet);
+ }
  const metal=new THREE.MeshPhysicalMaterial({color:0xb49a65,metalness:.85,roughness:.28});
  const ring=new THREE.TorusGeometry(.052,.009,12,40);
  const rings=new THREE.InstancedMesh(ring,metal,12);for(let i=0;i<12;i++)rings.setMatrixAt(i,new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(-.82+i*.149,.045,-.73));rings.instanceMatrix.needsUpdate=true;rings.castShadow=true;root.add(rings);

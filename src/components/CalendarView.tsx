@@ -2342,6 +2342,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             previewCover={previewCover}
+            previewContent={{
+              notebook: { spreads: activeNotebook.spreads, index: activeNotebook.activeSpreadIndex ?? 0, font: activeNotebook.fontCss || calPrefs.fontFamily || "'Amiri', serif" },
+              calendar: { title: monthLabel, selectedDate: selectedDateStr, cells: calendarGridDays.map(day => ({
+                dateStr: day.dateStr, dayNum: day.dayNum, inCurrentMonth: day.inCurrentMonth,
+                marked: day.sessions.length > 0 || day.plans.length > 0 || bookCalendarItems.has(day.dateStr) ||
+                  !!activeNotebook.timelineEntriesByDate?.[day.dateStr]?.length,
+              })) },
+              books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
+              onDate: setSelectedDateStr,
+              onSpread: handleSwitchSpreadInNotebook,
+              onBookChange: onUpdateState ? book => onUpdateState(previous => ({
+                ...previous,
+                deskBooks: (previous.deskBooks?.length ? previous.deskBooks : DEFAULT_DESK_BOOKS)
+                  .map(item => item.id === book.id ? book : item),
+              })) : undefined,
+            }}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
             notebookAgenda={{
               entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,

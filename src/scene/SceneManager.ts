@@ -138,7 +138,7 @@ export class SceneManager {
    let visible=true;for(let node:THREE.Object3D|null=hit.object;node;node=node.parent){if(!node.visible){visible=false;break}}
    if(!visible)continue;
    let obj:THREE.Object3D|null=hit.object;
-   while(obj){if(obj.userData.sceneId)return {id:String(obj.userData.sceneId),point:hit.point,object:obj,materialIndex:hit.face?.materialIndex};obj=obj.parent}
+   while(obj){if(obj.userData.sceneId)return {id:String(obj.userData.sceneId),point:hit.point,object:obj,materialIndex:hit.face?.materialIndex,calendarUV:hit.object.userData.calendarSheet?hit.uv:undefined};obj=obj.parent}
   }return null;
  }
  private tick=(time:number)=>{

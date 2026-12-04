@@ -14,7 +14,7 @@ const line = 44;
 const hourHeight = 2 * line;
 const arabicTime = new Intl.NumberFormat('ar-SA', { minimumIntegerDigits: 2, useGrouping: false });
 
-function paperVectors(ctx: CanvasRenderingContext2D, paper: NotebookPaperStyle) {
+export function paperVectors(ctx: CanvasRenderingContext2D, paper: NotebookPaperStyle) {
   ctx.strokeStyle = 'rgba(108,90,65,.1)';
   ctx.lineWidth = 1;
   ctx.beginPath();

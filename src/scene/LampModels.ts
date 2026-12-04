@@ -69,8 +69,11 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
     light.target.position.set(-2.0, 3.8, .35);
     light.intensity = 24;
   } else {
-    cylinder(.148, .054, 0, .027, 0, trim);
-    cylinder(.148, .016, 0, .055);
+    const goldenBrass = new THREE.MeshPhysicalMaterial({
+      color: 0xd5a45a, metalness: .78, roughness: .31, clearcoat: .14, anisotropy: .22,
+    });
+    cylinder(.148, .054, 0, .027, 0, goldenBrass);
+    cylinder(.148, .016, 0, .055, 0, goldenBrass);
     cylinder(.033, .046, 0, .085);
     const originalStemHeight = .34;
     const stemHeight = originalStemHeight * 2;

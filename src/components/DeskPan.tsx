@@ -6,6 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
+import type { DeskPreviewContent } from '../scene/DeskPrint';
 import type { NotebookAgenda } from '../scene/NotebookAgenda';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
 import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
@@ -21,6 +22,7 @@ export const DeskPan: React.FC<{
   enabled: boolean;
   previewCover?: PreviewCover;
   notebookAgenda?: NotebookAgenda;
+  previewContent?: DeskPreviewContent;
   onBookOptions?: (id: string) => void;
   onPose?: (front: boolean) => void;
   /** What lies on the far (left) part of the desk. */
@@ -49,7 +51,7 @@ export const DeskPan: React.FC<{
   /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, previewCover, notebookAgenda, onBookOptions, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+}> = ({ enabled, previewCover, notebookAgenda, previewContent, onBookOptions, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
   const phone = usePhoneWorkspace();
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const ref = useRef<HTMLDivElement>(null);
@@ -130,7 +132,7 @@ export const DeskPan: React.FC<{
           <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>selectPose(true)}>عرض السبورة</button>
         </>}
       </div>
-      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
+      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene content={previewContent} onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
       {!unified && <DeskCameraFields unit="px" read={()=>({
         position: { x: position.x, y: position.y-camY, z: position.z-camZ },
         rotation: { x: rotation.x-pitch*90, y: rotation.y, z: rotation.z },
