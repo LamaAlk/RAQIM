@@ -300,6 +300,8 @@ const SceneStudioBody: React.FC<{
   const live = useLiveSizes();
   const lamps = useLamps();
   const [lampSel,setLampSel]=useState('');
+  const [panel,setPanel]=useState({x:Math.max(8,window.innerWidth-780),y:52});
+  const panelDrag=React.useRef<{x:number;y:number;left:number;top:number}|null>(null);
 
   const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
 
@@ -379,7 +381,9 @@ const SceneStudioBody: React.FC<{
       {!peek && (
         <>
           {/* right: the inspector */}
-          <aside className="pointer-events-auto absolute top-[52px] bottom-2 right-2 w-[min(390px,calc(100vw-16px))] flex bg-[#f2f2f7]/90 rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+          <aside className="pointer-events-auto absolute flex flex-col bg-[#f2f2f7]/95 rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:panel.x,top:panel.y,width:'min(760px, calc(100vw - 16px))',height:'min(680px, calc(100vh - 65px))',minWidth:240,minHeight:180,maxWidth:'100vw',maxHeight:'100vh',resize:'both',direction:'ltr'}}>
+            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#e5e5ea',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:panel.x,top:panel.y};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
+            <div dir="rtl" className="flex flex-1 min-h-0">
             <div className="w-[38px] bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
               {(
                 [
@@ -637,7 +641,7 @@ const SceneStudioBody: React.FC<{
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
-          </aside>
+          </div></aside>
 
           {/* left: surface layers only for surface commands */}
           {(tab === 'texture' || tab === 'addons') && <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d]/85 rounded-2xl p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
