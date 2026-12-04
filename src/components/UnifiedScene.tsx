@@ -1,4 +1,4 @@
-import { makeSkyLightTexture } from '../scene/SkyLightTexture';
+import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { SkyLightControls } from './SkyLightControls';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { STUDIO_LIGHTING, skyLightDefaults, type StudioLightingId } from '../scene/StudioLighting';
@@ -55,6 +55,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  const wallFrame=new THREE.Mesh(new THREE.BoxGeometry(10,4,.15));
  wallFrame.visible=false;add('wall',wallFrame);
  const wall=solid({width:10,height:6.89,depth:.15},materials.get('wall'));
+ wall.castShadow=false;
  wall.position.y=-1.445;add('wall',wall);
  graph.get('wall').position.set(0,2,-2.65);
  const frameMaterial=materials.get('board-frame');
@@ -144,6 +145,19 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  camera.focusDesk('desk',true);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
+ let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
+ const skyShadow=new THREE.DirectionalLight(0xffffff,0);
+ skyShadow.name='sky-directional-shadow';
+ skyShadow.castShadow=true;
+ skyShadow.target.position.set(0,.65,0);
+ const shadowCamera=skyShadow.shadow.camera;
+ shadowCamera.left=-6.8;shadowCamera.right=6.8;shadowCamera.top=5.1;shadowCamera.bottom=-5.1;
+ shadowCamera.near=.5;shadowCamera.far=21;shadowCamera.updateProjectionMatrix();
+ skyShadow.shadow.mapSize.set(2048,2048);
+ skyShadow.shadow.normalBias=.022;
+ skyShadow.shadow.bias=-.0001;
+ skyShadow.shadow.radius=1.65;
+ scene.scene.add(skyShadow,skyShadow.target);
  let environment:THREE.Texture|undefined;
  let background:THREE.Texture|undefined;
  let activeStudio=STUDIO_LIGHTING[0] as typeof STUDIO_LIGHTING[number];
@@ -153,9 +167,15 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  const backdrop=new THREE.Color('#211913');
  const updateSky=()=>{
   const settings=readParts();
-  scene.scene.environmentIntensity=activeStudio.intensity*THREE.MathUtils.clamp((settings.studioExposure??skyLightDefaults.brightness)/100,0,2.5);
+  const exposure=THREE.MathUtils.clamp((settings.studioExposure??skyLightDefaults.brightness)/100,0,2.5);
+  scene.scene.environmentIntensity=activeStudio.intensity*exposure*.82;
   if(!sourceSky){scene.scene.background=backdrop;return}
   const tint=settings.studioLightColor??skyLightDefaults.color;
+  if(skyLobe){
+   skyShadow.color.copy(skyLobe.color).multiply(new THREE.Color(tint));
+   skyShadow.intensity=.54*exposure;
+   skyShadow.visible=exposure>0;
+  }
   const opacity=settings.studioBackground===false?0:THREE.MathUtils.clamp((settings.studioSkyOpacity??skyLightDefaults.opacity)/100,0,1);
   const changedTint=lastTint!==tint;
   if(changedTint||!environment){
@@ -184,6 +204,8 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
    if(!alive||request!==studioRequest){texture.dispose();return}
    sourceSky?.dispose();
    sourceSky=texture;activeStudio=preset;lastTint='';lastOpacity=-1;
+   skyLobe=dominantSkyLight(texture);
+   skyShadow.position.copy(skyShadow.target.position).addScaledVector(skyLobe.direction,10);
    updateSky();
   }).catch(error=>{
    if(alive&&request===studioRequest){requestedStudio=undefined;setError(String(error))}
@@ -207,7 +229,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
