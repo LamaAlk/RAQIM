@@ -53,7 +53,7 @@ import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
-import { readyTextureById, requestMaterials } from '../utils/readyTextures';
+import { readyCoverById, readyTextureById, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
@@ -132,6 +132,8 @@ interface DraftPlanTask {
   taskType: TaskEntityType;
   dailyTarget: number;
 }
+
+const EMPTY_PREVIEW_EVENTS = [] as const;
 
 const WEEKDAY_NAMES_AR = [
   'الأحد',
@@ -318,7 +320,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
-      {/* الطاولة: تعريف واحد، لون واحد (--part-table). لا خامات ولا طبقات فوقه */}
       <div data-part="table" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
     </>
   );
@@ -1027,6 +1028,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const activeCoverType: NotebookCoverType = activeProjectRef?.notebook?.cover || 'cowhide';
   const activeCoverColorImg =
     uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
+  const bundledPreviewCover = activeCoverType === 'fawn' ? 'deer'
+    : activeCoverType === 'cowhide' ? 'main-cowhide' : activeCoverType === 'zebra' ? 'zebra' : undefined;
+  const previewCover = {
+    colorUrl: activeCoverColorImg || readyCoverById(bundledPreviewCover)?.url,
+    normalUrl: bundledPreviewCover ? readyTextureById('fur-1')?.url : undefined,
+  };
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;
   const companionCoverType: NotebookCoverType =
@@ -2299,6 +2306,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
+            previewCover={previewCover}
+            notebookAgenda={{
+              entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,
+              paper: calPrefs.patternOverlays?.paper === 'lines' ? 'ruled'
+                : calPrefs.patternOverlays?.paper === 'dots' ? 'dotted'
+                : calPrefs.patternOverlays?.paper === 'grid' ? 'grid'
+                : effectiveProject.notebook?.paperStyle ?? 'ruled',
+              font: effectiveProject.notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif",
+            }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
             camY={camY}

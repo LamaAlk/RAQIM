@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {modelPolygonStats,MAX_TRIANGLES_PER_MESH} from './GeometryFactory';
+import {modelPolygonStats} from './GeometryFactory';
 export const openModels={table:'WoodenTable_01',books:'book_encyclopedia_set_01'} as const;
 export function disposeModel(root:THREE.Object3D){
  const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>(),ts=new Set<THREE.Texture>();
@@ -16,7 +16,7 @@ export async function loadOpenModel(id:string,size:THREE.Vector3,anisotropy:numb
  const gltf=await new GLTFLoader().loadAsync(file.url);
  const root=gltf.scene;
  try{
- if(modelPolygonStats(root).triangles>MAX_TRIANGLES_PER_MESH)throw Error('Model exceeds polygon budget');
+ if(modelPolygonStats(root).triangles>4_500)throw Error('Model exceeds polygon budget');
  const bounds=new THREE.Box3().setFromObject(root),original=bounds.getSize(new THREE.Vector3());
  if(Math.min(original.x,original.y,original.z)<=0)throw Error('Invalid model bounds');
  root.scale.multiply(size.clone().divide(original));root.updateMatrixWorld(true);

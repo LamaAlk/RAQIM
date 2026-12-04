@@ -1,22 +1,97 @@
 import * as THREE from 'three';
-export function lampModel(kind:'board'|'corner'|'notebook'){
- const root=new THREE.Group();
- const brass=new THREE.MeshPhysicalMaterial({color:0xb48a49,metalness:.85,roughness:.28});
- const inner=new THREE.MeshPhysicalMaterial({color:0xf6e6c5,roughness:.45,side:THREE.DoubleSide});
- const bulb=new THREE.MeshPhysicalMaterial({color:0xfff0d0,emissive:0xffdb9a,emissiveIntensity:1.8});
- const radius=kind==='board'?.28:kind==='corner'?.24:.16;
- const height=kind==='board'?.24:kind==='corner'?.85:.43;
- function mesh(g:THREE.BufferGeometry,m:THREE.Material,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;root.add(o);return o}
- if(kind!=='board'){
- mesh(new THREE.CylinderGeometry(radius*.65,radius*.75,.045,64),brass,0,.023);
- mesh(new THREE.CylinderGeometry(.018,.022,height-.09,32),brass,0,height/2);
- }
- const shadeY=kind==='board'?0:height;
- const profile=[new THREE.Vector2(radius,0),new THREE.Vector2(radius*.98,.025),new THREE.Vector2(radius*.84,.09),new THREE.Vector2(radius*.55,.16),new THREE.Vector2(.035,.19),new THREE.Vector2(.025,.17),new THREE.Vector2(radius*.52,.145),new THREE.Vector2(radius*.81,.075),new THREE.Vector2(radius*.95,0),new THREE.Vector2(radius,0)];
- mesh(new THREE.LatheGeometry(profile,96),brass,0,shadeY);
- mesh(new THREE.CylinderGeometry(radius*.94,radius*.94,.008,64,1,true),inner,0,shadeY+.015);
- mesh(new THREE.SphereGeometry(.045,32,16),bulb,0,shadeY+.065);
- const light=new THREE.SpotLight(0xffe5bc,kind==='board'?12:5,kind==='board'?7:3,Math.PI/3,.65,2);
- light.position.set(0,shadeY-.015,0);light.target.position.set(0,shadeY-1,kind==='board'?.3:0);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.bias=-.0002;root.add(light,light.target);
- return root;
+import { solid } from './GeometryFactory';
+
+export function lampModel(kind: 'board' | 'corner' | 'notebook') {
+  const root = new THREE.Group();
+  const brass = new THREE.MeshPhysicalMaterial({
+    color: 0xb18849, metalness: .64, roughness: .29, clearcoat: .18,
+  });
+  const trim = new THREE.MeshPhysicalMaterial({ color: 0x775126, metalness: .57, roughness: .31 });
+  const diffuser = new THREE.MeshStandardMaterial({
+    color: 0xffeac7, emissive: 0xffbe68, emissiveIntensity: 1.25, roughness: .52,
+  });
+
+  function mesh(g: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z = 0) {
+    const object = new THREE.Mesh(g, material);
+    object.position.set(x, y, z);
+    object.castShadow = material !== diffuser;
+    object.receiveShadow = true;
+    root.add(object);
+    return object;
+  }
+
+  function cylinder(radius: number, height: number, x: number, y: number, z = 0, material: THREE.Material = brass) {
+    return mesh(new THREE.CylinderGeometry(radius, radius, height, 24), material, x, y, z);
+  }
+
+  function housing(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material) {
+    const object = solid({ width, height, depth }, material, .012, 1);
+    object.position.set(x, y, z);
+    object.castShadow = material !== diffuser;
+    root.add(object);
+  }
+
+  const light = new THREE.SpotLight(0xffe3ba, 18, 8, Math.PI / 3, .73, 2);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.normalBias = .009;
+
+  if (kind === 'board') {
+    housing(.48, .23, .042, 0, .055, -.15, trim);
+    for (const x of [-.13, .13]) {
+      const mountingArm = cylinder(.019, .23, x, .1, -.03);
+      mountingArm.rotation.x = Math.PI / 2;
+    }
+    const bar = cylinder(.075, 3.5, 0, .12, .06);
+    bar.rotation.z = Math.PI / 2;
+    housing(3.23, .026, .074, 0, .051, .066, diffuser);
+    light.position.set(0, .028, .09);
+    light.target.position.set(0, -1.06, -.26);
+    light.intensity = 16;
+    light.angle = Math.PI * .39;
+  } else if (kind === 'corner') {
+    cylinder(.36, .095, 0, .05, 0, trim);
+    cylinder(.31, .045, 0, .115);
+    cylinder(.067, .11, 0, .185);
+    cylinder(.035, 4.37, 0, 2.39);
+    cylinder(.023, .83, .11, 3.95);
+    for (const y of [3.58, 4.38]) housing(.20, .078, .10, .025, y, 0, brass);
+    const elbow = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(0, 4.55, 0), new THREE.Vector3(0, 5.12, 0),
+      new THREE.Vector3(-.22, 5.17, 0), new THREE.Vector3(-.66, 5.17, 0),
+    );
+    mesh(new THREE.TubeGeometry(elbow, 20, .033, 10), brass, 0, 0);
+    housing(.73, .115, .39, -.88, 5.145, 0, brass);
+    housing(.60, .023, .31, -.91, 5.078, 0, diffuser);
+    cylinder(.008, .25, -.56, 4.98, .12, trim);
+    mesh(new THREE.SphereGeometry(.02, 12, 8), brass, -.56, 4.85, .12);
+    light.position.set(-.91, 5.048, 0);
+    light.target.position.set(-2.0, 3.8, .35);
+    light.intensity = 24;
+  } else {
+    cylinder(.148, .054, 0, .027, 0, trim);
+    cylinder(.148, .016, 0, .055);
+    cylinder(.033, .046, 0, .085);
+    cylinder(.018, .34, 0, .258);
+    cylinder(.11, .024, 0, .425);
+    cylinder(.022, .104, 0, .483);
+    cylinder(.10, .029, 0, .545);
+    cylinder(.022, .037, 0, .571);
+    cylinder(.09, .012, 0, .522, 0, diffuser);
+    const glass = new THREE.MeshPhysicalMaterial({
+      color: 0x654638, transmission: .83, thickness: .024,
+      roughness: .18, ior: 1.48, side: THREE.DoubleSide,
+    });
+    const profile = [[.19, .389], [.19, .411], [.183, .45], [.166, .486], [.137, .512], [.098, .535]];
+    const dome = mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 48), glass, 0, 0);
+    dome.castShadow = false;
+    const rim = mesh(new THREE.TorusGeometry(.189, .003, 6, 48), brass, 0, .388);
+    rim.rotation.x = Math.PI / 2;
+    light.position.set(0, .381, 0);
+    light.target.position.set(-.38, -.65, .05);
+    light.intensity = 19;
+  }
+
+  root.add(light, light.target);
+  return root;
 }

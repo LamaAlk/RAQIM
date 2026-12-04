@@ -1,3 +1,5 @@
+import { STUDIO_LIGHTING } from '../scene/StudioLighting';
+import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -238,6 +240,7 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     const mapping: Record<string, PartKey> = {table:'table',wall:'wall',board:'whiteboard','board-frame':'board-frame','board-surface':'whiteboard',notebook:'notebook-cover',books:'notebook-cover',calendar:'calendar-paper'};
     const select = (event: Event) => {
       const id = (event as CustomEvent).detail;
+      if (id === 'binder-sample') setTab('texture');
       if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(mapping,id)) setSel(mapping[id]);
     };
     window.addEventListener('raqim:scene-selection',select);
@@ -371,7 +374,7 @@ const SceneStudioBody: React.FC<{
             })}
           </div>
         ))}
-        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة — المصابيح' : 'الإحداثيات'}</strong>}
+        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة' : 'الإحداثيات'}</strong>}
         <div className="flex-1" />
         <button
           type="button"
@@ -425,6 +428,8 @@ const SceneStudioBody: React.FC<{
               <div className="text-[12.5px] font-bold">
                 {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'decoration' ? 'الزينة الحرة وأشرطة الأقسام' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : 'مصادر الإضاءة'}
               </div>
+
+              {tab === 'texture' && <BinderAtlasEditor />}
 
               {tab === 'coords' && (
                 <>
@@ -637,7 +642,19 @@ const SceneStudioBody: React.FC<{
                 </>
               )}
 
-              {tab === 'lighting' && <LightingStudio />}
+              {tab === 'lighting' && <>
+                <Card title="إضاءة الاستديو الثلاثي">
+                  <div className="flex flex-wrap gap-2">
+                    {STUDIO_LIGHTING.map(studio => <button key={studio.id} type="button"
+                      aria-pressed={(parts.studioLighting ?? 1) === studio.id}
+                      onClick={() => writeParts({ studioLighting: studio.id })}
+                      className="rounded-md border px-3 py-2 text-xs aria-pressed:bg-[#242424] aria-pressed:text-white">
+                      {studio.label}
+                    </button>)}
+                  </div>
+                </Card>
+                <LightingStudio />
+              </>}
                {tab === 'bookdesign' && <BookDesignStudio key="design" />}
                {tab === 'decoration' && <BookDesignStudio key="decoration" decoration />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}

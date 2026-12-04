@@ -6,13 +6,13 @@ export class InteractionManager {
  private orbit:{pointer:number;x:number;y:number}|null=null;
  private wheel=(e:WheelEvent)=>{e.preventDefault();this.manager.zoomCamera(e.deltaY*.025)};
  private ray=new THREE.Raycaster();
- constructor(private manager:SceneManager,private onSelect:(id:string|null)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{}){
+ constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{}){
  this.canvas=manager.renderer.domElement;this.canvas.addEventListener('wheel',this.wheel,{passive:false});
  this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
  }
  private down=(e:PointerEvent)=>{
  if(e.button!==0||this.drag||this.orbit)return;
- const hit=this.manager.pick(e.clientX,e.clientY);this.onSelect(hit?.id??null);
+ const hit=this.manager.pick(e.clientX,e.clientY);this.onSelect(hit?.id??null,hit?.materialIndex);
  if(!hit||!this.canDrag(hit.id)||e.shiftKey){this.orbit={pointer:e.pointerId,x:e.clientX,y:e.clientY};this.canvas.setPointerCapture(e.pointerId);e.preventDefault();return;}
  const origin=hit.object.getWorldPosition(new THREE.Vector3());
  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),hit.point);
