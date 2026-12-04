@@ -162,6 +162,14 @@ export const Whiteboard: React.FC<{
   );
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
+  const [layoutOpen,setLayoutOpen]=useState(false);
+  const [layout,setLayout]=useState(()=>localStorage.getItem('raqim.board.layout')||'none');
+  const [ink,setInk]=useState(()=>localStorage.getItem('raqim.board.ink')||'#625c54');
+  const [spacing,setSpacing]=useState(32);
+  const [lineWidth,setLineWidth]=useState(1);
+  const [inkOpacity,setInkOpacity]=useState(.55);
+  const patternId=React.useId().replace(/:/g,'');
+  useEffect(()=>{localStorage.setItem('raqim.board.layout',layout);localStorage.setItem('raqim.board.ink',ink)},[layout,ink]);
   const fileRef = useRef<HTMLInputElement>(null);
   const actRef = useRef<{ addCard: () => void; remove: () => void }>({ addCard: () => {}, remove: () => {} });
   useEffect(() => {
@@ -427,6 +435,13 @@ export const Whiteboard: React.FC<{
           </div>;
         })}
       </div>
+      {!bare&&<div style={{position:'absolute',right:0,top:'var(--board-frame-w, 40px)',bottom:'var(--board-frame-w, 40px)',width:'var(--board-frame-w, 40px)',display:'flex',flexDirection:'column',alignItems:'center',gap:6,zIndex:30}} onPointerDown={e=>e.stopPropagation()}>
+        {([{label:'إضافة ملاحظة',symbol:'＋',action:()=>addCard()},{label:'إضافة صورة',symbol:'▧',action:()=>fileRef.current?.click()},{label:'مكتبة التخطيط',symbol:'▦',action:()=>setLayoutOpen(v=>!v)},{label:'الدبابيس والخيوط',symbol:'●',action:()=>setPinMenu(v=>!v)},{label:'حذف المحدد',symbol:'×',action:()=>remove()}]).map(a=><button key={a.label} type="button" title={a.label} aria-label={a.label} onClick={a.action} style={{color:'#fff',background:'#0004',border:'1px solid #ffffff30',borderRadius:5,width:'85%',minHeight:26}}>{a.symbol}</button>)}
+        {layoutOpen&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:220,padding:12,background:'#f6f4ef',color:'#34312e',borderRadius:10,boxShadow:'0 4px 18px #0004',display:'grid',gap:8}}>
+          <strong>مكتبة التخطيط</strong><select value={layout} onChange={e=>setLayout(e.target.value)}>{[['none','بلا تخطيط'],['grid','مربعات'],['dots','نقاط'],['lines','سطور'],['radial','دوائر شعاعية'],['quadrants','مصفوفة رباعية']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
+          <label>لون القلم <input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label><label>التباعد <input type="range" min="8" max="100" value={spacing} onChange={e=>setSpacing(+e.target.value)}/></label><label>السماكة <input type="range" min=".5" max="5" step=".5" value={lineWidth} onChange={e=>setLineWidth(+e.target.value)}/></label><label>الشفافية <input type="range" min=".05" max="1" step=".05" value={inkOpacity} onChange={e=>setInkOpacity(+e.target.value)}/></label><button onClick={()=>setLayoutOpen(false)}>إغلاق</button>
+        </div>}
+      </div>}
       {/* the felt board */}
       <div data-part="whiteboard"
         ref={ref}
@@ -457,6 +472,12 @@ export const Whiteboard: React.FC<{
             }) 55%, rgba(0,0,0,0) 100%)`,
           }}
         />
+        {layout!=='none'&&!bare&&<svg aria-hidden="true" className="absolute inset-0 pointer-events-none" width="100%" height="100%" style={{opacity:inkOpacity}} stroke={ink} strokeWidth={lineWidth} fill="none">
+          <defs><pattern id={patternId} width={spacing} height={spacing} patternUnits="userSpaceOnUse">{layout==='dots'?<circle cx={spacing/2} cy={spacing/2} r={lineWidth} fill={ink} stroke="none"/>:<path d={layout==='lines'?'M0 0H'+spacing:'M0 '+spacing+'V0H'+spacing}/>}</pattern></defs>
+          {['grid','dots','lines'].includes(layout)&&<rect width="100%" height="100%" fill={'url(#'+patternId+')'} stroke="none"/>}
+          {layout==='quadrants'&&<><path d={'M'+box.w/2+' 0V'+box.h+' M0 '+box.h/2+'H'+box.w}/></>}
+          {layout==='radial'&&<g transform={'translate('+box.w/2+' '+box.h/2+')'}>{Array.from({length:Math.floor(Math.min(box.w,box.h)/2/spacing)},(_,i)=><circle key={i} r={(i+1)*spacing}/>)}{Array.from({length:12},(_,i)=><path key={i} d={'M0 0H'+Math.min(box.w,box.h)/2} transform={'rotate('+i*30+')'}/>)}</g>}
+        </svg>}
         {/* cards */}
         {layered.map((c) => {
           const live = moving?.kind === 'card' && moving.id === c.id && moving.moved;
