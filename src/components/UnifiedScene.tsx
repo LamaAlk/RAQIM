@@ -60,7 +60,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  scene.lockFrame('table');
  return()=>{runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
- useEffect(()=>{const r=runtime.current;if(!r)return;r.scene.lockFrame(pitch>.5?'wall':'table')},[pitch,offset]);
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
  for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
  const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
