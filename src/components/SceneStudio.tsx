@@ -529,7 +529,7 @@ const SceneStudioBody: React.FC<{
                   {part.surface && (
                     <>
                       <Card title="خامة الملمس :">
-                        <Row label="صورة (تُقرأ كطبقة ظلالية) :">
+                        <Row label="خريطة تضاريس (بدون لون) :">
                           <span className="flex gap-1">
                             <FileBtn onFile={async (f) => saved(writeLook(sel, { bump: await readPicture(f, 768) }))} />
                             {look.bump && <MiniBtn onClick={() => writeLook(sel, { bump: undefined })}>حذف</MiniBtn>}
@@ -537,6 +537,8 @@ const SceneStudioBody: React.FC<{
                         </Row>
                       </Card>
                       <Card>
+                        <Row label="عمق / سماكة التضاريس"><Slider value={look.reliefDepth??50} min={0} max={200} onChange={v=>saved(writeLook(sel,{reliefDepth:v}))}/><span>{look.reliefDepth??50}</span></Row>
+                        <Row label="التأثير الوبري"><Slider value={look.sheen??0} min={0} max={100} onChange={v=>saved(writeLook(sel,{sheen:v}))}/><span>{look.sheen??0}</span></Row>
                         <Row label="خشونة الملمس :">
                           <Slider value={look.rough ?? 0} min={0} max={100} onChange={(v) => writeLook(sel, { rough: v })} />
                         </Row>
