@@ -393,12 +393,15 @@ const SceneStudioBody: React.FC<{
           <aside className="pointer-events-auto absolute flex flex-col bg-[#f2f2f7]/95 rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:panel.x,top:panel.y,width:'min(760px, calc(100vw - 16px))',height:'min(680px, calc(100vh - 65px))',minWidth:240,minHeight:180,maxWidth:'100vw',maxHeight:'100vh',resize:'both',direction:'ltr'}}>
             <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#e5e5ea',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:panel.x,top:panel.y};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
             <div dir="rtl" className="flex flex-1 min-h-0">
-            <div className="w-[38px] bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
+            <div className="w-[52px] shrink-0 bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-2 gap-1 overflow-y-auto">
               {(
                 [
                   ['texture', 'الخامات'],
                   
-                  ['sizes', 'التحريك والحجم'],
+                  ['sizes', 'الحجم'],
+                  ['motion', 'التحريك'],
+                  ['coords', 'الإحداثيات'],
+                  ['addons', 'الإضافات'],
                   
                   ['lighting', 'الاستديو الضوئي'],
                   ['bookdesign', 'تصميم الكتب'],
@@ -409,8 +412,8 @@ const SceneStudioBody: React.FC<{
                   key={k}
                   type="button"
                   onClick={() => setTab(k)}
-                  className={`[writing-mode:vertical-rl] px-1.5 py-4 text-white text-[12px] font-bold rounded-l-md cursor-pointer ${
-                    tab === k ? 'bg-[#4b5563]' : 'bg-[#9ca3af]'
+                  className={`px-1 py-3 text-[10px] font-semibold rounded-lg mx-1 cursor-pointer ${
+                    tab === k ? 'bg-white text-[#007aff] shadow-sm' : 'text-[#55555d] hover:bg-white/60'
                   }`}
                 >
                   {l}
@@ -468,7 +471,7 @@ const SceneStudioBody: React.FC<{
               )}
 
               {tab === 'texture' && (
-                <>
+                <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-3 items-start">
                   <Card title="الخامة :">
                     <MiniBtn onClick={() => { if (window.confirm("تصفير خامة وستايل العنصر المحدد فقط؟ لن تتغير أبعاده أو بياناته.")) saved(resetPartSurface(sel)); }}>تصفير النموذج</MiniBtn>
                     <Row label="او لون :">
@@ -542,7 +545,7 @@ const SceneStudioBody: React.FC<{
                   </Card>
 
                   {part.surface && (
-                    <>
+                    <div className="flex flex-col gap-3">
                       <Card title="خامة الملمس :">
                         <Row label="خريطة تضاريس (بدون لون) :">
                           <span className="flex gap-1">
@@ -589,9 +592,9 @@ const SceneStudioBody: React.FC<{
                           </div>
                         )}
                       </Card>
-                    </>
+                    </div>
                   )}
-                </>
+                </div>
               )}
 
               {tab === 'addons' && (
