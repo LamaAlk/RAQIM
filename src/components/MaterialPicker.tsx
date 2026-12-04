@@ -17,6 +17,7 @@ export const MaterialPicker: React.FC<{
   const [name,setName]=useState('');
   const [category,setCategory]=useState<MaterialCategory>(prefer[0]||'wood');
   const [error,setError]=useState('');
+  const [filter,setFilter]=useState('all');const [query,setQuery]=useState('');
   useEffect(() => {
     let alive = true;
     const todo = MATERIAL_LIBRARY.filter((m) => !thumbs.has(m.id));
@@ -54,11 +55,13 @@ export const MaterialPicker: React.FC<{
       >
         بدون خامة (اللون فقط)
       </button>
-      {order.filter(c=>MATERIAL_LIBRARY.some(m=>m.category===c)).map((c) => (
+      <div className="flex gap-2"><input className="min-w-0 flex-1 border rounded p-1" placeholder="بحث في الخامات" value={query} onChange={e=>setQuery(e.target.value)}/><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل التصنيفات</option>{cats.map(c=><option key={c} value={c}>{MATERIAL_CATEGORY_LABEL[c]}</option>)}</select></div>
+      {!MATERIAL_LIBRARY.length&&<p className="text-xs text-gray-600">المكتبة فارغة على هذا الجهاز. أضف صور الخامات الأصلية من زر الرفع أعلاه.</p>}
+      {order.filter(c=>(filter==='all'||filter===c)&&MATERIAL_LIBRARY.some(m=>m.category===c&&m.label.toLowerCase().includes(query.toLowerCase()))).map((c) => (
         <div key={c}>
           <div className="text-[11px] font-bold text-[#6b7280] mb-1">{MATERIAL_CATEGORY_LABEL[c]}</div>
           <div className="grid grid-cols-4 gap-1.5">
-            {MATERIAL_LIBRARY.filter((m) => m.category === c).map((m) => {
+            {MATERIAL_LIBRARY.filter((m) => m.category === c && m.label.toLowerCase().includes(query.toLowerCase())).map((m) => {
               const on = current === m.id && value !== 'none';
               const t = thumbs.get(m.id);
               return (
