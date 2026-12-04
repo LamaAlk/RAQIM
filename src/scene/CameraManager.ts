@@ -1,0 +1,32 @@
+import * as THREE from 'three';
+import { SceneManager } from './SceneManager';
+export type CameraView='front'|'top'|'angled'|'close';
+const directions:Record<CameraView,THREE.Vector3>={
+ front:new THREE.Vector3(0,.08,1),top:new THREE.Vector3(0,1,.001),angled:new THREE.Vector3(.65,.8,1),close:new THREE.Vector3(0,.45,1)
+};
+export class CameraManager {
+ private focusId:string|null=null;
+ private view:CameraView='angled';
+ private fov=45;
+ private padding=1.18;
+ constructor(readonly manager:SceneManager){}
+ focus(id:string,view:CameraView=this.view){
+ const obj=this.manager.objects.get(id);if(!obj)throw Error('Unknown camera target: '+id);
+ obj.updateWorldMatrix(true,true);
+ const box=new THREE.Box3().setFromObject(obj);
+ if(box.isEmpty())throw Error('Camera target has no geometry: '+id);
+ const center=box.getCenter(new THREE.Vector3());
+ const radius=Math.max(.01,box.getBoundingSphere(new THREE.Sphere()).radius);
+ const vertical=THREE.MathUtils.degToRad(this.fov/2);
+ const horizontal=Math.atan(Math.tan(vertical)*this.manager.camera.aspect);
+ const distance=radius/Math.sin(Math.min(vertical,horizontal))*this.padding;
+ const direction=directions[view].clone().normalize();
+ this.focusId=id;this.view=view;
+ this.manager.moveCamera(center.clone().addScaledVector(direction,distance),center,this.fov);
+ }
+ setFov(value:number){if(!Number.isFinite(value))return;this.fov=THREE.MathUtils.clamp(value,15,90);if(this.focusId)this.focus(this.focusId)}
+ setFraming(padding:number){if(!Number.isFinite(padding))return;this.padding=THREE.MathUtils.clamp(padding,1.01,4);if(this.focusId)this.focus(this.focusId)}
+ setView(view:CameraView){this.view=view;if(this.focusId)this.focus(this.focusId,view)}
+ overview(){this.focus('room','angled')}
+ snapshot(){return {focusId:this.focusId,view:this.view,fov:this.fov,padding:this.padding}}
+}
