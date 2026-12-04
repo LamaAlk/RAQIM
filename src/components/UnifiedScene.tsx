@@ -59,7 +59,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  wall.position.y=-1.445;add('wall',wall);
  graph.get('wall').position.set(0,2,-2.65);
  const frameMaterial=materials.get('board-frame');
- const board=framedBoard(tableWidth*.5,2.6,.14,.16,frameMaterial,materials.get('whiteboard'));
+ const board=framedBoard(tableWidth*.5,2.6,.14,.16,frameMaterial,materials.get('whiteboard'),[64,32]);
  const [panel]=board.children;
  add('board-surface',panel);
  add('board-frame',board);

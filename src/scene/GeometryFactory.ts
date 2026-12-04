@@ -10,11 +10,13 @@ export function solid(d:Dimensions,material:THREE.Material,radius=0,segments=1){
  const mesh=new THREE.Mesh(validateGeometry(radius>0?new RoundedBoxGeometry(d.width,d.height,d.depth,Math.max(1,Math.min(143,Math.floor(Number.isFinite(segments)?segments:1))),Math.min(radius,d.width/2,d.height/2,d.depth/2)):new THREE.BoxGeometry(d.width,d.height,d.depth)),material);
  mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
-export function framedBoard(width:number,height:number,depth:number,rail:number,frame:THREE.Material,surface:THREE.Material){
+export function framedBoard(width:number,height:number,depth:number,rail:number,frame:THREE.Material,surface:THREE.Material,panelSegments:readonly [number,number]=[1,1]){
  positive(width,height,depth,rail);
  if(rail<=0||rail*2>=Math.min(width,height))throw Error('Invalid frame width');
  const group=new THREE.Group();
- const panel=solid({width:width-2*rail,height:height-2*rail,depth:depth*.6},surface);group.add(panel);
+ const [segmentsX,segmentsY]=panelSegments;
+ const panel=new THREE.Mesh(validateGeometry(new THREE.BoxGeometry(width-2*rail,height-2*rail,depth*.6,segmentsX,segmentsY,1)),surface);
+ panel.castShadow=true;panel.receiveShadow=true;group.add(panel);
  const points=[[-width/2,-height/2],[width/2,-height/2],[width/2,height/2],[-width/2,height/2]];
  const inner=points.map(([x,y])=>[x-Math.sign(x)*rail,y-Math.sign(y)*rail]);
  for(let i=0;i<4;i++){const j=(i+1)%4;const shape=new THREE.Shape();[points[i],points[j],inner[j],inner[i]].forEach(([x,y],k)=>k?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});g.translate(0,0,-depth/2);const mesh=new THREE.Mesh(g,frame);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)}

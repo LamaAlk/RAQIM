@@ -2,6 +2,12 @@ import { MaterialManager, type SurfaceKind } from './MaterialManager';
 import { PARTS, readParts, partColor, partMaterial, repeatTile, type PartKey, type PartsState } from '../utils/partsStore';
 import { finishColor, finishMaps } from './SurfaceMaps';
 import { materialTile } from '../utils/materialLibrary';
+import corkColor from '../assets/textures/cork-board/color.webp';
+import corkNormal from '../assets/textures/cork-board/normal-gl.webp';
+import corkRoughness from '../assets/textures/cork-board/roughness.webp';
+import corkHeight from '../assets/textures/cork-board/height.webp';
+import corkAO from '../assets/textures/cork-board/ao.webp';
+
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
  'notebook-paper': 'paper', 'calendar-paper': 'paper',
@@ -32,8 +38,9 @@ export class RaqimMaterialBridge {
  const color=state.colors[p.key]||previewColors[p.key]||partColor(p.key,state);
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
  const plainWall=p.key==='wall';
- const bump=plainWall?null:l.bump||null;
- const rawSource=plainWall?null:l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
+ const cork=p.key==='whiteboard'&&!l.img&&!lib&&l.mat!=='none';
+ const bump=plainWall||cork?null:l.bump||null;
+ const rawSource=plainWall?null:l.img||cover?.colorUrl||(cork?corkColor:lib?materialTile(lib):finish?finishColor(finish,color):null);
  const table=p.key==='table';
  const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l,true):null;
  const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution,undefined,true):null;
@@ -46,8 +53,8 @@ export class RaqimMaterialBridge {
   ?(this.deskWidthPx()*2+130)/Math.max(1,lib.tileVmin*viewportUnit)*repeat/tileFactor
   :repeat/tileFactor;
  const textureRepeat=table?tableRepeat:repeat;
- this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
- for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??maps?.normal??null],['roughnessMap',maps?.roughness??null]] as const){
+ this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
+ for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??(cork?corkNormal:maps?.normal??null)],['roughnessMap',cork?corkRoughness:maps?.roughness??null],['displacementMap',cork?corkHeight:null],['aoMap',cork?corkAO:null]] as const){
  const key=p.key+'/'+kind,signature=JSON.stringify([url,l.textureResolution??0]);
  if(this.signatures.get(key)===signature)continue;
  this.signatures.set(key,signature);
