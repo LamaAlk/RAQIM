@@ -24,6 +24,13 @@ export function bookPage(width:number,height:number,material:THREE.Material,segm
  positive(width,height);
  const nx=Math.max(1,Math.min(500000,Math.floor(Number.isFinite(segments)?segments:24)));const ny=Math.max(1,Math.min(Math.floor(500000/nx),Math.floor(Number.isFinite(crossSegments)?crossSegments:1)));
  const g=new THREE.PlaneGeometry(width,height,nx,ny);g.rotateX(-Math.PI/2);g.translate(width/2,0,0);
+ // Keep UVs proportional to the initial arc length while concentrating loops at the hinge.
+ const positions=g.attributes.position,uv=g.attributes.uv;
+ for(let i=0;i<positions.count;i++){
+  const u=Math.pow(uv.getX(i),1.4);
+  positions.setX(i,u*width);
+  uv.setX(i,u);
+ }
  const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
 export function bendPage(mesh:THREE.Mesh<THREE.PlaneGeometry>,width:number,angle:number,curve:number){
@@ -35,6 +42,6 @@ export function bendPage(mesh:THREE.Mesh<THREE.PlaneGeometry>,width:number,angle
 /** Count actual mesh triangles, including all independent components of a model. */
 export function modelPolygonStats(root:THREE.Object3D){
  let triangles=0,vertices=0,meshes=0;
- root.traverse(o=>{if(o instanceof THREE.Mesh){meshes++;triangles+=triangleCount(o.geometry);vertices+=o.geometry.attributes.position.count}});
+ root.traverse(o=>{if(o instanceof THREE.Mesh){const copies=o instanceof THREE.InstancedMesh?o.count:1;meshes++;triangles+=triangleCount(o.geometry)*copies;vertices+=o.geometry.attributes.position.count*copies}});
  return {triangles,vertices,meshes};
 }

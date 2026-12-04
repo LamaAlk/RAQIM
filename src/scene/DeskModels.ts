@@ -12,7 +12,7 @@ export function calendarModel(paper:THREE.Material,leather:THREE.Material){
 }
 export function tableDetails(material:THREE.Material){
  const root=new THREE.Group();
- for(const z of [-2.25,2.25]){const rail=solid({width:9.4,height:.16,depth:.12},material,.025,4);rail.position.set(0,-.19,z);root.add(rail)}
- for(const x of [-4.65,4.65]){const rail=solid({width:.12,height:.16,depth:4.4},material,.025,4);rail.position.set(x,-.19,0);root.add(rail)}
+ for(const z of [-2.25,2.25]){const rail=solid({width:9.4,height:.16,depth:.12},material,.025,2);rail.position.set(0,-.19,z);root.add(rail)}
+ for(const x of [-4.65,4.65]){const rail=solid({width:.12,height:.16,depth:4.4},material,.025,2);rail.position.set(x,-.19,0);root.add(rail)}
  return root;
 }

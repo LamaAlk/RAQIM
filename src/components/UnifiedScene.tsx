@@ -28,18 +28,33 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  scene.scene.add(new THREE.HemisphereLight(0xfff9ed,0x77736e,1.4));
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
  const plainFloor=new THREE.MeshPhysicalMaterial({color:'#77736e',roughness:.9});
- const plainWall=new THREE.MeshPhysicalMaterial({color:'#dedbd5',roughness:.95});
  add('floor',solid({width:14,height:.12,depth:10},plainFloor));
- graph.get('floor').position.set(0,-.06,0);
- add('table',solid({width:10,height:.22,depth:5},materials.get('table'),.045,8));
+ // The existing tabletop coordinates stay fixed. Five scene units represent one metre.
+ graph.get('floor').position.set(0,-2.95,0);
+ const tabletop=solid({width:10,height:.22,depth:5},materials.get('table'),.045,4);
+ // The top is twice as wide as it is deep. Preserve the grain's texel density.
+ const topUV=tabletop.geometry.attributes.uv;
+ for(const {start,count,materialIndex} of tabletop.geometry.groups){
+ if(materialIndex===2||materialIndex===3)for(let i=start;i<start+count;i++)topUV.setX(i,topUV.getX(i)*2);
+ }
+ add('table',tabletop);
  graph.get('table').position.y=.8;
  const legs=new THREE.Group();
  for(const x of [-4.5,4.5])for(const z of [-2,2]){
- const leg=solid({width:.18,height:.69,depth:.18},materials.get('table'),.015);
- leg.position.set(x,-.455,z);legs.add(leg);
+ const leg=solid({width:.28,height:3.58,depth:.28},materials.get('table'),.015);
+ leg.position.set(x,-1.90,z);legs.add(leg);
  }
- add('table',legs);const rails=tableDetails(materials.get('table'));add('table',rails);
- add('wall',solid({width:10,height:4,depth:.15},plainWall));
+ add('table',legs);add('table',tableDetails(materials.get('table')));
+ const wall=solid({width:10,height:4,depth:.15},materials.get('wall'),.01,3);
+ add('wall',wall);
+ const lowerWall=solid({width:10,height:2.89,depth:.15},materials.get('wall'));
+ lowerWall.position.y=-3.445;add('wall',lowerWall);
+ for(const panel of [wall,lowerWall]){
+ const {position,normal,uv}=panel.geometry.attributes;
+ for(let i=0;i<uv.count;i++)if(Math.abs(normal.getZ(i))>.99){
+ uv.setXY(i,(position.getX(i)+5)/4,(position.getY(i)+panel.position.y+2)/4);
+ }
+ }
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
@@ -56,8 +71,8 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const stack=new THREE.Group();const leaf=solid({width:1.44,height:.003,depth:1.74},paperMat,.001,1);for(let i=0;i<36;i++){const sheet=leaf.clone();sheet.position.set(.75,-.055+i*.0032,0);stack.add(sheet)}add('books',stack);
  const binding=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,1.8,16),materials.get('notebook-binding'));binding.rotation.x=Math.PI/2;binding.position.set(.025,0,0);binding.castShadow=true;binding.receiveShadow=true;add('books',binding);
  const hinge=new THREE.Group();hinge.position.y=.09;const front=solid({width:1.5,height:.04,depth:1.8},coverMat,.018,4);front.position.x=.75;hinge.add(front);add('books',hinge);
- const pageMat=paperMat.clone();pageMat.side=THREE.DoubleSide;
- const turning=bookPage(1.44,1.74,pageMat);turning.position.y=.065;turning.visible=false;add('books',turning);
+ paperMat.side=THREE.DoubleSide;
+ const turning=bookPage(1.44,1.74,paperMat,48,8);turning.position.y=.065;turning.visible=false;add('books',turning);
  const book=new BookEngine(hinge,turning,1.44,d=>setPage(p=>Math.max(1,p+d)));
  graph.get('books').position.set(-3.5,.22,0);
  add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
@@ -71,7 +86,6 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
  scene.lockFrame('table');
  let alive=true;const imported:THREE.Object3D[]=[];
- void loadOpenModel(openModels.table,new THREE.Vector3(10,.91,5),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.y=-.345;const table=graph.get('table');const surface=table.children[0];surface.visible=false;legs.visible=false;rails.visible=false;table.add(model);imported.push(model)}).catch(e=>console.warn('Table asset fallback',e));
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
  return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
@@ -83,5 +97,5 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  }
  r.scene.effects.setBloom(lamps.some(l=>l.on&&l.engine==='physical'&&(l.glow??0)>0),Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>(l.glow??0)/100)));
  },[lamps]);
- return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:12,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
+ return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:48,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:90,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
 }
