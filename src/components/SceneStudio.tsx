@@ -294,8 +294,6 @@ const SceneStudioBody: React.FC<{
   const live = useLiveSizes();
   const lamps = useLamps();
   const [lampSel,setLampSel]=useState('');
-  const [moving,setMoving]=useState<FrameKey[]>(['notebook']);
-  const move=(dx:number,dy:number)=>{if(!moving.length)return;const old=readParts().frames||{};const next={...old};const selected=moving.map(k=>old[k]||FRAME_DEFAULTS[k]);const x=Math.max(-Math.min(...selected.map(m=>m.l)),Math.min(Math.min(...selected.map(m=>m.r)),dx));const y=Math.max(-Math.min(...selected.map(m=>m.t)),Math.min(Math.min(...selected.map(m=>m.b)),dy));for(const k of moving){const m=old[k]||FRAME_DEFAULTS[k];next[k]={l:m.l+x,r:m.r-x,t:m.t+y,b:m.b-y};}writeParts({frames:next});};
 
   const tone = { dark: 'bg-[#4b5563]', light: 'bg-[#9ca3af]', blue: 'bg-[#334155]' } as const;
 
@@ -592,7 +590,6 @@ const SceneStudioBody: React.FC<{
 
               {tab === 'lighting' && <LightingStudio />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}
-              {tab === 'sizes' && <Card title="تحريك العناصر كمجموعة">{(Object.keys(FRAME_DEFAULTS) as FrameKey[]).map(k=><Row key={k} label={FRAME_LABELS[k]}><input type="checkbox" checked={moving.includes(k)} onChange={e=>setMoving(v=>e.target.checked?[...v,k]:v.filter(x=>x!==k))}/></Row>)}<div className="flex flex-wrap gap-2"><MiniBtn onClick={()=>move(-1,0)}>←</MiniBtn><MiniBtn onClick={()=>move(1,0)}>→</MiniBtn><MiniBtn onClick={()=>move(0,-1)}>↑</MiniBtn><MiniBtn onClick={()=>move(0,1)}>↓</MiniBtn></div><Hint>كل ضغطة تحرك العناصر المحددة بنسبة 1% دون تغيير أبعادها.</Hint></Card>}
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
             </div>
