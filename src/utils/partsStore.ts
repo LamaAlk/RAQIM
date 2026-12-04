@@ -81,6 +81,9 @@ export interface PartLook {
   /** picture size in % of the part (smaller = more repeats) */
   scale?: number;
   textureResolution?: number;
+  saturation?: number;
+  contrast?: number;
+  brightness?: number;
   repeatPattern?: { angle?: number; turn?: number; flipX?: boolean; flipY?: boolean; mirror?: boolean; overlap?: number; taper?: number; offset?: number };
   /** a texture read as shading, multiplied over the colour/picture */
   bump?: string;
@@ -207,11 +210,13 @@ export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMa
 /** Derived repeat tiles; original images remain untouched. The same layout is used for shading maps. */
 const repeatCache = new Map<string, string>();
 const repeatPending = new Set<string>();
-const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number): { url: string; factor: number } => {
+const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>): { url: string; factor: number } => {
   const patterned = !!pattern && Object.values(pattern).some(Boolean);
-  if (!patterned && !resolution) return { url: source, factor: 1 };
+  const filter = `saturate(${tone?.saturation??100}%) contrast(${tone?.contrast??100}%) brightness(${tone?.brightness??100}%)`;
+  const adjusted = [tone?.saturation,tone?.contrast,tone?.brightness].some(v=>v!==undefined&&v!==100);
+  if (!patterned && !resolution && !adjusted) return { url: source, factor: 1 };
   pattern = pattern || {};
-  const key = JSON.stringify([source, pattern, resolution]);
+  const key = JSON.stringify([source, pattern, resolution, filter]);
   const hit = repeatCache.get(key);
   if (hit) return { url: hit, factor: patterned ? 2 : 1 };
   if (!repeatPending.has(key)) {
@@ -224,7 +229,7 @@ const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resoluti
           const canvas = document.createElement('canvas');
           const ratio = n / Math.max(image.naturalWidth, image.naturalHeight);
           canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio)); canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-          canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const context=canvas.getContext('2d')!; context.filter=filter; context.drawImage(image, 0, 0, canvas.width, canvas.height);
           if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
           repeatCache.set(key, canvas.toDataURL('image/png')); applyParts(); return;
         }
@@ -242,6 +247,7 @@ const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resoluti
           const parity = (row + col) % 2;
           t.clearRect(0, 0, n * 2, n * 2);
           t.save();
+          t.filter=filter;
           t.translate(n, n);
           t.rotate(angle + parity * (pattern.turn || 0) * Math.PI / 180);
           t.scale((pattern.flipX ? -1 : 1) * (pattern.mirror && col ? -1 : 1), (pattern.flipY ? -1 : 1) * (pattern.mirror && row ? -1 : 1));
@@ -308,12 +314,12 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       blends.push('multiply');
     }
     if (L.img) {
-      const tile = repeatTile(L.img, L.repeatPattern, L.textureResolution);
+      const tile = repeatTile(L.img, L.repeatPattern, L.textureResolution, L);
       layers.push(`url("${tile.url}")`);
       sizes.push(`${(L.scale ?? 100) * tile.factor}%`);
       blends.push('normal');
     } else if (mat && matUrl) {
-      const tile = repeatTile(matUrl, L.repeatPattern, L.textureResolution);
+      const tile = repeatTile(matUrl, L.repeatPattern, L.textureResolution, L);
       layers.push(`url("${tile.url}")`);
       sizes.push(`${Math.round(mat.tileVmin * tile.factor * ((L.scale ?? 100) / 100) * 100) / 100}vmin`);
       blends.push('normal');
