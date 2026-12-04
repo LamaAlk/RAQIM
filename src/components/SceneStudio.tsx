@@ -504,6 +504,7 @@ const SceneStudioBody: React.FC<{
                               <input type="checkbox" checked={!!look.repeatPattern?.[key]} onChange={(e) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: e.target.checked } }))} />
                             </Row>
                           ))}
+                          <Row label="اختر الدقة التي تظهر عليها الخامة"><select value={look.textureResolution ?? 0} onChange={e => saved(writeLook(sel, { textureResolution: Number(e.target.value) || undefined }))}>{[[0,'أصلية'],[256,'256 — منخفضة'],[512,'512 — متوسطة'],[1024,'1024 — عالية'],[2048,'2048 — 2K'],[4096,'4096 — 4K']].map(([v,label]) => <option key={v} value={v}>{label}</option>)}</select></Row>
                           <MiniBtn onClick={() => saved(writeLook(sel, { repeatPattern: undefined }))}>تكرار عادي — تصفير النمط</MiniBtn>
                           <Hint>يمكن الجمع بين الخيارات. تتغير صورة الخامة فقط، دون أبعاد العنصر.</Hint>
                         </Card>
