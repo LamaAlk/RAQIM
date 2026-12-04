@@ -404,7 +404,7 @@ export const Whiteboard: React.FC<{
   const selCard = sel?.kind === 'card' ? board.cards.find((c) => c.id === sel.id) : undefined;
 
   return (
-    <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'clamp(14px, 2.4vmin, 34px)' }}>
+    <div className="absolute inset-0" dir="rtl" style={{ ['--board-frame-w' as string]: 'inherit' }}>
       {/* the frame: a real band of wood (it wears a material, carved Arabic wood by default), its width
           a share of the screen; the felt sits recessed inside it */}
       <div
@@ -426,7 +426,7 @@ export const Whiteboard: React.FC<{
         onPointerUp={onBoardUp}
         className="absolute rounded-[3px] overflow-hidden transition-[background-color] duration-300"
         style={{
-          inset: 'var(--board-frame-w)',
+          inset: 'var(--board-frame-w, 40px)',
           backgroundColor: 'var(--part-whiteboard)',
           backgroundImage: 'none',
           backgroundSize: `${Math.round(11 * bStyle.scalePct)}px`,
