@@ -1,0 +1,48 @@
+import React,{useEffect,useRef,useState} from 'react';
+import * as THREE from 'three';
+import {SceneManager} from '../scene/SceneManager';
+import {CameraManager} from '../scene/CameraManager';
+import {createRoomGraph} from '../scene/SceneGraph';
+import {solid,framedBoard} from '../scene/GeometryFactory';
+import {RaqimMaterialBridge} from '../scene/RaqimMaterialBridge';
+import {LightManager} from '../scene/LightManager';
+import {InteractionManager} from '../scene/InteractionManager';
+import {useLamps} from './LightingStudio';
+export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
+ const host=useRef<HTMLDivElement>(null);
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager}|null>(null);
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');
+ useEffect(()=>{
+ if(!host.current)return;
+ let scene:SceneManager;
+ try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
+ const materials=new RaqimMaterialBridge(e=>setError(String(e)));
+ const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
+ const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
+ add('table',solid({width:10,height:.22,depth:5},materials.get('table')));
+ graph.get('table').position.y=.8;
+ add('wall',solid({width:10,height:4,depth:.15},materials.get('wall')));
+ graph.get('wall').position.set(0,2,-2.65);
+ add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
+ graph.get('board').position.set(0,.35,.16);
+ add('notebook',solid({width:2,height:.12,depth:1.5},materials.get('notebook-paper')));
+ graph.get('notebook').position.set(2,.18,0);
+ add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper')));
+ graph.get('calendar').position.set(-1,.15,0);
+ add('books',solid({width:1.5,height:.2,depth:1.8},materials.get('notebook-cover')));
+ graph.get('books').position.set(-3.5,.22,0);
+ const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>['notebook','calendar','books'].includes(id));
+ runtime.current={scene,camera,lights};void materials.sync().catch(e=>setError(String(e)));
+ camera.overview();
+ return()=>{runtime.current=null;interaction.dispose();lights.dispose();materials.dispose();scene.dispose()};
+ },[]);
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.camera.focus(pitch>.5?'board':offset>.5?'books':'table',pitch>.5?'front':'top')},[pitch,offset]);
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.map(l=>l.dark)));
+ for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
+ const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
+ r.lights.set(l.id,{kind:l.beam??'spot',on:true,color:l.color,power:l.power,position:[x,y,z],target:[x+(l.beamX??0)/10,.8,z+(l.beamY??0)/10],angle:(l.spread??60)/2,distance:(l.beamHeight??100)/10,width:(l.spread??60)/50,height:.3});
+ }
+ r.scene.effects.setBloom(lamps.some(l=>l.on&&l.engine==='physical'&&(l.glow??0)>0),Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>(l.glow??0)/100)));
+ },[lamps]);
+ return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
+}
