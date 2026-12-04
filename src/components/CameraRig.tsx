@@ -152,7 +152,7 @@ export const CameraRig: React.FC<{
   pose: CamPose;
   /** The green arrows: jump to the end pose (true) or back to the start pose (false). */
   onJump: (up: boolean) => void;
-  /** The magnifier: +1 steps in (نحو Z 0), −1 steps out (Z −6°); three levels in all. */
+  /** The magnifier steps forward or backward along the viewing direction. */
   onZoom: (dir: 1 | -1) => void;
   /** Left/right: step to the previous (-1) or next (+1) stop along Y (0, 10, 44). */
   onStep: (dir: 1 | -1) => void;

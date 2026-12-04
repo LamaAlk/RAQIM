@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SceneManager } from './SceneManager';
+import { SceneManager, deskDepthScale } from './SceneManager';
 export type CameraView='front'|'top'|'angled'|'close';
 const directions:Record<CameraView,THREE.Vector3>={
  front:new THREE.Vector3(0,.08,1),top:new THREE.Vector3(0,1,.001),angled:new THREE.Vector3(.65,.8,1),close:new THREE.Vector3(0,.45,1)
@@ -24,14 +24,14 @@ export class CameraManager {
  this.focusId=id;this.view=view;
  this.manager.moveCamera(center.clone().addScaledVector(direction,distance),center,this.fov);
  }
- focusDesk(view:'desk'|'top'|'front',immediate=false,side=0){
+ focusDesk(view:'desk'|'top'|'front',immediate=false,side=0,depth=0){
  const table=this.manager.objects.get('table');
  if(!table)return;
  const target=table.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(THREE.MathUtils.clamp(side,-1,1)*2.65,-.12,.12));
  const fov=45;
  const distance=Math.max(6.65,5/(Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.1,this.manager.camera.aspect)*.90));
  const elevation=THREE.MathUtils.degToRad(view==='top'?89.7:view==='front'?34:55);
- const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance);
+ const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance * deskDepthScale(depth));
  this.manager.moveCamera(target.clone().add(offset),target,fov,{immediate,orbit:true});
  }
  setFov(value:number){if(!Number.isFinite(value))return;this.fov=THREE.MathUtils.clamp(value,15,90);if(this.focusId)this.focus(this.focusId)}

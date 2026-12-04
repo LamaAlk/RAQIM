@@ -337,8 +337,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
-  // zoom (Z): three snap levels — 0°, -6°, -14°. "+" steps toward 0, "−" steps away.
-  const ZOOM_Z = [0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
+  // H moves along the viewing direction with the desk tilt held fixed.
+  const ZOOM_Z = [5, 0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
   const [jumping, setJumping] = useState(false);
   // left/right: three stops along Y — 0, 10, 44. The last one is where the books are.
   const Y_STOPS = [0, 10, 44];
@@ -358,12 +358,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     } else requestWhiteboard({ action });
   };
   const openBoardPanel = () => openBoardAction('panel');
-  const zoomLvl = useRef(0);
+  const zoomLvl = useRef(1);
   const zoomRaf = useRef(0);
   const camZRef = useRef(0);
   camZRef.current = camZ;
   const zoomStep = (dir: 1 | -1) => {
-    const next = Math.max(0, Math.min(2, zoomLvl.current - dir));
+    const next = Math.max(0, Math.min(ZOOM_Z.length - 1, zoomLvl.current - dir));
+    if (next === zoomLvl.current) return;
     zoomLvl.current = next;
     // snap level, reached with a slow cinematic move
     cancelAnimationFrame(zoomRaf.current);
@@ -2399,7 +2400,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             goTo={yGo}
             onDirection={direction => {
               if (direction === 'left' || direction === 'right') yStep(direction === 'left' ? 1 : -1);
-              else jumpTo(direction === 'up');
+              else zoomStep(direction === 'forward' ? 1 : -1);
             }}
             contentInset={camOn ? deskInset : undefined}
             wallGapVh={wallGapVh}

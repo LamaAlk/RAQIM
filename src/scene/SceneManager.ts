@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RenderEffects } from './RenderEffects';
 
+export const deskDepthScale = (step:number) => 1.13 ** -THREE.MathUtils.clamp(step,-2,2);
+
 export class SceneManager {
  readonly scene = new THREE.Scene();
  readonly camera = new THREE.PerspectiveCamera(45,1,0.01,200);
@@ -17,14 +19,25 @@ export class SceneManager {
  private frameSurface:'table'|'wall'|null=null;
  private frameOffset=0;
  private frameOffsetGoal=0;
- lockFrame(surface:'table'|'wall',offset=0){const changed=this.frameSurface!==surface;this.frameSurface=surface;this.frameOffsetGoal=THREE.MathUtils.clamp(Number.isFinite(offset)?offset:0,0,1);if(changed)this.frameOffset=this.frameOffsetGoal;this.destination=null;this.constrainFrame()}
+ private frameDepth=0;
+ private frameDepthGoal=0;
+ lockFrame(surface:'table'|'wall',offset=0,depth=0){
+  const changed=this.frameSurface!==surface;
+  this.frameSurface=surface;
+  this.frameOffsetGoal=THREE.MathUtils.clamp(Number.isFinite(offset)?offset:0,0,1);
+  this.frameDepthGoal=Number.isFinite(depth)?THREE.MathUtils.clamp(depth,-2,2):0;
+  if(changed){this.frameOffset=this.frameOffsetGoal;this.frameDepth=this.frameDepthGoal}
+  this.destination=null;
+  this.constrainFrame();
+ }
  private constrainFrame(){
  if(!this.frameSurface)return;
  const root=this.objects.get(this.frameSurface);const mesh=root?.children.find(o=>o instanceof THREE.Mesh);if(!mesh)return;
  mesh.updateWorldMatrix(true,false);const box=new THREE.Box3().setFromObject(mesh);const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
  const top=this.frameSurface==='table',halfW=size.x*.5,halfH=(top?size.z:size.y)*.5;
- const tangent=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));const distance=.995*Math.min(halfH,halfW/Math.max(.001,this.camera.aspect))/tangent;
- const travel=Math.max(0,halfW-distance*tangent*this.camera.aspect);center.x+=travel*(2*this.frameOffset-1);
+ const tangent=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));const framingDistance=.995*Math.min(halfH,halfW/Math.max(.001,this.camera.aspect))/tangent;
+ const distance=framingDistance * deskDepthScale(this.frameDepth);
+ const travel=Math.max(0,halfW-framingDistance*tangent*this.camera.aspect);center.x+=travel*(2*this.frameOffset-1);
  if(top){center.y=box.max.y;this.camera.position.set(center.x,center.y+distance,center.z);this.camera.up.set(0,0,-1)}else{center.z=box.max.z;this.camera.position.set(center.x,center.y,center.z+distance);this.camera.up.set(0,1,0)}
  this.target.copy(center);this.camera.lookAt(center);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true);
  }
@@ -67,6 +80,23 @@ export class SceneManager {
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
  orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.08,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
+ stepCamera(direction:'left'|'right'|'back'|'forward'){
+  const current=this.destination;
+  const target=(current?.target??this.target).clone();
+  const position=(current?.position??this.camera.position).clone();
+  const fov=current?.fov??this.camera.fov;
+  const fromTarget=position.clone().sub(target);
+  if(direction==='left'||direction==='right'){
+   const right=new THREE.Vector3().crossVectors(this.camera.up,fromTarget).normalize();
+   right.multiplyScalar((direction==='right'?1:-1)*fromTarget.length()*.12);
+   position.add(right);target.add(right);
+  }else{
+   const range=fromTarget.length();
+   const distance=THREE.MathUtils.clamp(range*deskDepthScale(direction==='forward'?1:-1),.5,Math.max(45,range));
+   position.copy(target).add(fromTarget.setLength(distance));
+  }
+  this.moveCamera(position,target,fov,{orbit:true});
+ }
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
  releaseCamera(){this.frameSurface=null;this.destination=null}
  moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45,options:{immediate?:boolean;orbit?:boolean}={}){
@@ -120,7 +150,10 @@ export class SceneManager {
    this.camera.lookAt(this.target);
    this.camera.updateProjectionMatrix();
   }
-  this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,1-Math.exp(-9*dt));this.constrainFrame();
+  const easing=1-Math.exp(-9*dt);
+  this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,easing);
+  this.frameDepth=THREE.MathUtils.lerp(this.frameDepth,this.frameDepthGoal,easing);
+  this.constrainFrame();
   try{this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
  dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
