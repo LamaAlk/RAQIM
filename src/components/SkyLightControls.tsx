@@ -1,5 +1,6 @@
 import { STUDIO_LIGHTING, skyLightDefaults, type StudioLightingId } from '../scene/StudioLighting';
 import { useParts, writeParts } from '../utils/partsStore';
+import { DEFAULT_WINDOW_SKY, WINDOW_SKIES, windowSkyOf } from '../scene/WindowDaylight';
 
 export function SkyLightControls() {
   const parts = useParts();
@@ -8,10 +9,18 @@ export function SkyLightControls() {
   return <div className="grid gap-2 text-xs">
     <label className="flex items-center justify-between gap-2">نمط السماء
       <select className="min-w-24 rounded border border-current/30 bg-transparent px-2 py-1 [color-scheme:light]"
-        value={parts.studioLighting ?? 1}
-        onChange={event => writeParts({ studioLighting: event.target.value === 'custom' ? 'custom' : Number(event.target.value) as StudioLightingId })}>
-        {parts.customStudioSky && <option className="text-black" value="custom">صورة السماء الخاصة</option>}
-        {STUDIO_LIGHTING.map(studio => <option className="text-black" key={studio.id} value={studio.id}>{studio.label}</option>)}
+        value={parts.studioLighting ?? DEFAULT_WINDOW_SKY}
+        onChange={event => {
+          const value = event.target.value;
+          writeParts({ studioLighting: windowSkyOf(value)?.id ?? (value === 'custom' ? 'custom' : Number(value) as StudioLightingId) });
+        }}>
+        <optgroup className="text-black" label="ضوء نافذة">
+          {WINDOW_SKIES.map(sky => <option className="text-black" key={sky.id} value={sky.id}>{sky.label}</option>)}
+        </optgroup>
+        <optgroup className="text-black" label="استديو">
+          {parts.customStudioSky && <option className="text-black" value="custom">صورة السماء الخاصة</option>}
+          {STUDIO_LIGHTING.map(studio => <option className="text-black" key={studio.id} value={studio.id}>{studio.label}</option>)}
+        </optgroup>
       </select>
     </label>
     <label className="flex items-center justify-between gap-2">لون ضوء السماء

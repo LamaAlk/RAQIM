@@ -8,7 +8,7 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
   });
   const trim = new THREE.MeshPhysicalMaterial({ color: 0x775126, metalness: .57, roughness: .31 });
   const diffuser = new THREE.MeshStandardMaterial({
-    color: 0xffeac7, emissive: 0xffbe68, emissiveIntensity: 1.25, roughness: .52,
+    color: 0xffeac7, emissive: 0xffbe68, emissiveIntensity: 2.6, roughness: .52,
   });
 
   function mesh(g: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z = 0) {
