@@ -87,6 +87,8 @@ export interface PartLook {
   repeatPattern?: { angle?: number; turn?: number; flipX?: boolean; flipY?: boolean; mirror?: boolean; overlap?: number; taper?: number; offset?: number };
   /** a texture read as shading, multiplied over the colour/picture */
   bump?: string;
+  reliefDepth?: number;
+  sheen?: number;
   rough?: number; // 0..100 grain
   sharp?: number; // 50..150 (contrast %)
   vignette?: number; // 0..80 px of darkened edges
@@ -294,6 +296,19 @@ const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resoluti
   return { url: source, factor: 1 };
 };
 
+const reliefCache = new Map<string,string>();
+const reliefPending = new Set<string>();
+function reliefTile(source:string, depth:number):string|undefined {
+ const key=source+'|'+depth; if(reliefCache.has(key))return reliefCache.get(key);
+ if(reliefPending.has(key))return; reliefPending.add(key);
+ const img=new Image(); img.onload=()=>{try{
+ const c=document.createElement('canvas');const ratio=Math.min(1,1024/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*ratio));c.height=Math.max(1,Math.round(img.height*ratio));
+ const ctx=c.getContext('2d')!;ctx.drawImage(img,0,0,c.width,c.height);const src=ctx.getImageData(0,0,c.width,c.height);const dst=ctx.createImageData(c.width,c.height);
+ const h=(x:number,y:number)=>{const i=(((y+c.height)%c.height)*c.width+(x+c.width)%c.width)*4;return (.2126*src.data[i]+.7152*src.data[i+1]+.0722*src.data[i+2])/255};
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4;const slope=(h(x-1,y)-h(x+1,y)+h(x,y-1)-h(x,y+1))*depth/100;const v=Math.round(128+127*Math.max(-1,Math.min(1,slope)));dst.data[i]=dst.data[i+1]=dst.data[i+2]=v;dst.data[i+3]=src.data[i+3];}
+ ctx.putImageData(dst,0,0);if(reliefCache.size>=24)reliefCache.delete(reliefCache.keys().next().value!);reliefCache.set(key,c.toDataURL('image/png'));applyParts();
+ }finally{reliefPending.delete(key)}};img.onerror=()=>reliefPending.delete(key);img.src=source;
+}
 /** The one stylesheet the parts are painted from. */
 export const buildPartsCss = (s: PartsState = readParts()): string => {
   const out: string[] = [];
@@ -312,11 +327,14 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       sizes.push('160px 160px');
       blends.push('multiply');
     }
-    if (L.bump) {
+    if (L.sheen) {
+      layers.push('linear-gradient(135deg, rgba(255,255,255,'+(L.sheen/400)+'), transparent 42%, transparent 65%, rgba(255,255,255,'+(L.sheen/500)+'))');
+      sizes.push('100% 100%'); blends.push('soft-light');
+    }
+    if (L.bump && (L.reliefDepth ?? 50)>0) {
       const tile = repeatTile(L.bump, L.repeatPattern, L.textureResolution);
-      layers.push(`url("${tile.url}")`);
-      sizes.push(`${(L.scale ?? 100) * tile.factor}%`);
-      blends.push('multiply');
+      const relief=reliefTile(tile.url,L.reliefDepth??50);
+      if(relief){layers.push(`url("${relief}")`);sizes.push(`${(L.scale ?? 100) * tile.factor}%`);blends.push('soft-light');}
     }
     if (L.img) {
       const tile = repeatTile(L.img, L.repeatPattern, L.textureResolution, L);
