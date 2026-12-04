@@ -14,6 +14,7 @@ export interface BoardStyle {
   lock: boolean;
   marginTop?: number;
   marginBottom?: number;
+  /** Horizontal margins in percent of wall width. */
   marginLeft?: number;
   marginRight?: number;
 }
@@ -29,9 +30,9 @@ export const getBoardStyle = (): BoardStyle => {
     const raw = localStorage.getItem(KEY);
     if (raw !== memoRaw) {
       memoRaw = raw;
-      const saved=JSON.parse(raw || '{}') as Partial<BoardStyle> & {equalMarginsV2?:boolean};
+      const saved=JSON.parse(raw || '{}') as Partial<BoardStyle> & {equalMarginsV2?:boolean;percentMarginsV3?:boolean};
       const m=saved.marginBottom??10;
-      memoVal = { ...DEFAULT, ...saved, ...(!saved.equalMarginsV2?{marginTop:m,marginBottom:m,marginLeft:m,marginRight:m}:{}) };
+      memoVal = { ...DEFAULT, ...saved, ...(!saved.equalMarginsV2?{marginTop:m,marginBottom:m}:{}), ...(!saved.percentMarginsV3?{marginLeft:10,marginRight:10}:{}) };
     }
     return memoVal;
   } catch {
@@ -41,7 +42,7 @@ export const getBoardStyle = (): BoardStyle => {
 export const setBoardStyle = (patch: Partial<BoardStyle>) => {
   const next = { ...getBoardStyle(), ...patch };
   try {
-    localStorage.setItem(KEY, JSON.stringify({...next,equalMarginsV2:true}));
+    localStorage.setItem(KEY, JSON.stringify({...next,equalMarginsV2:true,percentMarginsV3:true}));
   } catch {
     /* storage may be full or blocked */
   }
