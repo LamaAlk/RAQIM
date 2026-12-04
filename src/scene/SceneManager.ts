@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RenderEffects } from './RenderEffects';
 
 export class SceneManager {
  readonly scene = new THREE.Scene();
@@ -6,6 +7,7 @@ export class SceneManager {
  readonly renderer: THREE.WebGLRenderer;
  readonly objects = new Map<string,THREE.Object3D>();
  readonly raycaster = new THREE.Raycaster();
+ readonly effects:RenderEffects;
  private observer: ResizeObserver;
  private frame = 0;
  private disposed = false;
@@ -22,11 +24,12 @@ export class SceneManager {
   this.camera.position.set(0,4,6);
   this.camera.lookAt(this.target);
   host.appendChild(this.renderer.domElement);
+  this.effects=new RenderEffects(this);
   this.observer=new ResizeObserver(()=>this.resize());
   this.observer.observe(host);this.resize();
   this.frame=requestAnimationFrame(this.tick);
  }
- private resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix()}
+ private resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.effects.resize(w,h)}
  register(id:string,object:THREE.Object3D,parent?:string){
   if(this.objects.has(id))throw Error('Duplicate scene object: '+id);
   const root=parent?this.objects.get(parent):this.scene;
@@ -46,7 +49,7 @@ export class SceneManager {
   if(this.disposed)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
   if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
-  this.renderer.render(this.scene,this.camera);this.frame=requestAnimationFrame(this.tick);
+  this.effects.render();this.frame=requestAnimationFrame(this.tick);
  };
- dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
