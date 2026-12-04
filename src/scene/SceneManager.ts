@@ -3,6 +3,10 @@ import { RenderEffects } from './RenderEffects';
 
 export const deskDepthScale = (step:number) => 1.13 ** -THREE.MathUtils.clamp(step,-2,2);
 
+export type CameraAxis = 'x' | 'y' | 'z';
+export type CameraField = 'position' | 'rotation';
+export type CameraTransform = Record<CameraField, Record<CameraAxis, number>>;
+
 export class SceneManager {
  readonly scene = new THREE.Scene();
  readonly camera = new THREE.PerspectiveCamera(45,1,0.01,200);
@@ -83,31 +87,31 @@ export class SceneManager {
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
  orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.005,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
- rotateCamera(direction:-1|1){
-  const planned=this.destination;
-  const target=(planned?.target??this.target).clone();
-  const position=(planned?.position??this.camera.position).clone();
-  const orbit=new THREE.Spherical().setFromVector3(position.sub(target));
-  orbit.theta+=direction*Math.PI/12;
-  this.moveCamera(new THREE.Vector3().setFromSpherical(orbit).add(target),target,planned?.fov??this.camera.fov,{orbit:true});
+ readTransform():CameraTransform{
+  const {position,rotation}=this.camera;
+  return {
+   position:{x:position.x,y:position.y,z:position.z},
+   rotation:{x:THREE.MathUtils.radToDeg(rotation.x),y:THREE.MathUtils.radToDeg(rotation.y),z:THREE.MathUtils.radToDeg(rotation.z)},
+  };
  }
- stepCamera(direction:'left'|'right'|'up'|'down'|'back'|'forward'){
-  const current=this.destination;
-  const target=(current?.target??this.target).clone();
-  const position=(current?.position??this.camera.position).clone();
-  const fov=current?.fov??this.camera.fov;
-  const fromTarget=position.clone().sub(target);
-  if(direction==='forward'||direction==='back'){
-   const range=fromTarget.length();
-   const distance=THREE.MathUtils.clamp(range*deskDepthScale(direction==='forward'?1:-1),.5,Math.max(45,range));
-   position.copy(target).add(fromTarget.setLength(distance));
+ setTransform(field:CameraField,axis:CameraAxis,value:number){
+  if(this.disposed||!Number.isFinite(value))return;
+  const position=this.camera.position;
+  if(field==='position'){
+   const nextTarget=this.target[axis]+(value-position[axis]);
+   if(!Number.isFinite(nextTarget))return;
+   this.releaseCamera();
+   this.target[axis]=nextTarget;
+   position[axis]=value;
   }else{
-   const right=new THREE.Vector3().crossVectors(this.camera.up,fromTarget).normalize();
-   const axis=direction==='up'||direction==='down'?new THREE.Vector3().crossVectors(fromTarget,right).normalize():right;
-   axis.multiplyScalar((direction==='right'||direction==='up'?1:-1)*fromTarget.length()*.12);
-   position.add(axis);target.add(axis);
+   const distance=Math.max(.01,this.target.distanceTo(position));
+   if(!Number.isFinite(distance))return;
+   this.releaseCamera();
+   this.camera.rotation[axis]=THREE.MathUtils.degToRad(value%360);
+   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion);
+   this.target.copy(position).addScaledVector(forward,distance);
   }
-  this.moveCamera(position,target,fov,{orbit:true});
+  this.camera.updateMatrixWorld(true);
  }
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
  viewPose(){return {position:this.camera.position.clone(),target:this.target.clone(),fov:this.camera.fov}}

@@ -277,24 +277,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [deskPitch, setDeskPitch] = useState(0);
   const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
   const [camY, setCamY] = useState(0);
-  const [panY, setPanY] = useState(0);
-  const panYGoal = useRef(0);
-  const panYRaf = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(panYRaf.current), []);
-  const stepVertical = (direction: 1 | -1) => {
-    const next = Math.max(-96, Math.min(96, panYGoal.current + direction * 48));
-    if (next === panYGoal.current) return;
-    panYGoal.current = next;
-    cancelAnimationFrame(panYRaf.current);
-    const start = performance.now();
-    const frame = (time: number) => {
-      const progress = Math.min(1, (time - start) / 280);
-      setPanY(panY + (next - panY) * (1 - (1 - progress) ** 3));
-      if (progress < 1) panYRaf.current = requestAnimationFrame(frame);
-    };
-    panYRaf.current = requestAnimationFrame(frame);
-  };
-  const [camZ, setCamZ] = useState(0);
   // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
   const deskSlotRef = useRef<HTMLDivElement>(null);
   // Auto Full Screen: the screen is the reference, the margins (in %) decide each part's size
@@ -351,19 +333,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
   const poseNow = useRef({ p: 0, y: 0 });
   poseNow.current = { p: deskPitch, y: camY };
-  // H moves along the viewing direction with the desk tilt held fixed.
-  const ZOOM_Z = [5, 0, -6, -14].map((d) => Math.round(1500 * Math.tan((d * Math.PI) / 180)));
-  const [jumping, setJumping] = useState(false);
-  // left/right: three stops along Y — 0, 10, 44. The last one is where the books are.
-  const Y_STOPS = [0, 10, 44];
-  const yIdx = useRef(0);
-  const [yGo, setYGo] = useState<{ f: number; n: number }>({ f: 0, n: 0 });
-  const yStep = (dir: 1 | -1) => {
-    const next = Math.max(0, Math.min(Y_STOPS.length - 1, yIdx.current + dir));
-    if (next === yIdx.current) return;
-    yIdx.current = next;
-    setYGo((g) => ({ f: Y_STOPS[next] / 44, n: g.n + 1 }));
-  };
   // the board's panel listens only from the front view: look at the wall first, then ask
   const openBoardAction = (action: 'panel' | 'image' | 'card') => {
     if (poseNow.current.p < 0.99) {
@@ -372,29 +341,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     } else requestWhiteboard({ action });
   };
   const openBoardPanel = () => openBoardAction('panel');
-  const zoomLvl = useRef(1);
-  const zoomRaf = useRef(0);
-  const camZRef = useRef(0);
-  camZRef.current = camZ;
-  const zoomStep = (dir: 1 | -1) => {
-    const next = Math.max(0, Math.min(ZOOM_Z.length - 1, zoomLvl.current - dir));
-    if (next === zoomLvl.current) return;
-    zoomLvl.current = next;
-    // snap level, reached with a slow cinematic move
-    cancelAnimationFrame(zoomRaf.current);
-    const from = camZRef.current;
-    const to = ZOOM_Z[next];
-    const t0 = performance.now();
-    setJumping(true);
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / 1100);
-      const e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2;
-      setCamZ(from + (to - from) * e);
-      if (k < 1) zoomRaf.current = requestAnimationFrame(step);
-      else setJumping(false);
-    };
-    zoomRaf.current = requestAnimationFrame(step);
-  };
   // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 152)
   const jumpRaf = useRef(0);
   const jumpTo = (up: boolean) => {
@@ -402,7 +348,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const from = { ...poseNow.current };
     const to = up ? { p: 1, y: endH() } : { p: 0, y: 0 };
     if (from.p === to.p && from.y === to.y) return;
-    setJumping(true);
     const t0 = performance.now();
     const D = 1700; // a slow, cinematic move
     const ease = (k: number) => (k < 0.5 ? 16 * k ** 5 : 1 - Math.pow(-2 * k + 2, 5) / 2); // easeInOutQuint
@@ -427,14 +372,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 const kk = Math.min(1, (n - t1) / 500);
                 setCamY(y0 + d * (1 - Math.pow(1 - kk, 3)));
                 if (kk < 1) jumpRaf.current = requestAnimationFrame(fix);
-                else setJumping(false);
               };
               jumpRaf.current = requestAnimationFrame(fix);
               return;
             }
           }
         }
-        setJumping(false);
       }
     };
     jumpRaf.current = requestAnimationFrame(step);
@@ -2410,20 +2353,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
-            camY={camY + panY}
+            camY={camY}
             onPose={jumpTo}
-            goTo={yGo}
-            onDirection={direction => {
-              if (direction === 'left' || direction === 'right') yStep(direction === 'left' ? 1 : -1);
-              else if (direction === 'up' || direction === 'down') stepVertical(direction === 'up' ? 1 : -1);
-              else zoomStep(direction === 'forward' ? 1 : -1);
-            }}
             contentInset={camOn ? deskInset : undefined}
             wallGapVh={wallGapVh}
             farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
             onSize={(_w, h) => setDeskH(h)}
-            camZ={camZ}
-            live={jumping}
             enabled={camOn}
             floor={renderDeskFloor()}
             wallNear={

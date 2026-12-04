@@ -10,7 +10,8 @@ import type { NotebookAgenda } from '../scene/NotebookAgenda';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
 import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
 import { UnifiedScene } from './UnifiedScene';
-import { DeskDirectionPad, deskAxisOrder, type DeskAxis, type DeskDirection } from './DeskDirectionPad';
+import { DeskCameraFields } from './DeskCameraFields';
+import type { CameraAxis, CameraField } from '../scene/SceneManager';
 import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -21,7 +22,6 @@ export const DeskPan: React.FC<{
   previewCover?: PreviewCover;
   notebookAgenda?: NotebookAgenda;
   onBookOptions?: (id: string) => void;
-  onDirection?: (direction: DeskDirection) => void;
   onPose?: (front: boolean) => void;
   /** What lies on the far (left) part of the desk. */
   farSide: React.ReactNode;
@@ -36,10 +36,6 @@ export const DeskPan: React.FC<{
   /** Told where the view is along the desk, in px. */
   /** The slide as a fraction of the desk's width: 0 = the calendar end, 1 = the far end. */
   onOffset?: (px: number, fraction: number) => void;
-  /** The camera is being moved by hand right now (no easing). */
-  live?: boolean;
-  /** Glide the view to this fraction of the desk's width (0..1); `n` changes on each new request. */
-  goTo?: { f: number; n: number };
   /** Where the old (bounded) desk slot sat in the window, so the calendar, notebook and dials keep their places. */
   contentInset?: { left: number; top: number; right: number; bottom: number };
   /** the open space between the table's back edge and the wall (% of the screen's height): the shadow falls through it */
@@ -53,34 +49,33 @@ export const DeskPan: React.FC<{
   /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, previewCover, notebookAgenda, onBookOptions, onDirection, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, live = false, goTo, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+}> = ({ enabled, previewCover, notebookAgenda, onBookOptions, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
   const phone = usePhoneWorkspace();
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
-  const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
   const [unified,setUnified]=useState(false);
-  const [activeAxes, setActiveAxes] = useState<DeskAxis[]>(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem('raqim.desk.camera-axes.v1') ?? 'null');
-      if (Array.isArray(saved)) {
-        const valid = [...new Set(saved.filter((axis): axis is DeskAxis => deskAxisOrder.includes(axis)))].slice(-2);
-        if (valid.length) return valid;
-      }
-    } catch {}
-    return ['X', 'Z'];
-  });
-  useEffect(() => {
-    try { localStorage.setItem('raqim.desk.camera-axes.v1', JSON.stringify(activeAxes)); } catch {}
-  }, [activeAxes]);
-  const selectAxis = (axis: DeskAxis) => setActiveAxes(current => {
-    if (current.includes(axis)) return current.length === 1 ? current : current.filter(value => value !== axis);
-    return [...current.slice(-1), axis];
-  });
   const [cameraBridge] = useState(()=>new DeskCameraBridge());
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
-  const [atFar, setAtFar] = useState(false);
-  const [dragX, setDragX] = useState<number | null>(null);
+  const [position, setPosition] = useState({ x: 0, y: 0, z: 0 });
+  const [rotation, setRotation] = useState({ x: 0, y: 0, z: 0 });
+  const front = pitch - rotation.x / 90 > 0.5;
+  const offsetNow = -position.x;
+  const atFar = enabled && width > 0 && offsetNow > width / 2;
+
+  const changeCamera = (field: CameraField, axis: CameraAxis, value: number) => {
+    if (field === 'position') {
+      const adjustment = axis === 'y' ? camY : axis === 'z' ? camZ : 0;
+      setPosition(previous => ({ ...previous, [axis]: value + adjustment }));
+    } else {
+      const adjustment = axis === 'x' ? pitch * 90 : 0;
+      setRotation(previous => ({ ...previous, [axis]: value % 360 + adjustment }));
+    }
+  };
+  const selectPose = (frontView: boolean) => {
+    setRotation({ x: 0, y: 0, z: 0 });
+    onPose?.(frontView);
+  };
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -95,54 +90,20 @@ export const DeskPan: React.FC<{
     return () => ro.disconnect();
   }, [enabled]);
 
-  useEffect(() => {
-    if (!enabled) setAtFar(false);
-  }, [enabled]);
-  useEffect(() => {
-    onSideChange?.(atFar);
-  }, [atFar, onSideChange]);
-
-  const rig = useRef({ offset: 0, width: 0, atFar: false });
-  rig.current.width = width;
-  rig.current.atFar = atFar;
-
+  useEffect(() => { onSideChange?.(atFar); }, [atFar, onSideChange]);
   useEffect(() => {
     if (width && height) onSize?.(width, height);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width, height]);
-
-  // tell the camera readout where the view is along the desk
-  const offsetNow = dragX ?? (atFar ? width : 0);
-  const offsetRef = useRef(0);
-  offsetRef.current = offsetNow;
-  // a stop on the desk: a slow, cinematic glide there
-  useEffect(() => {
-    if (!goTo || !enabled || !rig.current.width) return;
-    const from = offsetRef.current;
-    const to = goTo.f * rig.current.width;
-    if (Math.abs(to - from) < 0.5) return;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / 1100);
-      const e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2;
-      setDragX(from + (to - from) * e);
-      if (k < 1) raf = requestAnimationFrame(step);
-      else setAtFar(goTo.f > 0.5);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goTo?.n]);
   useEffect(() => {
     onOffset?.(offsetNow, width > 0 ? offsetNow / width : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offsetNow]);
+  }, [offsetNow, width]);
 
   if(phone && wallNear) return <MobileShelves board={wallNear} books={farSide}>{children}</MobileShelves>;
   if (!enabled) return <>{children}</>;
 
-  const projection = cameraBridge.project(width,height,pitch,offsetNow,camY,camZ);
+  const projection = cameraBridge.project(width,height,pitch,offsetNow,camY-position.y,camZ-position.z,rotation);
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -165,12 +126,15 @@ export const DeskPan: React.FC<{
       <div className="absolute left-2 top-2 z-20 flex max-w-[calc(100%-16px)] flex-wrap gap-1 text-xs text-white" data-sahifa-dial="">
         <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" onClick={()=>setUnified(v=>!v)}>{unified?'العودة للمشهد الأصلي':'معاينة 3D'}</button>
         {!unified && onPose && <>
-          <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={!front} onClick={()=>onPose(false)}>عرض المكتب</button>
-          <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>onPose(true)}>عرض السبورة</button>
+          <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={!front} onClick={()=>selectPose(false)}>عرض المكتب</button>
+          <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>selectPose(true)}>عرض السبورة</button>
         </>}
       </div>
-      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene activeAxes={activeAxes} onAxis={selectAxis} onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
-      {!unified && onDirection && <DeskDirectionPad activeAxes={activeAxes} onAxis={selectAxis} onDirection={onDirection} />}
+      {unified&&<div style={{position:'absolute',inset:0,zIndex:19,background:'#dedbd5',transform:'none',isolation:'isolate'}}><UnifiedScene onBookOptions={onBookOptions} agenda={notebookAgenda} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0}/></div>}
+      {!unified && <DeskCameraFields unit="px" read={()=>({
+        position: { x: position.x, y: position.y-camY, z: position.z-camZ },
+        rotation: { x: rotation.x-pitch*90, y: rotation.y, z: rotation.z },
+      })} onChange={changeCamera} />}
       {/* A single continuous world: both work areas share the same transform and floor. */}
       <div data-desk-world="true" className="absolute top-0 bottom-0"
         style={{ visibility:unified?'hidden':'visible', left: -width, width: width * 2, transform: projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>

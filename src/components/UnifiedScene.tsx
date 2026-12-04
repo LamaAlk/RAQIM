@@ -1,6 +1,6 @@
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { SkyLightControls } from './SkyLightControls';
-import { DeskDirectionPad, type DeskAxis, type DeskDirection } from './DeskDirectionPad';
+import { DeskCameraFields } from './DeskCameraFields';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
 import { loadStudioSky } from '../scene/CustomStudioSky';
@@ -30,14 +30,11 @@ const deskBookIds: Record<string,string> = {
 
 const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 
-export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes,onAxis}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda;onBookOptions?:(id:string)=>void;activeAxes:DeskAxis[];onAxis:(axis:DeskAxis)=>void}){
+export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda;onBookOptions?:(id:string)=>void}){
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
- const [side,setSide]=useState(0);
- const [depth,setDepth]=useState(0);
- const [lift,setLift]=useState(0);
  const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<DeskCameraView|'free'|'notebook'>('desk');
@@ -51,7 +48,17 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  const initialSize=scene.renderer.getDrawingBufferSize(new THREE.Vector2());
  setRenderSize({width:initialSize.x,height:initialSize.y});
  scene.host.addEventListener('raqim:render-size',onRenderSize);
- const tableWidth=10,tableDepth=3.4,wallWidth=14;
+ const tableWidth=10,originalTableDepth=3.4,wallWidth=14;
+ const tableDepth=originalTableDepth*.8;
+ const tableFront=originalTableDepth/2;
+ const tableBack=tableFront-tableDepth;
+ const tableCenterZ=(tableFront+tableBack)/2;
+ const fitRearEdge=(object:THREE.Object3D)=>{
+  const bounds=new THREE.Box3().setFromObject(object);
+  if(bounds.min.z<tableBack&&bounds.min.z>=-originalTableDepth/2-.02){
+   object.position.z+=Math.min(tableBack-bounds.min.z,Math.max(0,tableFront-bounds.max.z));
+  }
+ };
  const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene);
  const windowLight=new THREE.SpotLight(0xffe7c7,115,13,Math.PI/5,.82,2);
@@ -65,6 +72,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  graph.get('floor').position.set(0,-2.95,0);
  const tableHeight=.8,tabletopY=.11,floorY=-2.89;
  const tabletopBounds=new THREE.Mesh(new THREE.BoxGeometry(tableWidth,.22,tableDepth));
+ tabletopBounds.position.z=tableCenterZ;
  tabletopBounds.visible=false;
  add('table',tabletopBounds);
  graph.get('table').position.y=tableHeight;
@@ -116,9 +124,10 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  const saved=JSON.parse(current||localStorage.getItem('raqim.webgl.positions.v1')||'{}');
  for(const id of movable){
  const p=saved[id];
- if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.set(p[0],p[1],current?p[2]:p[2]*tableDepth/5);
+ if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.set(p[0],p[1],current?p[2]:p[2]*originalTableDepth/5);
  }
  }catch{}
+ movable.forEach(id=>fitRearEdge(graph.get(id)));
  let drawers:ReturnType<typeof bindCommodeDrawers>|undefined;
  const liftTracks=new Map<string,{base:number;frame:number}>();
  let raisedBook:string|null=null;
@@ -190,7 +199,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
   if(x<0||x>1||y<0||y>1)return;
   const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top-close':null;
   if(!next)return;
-  setSide(0);setDepth(0);setLift(0);setView(next);
+  setView(next);
  },(dx,dy,start)=>camera.dragDeskView(dx,dy,start));
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
@@ -314,7 +323,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  const initialBinder=loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
   if(!alive){model.dispose();return}
   binder=model;model.root.position.set(-3.83,.111,-1.02);
-  scene.register('binder-sample',model.root,'table');syncBinder();
+  scene.register('binder-sample',model.root,'table');fitRearEdge(model.root);syncBinder();
  }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
  const initialTable=loadCommodeTable(
@@ -322,9 +331,9 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),materials.get('table'),
  ).then(model=>{
  if(!alive){disposeModel(model);return}
- add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
+ model.position.z+=tableCenterZ;add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
- void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
+ void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);fitRearEdge(model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
  const initialMaterials=materials.setNotebookCover(cover??{});
  let readyFrame=0;
  void Promise.allSettled([initialSky,initialBinder,initialTable,initialMaterials]).then(results=>{
@@ -342,22 +351,9 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  freeCamera.current=view==='free';
  if(view==='free')return;
  if(view==='notebook'){r.camera.focus('notebook','angled');return}
- if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1),depth,lift);return}
- r.camera.focusDesk(view,false,side,depth,lift);
- },[pitch,offset,view,side,depth,lift,renderSize.width,renderSize.height]);
- const moveDesk=(direction:DeskDirection)=>{
-  if(view==='free'||view==='notebook'){
-   runtime.current?.scene.stepCamera(direction);
-   return;
-  }
-  if(direction==='left'||direction==='right'){
-   setSide(value=>THREE.MathUtils.clamp(value+(direction==='left'?-.5:.5),-1,1));
-  }else if(direction==='up'||direction==='down'){
-   setLift(value=>THREE.MathUtils.clamp(value+(direction==='up' ? .5 : -.5),-1,1));
-  }else{
-   setDepth(value=>THREE.MathUtils.clamp(value+(direction==='forward'?1:-1),-2,2));
-  }
- };
+ if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',offset);return}
+ r.camera.focusDesk(view);
+ },[pitch,offset,view,renderSize.width,renderSize.height]);
  const entries=agenda?.entries,paper=agenda?.paper,font=agenda?.font;
  useEffect(()=>{
  const r=runtime.current;if(!r||!entries||!paper||!font)return;
@@ -384,11 +380,14 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="h-full w-full touch-none" />
   {loading && !error && <DeskBookLoading />}
-  {!loading && <DeskDirectionPad activeAxes={activeAxes} onAxis={onAxis} onDirection={moveDesk} onRotate={direction=>{
-   freeCamera.current=true;
-   setView('free');
-   runtime.current?.scene.rotateCamera(direction);
-  }} />}
+  {!loading && runtime.current && <DeskCameraFields unit="وحدة" read={()=>runtime.current!.scene.readTransform()}
+    onChange={(field,axis,value)=>{
+     const scene=runtime.current?.scene;
+     if(!scene)return;
+     scene.setTransform(field,axis,value);
+     freeCamera.current=true;
+     setView('free');
+    }} />}
   <div dir="rtl" className="absolute inset-x-3 top-12 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
    <details className="relative">
     <summary className="cursor-pointer rounded bg-[#3b3028] px-2 py-1">الضوء</summary>
@@ -396,7 +395,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
      <SkyLightControls />
     </div>
    </details>
-   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setDepth(0);setLift(0);setView('desk')}}>عرض المكتب</button>
+   <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>
    <button type="button" aria-pressed={view==='top'||view==='top-close'} title="عرض رأسي كامل" onClick={()=>setView('top')}>رأسي</button>
    <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
    <button type="button" aria-pressed={view==='free'} onClick={()=>{runtime.current?.scene.releaseCamera();setView('free')}}>كاميرا حرة</button>
