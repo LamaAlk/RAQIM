@@ -23,13 +23,17 @@ import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
  const host=useRef<HTMLDivElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [view,setView]=useState<'desk'|'top'|'notebook'>('desk');
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'notebook'>('desk');
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
+ const onRenderSize=(event:Event)=>setRenderSize((event as CustomEvent<{width:number;height:number}>).detail);
+ const initialSize=scene.renderer.getDrawingBufferSize(new THREE.Vector2());
+ setRenderSize({width:initialSize.x,height:initialSize.y});
+ scene.host.addEventListener('raqim:render-size',onRenderSize);
  const tableWidth=10,tableDepth=3.4;
  const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize,tableWidth/tableDepth,()=>scene.host.clientWidth);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene);
@@ -185,7 +189,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -230,6 +234,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
    <button onClick={()=>runtime.current?.book.turn(1)}>التالي</button>
    <button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button>
    <span>صفحة {page}</span>
+   {renderSize.width>0&&<span className="whitespace-nowrap text-white/75">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
   </div>
   {error&&<div role="alert" className="absolute left-3 top-28 text-white">{error}</div>}
   {selected&&<div className="pointer-events-none absolute bottom-3 left-3 text-white">{selected}</div>}

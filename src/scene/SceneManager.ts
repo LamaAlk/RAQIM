@@ -55,7 +55,10 @@ export class SceneManager {
   this.observer.observe(host);this.resize();
   document.addEventListener('visibilitychange',this.onVisibility);this.schedule();
  }
- private resize(){if(this.disposed||this.contextLost)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.effects.resize(w,h);this.constrainFrame()}
+ private resize(){if(this.disposed||this.contextLost)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.effects.resize(w,h);this.constrainFrame();
+ const size=this.renderer.getDrawingBufferSize(new THREE.Vector2());
+ this.host.dispatchEvent(new CustomEvent('raqim:render-size',{detail:{width:size.x,height:size.y}}));
+ }
  register(id:string,object:THREE.Object3D,parent?:string){
   if(this.disposed)throw Error('Scene disposed');
   if(this.objects.has(id))throw Error('Duplicate scene object: '+id);

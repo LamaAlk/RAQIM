@@ -29,6 +29,10 @@ export class RenderEffects {
  catch(e){scene.environment=old;throw e}finally{exclude.forEach((o,i)=>o.visible=visibility[i])}
  }
  resize(w:number,h:number){this.composer.setPixelRatio(this.manager.renderer.getPixelRatio());this.composer.setSize(w,h)}
- render(){this.composer.render()}
+ render(){
+  if(this.bloom.enabled||this.dof.enabled){this.composer.render();return}
+  const {renderer,scene,camera}=this.manager;
+  renderer.render(scene,camera);
+ }
  dispose(){if(this.manager.scene.environment===this.cubeTarget.texture)this.manager.scene.environment=this.previousEnvironment;this.cubeTarget.dispose();this.bloom.dispose();this.dof.dispose();this.output.dispose();this.composer.dispose()}
 }
