@@ -12,10 +12,14 @@ export interface BoardStyle {
   wPx?: number;
   hPx?: number;
   lock: boolean;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
 }
 const KEY = 'RAQIM_BOARD_STYLE_V1';
 const EVT = 'raqim:board-style';
-const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100, lock: true };
+const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100, lock: true, marginTop: 100, marginBottom: 10, marginLeft: 40, marginRight: 40 };
 
 // read once per change: the saved style can carry a picture, and parsing it on every draw made the board sluggish
 let memoRaw: string | null | undefined;
