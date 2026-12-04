@@ -3,15 +3,16 @@ import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
 import {CameraManager} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
-import {solid,framedBoard} from '../scene/GeometryFactory';
+import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge} from '../scene/RaqimMaterialBridge';
 import {LightManager} from '../scene/LightManager';
 import {InteractionManager} from '../scene/InteractionManager';
+import {BookEngine} from '../scene/BookEngine';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const host=useRef<HTMLDivElement>(null);
- const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager;book:BookEngine}|null>(null);
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -37,7 +38,13 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  graph.get('notebook').position.set(2,.18,0);
  add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper')));
  graph.get('calendar').position.set(-1,.15,0);
- add('books',solid({width:1.5,height:.2,depth:1.8},materials.get('notebook-cover')));
+ const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
+ const rear=solid({width:1.5,height:.04,depth:1.8},coverMat);rear.position.set(.75,-.08,0);add('books',rear);
+ const stack=solid({width:1.44,height:.12,depth:1.74},paperMat);stack.position.set(.75,0,0);add('books',stack);
+ const hinge=new THREE.Group();hinge.position.y=.09;const front=solid({width:1.5,height:.04,depth:1.8},coverMat);front.position.x=.75;hinge.add(front);add('books',hinge);
+ const pageMat=paperMat.clone();pageMat.side=THREE.DoubleSide;
+ const turning=bookPage(1.44,1.74,pageMat);turning.position.y=.065;turning.visible=false;add('books',turning);
+ const book=new BookEngine(hinge,turning,1.44,d=>setPage(p=>Math.max(1,p+d)));
  graph.get('books').position.set(-3.5,.22,0);
  add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
  graph.get('timeline').position.set(0,.14,1.65);
@@ -47,9 +54,9 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
- runtime.current={scene,camera,lights};void materials.sync().catch(e=>setError(String(e)));
+ runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
  camera.overview();
- return()=>{runtime.current=null;interaction.dispose();lights.dispose();materials.dispose();scene.dispose()};
+ return()=>{runtime.current=null;interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.camera.focus(pitch>.5?'board':offset>.5?'books':'table',pitch>.5?'front':'top')},[pitch,offset]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
@@ -59,5 +66,5 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  }
  r.scene.effects.setBloom(lamps.some(l=>l.on&&l.engine==='physical'&&(l.glow??0)>0),Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>(l.glow??0)/100)));
  },[lamps]);
- return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
+ return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:12,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
 }
