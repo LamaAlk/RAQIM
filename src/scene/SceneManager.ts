@@ -15,8 +15,15 @@ export class SceneManager {
  private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number}|null=null;
  private previous=0;
  private contextLost=false;
- private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.previous=0};
- private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.frame=requestAnimationFrame(this.tick)};
+ private failed=false;
+ private onVisibility=()=>{this.previous=0;if(document.hidden){cancelAnimationFrame(this.frame);this.frame=0}else this.schedule()};
+ private schedule(){if(!this.disposed&&!this.contextLost&&!this.failed&&!document.hidden&&!this.frame)this.frame=requestAnimationFrame(this.tick)}
+ private report(error:unknown){this.host.dispatchEvent(new CustomEvent('raqim:scene-error',{detail:String(error),bubbles:true}))}
+ resume(){if(this.disposed)return;this.failed=false;this.previous=0;this.schedule()}
+ unregister(id:string){if(this.disposed)return false;const root=this.objects.get(id);if(!root)return false;root.traverse(o=>{const key=o.userData.sceneId;if(this.objects.get(key)===o)this.objects.delete(key);delete o.userData.sceneId});root.removeFromParent();return true}
+
+ private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.frame=0;this.previous=0};
+ private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.schedule()};
  constructor(readonly host:HTMLElement){
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
   this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
@@ -32,19 +39,20 @@ export class SceneManager {
   this.renderer.domElement.addEventListener('webglcontextrestored',this.onContextRestored);
   this.observer=new ResizeObserver(()=>this.resize());
   this.observer.observe(host);this.resize();
-  this.frame=requestAnimationFrame(this.tick);
+  document.addEventListener('visibilitychange',this.onVisibility);this.schedule();
  }
- private resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.effects.resize(w,h)}
+ private resize(){if(this.disposed||this.contextLost)return;const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.effects.resize(w,h)}
  register(id:string,object:THREE.Object3D,parent?:string){
+  if(this.disposed)throw Error('Scene disposed');
   if(this.objects.has(id))throw Error('Duplicate scene object: '+id);
   const root=parent?this.objects.get(parent):this.scene;
   if(!root)throw Error('Unknown parent: '+parent);
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
- moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
-  if(this.disposed||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
+  if(this.disposed||this.contextLost||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
   this.scene.updateMatrixWorld(true);this.camera.updateMatrixWorld(true);
   this.raycaster.setFromCamera(new THREE.Vector2((clientX-r.left)/r.width*2-1,1-(clientY-r.top)/r.height*2),this.camera);
   for(const hit of this.raycaster.intersectObjects(this.scene.children,true)){
@@ -55,10 +63,11 @@ export class SceneManager {
   }return null;
  }
  private tick=(time:number)=>{
-  if(this.disposed||this.contextLost)return;
+  this.frame=0;
+  if(this.disposed||this.contextLost||document.hidden||this.failed)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
-  if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
-  this.effects.render();this.frame=requestAnimationFrame(this.tick);
+  if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);if(this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){this.camera.position.copy(d.position);this.target.copy(d.target);this.camera.fov=d.fov;this.destination=null}this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
+  try{this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
- dispose(){if(this.disposed)return;this.disposed=true;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
