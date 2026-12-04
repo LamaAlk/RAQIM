@@ -287,7 +287,7 @@ export const SizesPanel: React.FC<{ live: Live; sel: SizeItemId; onSel: (id: Siz
             ? 'معرّف بالهوامش (القاعدة). للتعديل: تبويب الاحداثيات.'
             : 'قياس التخطيط الأصلي قبل تحويلات الكاميرا؛ النسب مرجعية للشاشة وليست هوامش محفوظة.'}
         </div>
-        {sel==='board' && <><Head>تحرير هوامش السبورة (بكسل)</Head>{([['marginTop','الأعلى',100],['marginBottom','الأسفل',10],['marginRight','اليمين',40],['marginLeft','اليسار',40]] as const).map(([key,label,def])=><label key={key} className="flex items-center justify-between gap-2 py-1">{label}<input className="border rounded w-20 p-1" type="number" min={0} max={500} value={boardStyle[key]??def} onChange={e=>setBoardStyle({[key]:Math.max(0,Math.min(500,Number(e.target.value)||0))})}/></label>)}<button className="border rounded p-1" onClick={()=>setBoardStyle({marginTop:100,marginBottom:10,marginLeft:40,marginRight:40})}>إعادة الهوامش</button></>}
+        {sel==='board' && <><Head>تحرير هوامش السبورة (أفقي %، رأسي px)</Head>{([['marginTop','الأعلى',100],['marginBottom','الأسفل',10],['marginRight','اليمين %',10],['marginLeft','اليسار %',10]] as const).map(([key,label,def])=><label key={key} className="flex items-center justify-between gap-2 py-1">{label}<input className="border rounded w-20 p-1" type="number" min={0} max={key==='marginLeft'||key==='marginRight'?49:500} value={boardStyle[key]??def} onChange={e=>setBoardStyle({[key]:Math.max(0,Math.min(key==='marginLeft'||key==='marginRight'?49:500,Number(e.target.value)||0))})}/></label>)}<button className="border rounded p-1" onClick={()=>setBoardStyle({marginTop:10,marginBottom:10,marginLeft:10,marginRight:10})}>إعادة الهوامش</button></>}
         {box && m ? (
           <>
             <Head>الحجم</Head>
