@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MATERIAL_CATEGORY_LABEL, MATERIAL_LIBRARY, materialThumb, type MaterialCategory } from '../utils/materialLibrary';
+import { MATERIAL_CATEGORY_LABEL, MATERIAL_LIBRARY, materialThumb, addLibraryMaterial, type MaterialCategory } from '../utils/materialLibrary';
 
 /** Thumbnails are drawn one by one after the panel opens, so it never freezes. */
 const thumbs = new Map<string, string>();
@@ -14,6 +14,9 @@ export const MaterialPicker: React.FC<{
   onPick: (id: string | undefined) => void;
 }> = ({ value, def, prefer = [], onPick }) => {
   const [, bump] = useState(0);
+  const [name,setName]=useState('');
+  const [category,setCategory]=useState<MaterialCategory>(prefer[0]||'wood');
+  const [error,setError]=useState('');
   useEffect(() => {
     let alive = true;
     const todo = MATERIAL_LIBRARY.filter((m) => !thumbs.has(m.id));
@@ -37,6 +40,13 @@ export const MaterialPicker: React.FC<{
 
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <strong>إضافة خامة إلى مكتبتي</strong>
+        <input value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الخامة"/>
+        <select value={category} onChange={e=>setCategory(e.target.value as MaterialCategory)}>{Object.entries(MATERIAL_CATEGORY_LABEL).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+        <input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const m=addLibraryMaterial(name.trim()||f.name,category,String(reader.result));thumbs.set(m.id,materialThumb(m));bump(n=>n+1);setError('');onPick(m.id);}catch{setError('تعذر الحفظ: مساحة التخزين المحلية غير كافية');}};reader.onerror=()=>setError('تعذرت قراءة الصورة');reader.readAsDataURL(f);}}/>
+        {error&&<span role="alert">{error}</span>}
+      </div>
       <button
         type="button"
         onClick={() => onPick('none')}
@@ -44,7 +54,7 @@ export const MaterialPicker: React.FC<{
       >
         بدون خامة (اللون فقط)
       </button>
-      {order.map((c) => (
+      {order.filter(c=>MATERIAL_LIBRARY.some(m=>m.category===c)).map((c) => (
         <div key={c}>
           <div className="text-[11px] font-bold text-[#6b7280] mb-1">{MATERIAL_CATEGORY_LABEL[c]}</div>
           <div className="grid grid-cols-4 gap-1.5">
