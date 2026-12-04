@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
+import tableWoodHeight from '../assets/textures/table-warm-oak-height.webp';
 import tableWood from '../assets/textures/table-warm-oak.webp';
 import cork from '../assets/textures/cork.webp';
 import corkShade from '../assets/textures/cork-shade.webp';
@@ -115,7 +116,7 @@ export interface PartsState {
 /** Defaults beyond the material itself (the material comes from each part's `defMat`). */
 export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
   wall: { vignette: 12 },
-  table: { img: tableWood, scale: 56, repeatPattern: { overlap: 18 } },
+  table: { img: tableWood, bump: tableWoodHeight, reliefDepth: 26, scale: 56, repeatPattern: { overlap: 18 } },
 };
 
 /** The photos that were the defaults before the high-resolution library: a saved look still carrying
@@ -295,7 +296,7 @@ export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], r
           atlas.height = Math.max(1, Math.round(image.naturalHeight * scale));
           atlas.getContext('2d')!.drawImage(canvas, 0, 0, atlas.width, atlas.height);
         }
-        const url = atlas.toDataURL('image/png');
+        const url = preserveAspect && tone ? atlas.toDataURL('image/webp', .88) : atlas.toDataURL('image/png');
         if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
         repeatCache.set(key, url);
         applyParts();

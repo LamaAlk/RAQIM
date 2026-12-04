@@ -10,7 +10,7 @@ import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
 import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {notebookModel} from '../scene/NotebookModel';
-import {calendarModel,tableDetails} from '../scene/DeskModels';
+import {calendarModel,tableModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
@@ -35,20 +35,11 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('floor',solid({width:14,height:.12,depth:10},plainFloor));
  // The existing tabletop coordinates stay fixed. Five scene units represent one metre.
  graph.get('floor').position.set(0,-2.95,0);
- const tabletop=solid({width:tableWidth,height:.22,depth:tableDepth},materials.get('table'),.045,4);
- // The desk's front edge is the bottom of the 2D texture; keep both views oriented alike.
- const {uv:topUV,position:topPosition}=tabletop.geometry.attributes;
- for(const {start,count,materialIndex} of tabletop.geometry.groups){
- if(materialIndex===2)for(let i=start;i<start+count;i++)topUV.setXY(i,.5+topPosition.getX(i)/tableWidth,.5-topPosition.getZ(i)/tableDepth);
- }
- add('table',tabletop);
- graph.get('table').position.y=.8;
- const legs=new THREE.Group();
- for(const x of [-4.5,4.5])for(const z of [-2,2]){
- const leg=solid({width:.28,height:3.58,depth:.28},materials.get('table'),.015);
- leg.position.set(x,-1.90,z);legs.add(leg);
- }
- add('table',legs);add('table',tableDetails(materials.get('table')));
+ const tableHeight=.8;
+ const table=tableModel(materials.get('table'),tableWidth,tableDepth,-2.89-tableHeight);
+ add('table',table.surface);
+ add('table',table.supports);
+ graph.get('table').position.y=tableHeight;
  const wall=solid({width:10,height:4,depth:.15},materials.get('wall'),.01,3);
  add('wall',wall);
  const lowerWall=solid({width:10,height:2.89,depth:.15},materials.get('wall'));
