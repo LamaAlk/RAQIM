@@ -31,13 +31,18 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  graph.get('calendar').position.set(-1,.15,0);
  add('books',solid({width:1.5,height:.2,depth:1.8},materials.get('notebook-cover')));
  graph.get('books').position.set(-3.5,.22,0);
- const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>['notebook','calendar','books'].includes(id));
+ const movable=['notebook','calendar','books'];
+ const storageKey='raqim.webgl.positions.v1';
+ try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
+ const interaction=new InteractionManager(scene,id=>setSelected(id||''),id=>movable.includes(id),()=>{
+ try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
+ });
  runtime.current={scene,camera,lights};void materials.sync().catch(e=>setError(String(e)));
  camera.overview();
  return()=>{runtime.current=null;interaction.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.camera.focus(pitch>.5?'board':offset>.5?'books':'table',pitch>.5?'front':'top')},[pitch,offset]);
- useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.map(l=>l.dark)));
+ useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
  for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
  const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
  r.lights.set(l.id,{kind:l.beam??'spot',on:true,color:l.color,power:l.power,position:[x,y,z],target:[x+(l.beamX??0)/10,.8,z+(l.beamY??0)/10],angle:(l.spread??60)/2,distance:(l.beamHeight??100)/10,width:(l.spread??60)/50,height:.3});
