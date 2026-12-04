@@ -2,6 +2,7 @@ import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture'
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields } from './DeskCameraFields';
+import { CameraStations } from './CameraStations';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
 import { loadStudioSky } from '../scene/CustomStudioSky';
@@ -416,6 +417,14 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
     <summary className="cursor-pointer rounded bg-[#3b3028] px-2 py-1">الضوء</summary>
     <div className="absolute right-0 z-10 mt-2 max-h-[max(88px,calc(100dvh-145px))] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg bg-[#211913] p-3 shadow-lg">
      <SkyLightControls />
+    </div>
+   </details>
+   <details className="relative">
+    <summary className="cursor-pointer rounded bg-[#3b3028] px-2 py-1">محطات الكاميرا</summary>
+    <div className="absolute right-0 z-10 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-lg bg-[#211913] p-3 shadow-lg">
+     <CameraStations
+      go={station=>{const scene=runtime.current?.scene;if(!scene)return;freeCamera.current=true;setView('free');scene.goToStation(station.position,station.rotation)}}
+      current={()=>{const t=runtime.current?.scene.readTransform();return t?{position:[t.position.x,t.position.y,t.position.z],rotation:[t.rotation.x,t.rotation.y,t.rotation.z]}:null}} />
     </div>
    </details>
    <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>

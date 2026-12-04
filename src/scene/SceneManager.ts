@@ -113,6 +113,14 @@ export class SceneManager {
   }
   this.camera.updateMatrixWorld(true);
  }
+ /** Glide to a saved camera station: a position and an X/Y/Z rotation in degrees, as the camera fields show them. */
+ goToStation(position:[number,number,number],rotation:[number,number,number],immediate=false){
+  if(this.disposed||![...position,...rotation].every(Number.isFinite))return;
+  const euler=new THREE.Euler(...rotation.map(d=>THREE.MathUtils.degToRad(d)) as [number,number,number],this.camera.rotation.order);
+  const forward=new THREE.Vector3(0,0,-1).applyEuler(euler);
+  const from=new THREE.Vector3(...position);
+  this.moveCamera(from,from.clone().addScaledVector(forward,5),this.camera.fov,{immediate});
+ }
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
  viewPose(){return {position:this.camera.position.clone(),target:this.target.clone(),fov:this.camera.fov}}
  releaseCamera(){this.frameSurface=null;this.destination=null}
