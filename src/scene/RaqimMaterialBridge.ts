@@ -4,8 +4,12 @@ import { finishColor, finishMaps } from './SurfaceMaps';
 import { materialTile } from '../utils/materialLibrary';
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
- table: 'wood', wall: 'plaster', 'notebook-paper': 'paper',
+ table: 'wood', wall: 'plaster', 'notebook-paper': 'paper', 'calendar-paper': 'paper',
 } as const;
+const previewColors: Partial<Record<PartKey,string>> = {
+ wall:'#dedbd5', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
+ 'notebook-binding':'#5b3528', 'calendar-paper':'#e8dfcc', 'calendar-leather':'#424d43',
+};
 export class RaqimMaterialBridge {
  readonly manager:MaterialManager;
  private signatures=new Map<string,string>();
@@ -20,7 +24,7 @@ export class RaqimMaterialBridge {
  for(const p of PARTS){
  const l=state.looks?.[p.key]||{},lib=partMaterial(p.key,state),pattern=l.repeatPattern||{};
  const finish=l.mat==='none'?undefined:finishes[p.key as keyof typeof finishes];
- const color=state.colors[p.key]||(finish==='plaster'?'#dedbd5':finish==='paper'?'#f2e9d7':partColor(p.key,state));
+ const color=state.colors[p.key]||previewColors[p.key]||partColor(p.key,state);
  const source=l.img||(lib?materialTile(lib):finish?finishColor(finish,color):null);
  const maps=finish&&!l.img&&!lib?.image?finishMaps(finish):null;
  const repeat=100/Math.max(1,l.scale??100);

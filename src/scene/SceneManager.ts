@@ -63,7 +63,7 @@ export class SceneManager {
   if(!root)throw Error('Unknown parent: '+parent);
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
- moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.frameSurface=null;this.camera.up.set(0,1,0);this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
   if(this.disposed||this.contextLost||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
