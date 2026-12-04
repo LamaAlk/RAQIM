@@ -168,7 +168,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
   writeParts({lampOverrides:{...settings.lampOverrides,[lampId]:!(source.visible&&source.intensity>0)}});
  }
  else drawers?.toggle(id);
- },pointerType=>freeCamera.current||pointerType==='touch',{
+ },pointerType=>freeCamera.current||pointerType==='touch'||pointerType==='mouse',{
   context:showBookOptions,
   lift:id=>{
    if(!deskBookIds[id])return;

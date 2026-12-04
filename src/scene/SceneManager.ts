@@ -82,7 +82,7 @@ export class SceneManager {
   if(!root)throw Error('Unknown parent: '+parent);
   object.userData.sceneId=id;root.add(object);this.objects.set(id,object);return object;
  }
- orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.08,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
+ orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.005,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
  rotateCamera(direction:-1|1){
   const planned=this.destination;
   const target=(planned?.target??this.target).clone();

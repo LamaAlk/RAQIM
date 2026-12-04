@@ -37,7 +37,16 @@ export class InteractionManager {
   if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<5)return;
   press.moved=true;
  }
- const o=this.orbit;if(o?.pointer===e.pointerId){if(!o.started){o.started=true;this.onOrbitStart()}this.manager.orbitCamera(e.clientX-o.x,e.clientY-o.y);o.x=e.clientX;o.y=e.clientY;e.preventDefault();return;}
+ const orbit=this.orbit;
+ if(orbit?.pointer===e.pointerId){
+  if(!orbit.started){orbit.started=true;this.onOrbitStart()}
+  const vertical=e.clientY-orbit.y;
+  this.manager.orbitCamera(e.clientX-orbit.x,e.pointerType==='mouse'?-vertical:vertical);
+  orbit.x=e.clientX;
+  orbit.y=e.clientY;
+  e.preventDefault();
+  return;
+ }
  const d=this.drag;if(!d||d.pointer!==e.pointerId)return;
  const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
  this.ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),this.manager.camera);
