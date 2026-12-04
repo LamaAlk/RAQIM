@@ -108,6 +108,9 @@ export interface PartLook {
 export interface PartsState {
   studioLighting?: StudioLightingId;
   studioBackground?: boolean;
+  studioLightColor?: string;
+  studioExposure?: number;
+  studioSkyOpacity?: number;
   supplementalLighting?: boolean;
   binderLooks?: Record<number, BinderRegionLook>;
   colors: Record<string, string>;

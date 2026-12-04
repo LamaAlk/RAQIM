@@ -1,4 +1,4 @@
-import { STUDIO_LIGHTING } from '../scene/StudioLighting';
+import { SkyLightControls } from './SkyLightControls';
 import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -644,14 +644,7 @@ const SceneStudioBody: React.FC<{
 
               {tab === 'lighting' && <>
                 <Card title="الإضاءة الأساسية">
-                  <div className="flex flex-wrap gap-2">
-                    {STUDIO_LIGHTING.map(studio => <button key={studio.id} type="button"
-                      aria-pressed={(parts.studioLighting ?? 1) === studio.id}
-                      onClick={() => writeParts({ studioLighting: studio.id })}
-                      className="rounded-md border px-3 py-2 text-xs aria-pressed:bg-[#242424] aria-pressed:text-white">
-                      {studio.label}
-                    </button>)}
-                  </div>
+                  <SkyLightControls />
                 </Card>
                 <Card title="إضاءة إضافية">
                   <label className="flex items-center gap-2 text-xs">

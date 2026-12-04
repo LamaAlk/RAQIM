@@ -14,3 +14,5 @@ export const STUDIO_LIGHTING = [
   { id: 6, label: 'استديو ٦', url: cellar, intensity: .40 },
 ] as const;
 export type StudioLightingId = typeof STUDIO_LIGHTING[number]['id'];
+
+export const skyLightDefaults = { color: '#ffffff', brightness: 100, opacity: 85 };

@@ -4,10 +4,10 @@ import { finishColor, finishMaps } from './SurfaceMaps';
 import { materialTile } from '../utils/materialLibrary';
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
- wall: 'plaster', 'notebook-paper': 'paper', 'calendar-paper': 'paper',
+ 'notebook-paper': 'paper', 'calendar-paper': 'paper',
 } as const;
 const previewColors: Partial<Record<PartKey,string>> = {
- wall:'#dedbd5', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
+ wall:'#c9bdb0', whiteboard:'#354b42', 'board-frame':'#704e35', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
  'notebook-binding':'#5b3528', 'calendar-paper':'#e8dfcc', 'calendar-leather':'#424d43',
 };
 export type PreviewCover = { colorUrl?: string; normalUrl?: string };
@@ -31,7 +31,9 @@ export class RaqimMaterialBridge {
  const finish=l.mat==='none'?undefined:finishes[p.key as keyof typeof finishes];
  const color=state.colors[p.key]||previewColors[p.key]||partColor(p.key,state);
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
- const rawSource=l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
+ const plainWall=p.key==='wall';
+ const bump=plainWall?null:l.bump||null;
+ const rawSource=plainWall?null:l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
  const table=p.key==='table';
  const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l,true):null;
  const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution,undefined,true):null;
@@ -44,8 +46,8 @@ export class RaqimMaterialBridge {
   ?(this.deskWidthPx()*2+130)/Math.max(1,lib.tileVmin*viewportUnit)*repeat/tileFactor
   :repeat/tileFactor;
  const textureRepeat=table?tableRepeat:repeat;
- this.manager.update(p.key,{color:source?'#ffffff':partColor(p.key,state),repeatX:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cover?.normalUrl?83:table?60:finish?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
- for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||l.bump||null],['normalMap',l.bump?null:cover?.normalUrl??maps?.normal??null],['roughnessMap',maps?.roughness??null]] as const){
+ this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
+ for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??maps?.normal??null],['roughnessMap',maps?.roughness??null]] as const){
  const key=p.key+'/'+kind,signature=JSON.stringify([url,l.textureResolution??0]);
  if(this.signatures.get(key)===signature)continue;
  this.signatures.set(key,signature);
