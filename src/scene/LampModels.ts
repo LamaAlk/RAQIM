@@ -8,7 +8,7 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
   });
   const trim = new THREE.MeshPhysicalMaterial({ color: 0x775126, metalness: .57, roughness: .31 });
   const diffuser = new THREE.MeshStandardMaterial({
-    color: 0xffeac7, emissive: 0xffbe68, emissiveIntensity: 1.25, roughness: .52,
+    color: 0xffeac7, emissive: 0xffbe68, emissiveIntensity: 2.6, roughness: .52,
   });
 
   function mesh(g: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z = 0) {
@@ -69,12 +69,17 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
     light.target.position.set(-2.0, 3.8, .35);
     light.intensity = 24;
   } else {
-    const goldenBrass = new THREE.MeshPhysicalMaterial({
-      color: 0xd5a45a, metalness: .78, roughness: .31, clearcoat: .14, anisotropy: .22,
+    // A turned base in golden copper: a rounded foot, a soft shoulder and a collar for the stem.
+    const goldCopper = new THREE.MeshPhysicalMaterial({
+      color: 0xd39558, metalness: 1, roughness: .23, clearcoat: .4, clearcoatRoughness: .14,
     });
-    cylinder(.148, .054, 0, .027, 0, goldenBrass);
-    cylinder(.148, .016, 0, .055, 0, goldenBrass);
-    cylinder(.033, .046, 0, .085);
+    const baseProfile = [
+      [0, 0], [.152, 0], [.159, .004], [.163, .013], [.162, .027], [.156, .039], [.145, .048],
+      [.125, .056], [.095, .062], [.06, .068], [.042, .074], [.036, .084], [.034, .11], [0, .11],
+    ];
+    mesh(new THREE.LatheGeometry(baseProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64), goldCopper, 0, 0);
+    const foot = mesh(new THREE.TorusGeometry(.157, .0045, 8, 64), goldCopper, 0, .03);
+    foot.rotation.x = Math.PI / 2;
     const originalStemHeight = .34;
     const stemHeight = originalStemHeight * 2;
     const headLift = stemHeight - originalStemHeight;
