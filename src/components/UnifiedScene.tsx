@@ -20,7 +20,7 @@ import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
  const host=useRef<HTMLDivElement>(null);
- const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [notebookFocus,setNotebookFocus]=useState(false);
  useEffect(()=>{
  if(!host.current)return;
@@ -98,7 +98,20 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
- runtime.current={scene,camera,lamps:lampSources,book,materials,ink};
+ const diffusers=new Map<THREE.MeshStandardMaterial,{level:number;source:THREE.SpotLight}>();
+ for(const source of [lampSources.board,lampSources.floor,lampSources.desk]){
+  source.parent?.traverse(object=>{
+   if(!(object instanceof THREE.Mesh)||!(object.material instanceof THREE.MeshStandardMaterial))return;
+   if(object.material.emissive.getHex()!==0)diffusers.set(object.material,{level:object.material.emissiveIntensity,source});
+  });
+ }
+ const syncSupplemental=()=>{
+  const enabled=readParts().supplementalLighting===true;
+  for(const source of Object.values(lampSources))source.visible=enabled;
+  for(const [material,{level,source}] of diffusers)material.emissiveIntensity=enabled&&source.intensity>0?level:0;
+ };
+ window.addEventListener('raqim-parts-change',syncSupplemental);syncSupplemental();
+ runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials,ink};
  scene.lockFrame('table');
  let alive=true;
  let environment:THREE.Texture|undefined;
@@ -138,7 +151,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  add('table',model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3.25,.335,-1.17);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;environment?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;environment?.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -164,6 +177,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  source.color.set(lamp.color);
  source.angle=THREE.MathUtils.degToRad(THREE.MathUtils.clamp((lamp.spread??60)/2,1,89));
  }
+ r.syncSupplemental();
  },[lamps]);
  return <div style={{position:'absolute',inset:0,background:'#070605'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:48,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button type="button" aria-pressed={notebookFocus} onClick={()=>setNotebookFocus(value=>!value)}>{notebookFocus?'عرض المكتب':'تقريب الدفتر'}</button><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:90,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
 }

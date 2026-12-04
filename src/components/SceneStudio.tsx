@@ -643,7 +643,7 @@ const SceneStudioBody: React.FC<{
               )}
 
               {tab === 'lighting' && <>
-                <Card title="إضاءة الاستديو الثلاثي">
+                <Card title="الإضاءة الأساسية">
                   <div className="flex flex-wrap gap-2">
                     {STUDIO_LIGHTING.map(studio => <button key={studio.id} type="button"
                       aria-pressed={(parts.studioLighting ?? 1) === studio.id}
@@ -652,6 +652,13 @@ const SceneStudioBody: React.FC<{
                       {studio.label}
                     </button>)}
                   </div>
+                </Card>
+                <Card title="إضاءة إضافية">
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={parts.supplementalLighting === true}
+                      onChange={event => writeParts({ supplementalLighting: event.target.checked })} />
+                    تفعيل اللمبات وضوء الشباك في المشهد الثلاثي
+                  </label>
                 </Card>
                 <LightingStudio />
               </>}
