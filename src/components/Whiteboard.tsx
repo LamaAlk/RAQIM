@@ -14,6 +14,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import { readBoardTable } from '../utils/boardTable';
 import { WhiteboardData } from '../types';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { readyTextureById } from '../utils/readyTextures';
@@ -162,6 +163,12 @@ export const Whiteboard: React.FC<{
   );
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
+  const [tableOpen,setTableOpen]=useState(false);
+  const [tableRows,setTableRows]=useState<string[][]>([]);
+  const [tableColumns,setTableColumns]=useState<number[]>([]);
+  const [groupColumn,setGroupColumn]=useState(-1);
+  const [textLimit,setTextLimit]=useState(160);
+  const [tableError,setTableError]=useState('');
   const [layoutOpen,setLayoutOpen]=useState(false);
   const [layout,setLayout]=useState(()=>localStorage.getItem('raqim.board.layout')||'none');
   const [ink,setInk]=useState(()=>localStorage.getItem('raqim.board.ink')||'#625c54');
@@ -436,7 +443,17 @@ export const Whiteboard: React.FC<{
         })}
       </div>
       {!bare&&<div style={{position:'absolute',right:0,top:'var(--board-frame-w, 40px)',bottom:'var(--board-frame-w, 40px)',width:'var(--board-frame-w, 40px)',display:'flex',flexDirection:'column',alignItems:'center',gap:6,zIndex:30}} onPointerDown={e=>e.stopPropagation()}>
-        {([{label:'إضافة ملاحظة',symbol:'＋',action:()=>addCard()},{label:'إضافة صورة',symbol:'▧',action:()=>fileRef.current?.click()},{label:'مكتبة التخطيط',symbol:'▦',action:()=>setLayoutOpen(v=>!v)},{label:'الدبابيس والخيوط',symbol:'●',action:()=>setPinMenu(v=>!v)},{label:'حذف المحدد',symbol:'×',action:()=>remove()}]).map(a=><button key={a.label} type="button" title={a.label} aria-label={a.label} onClick={a.action} style={{color:'#fff',background:'#0004',border:'1px solid #ffffff30',borderRadius:5,width:'85%',minHeight:26}}>{a.symbol}</button>)}
+        {([{label:'إضافة ملاحظة',symbol:'＋',action:()=>addCard()},{label:'إضافة صورة',symbol:'▧',action:()=>fileRef.current?.click()},{label:'استيراد جدول',symbol:'▤',action:()=>setTableOpen(v=>!v)},{label:'مكتبة التخطيط',symbol:'▦',action:()=>setLayoutOpen(v=>!v)},{label:'الدبابيس والخيوط',symbol:'●',action:()=>setPinMenu(v=>!v)},{label:'حذف المحدد',symbol:'×',action:()=>remove()}]).map(a=><button key={a.label} type="button" title={a.label} aria-label={a.label} onClick={a.action} style={{color:'#fff',background:'#0004',border:'1px solid #ffffff30',borderRadius:5,width:'85%',minHeight:26}}>{a.symbol}</button>)}
+        {tableOpen&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:300,maxHeight:420,overflow:'auto',padding:12,background:'#f6f4ef',color:'#34312e',borderRadius:10,boxShadow:'0 4px 18px #0004',display:'grid',gap:8}}>
+          <strong>استيراد جدول</strong><input type="file" accept=".csv,.tsv,.xlsx" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const rows=await readBoardTable(f);setTableRows(rows);setTableColumns((rows[0]||[]).map((_,i)=>i));setGroupColumn(-1);setTableError('')}catch{setTableError('تعذر قراءة الجدول');setTableRows([])}}}/>
+          {tableError&&<span>{tableError}</span>}
+          {tableRows.length>0&&<><span>الأعمدة الظاهرة</span>{tableRows[0].map((v,i)=><label key={i}><input type="checkbox" checked={tableColumns.includes(i)} onChange={e=>setTableColumns(old=>e.target.checked?[...old,i]:old.filter(n=>n!==i))}/>{v||'عمود '+(i+1)}</label>)}
+          <label>التصنيف حسب <select value={groupColumn} onChange={e=>setGroupColumn(+e.target.value)}><option value={-1}>بدون تصنيف</option>{tableRows[0].map((v,i)=><option key={i} value={i}>{v||'عمود '+(i+1)}</option>)}</select></label>
+          <label>حد الأحرف <input type="number" min="10" max="2000" value={textLimit} onChange={e=>setTextLimit(Math.max(10,Math.min(2000,+e.target.value)))}/></label>
+          <small>معاينة: {tableRows.slice(1,4).map(row=>tableColumns.map(i=>row[i]||'').join(' | ').slice(0,textLimit)).join(' / ')}</small>
+          <button disabled={!tableColumns.length||tableRows.length<2} onClick={()=>{const rows=tableRows.slice(1);if(groupColumn>=0)rows.sort((a,b)=>(a[groupColumn]||'').localeCompare(b[groupColumn]||''));const groups=[...new Set(rows.map(row=>row[groupColumn]||''))];const cols=Math.ceil(Math.sqrt(rows.length));const nr=Math.ceil(rows.length/cols);const cards=rows.map((row,i)=>({id:uid('card'),x:(i%cols)/cols+.01/cols,y:Math.floor(i/cols)/nr+.01/nr,w:.94/cols,h:.94/nr,text:tableColumns.map(j=>(tableRows[0][j]||'')+': '+(row[j]||'')).join('\n').slice(0,textLimit),color:CARD_COLORS[(groupColumn<0?i:groups.indexOf(row[groupColumn]||''))%CARD_COLORS.length]}));onChange({...board,cards:[...board.cards,...cards]});setTableOpen(false)}}>إضافة {tableRows.length-1} بطاقة</button></>}
+          <button onClick={()=>setTableOpen(false)}>إغلاق</button>
+        </div>}
         {layoutOpen&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:220,padding:12,background:'#f6f4ef',color:'#34312e',borderRadius:10,boxShadow:'0 4px 18px #0004',display:'grid',gap:8}}>
           <strong>مكتبة التخطيط</strong><select value={layout} onChange={e=>setLayout(e.target.value)}>{[['none','بلا تخطيط'],['grid','مربعات'],['dots','نقاط'],['lines','سطور'],['radial','دوائر شعاعية'],['quadrants','مصفوفة رباعية']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
           <label>لون القلم <input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label><label>التباعد <input type="range" min="8" max="100" value={spacing} onChange={e=>setSpacing(+e.target.value)}/></label><label>السماكة <input type="range" min=".5" max="5" step=".5" value={lineWidth} onChange={e=>setLineWidth(+e.target.value)}/></label><label>الشفافية <input type="range" min=".05" max="1" step=".05" value={inkOpacity} onChange={e=>setInkOpacity(+e.target.value)}/></label><button onClick={()=>setLayoutOpen(false)}>إغلاق</button>
