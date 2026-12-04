@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
 import { BookOpen, Calendar, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RotateCcw, RotateCw, Sticker, Trash2, Unlock, Users, X } from 'lucide-react';
@@ -64,7 +63,6 @@ import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
-import { CameraRig } from './CameraRig';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
 import { WallSurface } from './WallSurface';
@@ -280,7 +278,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
   const [camY, setCamY] = useState(0);
   const [camZ, setCamZ] = useState(0);
-  const [camX, setCamX] = useState(0);
+  const [panY, setPanY] = useState(0);
+  const panYGoal = useRef(0);
+  const panYRaf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(panYRaf.current), []);
+  const stepVertical = (direction: 1 | -1) => {
+    const next = Math.max(-96, Math.min(96, panYGoal.current + direction * 48));
+    if (next === panYGoal.current) return;
+    panYGoal.current = next;
+    cancelAnimationFrame(panYRaf.current);
+    const start = performance.now();
+    const frame = (time: number) => {
+      const progress = Math.min(1, (time - start) / 280);
+      setPanY(panY + (next - panY) * (1 - (1 - progress) ** 3));
+      if (progress < 1) panYRaf.current = requestAnimationFrame(frame);
+    };
+    panYRaf.current = requestAnimationFrame(frame);
+  };
   // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
   const deskSlotRef = useRef<HTMLDivElement>(null);
   // Auto Full Screen: the screen is the reference, the margins (in %) decide each part's size
@@ -2396,10 +2410,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
-            camY={camY}
+            camY={camY + panY}
+            onPose={jumpTo}
             goTo={yGo}
             onDirection={direction => {
               if (direction === 'left' || direction === 'right') yStep(direction === 'left' ? 1 : -1);
+              else if (direction === 'up' || direction === 'down') stepVertical(direction === 'up' ? 1 : -1);
               else zoomStep(direction === 'forward' ? 1 : -1);
             }}
             contentInset={camOn ? deskInset : undefined}
@@ -2407,7 +2423,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
             onSize={(_w, h) => setDeskH(h)}
             camZ={camZ}
-            onOffset={(px, f) => setCamX(f * 44)}
             live={jumping}
             enabled={camOn}
             floor={renderDeskFloor()}
@@ -3290,18 +3305,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   )
                 }
               />
-            )}
-            {camOn &&
-              createPortal(
-              <div className="hidden sm:block fixed right-3 bottom-4 z-[45]">
-                <CameraRig
-                  pose={{ x: Math.round(camX), y: Math.round(camY), z: Math.round(camZ), p: Math.round(deskPitch * 90) }}
-                                    onJump={jumpTo}
-                  onZoom={zoomStep}
-                  onStep={yStep}
-                />
-              </div>,
-              document.body
             )}
             {!visitStickers && (
               <SahifaAddBar

@@ -35,6 +35,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  const [loading,setLoading]=useState(true);
  const [side,setSide]=useState(0);
  const [depth,setDepth]=useState(0);
+ const [lift,setLift]=useState(0);
  const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'front'|'free'|'notebook'>('desk');
@@ -322,9 +323,9 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  freeCamera.current=view==='free';
  if(view==='free'){r.scene.releaseCamera();return}
  if(view==='notebook'){r.camera.focus('notebook','angled');return}
- if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1),depth);return}
- r.camera.focusDesk(view,false,side,depth);
- },[pitch,offset,view,side,depth,renderSize.width,renderSize.height]);
+ if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',THREE.MathUtils.clamp(offset+side*.5,0,1),depth,lift);return}
+ r.camera.focusDesk(view,false,side,depth,lift);
+ },[pitch,offset,view,side,depth,lift,renderSize.width,renderSize.height]);
  const moveDesk=(direction:DeskDirection)=>{
   if(view==='free'||view==='notebook'){
    runtime.current?.scene.stepCamera(direction);
@@ -332,6 +333,8 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
   }
   if(direction==='left'||direction==='right'){
    setSide(value=>THREE.MathUtils.clamp(value+(direction==='left'?-.5:.5),-1,1));
+  }else if(direction==='up'||direction==='down'){
+   setLift(value=>THREE.MathUtils.clamp(value+(direction==='up' ? .5 : -.5),-1,1));
   }else{
    setDepth(value=>THREE.MathUtils.clamp(value+(direction==='forward'?1:-1),-2,2));
   }
@@ -370,7 +373,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
      <SkyLightControls />
     </div>
    </details>
-   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setDepth(0);setView('desk')}}>عرض المكتب</button>
+   <button type="button" aria-pressed={view==='desk'} onClick={()=>{setSide(0);setDepth(0);setLift(0);setView('desk')}}>عرض المكتب</button>
    <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>رأسي</button>
    <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
    <button type="button" aria-pressed={view==='free'} onClick={()=>setView('free')}>كاميرا حرة</button>
@@ -384,6 +387,6 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
    {renderSize.width>0&&<span className="whitespace-nowrap text-white/75">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
   </div>
   {error&&<div role="alert" className="absolute left-3 top-28 text-white">{error}</div>}
-  {selected&&<div className="pointer-events-none absolute bottom-3 right-3 max-w-[calc(100%-280px)] truncate text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
+  {selected&&<div className="pointer-events-none absolute bottom-3 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
  </div>;
 }

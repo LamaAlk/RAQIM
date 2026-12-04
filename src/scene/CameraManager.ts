@@ -24,13 +24,15 @@ export class CameraManager {
  this.focusId=id;this.view=view;
  this.manager.moveCamera(center.clone().addScaledVector(direction,distance),center,this.fov);
  }
- focusDesk(view:'desk'|'top'|'front',immediate=false,side=0,depth=0){
+ focusDesk(view:'desk'|'top'|'front',immediate=false,side=0,depth=0,lift=0){
  const table=this.manager.objects.get('table');
  if(!table)return;
  const target=table.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(THREE.MathUtils.clamp(side,-1,1)*2.65,-.12,.12));
  const fov=45;
  const distance=Math.max(6.65,5/(Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.1,this.manager.camera.aspect)*.90));
  const elevation=THREE.MathUtils.degToRad(view==='top'?89.7:view==='front'?34:55);
+ const screenUp=new THREE.Vector3(0,Math.cos(elevation),-Math.sin(elevation));
+ target.addScaledVector(screenUp,THREE.MathUtils.clamp(lift,-1,1)*1.45);
  const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance * deskDepthScale(depth));
  this.manager.moveCamera(target.clone().add(offset),target,fov,{immediate,orbit:true});
  }

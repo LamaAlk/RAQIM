@@ -72,23 +72,30 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
     cylinder(.148, .054, 0, .027, 0, trim);
     cylinder(.148, .016, 0, .055);
     cylinder(.033, .046, 0, .085);
-    cylinder(.018, .34, 0, .258);
-    cylinder(.11, .024, 0, .425);
-    cylinder(.022, .104, 0, .483);
-    cylinder(.10, .029, 0, .545);
-    cylinder(.022, .037, 0, .571);
-    cylinder(.09, .012, 0, .522, 0, diffuser);
+    const originalStemHeight = .34;
+    const stemHeight = originalStemHeight * 2;
+    const headLift = stemHeight - originalStemHeight;
+    cylinder(.018, stemHeight, 0, .088 + stemHeight / 2);
+    cylinder(.11, .024, 0, .425 + headLift);
+    cylinder(.022, .104, 0, .483 + headLift);
+    cylinder(.10, .029, 0, .545 + headLift);
+    cylinder(.022, .037, 0, .571 + headLift);
+    cylinder(.09, .012, 0, .522 + headLift, 0, diffuser);
     const glass = new THREE.MeshPhysicalMaterial({
       color: 0x654638, transmission: .83, thickness: .024,
       roughness: .18, ior: 1.48, side: THREE.DoubleSide,
     });
     const profile = [[.19, .389], [.19, .411], [.183, .45], [.166, .486], [.137, .512], [.098, .535]];
-    const dome = mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 48), glass, 0, 0);
+    const dome = mesh(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 48), glass, 0, headLift);
     dome.castShadow = false;
-    const rim = mesh(new THREE.TorusGeometry(.189, .003, 6, 48), brass, 0, .388);
+    const rim = mesh(new THREE.TorusGeometry(.189, .003, 6, 48), brass, 0, .388 + headLift);
     rim.rotation.x = Math.PI / 2;
-    light.position.set(0, .381, 0);
-    light.target.position.set(-.38, -.65, .05);
+    const oldEmitterY = .381;
+    const oldTarget = new THREE.Vector3(-.38, -.65, .05);
+    // Keep the beam centred where it met the desktop before the stem was raised.
+    const tabletopIntersection = oldEmitterY / (oldEmitterY - oldTarget.y);
+    light.position.set(0, oldEmitterY + headLift, 0);
+    light.target.position.set(oldTarget.x * tabletopIntersection, 0, oldTarget.z * tabletopIntersection);
     light.intensity = 19;
   }
 
