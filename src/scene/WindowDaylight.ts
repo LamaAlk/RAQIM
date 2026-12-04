@@ -21,16 +21,22 @@ export const WINDOW_SKIES: readonly WindowSky[] = [
   { id: 'window-night', label: 'نافذة · ليل', zenith: '#0e1b3c', horizon: '#2d4272', ground: '#1b1815', sun: '#a9bcff', elevation: 38, sunPower: .55, fill: .26, env: .6, glow: .7, beam: .35 },
 ];
 export const DEFAULT_WINDOW_SKY: WindowSkyId = 'window-golden';
+/** Studio controls for the window light (percentages, and the window's compass heading in degrees). */
+export type WindowLightSettings = { sun: number; beam: number; glow: number; softness: number; heading: number };
+export const windowLightDefaults: WindowLightSettings = { sun: 100, beam: 100, glow: 100, softness: 40, heading: 141 };
 export const windowSkyOf = (value: unknown) => WINDOW_SKIES.find(sky => sky.id === value);
 
-/** The window sits on the viewer's front-left, so its light falls across the desk and onto the back wall. */
-const windowHeading = new THREE.Vector3(-.78, 0, .62).normalize();
+/** Heading 141° puts the window on the viewer's front-left, so its light falls across the desk and onto the back wall. */
+const headingVector = (degrees: number) => {
+  const h = THREE.MathUtils.degToRad(degrees);
+  return new THREE.Vector3(Math.cos(h), 0, Math.sin(h));
+};
 const WINDOW_WIDTH = 6.4, WINDOW_HEIGHT = 7.2, MULLION = .17, COLUMNS = 2, ROWS = 3;
 const OCCLUDER_DISTANCE = 8, SUN_DISTANCE = 22, SHADOW_HALF = 14;
 
-function sunDirection(sky: WindowSky) {
+function sunDirection(sky: WindowSky, heading: number) {
   const elevation = THREE.MathUtils.degToRad(sky.elevation);
-  return windowHeading.clone().multiplyScalar(Math.cos(elevation)).setY(Math.sin(elevation)).normalize();
+  return headingVector(heading).multiplyScalar(Math.cos(elevation)).setY(Math.sin(elevation)).normalize();
 }
 
 function paneRects() {
@@ -134,7 +140,7 @@ function skyGradientTexture(sky: WindowSky) {
 }
 
 /** Image-based light of a dim room whose only bright source is the window showing the sky. */
-function windowEnvironment(pmrem: THREE.PMREMGenerator, sky: WindowSky, tint: THREE.Color) {
+function windowEnvironment(pmrem: THREE.PMREMGenerator, sky: WindowSky, tint: THREE.Color, heading: number) {
   const env = new THREE.Scene();
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(item: T) => { disposables.push(item); return item; };
@@ -148,7 +154,7 @@ function windowEnvironment(pmrem: THREE.PMREMGenerator, sky: WindowSky, tint: TH
   env.add(floor);
   const gradient = keep(skyGradientTexture(sky));
   const glass = keep(new THREE.MeshBasicMaterial({ map: gradient, color: tint.clone().multiplyScalar(sky.glow) }));
-  const windowDirection = windowHeading.clone().multiplyScalar(Math.cos(.21)).setY(Math.sin(.21)).normalize();
+  const windowDirection = headingVector(heading).multiplyScalar(Math.cos(.21)).setY(Math.sin(.21)).normalize();
   const pane = new THREE.Mesh(keep(new THREE.PlaneGeometry(WINDOW_WIDTH, WINDOW_HEIGHT)), glass);
   pane.position.copy(windowDirection).multiplyScalar(10);
   pane.lookAt(0, pane.position.y, 0);
@@ -199,14 +205,18 @@ export class WindowDaylight {
 
   get environment() { return this.envTarget?.texture ?? null; }
 
-  apply(sky: WindowSky, exposure: number, tint: THREE.Color) {
-    const direction = sunDirection(sky);
+  apply(sky: WindowSky, exposure: number, tint: THREE.Color, studio: Partial<WindowLightSettings> = {}) {
+    const look = { ...windowLightDefaults, ...studio };
+    const pct = (value: number) => THREE.MathUtils.clamp(Number.isFinite(value) ? value : 100, 0, 300) / 100;
+    const heading = Math.round(Number.isFinite(look.heading) ? look.heading : windowLightDefaults.heading);
+    const direction = sunDirection(sky, heading);
+    this.sun.shadow.radius = 1 + THREE.MathUtils.clamp(look.softness, 0, 100) / 100 * 7;
     this.sun.position.copy(this.target).addScaledVector(direction, SUN_DISTANCE);
     this.sun.target.position.copy(this.target);
     this.sun.target.updateMatrixWorld();
     this.sun.color.set(sky.sun).multiply(tint);
-    this.sun.intensity = sky.sunPower * exposure;
-    this.sun.visible = exposure > 0;
+    this.sun.intensity = sky.sunPower * exposure * pct(look.sun);
+    this.sun.visible = this.sun.intensity > 0;
 
     this.occluder.position.copy(this.target).addScaledVector(direction, OCCLUDER_DISTANCE);
     this.occluder.lookAt(this.target);
@@ -214,18 +224,18 @@ export class WindowDaylight {
     // +z points from the window to the desk, so the fan's planes (which run toward -z) reach back to the window
     this.beam.root.quaternion.copy(this.occluder.quaternion);
     this.beam.material.uniforms.uColor.value.set(sky.sun).multiply(tint);
-    this.beam.material.uniforms.uStrength.value = .04 * sky.beam * exposure;
-    this.beam.root.visible = sky.beam * exposure > 0;
+    this.beam.material.uniforms.uStrength.value = .04 * sky.beam * exposure * pct(look.beam);
+    this.beam.root.visible = this.beam.material.uniforms.uStrength.value > 0;
 
     this.fill.color.set(sky.zenith).lerp(new THREE.Color(sky.horizon), .35).multiply(tint);
     this.fill.groundColor.set(sky.ground);
     this.fill.intensity = sky.fill * exposure;
 
     this.background.set(sky.ground).lerp(new THREE.Color(sky.horizon), .15).multiplyScalar(.32);
-    const key = sky.id + tint.getHexString();
+    const key = sky.id + tint.getHexString() + heading;
     if (key !== this.envKey) {
       const previous = this.envTarget;
-      this.envTarget = windowEnvironment(this.pmrem, sky, tint);
+      this.envTarget = windowEnvironment(this.pmrem, sky, tint, heading);
       this.envKey = key;
       previous?.dispose();
     }
