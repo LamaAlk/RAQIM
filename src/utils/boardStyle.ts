@@ -19,7 +19,7 @@ export interface BoardStyle {
 }
 const KEY = 'RAQIM_BOARD_STYLE_V1';
 const EVT = 'raqim:board-style';
-const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100, lock: true, marginTop: 100, marginBottom: 10, marginLeft: 40, marginRight: 40 };
+const DEFAULT: BoardStyle = { scalePct: 100, sizePct: 100, lock: true, marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10 };
 
 // read once per change: the saved style can carry a picture, and parsing it on every draw made the board sluggish
 let memoRaw: string | null | undefined;
@@ -29,7 +29,9 @@ export const getBoardStyle = (): BoardStyle => {
     const raw = localStorage.getItem(KEY);
     if (raw !== memoRaw) {
       memoRaw = raw;
-      memoVal = { ...DEFAULT, ...(JSON.parse(raw || '{}') as Partial<BoardStyle>) };
+      const saved=JSON.parse(raw || '{}') as Partial<BoardStyle> & {equalMarginsV2?:boolean};
+      const m=saved.marginBottom??10;
+      memoVal = { ...DEFAULT, ...saved, ...(!saved.equalMarginsV2?{marginTop:m,marginBottom:m,marginLeft:m,marginRight:m}:{}) };
     }
     return memoVal;
   } catch {
@@ -39,7 +41,7 @@ export const getBoardStyle = (): BoardStyle => {
 export const setBoardStyle = (patch: Partial<BoardStyle>) => {
   const next = { ...getBoardStyle(), ...patch };
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(KEY, JSON.stringify({...next,equalMarginsV2:true}));
   } catch {
     /* storage may be full or blocked */
   }
