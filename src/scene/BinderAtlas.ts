@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { disposeModel, loadModelWithSurfaceMaps } from './OpenModels';
 import modelUrl from '../assets/binder/binder.glb?url';
 import colorUrl from '../assets/binder/color.webp';
 import normalUrl from '../assets/binder/normal.webp';
@@ -20,26 +20,15 @@ export interface BinderRegionLook {
 export const binderRegionDefaults = { tint: '#ffffff', roughness: 1, metalness: 1, relief: 1 };
 
 export async function loadBinderAtlas(anisotropy: number) {
-  const loader = new THREE.TextureLoader();
-  const textureTasks = [colorUrl, normalUrl, surfaceUrl].map(url => loader.loadAsync(url));
-  const [asset, ...maps] = await Promise.allSettled([new GLTFLoader().loadAsync(modelUrl), ...textureTasks] as const);
-  const textures = maps.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-  const model = asset.status === 'fulfilled' ? asset.value.scene.children[0] : undefined;
-  if (!(model instanceof THREE.Mesh) || textures.length !== 3) {
-    if (model instanceof THREE.Mesh) {
-      model.geometry.dispose();
-      for (const material of Array.isArray(model.material) ? model.material : [model.material]) material.dispose();
-    }
-    textures.forEach(texture => texture.dispose());
-    throw Error('تعذّر تحميل مجسّم الدفتر أو خرائطه');
-  }
-
-  const [color, normal, surface] = textures;
-  color.colorSpace = THREE.SRGBColorSpace;
-  for (const texture of textures) {
-    texture.flipY = false;
-    texture.anisotropy = Math.min(8, anisotropy);
-    texture.needsUpdate = true;
+  const { root: source, maps } = await loadModelWithSurfaceMaps(
+    { model: modelUrl, color: colorUrl, normal: normalUrl, surface: surfaceUrl },
+    anisotropy, 'تعذّر تحميل مجسّم الدفتر أو خرائطه',
+  );
+  const model = source.children[0];
+  if (!(model instanceof THREE.Mesh)) {
+    disposeModel(source);
+    for (const texture of new Set(Object.values(maps))) texture.dispose();
+    throw Error('مجسّم الدفتر لا يحتوي على شبكة صالحة للأطلس');
   }
 
   const geometry = model.geometry;
@@ -48,7 +37,7 @@ export async function loadBinderAtlas(anisotropy: number) {
   const materials = regions.map(({ start, count }, index) => {
     geometry.addGroup(start, count, index);
     return new THREE.MeshStandardMaterial({
-      map: color, normalMap: normal, roughnessMap: surface, metalnessMap: surface,
+      ...maps,
       roughness: 1, metalness: 1, side: THREE.DoubleSide,
     });
   });
@@ -77,9 +66,7 @@ export async function loadBinderAtlas(anisotropy: number) {
     },
     dispose() {
       root.removeFromParent();
-      geometry.dispose();
-      materials.forEach(material => material.dispose());
-      textures.forEach(texture => texture.dispose());
+      disposeModel(root);
     },
   };
 }
