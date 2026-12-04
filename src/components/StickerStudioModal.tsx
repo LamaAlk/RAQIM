@@ -22,6 +22,7 @@ import {
   StickerFrameShape,
 } from '../utils/stickerProcessor';
 import { CalendarSticker, StickerScope } from '../utils/stickerStorage';
+import { PATTERNS, patternBackground, patternStickerUrl } from './PatternLayer';
 import { darkenHex } from '../utils/palette';
 
 interface StickerStudioModalProps {
@@ -498,6 +499,19 @@ export const StickerStudioModal: React.FC<StickerStudioModalProps> = ({
             e.target.value = '';
           }}
         />
+
+        <section aria-label="مكتبة الأنماط" className="rounded-xl border border-[#E2DFDA] p-2 dark:border-[#3E332A]">
+          <h3 className="mb-2 text-xs font-semibold">مكتبة الأنماط</h3>
+          <div className="grid grid-cols-3 gap-2">
+            {PATTERNS.map(pattern => (
+              <button key={pattern.id} type="button" onClick={() => void loadDataUrlIntoStudio(patternStickerUrl(pattern.id))}
+                className="flex flex-col gap-1 rounded-lg border border-[#E2DFDA] p-1 text-xs hover:border-[#8B6F47] dark:border-[#3E332A]">
+                <span aria-hidden="true" className="h-8 w-full rounded bg-[#F6F1E7]" style={patternBackground(pattern.id)} />
+                {pattern.label}
+              </button>
+            ))}
+          </div>
+        </section>
 
         {!originalDataUrl ? (
           /* Initial Image Drop / Pick State */
