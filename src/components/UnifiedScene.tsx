@@ -10,6 +10,7 @@ import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
 import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {notebookModel} from '../scene/NotebookModel';
+import {calendarModel,tableDetails} from '../scene/DeskModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const host=useRef<HTMLDivElement>(null);
@@ -23,19 +24,20 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  scene.host.addEventListener('raqim:scene-error',onSceneError);
  const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
+ scene.scene.add(new THREE.HemisphereLight(0xfff9ed,0x77736e,1.4));
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
  const plainFloor=new THREE.MeshPhysicalMaterial({color:'#77736e',roughness:.9});
  const plainWall=new THREE.MeshPhysicalMaterial({color:'#dedbd5',roughness:.95});
  add('floor',solid({width:14,height:.12,depth:10},plainFloor));
  graph.get('floor').position.set(0,-.06,0);
- add('table',solid({width:10,height:.22,depth:5},materials.get('table'),.045));
+ add('table',solid({width:10,height:.22,depth:5},materials.get('table'),.045,8));
  graph.get('table').position.y=.8;
  const legs=new THREE.Group();
  for(const x of [-4.5,4.5])for(const z of [-2,2]){
  const leg=solid({width:.18,height:.69,depth:.18},materials.get('table'),.015);
  leg.position.set(x,-.455,z);legs.add(leg);
  }
- add('table',legs);
+ add('table',legs);const rails=tableDetails(materials.get('table'));add('table',rails);
  add('wall',solid({width:10,height:4,depth:.15},plainWall));
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
@@ -43,7 +45,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
  add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding')));
  graph.get('notebook').position.set(2,.18,0);
- add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper'),.012));
+ add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
  graph.get('calendar').position.set(-1,.15,0);
  const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
  const rear=solid({width:1.5,height:.04,depth:1.8},coverMat,.015);rear.position.set(.75,-.08,0);add('books',rear);
@@ -65,7 +67,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
  scene.lockFrame('table');
  let alive=true;const imported:THREE.Object3D[]=[];
- void loadOpenModel(openModels.table,new THREE.Vector3(10,.91,5),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.y=-.345;const table=graph.get('table');const surface=table.children[0];surface.visible=false;legs.visible=false;table.add(model);imported.push(model)}).catch(e=>console.warn('Table asset fallback',e));
+ void loadOpenModel(openModels.table,new THREE.Vector3(10,.91,5),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.y=-.345;const table=graph.get('table');const surface=table.children[0];surface.visible=false;legs.visible=false;rails.visible=false;table.add(model);imported.push(model)}).catch(e=>console.warn('Table asset fallback',e));
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
  return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
