@@ -6,6 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
+import { UnifiedScene } from './UnifiedScene';
 import { DeskCameraBridge } from '../scene/CameraManager';
 import { SceneLight } from './AmbientLightLayer';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ export const DeskPan: React.FC<{
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const front = pitch > 0.5;
   const ref = useRef<HTMLDivElement>(null);
+  const [unified,setUnified]=useState(false);
   const [cameraBridge] = useState(()=>new DeskCameraBridge());
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
@@ -132,6 +134,8 @@ export const DeskPan: React.FC<{
       className="absolute inset-0 z-[3] overflow-hidden"
       style={{ touchAction: 'pan-y', perspective: `${projection.perspective}px`, perspectiveOrigin: '50% 30%' }}
     >
+      <button type="button" onClick={()=>setUnified(v=>!v)} style={{position:'absolute',top:8,left:8,zIndex:20,background:'#24211e',color:'white',padding:'6px 10px',borderRadius:8}}>{unified?'العودة للمشهد الأصلي':'معاينة 3D'}</button>
+      {unified&&<div style={{position:'absolute',inset:0,zIndex:19}}><UnifiedScene pitch={pitch} offset={width?offsetNow/width:0}/></div>}
       {/* A single continuous world: both work areas share the same transform and floor. */}
       <div data-desk-world="true" className="absolute top-0 bottom-0"
         style={{ left: -width, width: width * 2, transform: projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: 'preserve-3d' }}>
