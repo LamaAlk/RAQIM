@@ -234,6 +234,15 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ 
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
+  useEffect(() => {
+    const mapping: Record<string, PartKey> = {table:'table',wall:'wall',board:'whiteboard','board-frame':'board-frame','board-surface':'whiteboard',notebook:'notebook-cover',books:'notebook-cover',calendar:'calendar-paper'};
+    const select = (event: Event) => {
+      const id = (event as CustomEvent).detail;
+      if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(mapping,id)) setSel(mapping[id]);
+    };
+    window.addEventListener('raqim:scene-selection',select);
+    return () => window.removeEventListener('raqim:scene-selection',select);
+  }, []);
   const [peek, setPeek] = useState(false);
   const [note, setNote] = useState('');
   const part = PARTS.find((p) => p.key === sel)!;
