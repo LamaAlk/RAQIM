@@ -80,6 +80,7 @@ export interface PartLook {
   img?: string;
   /** picture size in % of the part (smaller = more repeats) */
   scale?: number;
+  repeatPattern?: { angle?: number; turn?: number; flipX?: boolean; flipY?: boolean; mirror?: boolean; overlap?: number; taper?: number; offset?: number };
   /** a texture read as shading, multiplied over the colour/picture */
   bump?: string;
   rough?: number; // 0..100 grain
@@ -201,6 +202,75 @@ export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMa
   return L?.mat ? materialById(L.mat) : undefined;
 };
 
+
+/** Derived repeat tiles; original images remain untouched. The same layout is used for shading maps. */
+const repeatCache = new Map<string, string>();
+const repeatPending = new Set<string>();
+const repeatTile = (source: string, pattern: PartLook['repeatPattern']): { url: string; factor: number } => {
+  if (!pattern || !Object.values(pattern).some(Boolean)) return { url: source, factor: 1 };
+  const key = JSON.stringify([source, pattern]);
+  const hit = repeatCache.get(key);
+  if (hit) return { url: hit, factor: 2 };
+  if (!repeatPending.has(key)) {
+    repeatPending.add(key);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const n = 256, period = n * 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = period;
+        const ctx = canvas.getContext('2d')!;
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = n * 2;
+        const t = tile.getContext('2d')!;
+        const overlap = Math.max(0, Math.min(.45, (pattern.overlap || 0) / 100));
+        const taper = Math.max(0, Math.min(.6, (pattern.taper || 0) / 100));
+        const angle = (pattern.angle || 0) * Math.PI / 180;
+        for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
+          const parity = (row + col) % 2;
+          t.clearRect(0, 0, n * 2, n * 2);
+          t.save();
+          t.translate(n, n);
+          t.rotate(angle + parity * (pattern.turn || 0) * Math.PI / 180);
+          t.scale((pattern.flipX ? -1 : 1) * (pattern.mirror && col ? -1 : 1), (pattern.flipY ? -1 : 1) * (pattern.mirror && row ? -1 : 1));
+          const size = n * (1 + overlap) * (1 - parity * taper);
+          // Cover the cell even when the source motif is rotated or reduced.
+          const cover = Math.max(size, n * (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle))));
+          t.drawImage(image, -cover / 2, -cover / 2, cover, cover);
+          if (taper) {
+            const small = Math.max(1, size);
+            t.drawImage(image, -small / 2, -small / 2, small, small);
+          }
+          t.restore();
+          const extent = n * (1 + overlap);
+          if (overlap) {
+            t.globalCompositeOperation = 'destination-in';
+            for (const horizontal of [true, false]) {
+              const start = n - extent / 2, end = n + extent / 2;
+              const g = horizontal ? t.createLinearGradient(start, 0, end, 0) : t.createLinearGradient(0, start, 0, end);
+              g.addColorStop(0, 'transparent'); g.addColorStop(overlap / 2, 'black');
+              g.addColorStop(1 - overlap / 2, 'black'); g.addColorStop(1, 'transparent');
+              t.fillStyle = g; t.fillRect(0, 0, n * 2, n * 2);
+            }
+            t.globalCompositeOperation = 'source-over';
+          }
+          const x = col * n + n / 2 + row * n * (pattern.offset || 0) / 100;
+          const y = row * n + n / 2;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+            ctx.drawImage(tile, x - n + dx * period, y - n + dy * period);
+        }
+        const url = canvas.toDataURL('image/png');
+        if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
+        repeatCache.set(key, url);
+        applyParts();
+      } finally { repeatPending.delete(key); }
+    };
+    image.onerror = () => repeatPending.delete(key);
+    image.src = source;
+  }
+  return { url: source, factor: 1 };
+};
+
 /** The one stylesheet the parts are painted from. */
 export const buildPartsCss = (s: PartsState = readParts()): string => {
   const out: string[] = [];
@@ -220,17 +290,20 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       blends.push('multiply');
     }
     if (L.bump) {
-      layers.push(`url("${L.bump}")`);
-      sizes.push(`${L.scale ?? 100}%`);
+      const tile = repeatTile(L.bump, L.repeatPattern);
+      layers.push(`url("${tile.url}")`);
+      sizes.push(`${(L.scale ?? 100) * tile.factor}%`);
       blends.push('multiply');
     }
     if (L.img) {
-      layers.push(`url("${L.img}")`);
-      sizes.push(`${L.scale ?? 100}%`);
+      const tile = repeatTile(L.img, L.repeatPattern);
+      layers.push(`url("${tile.url}")`);
+      sizes.push(`${(L.scale ?? 100) * tile.factor}%`);
       blends.push('normal');
     } else if (mat && matUrl) {
-      layers.push(`url("${matUrl}")`);
-      sizes.push(`${Math.round(mat.tileVmin * ((L.scale ?? 100) / 100) * 100) / 100}vmin`);
+      const tile = repeatTile(matUrl, L.repeatPattern);
+      layers.push(`url("${tile.url}")`);
+      sizes.push(`${Math.round(mat.tileVmin * tile.factor * ((L.scale ?? 100) / 100) * 100) / 100}vmin`);
       blends.push('normal');
     }
     d.push(`background-image: ${layers.length ? layers.join(', ') : 'none'} !important`);
