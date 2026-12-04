@@ -19,16 +19,16 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
- const materials=new RaqimMaterialBridge(e=>setError(String(e)));
+ const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
  const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
  add('floor',solid({width:14,height:.12,depth:10},materials.get('wall')));
  graph.get('floor').position.set(0,-.06,0);
- add('table',solid({width:10,height:.22,depth:5},materials.get('table')));
+ add('table',solid({width:10,height:.22,depth:5},materials.get('table'),.045));
  graph.get('table').position.y=.8;
  const legs=new THREE.Group();
  for(const x of [-4.5,4.5])for(const z of [-2,2]){
- const leg=solid({width:.18,height:.69,depth:.18},materials.get('table'));
+ const leg=solid({width:.18,height:.69,depth:.18},materials.get('table'),.015);
  leg.position.set(x,-.455,z);legs.add(leg);
  }
  add('table',legs);
@@ -38,11 +38,11 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  graph.get('board').position.set(0,.42,.16);
  add('notebook',solid({width:2,height:.12,depth:1.5},materials.get('notebook-paper')));
  graph.get('notebook').position.set(2,.18,0);
- add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper')));
+ add('calendar',solid({width:2,height:.06,depth:1.7},materials.get('calendar-paper'),.012));
  graph.get('calendar').position.set(-1,.15,0);
  const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
- const rear=solid({width:1.5,height:.04,depth:1.8},coverMat);rear.position.set(.75,-.08,0);add('books',rear);
- const stack=solid({width:1.44,height:.12,depth:1.74},paperMat);stack.position.set(.75,0,0);add('books',stack);
+ const rear=solid({width:1.5,height:.04,depth:1.8},coverMat,.015);rear.position.set(.75,-.08,0);add('books',rear);
+ const stack=solid({width:1.44,height:.12,depth:1.74},paperMat,.012);stack.position.set(.75,0,0);add('books',stack);
  const hinge=new THREE.Group();hinge.position.y=.09;const front=solid({width:1.5,height:.04,depth:1.8},coverMat);front.position.x=.75;hinge.add(front);add('books',hinge);
  const pageMat=paperMat.clone();pageMat.side=THREE.DoubleSide;
  const turning=bookPage(1.44,1.74,pageMat);turning.position.y=.065;turning.visible=false;add('books',turning);
