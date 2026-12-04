@@ -486,6 +486,27 @@ const SceneStudioBody: React.FC<{
                         <Row label="تصغير مع تكرار الصورة وتكبير">
                           <Slider value={look.scale ?? 100} min={10} max={150} onChange={(v) => writeLook(sel, { scale: v })} />
                         </Row>
+                        <Card title="نمط تكرار الخامة">
+                          {([
+                            ['angle', 'تدوير الصورة', 360],
+                            ['turn', 'تدوير النسخ بالتناوب', 360],
+                            ['overlap', 'تداخل وتلاشي الحواف', 45],
+                            ['taper', 'تضاؤل النسخ بالتناوب', 60],
+                            ['offset', 'إزاحة الصفوف', 100],
+                          ] as const).map(([key, label, max]) => (
+                            <Row key={key} label={label}>
+                              <Slider value={look.repeatPattern?.[key] ?? 0} min={0} max={max} onChange={(v) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: v } }))} />
+                              <span>{look.repeatPattern?.[key] ?? 0}</span>
+                            </Row>
+                          ))}
+                          {([['flipX', 'عكس أفقي'], ['flipY', 'عكس عمودي'], ['mirror', 'عكس متناوب كالمرآة']] as const).map(([key, label]) => (
+                            <Row key={key} label={label}>
+                              <input type="checkbox" checked={!!look.repeatPattern?.[key]} onChange={(e) => saved(writeLook(sel, { repeatPattern: { ...look.repeatPattern, [key]: e.target.checked } }))} />
+                            </Row>
+                          ))}
+                          <MiniBtn onClick={() => saved(writeLook(sel, { repeatPattern: undefined }))}>تكرار عادي — تصفير النمط</MiniBtn>
+                          <Hint>يمكن الجمع بين الخيارات. تتغير صورة الخامة فقط، دون أبعاد العنصر.</Hint>
+                        </Card>
                       </>
                     ) : (
                       <Hint>
