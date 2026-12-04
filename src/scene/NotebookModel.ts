@@ -10,7 +10,8 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  sheet.computeVertexNormals();
  for(const side of [-1,1]){
  const group=new THREE.Group();group.position.x=side*.48;if(side<0)group.rotation.y=Math.PI;
- for(let j=0;j<24;j++){const m=new THREE.Mesh(sheet,j%6===0?edge:paper);m.position.y=-.035+j*.003; m.castShadow=j===23;m.receiveShadow=true;group.add(m)}
+ for(const [mat,indices] of [[edge,[0,6,12,18]],[paper,Array.from({length:23},(_,j)=>j).filter(j=>j%6!==0)]] as [THREE.Material,number[]][]){const batch=new THREE.InstancedMesh(sheet,mat,indices.length);indices.forEach((j,i)=>batch.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,-.035+j*.003,0)));batch.instanceMatrix.needsUpdate=true;batch.receiveShadow=true;group.add(batch)}
+ const top=new THREE.Mesh(sheet,paper);top.position.y=-.035+23*.003;top.castShadow=true;top.receiveShadow=true;group.add(top);
  root.add(group);
  }
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.46,32),binding);spine.rotation.x=Math.PI/2;spine.position.y=-.025;root.add(spine);
