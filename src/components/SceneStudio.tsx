@@ -12,6 +12,7 @@ import {
   partColor,
   readParts,
   resetParts,
+  resetPartSurface,
   useParts,
   writeLook,
   writeParts,
@@ -452,6 +453,7 @@ const SceneStudioBody: React.FC<{
               {tab === 'texture' && (
                 <>
                   <Card title="الخامة :">
+                    <MiniBtn onClick={() => { if (window.confirm("تصفير خامة وستايل العنصر المحدد فقط؟ لن تتغير أبعاده أو بياناته.")) saved(resetPartSurface(sel)); }}>تصفير النموذج</MiniBtn>
                     <Row label="او لون :">
                       <span className="flex items-center gap-1.5">
                         <input
@@ -471,7 +473,7 @@ const SceneStudioBody: React.FC<{
                         </div>
                         <MaterialPicker
                           value={look.mat}
-                          def={part.defMat}
+                          def={undefined}
                           prefer={PREFER[sel]}
                           onPick={(id) => saved(writeLook(sel, { mat: id, img: undefined }))}
                         />
