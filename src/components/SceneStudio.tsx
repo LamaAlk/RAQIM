@@ -230,7 +230,7 @@ const FrameCard: React.FC<{ frame: FrameKey; view: 'top' | 'front' }> = ({ frame
 export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const parts = useParts();
   const [sel, setSel] = useState<PartKey>('notebook-cover');
-  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign'>('sizes');
+  const [tab, setTab] = useState<'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration'>('sizes');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
@@ -280,8 +280,8 @@ const SceneStudioBody: React.FC<{
   parts: ReturnType<typeof useParts>;
   sel: PartKey;
   setSel: (k: PartKey) => void;
-  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign';
-  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign') => void;
+  tab: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration';
+  setTab: (t: 'coords' | 'texture' | 'addons' | 'sizes' | 'lighting' | 'motion' | 'bookdesign' | 'decoration') => void;
   sizeSel: SizeItemId;
   setSizeSel: (id: SizeItemId) => void;
   peek: boolean;
@@ -359,7 +359,7 @@ const SceneStudioBody: React.FC<{
             })}
           </div>
         ))}
-        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة — المصابيح' : 'الإحداثيات'}</strong>}
+        {tab !== 'texture' && tab !== 'addons' && <strong className="text-sm">{tab === 'sizes' ? 'الحجم — العناصر الكاملة' : tab === 'motion' ? 'تحريك — العناصر والمجموعات' : tab === 'decoration' ? 'الزينة' : tab === 'bookdesign' ? 'تصميم الكتب' : tab === 'lighting' ? 'الإضاءة — المصابيح' : 'الإحداثيات'}</strong>}
         <div className="flex-1" />
         <button
           type="button"
@@ -388,6 +388,7 @@ const SceneStudioBody: React.FC<{
                   
                   ['lighting', 'الاستديو الضوئي'],
                   ['bookdesign', 'تصميم الكتب'],
+                  ['decoration', 'الزينة'],
                 ] as const
               ).map(([k, l]) => (
                 <button
@@ -405,7 +406,7 @@ const SceneStudioBody: React.FC<{
 
             <div className="flex-1 p-2.5 overflow-y-auto flex flex-col gap-2.5">
               <div className="text-[12.5px] font-bold">
-                {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : 'مصادر الإضاءة'}
+                {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'decoration' ? 'الزينة الحرة وأشرطة الأقسام' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : 'مصادر الإضاءة'}
               </div>
 
               {tab === 'coords' && (
@@ -629,7 +630,8 @@ const SceneStudioBody: React.FC<{
               )}
 
               {tab === 'lighting' && <LightingStudio />}
-               {tab === 'bookdesign' && <BookDesignStudio />}
+               {tab === 'bookdesign' && <BookDesignStudio key="design" />}
+               {tab === 'decoration' && <BookDesignStudio key="decoration" decoration />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}
 
               {note && <div className="text-[11px] text-[#b91c1c] bg-[#fef2f2] rounded-md px-2 py-1.5">{note}</div>}
