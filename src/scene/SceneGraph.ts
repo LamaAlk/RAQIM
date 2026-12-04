@@ -7,6 +7,8 @@ export class SceneGraph {
  get(id:string){const o=this.manager.objects.get(id);if(!o)throw Error('Unknown scene node: '+id);return o}
  transform(id:string,patch:Partial<TransformData>){
  const o=this.get(id);
+ for(const value of [patch.position,patch.rotation,patch.scale])if(value&&(value.length!==3||!value.every(Number.isFinite)))throw Error('Invalid transform');
+ if(patch.scale?.some(v=>v===0))throw Error('Singular scale');
  if(patch.position)o.position.fromArray(patch.position);
  if(patch.rotation)o.rotation.set(...patch.rotation);
  if(patch.scale)o.scale.fromArray(patch.scale);
