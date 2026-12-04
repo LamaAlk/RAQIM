@@ -17,6 +17,8 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  if(!host.current)return;
  let scene:SceneManager;
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
+ const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
+ scene.host.addEventListener('raqim:scene-error',onSceneError);
  const materials=new RaqimMaterialBridge(e=>setError(String(e)));
  const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
@@ -56,7 +58,7 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  });
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
  camera.overview();
- return()=>{runtime.current=null;interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
+ return()=>{runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.camera.focus(pitch>.5?'board':offset>.5?'books':'table',pitch>.5?'front':'top')},[pitch,offset]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>l.dark)));
