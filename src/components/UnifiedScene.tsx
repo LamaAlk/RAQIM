@@ -4,7 +4,7 @@ import {SceneManager} from '../scene/SceneManager';
 import {CameraManager} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
 import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
-import {RaqimMaterialBridge} from '../scene/RaqimMaterialBridge';
+import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridge';
 import {LightManager} from '../scene/LightManager';
 import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
@@ -13,9 +13,9 @@ import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel,tableDetails} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
-export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
+export function UnifiedScene({pitch,offset,cover}:{pitch:number;offset:number;cover?:PreviewCover}){
  const host=useRef<HTMLDivElement>(null);
- const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager;book:BookEngine}|null>(null);
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [notebookFocus,setNotebookFocus]=useState(false);
  useEffect(()=>{
  if(!host.current)return;
@@ -83,12 +83,14 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const interaction=new InteractionManager(scene,id=>{setSelected(id||'');window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
- runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
+ runtime.current={scene,camera,lights,book,materials};
  scene.lockFrame('table');
  let alive=true;const imported:THREE.Object3D[]=[];
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
  return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
+ const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
+ useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
  useEffect(()=>{const r=runtime.current;if(!r)return;if(notebookFocus)r.camera.focus('notebook','angled');else r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset,notebookFocus]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(0);
  for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){

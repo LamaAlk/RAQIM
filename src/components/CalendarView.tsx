@@ -53,7 +53,7 @@ import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
-import { readyTextureById, requestMaterials } from '../utils/readyTextures';
+import { readyCoverById, readyTextureById, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
@@ -1025,6 +1025,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const activeCoverType: NotebookCoverType = activeProjectRef?.notebook?.cover || 'cowhide';
   const activeCoverColorImg =
     uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
+  const bundledPreviewCover = activeCoverType === 'fawn' ? 'deer'
+    : activeCoverType === 'cowhide' ? 'main-cowhide' : activeCoverType === 'zebra' ? 'zebra' : undefined;
+  const previewCover = {
+    colorUrl: activeCoverColorImg || readyCoverById(bundledPreviewCover)?.url,
+    normalUrl: bundledPreviewCover ? readyTextureById('fur-1')?.url : undefined,
+  };
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;
   const companionCoverType: NotebookCoverType =
@@ -2297,6 +2303,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
+            previewCover={previewCover}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
             camY={camY}
