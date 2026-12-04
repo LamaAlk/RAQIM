@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PhysicalLightPreview } from './LightingStudio';
 import { SkyLightControls } from './SkyLightControls';
+import { WindowLightControls } from './WindowLightControls';
 import { importStudioSky, studioSkyThumbnail } from '../scene/CustomStudioSky';
 import { studioBeamDefaults, type StudioBeam, type StudioLampId } from '../scene/StudioBeam';
 import { readParts, useParts, writeParts } from '../utils/partsStore';
@@ -86,6 +87,10 @@ export function StudioLightEditor() {
             setNotice('استُعيد شعاع المصباح الأصلي');
           }}>استعادة الشعاع الأصلي</button>
         </div>
+      </section>
+      <section className="grid gap-3 rounded-xl border border-stone-200 p-3">
+        <strong className="text-sm">ضوء النافذة</strong>
+        <WindowLightControls />
       </section>
       <section className="grid gap-3 rounded-xl border border-stone-200 p-3">
         <SkyLightControls />

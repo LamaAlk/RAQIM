@@ -1,5 +1,6 @@
 import { SkyLightControls } from './SkyLightControls';
 import { StudioLightEditor } from './StudioLightEditor';
+import { WindowLightControls } from './WindowLightControls';
 import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -673,6 +674,9 @@ const SceneStudioBody: React.FC<{
               {tab === 'lighting' && <>
                 <Card title="الإضاءة الأساسية">
                   <SkyLightControls />
+                </Card>
+                <Card title="ضوء النافذة">
+                  <WindowLightControls />
                 </Card>
                 <Card title="إضاءة إضافية">
                   <label className="flex items-center gap-2 text-xs">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StudioLightingId } from '../scene/StudioLighting';
-import type { WindowSkyId } from '../scene/WindowDaylight';
+import type { WindowLightSettings, WindowSkyId } from '../scene/WindowDaylight';
 import type { StudioBeam, StudioLampId } from '../scene/StudioBeam';
 import type { BinderRegionLook } from '../scene/BinderAtlas';
 import type { ScreenMargins } from './screenFrame';
@@ -116,6 +116,7 @@ export interface PartsState {
   studioExposure?: number;
   studioSkyOpacity?: number;
   supplementalLighting?: boolean;
+  windowLight?: Partial<WindowLightSettings>;
   lampOverrides?: Partial<Record<'board'|'floor'|'desk',boolean>>;
   binderLooks?: Record<number, BinderRegionLook>;
   colors: Record<string, string>;

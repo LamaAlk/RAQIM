@@ -1,5 +1,5 @@
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
-import { DEFAULT_WINDOW_SKY, WindowDaylight, windowSkyOf } from '../scene/WindowDaylight';
+import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields } from './DeskCameraFields';
 import { DeskBookLoading } from './DeskBookLoading';
@@ -43,8 +43,6 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  if(!host.current)return;
  let scene:SceneManager;
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
- // highlights, lamp diffusers and sunlit glints get a soft glow
- scene.effects.setBloom(true,.3,.55,.9);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
  const onRenderSize=(event:Event)=>setRenderSize((event as CustomEvent<{width:number;height:number}>).detail);
@@ -274,9 +272,12 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
   const settings=readParts();
   const exposure=THREE.MathUtils.clamp((settings.studioExposure??skyLightDefaults.brightness)/100,0,2.5);
   const tint=settings.studioLightColor??skyLightDefaults.color;
-  const windowSky=windowSkyOf(settings.studioLighting??DEFAULT_WINDOW_SKY);
+  // highlights, lamp diffusers and sunlit glints get a soft glow
+  const glow=THREE.MathUtils.clamp(settings.windowLight?.glow??windowLightDefaults.glow,0,300)/100;
+  scene.effects.setBloom(glow>0,.3*glow,.55,.9);
+  const windowSky=windowSkyOf(settings.studioLighting);
   if(windowSky){
-   daylight.apply(windowSky,exposure,new THREE.Color(tint));
+   daylight.apply(windowSky,exposure,new THREE.Color(tint),settings.windowLight);
    scene.scene.environment=daylight.environment;
    scene.scene.environmentIntensity=windowSky.env*exposure;
    scene.scene.background=daylight.background;
@@ -316,7 +317,7 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions}:{pitch:nu
  const syncEnvironment=()=>{
   updateSky();
   const settings=readParts();
-  const windowSky=windowSkyOf(settings.studioLighting??DEFAULT_WINDOW_SKY);
+  const windowSky=windowSkyOf(settings.studioLighting);
   if(windowSky){requestedStudio=windowSky.id;studioRequest++;return Promise.resolve()}
   const preset=STUDIO_LIGHTING.find(item=>item.id===settings.studioLighting)??STUDIO_LIGHTING[0];
   const custom=settings.studioLighting==='custom'?settings.customStudioSky:undefined;
