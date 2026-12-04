@@ -486,6 +486,10 @@ const SceneStudioBody: React.FC<{
                         <Row label="تصغير مع تكرار الصورة وتكبير">
                           <Slider value={look.scale ?? 100} min={10} max={150} onChange={(v) => writeLook(sel, { scale: v })} />
                         </Row>
+                        <Card title="ألوان الخامة">
+                          {([['saturation','التشبع'],['contrast','التباين'],['brightness','السطوع']] as const).map(([key,label])=><Row key={key} label={label}><Slider value={look[key]??100} min={0} max={200} onChange={v=>saved(writeLook(sel,{[key]:v}))}/><span>{look[key]??100}%</span></Row>)}
+                          <MiniBtn onClick={()=>saved(writeLook(sel,{saturation:100,contrast:100,brightness:100}))}>استعادة ألوان الخامة الأصلية</MiniBtn>
+                        </Card>
                         <Card title="نمط تكرار الخامة">
                           {([
                             ['angle', 'تدوير الصورة', 360],
