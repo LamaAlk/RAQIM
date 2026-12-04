@@ -2178,3 +2178,21 @@ img {
 }
 /* paper surface layers (relief/grain) carry no colour of their own: hide, so each part shows its one colour */
 .pbr-relief-notebook, .pbr-relief-cover, .pbr-relief-calendar, .pbr-relief-workspace, .pbr-workspace-keylight { display: none; }
+
+@font-face {
+  font-family: 'Raqim Ghafoori';
+  src: url('./assets/fonts/q-ghafoori.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Raqim Digi Cholak';
+  src: url('./assets/fonts/digi-cholak.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Raqim Yad';
+  src: url('./assets/fonts/7sn-yad-italic.ttf') format('truetype');
+  font-display: swap;
+}

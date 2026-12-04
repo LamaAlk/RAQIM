@@ -192,6 +192,9 @@ interface AtelierLeftRailProps {
 }
 
 const NOTEBOOK_FONTS = [
+  { id: 'ghafoori', label: 'غفوري', css: "'Raqim Ghafoori', serif" },
+  { id: 'digi-cholak', label: 'ديجي تشولاك', css: "'Raqim Digi Cholak', sans-serif" },
+  { id: 'yad', label: 'خط يدي', css: "'Raqim Yad', serif" },
   { id: 'amiri', label: 'أميري الكلاسيكي', css: "'Amiri', serif" },
   { id: 'ruqaa', label: 'رقعة يدوي', css: "'Aref Ruqaa', 'Amiri', serif" },
   { id: 'cormorant', label: 'كورمورانت فاخر', css: "'Cormorant Garamond', 'Amiri', serif" },

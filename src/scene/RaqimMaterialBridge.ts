@@ -1,10 +1,10 @@
 import { MaterialManager, type SurfaceKind } from './MaterialManager';
-import { PARTS, readParts, partColor, partMaterial, type PartKey, type PartsState } from '../utils/partsStore';
+import { PARTS, readParts, partColor, partMaterial, repeatTile, type PartKey, type PartsState } from '../utils/partsStore';
 import { finishColor, finishMaps } from './SurfaceMaps';
 import { materialTile } from '../utils/materialLibrary';
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
- table: 'wood', wall: 'plaster', 'notebook-paper': 'paper', 'calendar-paper': 'paper',
+ wall: 'plaster', 'notebook-paper': 'paper', 'calendar-paper': 'paper',
 } as const;
 const previewColors: Partial<Record<PartKey,string>> = {
  wall:'#dedbd5', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
@@ -17,10 +17,12 @@ export class RaqimMaterialBridge {
  private notebookCover:PreviewCover={};
  setNotebookCover(cover:PreviewCover){this.notebookCover=cover;return this.sync()}
  private listener=()=>{void this.sync().catch(this.onError)};
- constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096){
+ constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096,private tabletopAspect=2,private deskWidthPx=()=>window.innerWidth){
  this.manager=new MaterialManager(anisotropy,maxTextureSize);
  for(const p of PARTS)this.manager.create(p.key,kinds[p.key]);
  window.addEventListener('raqim-parts-change',this.listener);
+ window.addEventListener('raqim-repeat-tile-ready',this.listener);
+ window.addEventListener('resize',this.listener);
  }
  async sync(state:PartsState=readParts()){
  const tasks:Promise<void>[]=[];
@@ -29,11 +31,21 @@ export class RaqimMaterialBridge {
  const finish=l.mat==='none'?undefined:finishes[p.key as keyof typeof finishes];
  const color=state.colors[p.key]||previewColors[p.key]||partColor(p.key,state);
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
- const source=l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
+ const rawSource=l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
+ const table=p.key==='table';
+ const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l):null;
+ const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution):null;
+ const source=tableColor?.url||rawSource;
  const maps=finish&&!l.img&&!lib?.image?finishMaps(finish):null;
  const repeat=100/Math.max(1,l.scale??100);
- this.manager.update(p.key,{color:source?'#ffffff':partColor(p.key,state),repeatX:repeat,repeatY:repeat,rotation:pattern.angle??0,mirrorX:!!pattern.mirror,mirrorY:!!pattern.mirror,flipX:!!pattern.flipX,flipY:!!pattern.flipY,roughness:(l.rough??(cover?.normalUrl?83:finish==='wood'?60:finish?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
- for(const [kind,url] of [['map',source],['bumpMap',l.bump||null],['normalMap',l.bump?null:cover?.normalUrl??maps?.normal??null],['roughnessMap',maps?.roughness??null]] as const){
+ const tileFactor=tableColor?.factor??tableBump?.factor??1;
+ const viewportUnit=Math.min(window.innerWidth,window.innerHeight)/100;
+ const tableRepeat=lib&&!l.img&&lib.tileVmin>0
+  ?(this.deskWidthPx()*2+130)/Math.max(1,lib.tileVmin*viewportUnit)*repeat/tileFactor
+  :repeat/tileFactor;
+ const textureRepeat=table?tableRepeat:repeat;
+ this.manager.update(p.key,{color:source?'#ffffff':partColor(p.key,state),repeatX:textureRepeat,repeatY:textureRepeat,surfaceAspect:table?this.tabletopAspect:undefined,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cover?.normalUrl?83:table?60:finish?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:l.textureResolution??0});
+ for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||l.bump||null],['normalMap',l.bump?null:cover?.normalUrl??maps?.normal??null],['roughnessMap',maps?.roughness??null]] as const){
  const key=p.key+'/'+kind,signature=JSON.stringify([url,l.textureResolution??0]);
  if(this.signatures.get(key)===signature)continue;
  this.signatures.set(key,signature);
@@ -43,5 +55,5 @@ export class RaqimMaterialBridge {
  await Promise.all(tasks);
  }
  get(key:PartKey){return this.manager.get(key)}
- dispose(){window.removeEventListener('raqim-parts-change',this.listener);this.manager.dispose();this.signatures.clear()}
+ dispose(){window.removeEventListener('raqim-parts-change',this.listener);window.removeEventListener('raqim-repeat-tile-ready',this.listener);window.removeEventListener('resize',this.listener);this.manager.dispose();this.signatures.clear()}
 }

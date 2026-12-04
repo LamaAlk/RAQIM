@@ -132,6 +132,8 @@ interface DraftPlanTask {
   dailyTarget: number;
 }
 
+const EMPTY_PREVIEW_EVENTS = [] as const;
+
 const WEEKDAY_NAMES_AR = [
   'الأحد',
   'الإثنين',
@@ -2304,6 +2306,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             previewCover={previewCover}
+            notebookAgenda={{
+              entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,
+              paper: calPrefs.patternOverlays?.paper === 'lines' ? 'ruled'
+                : calPrefs.patternOverlays?.paper === 'dots' ? 'dotted'
+                : calPrefs.patternOverlays?.paper === 'grid' ? 'grid'
+                : effectiveProject.notebook?.paperStyle ?? 'ruled',
+              font: effectiveProject.notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif",
+            }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
             camY={camY}

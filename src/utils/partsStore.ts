@@ -217,7 +217,7 @@ export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMa
 /** Derived repeat tiles; original images remain untouched. The same layout is used for shading maps. */
 const repeatCache = new Map<string, string>();
 const repeatPending = new Set<string>();
-const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>): { url: string; factor: number } => {
+export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>): { url: string; factor: number } => {
   const patterned = !!pattern && Object.values(pattern).some(Boolean);
   const filter = `saturate(${tone?.saturation??100}%) contrast(${tone?.contrast??100}%) brightness(${tone?.brightness??100}%)`;
   const adjusted = [tone?.saturation,tone?.contrast,tone?.brightness].some(v=>v!==undefined&&v!==100);
@@ -238,7 +238,7 @@ const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resoluti
           canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio)); canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
           const context=canvas.getContext('2d')!; context.filter=filter; context.drawImage(image, 0, 0, canvas.width, canvas.height);
           if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
-          repeatCache.set(key, canvas.toDataURL('image/png')); applyParts(); return;
+          repeatCache.set(key, canvas.toDataURL('image/png')); applyParts(); window.dispatchEvent(new Event('raqim-repeat-tile-ready')); return;
         }
         const period = n * 2;
         const canvas = document.createElement('canvas');
@@ -288,6 +288,7 @@ const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resoluti
         if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
         repeatCache.set(key, url);
         applyParts();
+        window.dispatchEvent(new Event('raqim-repeat-tile-ready'));
       } finally { repeatPending.delete(key); }
     };
     image.onerror = () => repeatPending.delete(key);

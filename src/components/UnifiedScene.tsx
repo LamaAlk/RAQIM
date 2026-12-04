@@ -5,7 +5,7 @@ import {CameraManager} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
 import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridge';
-import {LightManager} from '../scene/LightManager';
+import {makeNotebookAgenda,type NotebookAgenda} from '../scene/NotebookAgenda';
 import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
 import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
@@ -13,9 +13,9 @@ import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel,tableDetails} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
-export function UnifiedScene({pitch,offset,cover}:{pitch:number;offset:number;cover?:PreviewCover}){
+export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
  const host=useRef<HTMLDivElement>(null);
- const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [notebookFocus,setNotebookFocus]=useState(false);
  useEffect(()=>{
  if(!host.current)return;
@@ -23,19 +23,23 @@ export function UnifiedScene({pitch,offset,cover}:{pitch:number;offset:number;co
  try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
- const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize);
- const graph=createRoomGraph(scene),camera=new CameraManager(scene),lights=new LightManager(scene);
- scene.scene.add(new THREE.HemisphereLight(0xfff9ed,0x77736e,1.4));
+ const tableWidth=10,tableDepth=5;
+ const materials=new RaqimMaterialBridge(e=>setError(String(e)),scene.renderer.capabilities.getMaxAnisotropy(),scene.renderer.capabilities.maxTextureSize,tableWidth/tableDepth,()=>scene.host.clientWidth);
+ const graph=createRoomGraph(scene),camera=new CameraManager(scene);
+ const windowLight=new THREE.SpotLight(0xffe7c7,115,13,Math.PI/5,.82,2);
+ windowLight.position.set(-2.4,4.5,-1.9);windowLight.target.position.set(1.8,.86,.25);
+ windowLight.castShadow=true;windowLight.shadow.mapSize.set(1024,1024);
+ windowLight.shadow.normalBias=.02;scene.scene.add(windowLight,windowLight.target);
  const add=(id:string,mesh:THREE.Object3D)=>graph.get(id).add(mesh);
  const plainFloor=new THREE.MeshPhysicalMaterial({color:'#77736e',roughness:.9});
  add('floor',solid({width:14,height:.12,depth:10},plainFloor));
  // The existing tabletop coordinates stay fixed. Five scene units represent one metre.
  graph.get('floor').position.set(0,-2.95,0);
- const tabletop=solid({width:10,height:.22,depth:5},materials.get('table'),.045,4);
- // The top is twice as wide as it is deep. Preserve the grain's texel density.
- const topUV=tabletop.geometry.attributes.uv;
+ const tabletop=solid({width:tableWidth,height:.22,depth:tableDepth},materials.get('table'),.045,4);
+ // The desk's front edge is the bottom of the 2D texture; keep both views oriented alike.
+ const {uv:topUV,position:topPosition}=tabletop.geometry.attributes;
  for(const {start,count,materialIndex} of tabletop.geometry.groups){
- if(materialIndex===2||materialIndex===3)for(let i=start;i<start+count;i++)topUV.setX(i,topUV.getX(i)*2);
+ if(materialIndex===2)for(let i=start;i<start+count;i++)topUV.setXY(i,.5+topPosition.getX(i)/tableWidth,.5-topPosition.getZ(i)/tableDepth);
  }
  add('table',tabletop);
  graph.get('table').position.y=.8;
@@ -56,13 +60,14 @@ export function UnifiedScene({pitch,offset,cover}:{pitch:number;offset:number;co
  }
  }
  graph.get('wall').position.set(0,2,-2.65);
- add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
+ add('board',framedBoard(tableWidth*.5,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
  const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
- const cornerLamp=lampModel('corner');cornerLamp.position.set(4.5,.11,-2.1);add('table',cornerLamp);
- const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.25,.11,.2);add('table',notebookLamp);
+ const cornerLamp=lampModel('corner');cornerLamp.position.set(5.36,-3.69,-1.95);add('table',cornerLamp);
+ const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.55,.11,.2);notebookLamp.scale.setScalar(3);add('table',notebookLamp);
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
- add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding')));
+ const ink={left:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0}),right:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0})};
+ add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'),ink));
  graph.get('notebook').position.set(2,.18,0);
  add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
  graph.get('calendar').position.set(-1,.15,0);
@@ -83,21 +88,37 @@ export function UnifiedScene({pitch,offset,cover}:{pitch:number;offset:number;co
  const interaction=new InteractionManager(scene,id=>{setSelected(id||'');window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
- runtime.current={scene,camera,lights,book,materials};
+ const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
+ runtime.current={scene,camera,lamps:lampSources,book,materials,ink};
  scene.lockFrame('table');
  let alive=true;const imported:THREE.Object3D[]=[];
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
  useEffect(()=>{const r=runtime.current;if(!r)return;if(notebookFocus)r.camera.focus('notebook','angled');else r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset,notebookFocus]);
- useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(0);
- for(const l of lamps.filter(l=>l.on&&l.engine==='physical')){
- const x=(l.x-50)/10,y=l.z??3,z=(l.y-50)/20;
- r.lights.set(l.id,{kind:l.beam??'spot',on:true,color:l.color,power:l.power,position:[x,y,z],target:[x+(l.beamX??0)/10,.8,z+(l.beamY??0)/10],angle:(l.spread??60)/2,distance:(l.beamHeight??100)/10,width:(l.spread??60)/50,height:.3});
+ const entries=agenda?.entries,paper=agenda?.paper,font=agenda?.font;
+ useEffect(()=>{
+ const r=runtime.current;if(!r||!entries||!paper||!font)return;
+ let current=true;
+ for(const [side,hour] of [['left',12],['right',0]] as const){
+ void makeNotebookAgenda({entries,paper,font},hour).then(texture=>{
+ if(!current){texture.dispose();return}
+ const ink=r.ink[side];ink.map?.dispose();ink.map=texture;ink.opacity=1;ink.needsUpdate=true;
+ }).catch(e=>{if(current)setError(String(e))});
  }
- r.scene.effects.setBloom(lamps.some(l=>l.on&&l.engine==='physical'&&(l.glow??0)>0),Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>(l.glow??0)/100)));
+ return()=>{current=false};
+ },[entries,paper,font]);
+ useEffect(()=>{
+ const r=runtime.current;if(!r)return;
+ for(const lamp of lamps){
+ const source=r.lamps[lamp.id];
+ if(!source||lamp.engine!=='physical')continue;
+ source.intensity=lamp.on?Math.max(0,lamp.power):0;
+ source.color.set(lamp.color);
+ source.angle=THREE.MathUtils.degToRad(THREE.MathUtils.clamp((lamp.spread??60)/2,1,89));
+ }
  },[lamps]);
- return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:48,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button type="button" aria-pressed={notebookFocus} onClick={()=>setNotebookFocus(value=>!value)}>{notebookFocus?'عرض المكتب':'تقريب الدفتر'}</button><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:90,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
+ return <div style={{position:'absolute',inset:0,background:'#070605'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:48,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button type="button" aria-pressed={notebookFocus} onClick={()=>setNotebookFocus(value=>!value)}>{notebookFocus?'عرض المكتب':'تقريب الدفتر'}</button><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:90,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
 }
