@@ -649,7 +649,7 @@ const SceneStudioBody: React.FC<{
                 <Card title="إضاءة إضافية">
                   <label className="flex items-center gap-2 text-xs">
                     <input type="checkbox" checked={parts.supplementalLighting === true}
-                      onChange={event => writeParts({ supplementalLighting: event.target.checked })} />
+                      onChange={event => writeParts({ supplementalLighting: event.target.checked, lampOverrides: {} })} />
                     تفعيل اللمبات وضوء الشباك في المشهد الثلاثي
                   </label>
                 </Card>

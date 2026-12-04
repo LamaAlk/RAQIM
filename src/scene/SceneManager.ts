@@ -12,7 +12,7 @@ export class SceneManager {
  private frame = 0;
  private disposed = false;
  private target = new THREE.Vector3(0,0.8,0);
- private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number}|null=null;
+ private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number;orbit:boolean}|null=null;
  private previous=0;
  private frameSurface:'table'|'wall'|null=null;
  private frameOffset=0;
@@ -68,7 +68,20 @@ export class SceneManager {
  }
  orbitCamera(dx:number,dy:number){this.frameSurface=null;this.destination=null;const delta=this.camera.position.clone().sub(this.target);const s=new THREE.Spherical().setFromVector3(delta);s.theta-=dx*.005;s.phi=THREE.MathUtils.clamp(s.phi-dy*.005,.08,Math.PI*.48);this.camera.up.set(0,1,0);this.camera.position.copy(this.target).add(new THREE.Vector3().setFromSpherical(s));this.camera.lookAt(this.target);this.camera.updateMatrixWorld(true)}
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
- moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45){if(this.disposed)return;if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');this.frameSurface=null;this.camera.up.set(0,1,0);this.destination={position:position.clone(),target:target.clone(),fov:THREE.MathUtils.clamp(fov,10,100)}}
+ releaseCamera(){this.frameSurface=null;this.destination=null}
+ moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45,options:{immediate?:boolean;orbit?:boolean}={}){
+  if(this.disposed)return;
+  if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');
+  this.releaseCamera();
+  this.camera.up.set(0,1,0);
+  const nextFov=THREE.MathUtils.clamp(fov,10,100);
+  if(options.immediate){
+   this.camera.position.copy(position);this.target.copy(target);this.camera.fov=nextFov;
+   this.camera.lookAt(target);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true);
+   return;
+  }
+  this.destination={position:position.clone(),target:target.clone(),fov:nextFov,orbit:options.orbit??false};
+ }
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
   if(this.disposed||this.contextLost||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
@@ -85,7 +98,28 @@ export class SceneManager {
   this.frame=0;
   if(this.disposed||this.contextLost||document.hidden||this.failed)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
-  if(this.destination){const d=this.destination,k=1-Math.exp(-7*dt);this.camera.position.lerp(d.position,k);this.target.lerp(d.target,k);this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);if(this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){this.camera.position.copy(d.position);this.target.copy(d.target);this.camera.fov=d.fov;this.destination=null}this.camera.lookAt(this.target);this.camera.updateProjectionMatrix()}
+  if(this.destination){
+   const d=this.destination,k=1-Math.exp(-7*dt);
+   if(d.orbit){
+    const from=new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.target));
+    const to=new THREE.Spherical().setFromVector3(d.position.clone().sub(d.target));
+    const yaw=THREE.MathUtils.euclideanModulo(to.theta-from.theta+Math.PI,Math.PI*2)-Math.PI;
+    from.theta+=yaw*k;
+    from.phi=THREE.MathUtils.lerp(from.phi,to.phi,k);
+    from.radius=THREE.MathUtils.lerp(from.radius,to.radius,k);
+    this.target.lerp(d.target,k);
+    this.camera.position.copy(new THREE.Vector3().setFromSpherical(from).add(this.target));
+   }else{
+    this.camera.position.lerp(d.position,k);
+    this.target.lerp(d.target,k);
+   }
+   this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);
+   if(this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){
+    this.camera.position.copy(d.position);this.target.copy(d.target);this.camera.fov=d.fov;this.destination=null;
+   }
+   this.camera.lookAt(this.target);
+   this.camera.updateProjectionMatrix();
+  }
   this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,1-Math.exp(-9*dt));this.constrainFrame();
   try{this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };

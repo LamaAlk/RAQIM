@@ -24,6 +24,16 @@ export class CameraManager {
  this.focusId=id;this.view=view;
  this.manager.moveCamera(center.clone().addScaledVector(direction,distance),center,this.fov);
  }
+ focusDesk(view:'desk'|'top'|'front',immediate=false){
+ const table=this.manager.objects.get('table');
+ if(!table)return;
+ const target=table.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,-.12,.12));
+ const fov=45;
+ const distance=Math.max(6.65,5/(Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.35,this.manager.camera.aspect)*.90));
+ const elevation=THREE.MathUtils.degToRad(view==='top'?89.7:view==='front'?34:55);
+ const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance);
+ this.manager.moveCamera(target.clone().add(offset),target,fov,{immediate,orbit:true});
+ }
  setFov(value:number){if(!Number.isFinite(value))return;this.fov=THREE.MathUtils.clamp(value,15,90);if(this.focusId)this.focus(this.focusId)}
  setFraming(padding:number){if(!Number.isFinite(padding))return;this.padding=THREE.MathUtils.clamp(padding,1.01,4);if(this.focusId)this.focus(this.focusId)}
  setView(view:CameraView){this.view=view;if(this.focusId)this.focus(this.focusId,view)}

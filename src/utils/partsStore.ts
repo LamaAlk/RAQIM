@@ -112,6 +112,7 @@ export interface PartsState {
   studioExposure?: number;
   studioSkyOpacity?: number;
   supplementalLighting?: boolean;
+  lampOverrides?: Partial<Record<'board'|'floor'|'desk',boolean>>;
   binderLooks?: Record<number, BinderRegionLook>;
   colors: Record<string, string>;
   looks?: Record<string, PartLook>;

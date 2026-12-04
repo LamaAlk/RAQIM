@@ -4,7 +4,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { STUDIO_LIGHTING, skyLightDefaults, type StudioLightingId } from '../scene/StudioLighting';
 import { bindCommodeDrawers, loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
-import { readParts } from '../utils/partsStore';
+import { readParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
@@ -22,8 +22,9 @@ import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:number;cover?:PreviewCover;agenda?:NotebookAgenda}){
  const host=useRef<HTMLDivElement>(null);
+ const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;ink:{left:THREE.MeshStandardMaterial;right:THREE.MeshStandardMaterial}}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'notebook'>('desk');
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'desk'|'top'|'front'|'free'|'notebook'>('desk');
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -67,6 +68,9 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
  const cornerLamp=lampModel('corner');cornerLamp.position.set(5.36,-3.69,-1.43);add('table',cornerLamp);
  const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.55,.11,.2);notebookLamp.scale.setScalar(3);add('table',notebookLamp);
+ boardLamp.userData.sceneId='lamp-board';
+ cornerLamp.userData.sceneId='lamp-floor';
+ notebookLamp.userData.sceneId='lamp-desk';
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
  const ink={left:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0}),right:new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,opacity:0})};
  add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'),ink));
@@ -106,9 +110,17 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  },id=>{
  if(id==='notebook')setView('notebook');
  else if(id==='books')book.setOpen(true);
+ else if(id==='lamp-board'||id==='lamp-floor'||id==='lamp-desk'){
+  const lampId=id==='lamp-board'?'board':id==='lamp-floor'?'floor':'desk';
+  const source=lampSources[lampId];
+  const settings=readParts();
+  writeParts({lampOverrides:{...settings.lampOverrides,[lampId]:!(source.visible&&source.intensity>0)}});
+ }
  else drawers?.toggle(id);
- });
+ },()=>freeCamera.current);
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
+ const defaultPowers=new Map(Object.values(lampSources).map(source=>[source,source.intensity]));
+ for(const source of Object.values(lampSources))source.userData.configuredPower=source.intensity;
  const diffusers=new Map<THREE.MeshStandardMaterial,{level:number;source:THREE.SpotLight}>();
  for(const source of [lampSources.board,lampSources.floor,lampSources.desk]){
   source.parent?.traverse(object=>{
@@ -117,13 +129,19 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
   });
  }
  const syncSupplemental=()=>{
-  const enabled=readParts().supplementalLighting===true;
-  for(const source of Object.values(lampSources))source.visible=enabled;
-  for(const [material,{level,source}] of diffusers)material.emissiveIntensity=enabled&&source.intensity>0?level:0;
+  const {supplementalLighting,lampOverrides}=readParts();
+  lampSources.window.visible=supplementalLighting===true;
+  for(const id of ['board','floor','desk'] as const){
+   const source=lampSources[id],on=lampOverrides?.[id];
+   source.visible=on??supplementalLighting===true;
+   const power=Number(source.userData.configuredPower);
+   source.intensity=on===true&&power===0?defaultPowers.get(source)??0:power;
+  }
+  for(const [material,{level,source}] of diffusers)material.emissiveIntensity=source.visible&&source.intensity>0?level:0;
  };
  window.addEventListener('raqim-parts-change',syncSupplemental);syncSupplemental();
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials,ink};
- scene.lockFrame('table');
+ camera.focusDesk('desk',true);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let environment:THREE.Texture|undefined;
@@ -193,7 +211,14 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
- useEffect(()=>{const r=runtime.current;if(!r)return;if(view==='notebook')r.camera.focus('notebook','angled');else if(pitch>.5||view==='top')r.scene.lockFrame(pitch>.5?'wall':'table',offset);else r.camera.focus('table','angled')},[pitch,offset,view]);
+ useEffect(()=>{
+ const r=runtime.current;if(!r)return;
+ freeCamera.current=view==='free';
+ if(view==='free'){r.scene.releaseCamera();return}
+ if(view==='notebook'){r.camera.focus('notebook','angled');return}
+ if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',offset);return}
+ r.camera.focusDesk(view);
+ },[pitch,offset,view,renderSize.width,renderSize.height]);
  const entries=agenda?.entries,paper=agenda?.paper,font=agenda?.font;
  useEffect(()=>{
  const r=runtime.current;if(!r||!entries||!paper||!font)return;
@@ -211,7 +236,7 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  for(const lamp of lamps){
  const source=r.lamps[lamp.id];
  if(!source||lamp.engine!=='physical')continue;
- source.intensity=lamp.on?Math.max(0,lamp.power):0;
+ source.userData.configuredPower=lamp.on?Math.max(0,lamp.power):0;
  source.color.set(lamp.color);
  source.angle=THREE.MathUtils.degToRad(THREE.MathUtils.clamp((lamp.spread??60)/2,1,89));
  }
@@ -227,7 +252,9 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
     </div>
    </details>
    <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>
-   <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>عرض علوي</button>
+   <button type="button" aria-pressed={view==='top'} onClick={()=>setView('top')}>رأسي</button>
+   <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>أمامي مائل</button>
+   <button type="button" aria-pressed={view==='free'} onClick={()=>setView('free')}>كاميرا حرة</button>
    <button type="button" aria-pressed={view==='notebook'} onClick={()=>setView('notebook')}>تقريب الدفتر</button>
    <button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button>
    <button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button>
