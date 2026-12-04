@@ -22,7 +22,7 @@ export class RenderEffects {
  this.composer.addPass(this.dof);this.composer.addPass(this.bloom);this.composer.addPass(this.output);
  }
  setBloom(enabled:boolean,strength=.3,radius=.4,threshold=.85){this.bloom.enabled=enabled;this.bloom.strength=Math.max(0,strength);this.bloom.radius=THREE.MathUtils.clamp(radius,0,1);this.bloom.threshold=Math.max(0,threshold)}
- setDepthOfField(enabled:boolean,focus=3,aperture=.001,maxblur=.01){this.dof.enabled=enabled;this.dof.uniforms.focus.value=Math.max(.01,focus);this.dof.uniforms.aperture.value=Math.max(0,aperture);this.dof.uniforms.maxblur.value=Math.max(0,maxblur)}
+ setDepthOfField(enabled:boolean,focus=3,aperture=.001,maxblur=.01){this.dof.enabled=enabled;(this.dof.uniforms as Record<string,THREE.IUniform>).focus.value=Math.max(.01,focus);(this.dof.uniforms as Record<string,THREE.IUniform>).aperture.value=Math.max(0,aperture);(this.dof.uniforms as Record<string,THREE.IUniform>).maxblur.value=Math.max(0,maxblur)}
  captureEnvironment(position:THREE.Vector3,exclude:THREE.Object3D[]=[]){
  const visibility=exclude.map(o=>o.visible);const scene=this.manager.scene;const old=scene.environment;
  try{exclude.forEach(o=>o.visible=false);scene.environment=this.previousEnvironment;this.cube.position.copy(position);this.cube.update(this.manager.renderer,scene);scene.environment=this.cubeTarget.texture}
