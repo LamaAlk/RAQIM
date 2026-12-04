@@ -16,7 +16,7 @@ export class InteractionManager {
   const hit=this.manager.pick(e.clientX,e.clientY);
   if(hit)this.bookActions?.lift(hit.id);
  };
- constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string,event:PointerEvent)=>void=()=>{},private canOrbit:(pointerType?:string)=>boolean=()=>true,private bookActions?:{context:(id:string)=>boolean;lift:(id:string)=>void},private onOrbitStart:()=>void=()=>{},private onSceneTap:(id:string|null,event:PointerEvent)=>void=()=>{}){
+ constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string,event:PointerEvent)=>void=()=>{},private canOrbit:(pointerType?:string)=>boolean=()=>true,private bookActions?:{context:(id:string)=>boolean;lift:(id:string)=>void},private onOrbitStart:()=>void=()=>{},private onSceneTap:(id:string|null,event:PointerEvent)=>void=()=>{},private onMouseOrbit?:(dx:number,dy:number,start:boolean)=>void){
  this.canvas=manager.renderer.domElement;this.canvas.addEventListener('wheel',this.wheel,{passive:false});
  this.canvas.addEventListener('contextmenu',this.openContext);this.canvas.addEventListener('dblclick',this.doubleClick);
  this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
@@ -39,9 +39,12 @@ export class InteractionManager {
  }
  const orbit=this.orbit;
  if(orbit?.pointer===e.pointerId){
-  if(!orbit.started){orbit.started=true;this.onOrbitStart()}
+  const start=!orbit.started;
+  if(start){orbit.started=true;this.onOrbitStart()}
+  const horizontal=e.clientX-orbit.x;
   const vertical=e.clientY-orbit.y;
-  this.manager.orbitCamera(e.clientX-orbit.x,e.pointerType==='mouse'?-vertical:vertical);
+  if(e.pointerType==='mouse'&&this.onMouseOrbit)this.onMouseOrbit(horizontal,vertical,start);
+  else this.manager.orbitCamera(horizontal,e.pointerType==='mouse'?-vertical:vertical);
   orbit.x=e.clientX;
   orbit.y=e.clientY;
   e.preventDefault();

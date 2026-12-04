@@ -5,7 +5,10 @@ export type CameraView='front'|'top'|'angled'|'close';
 const directions:Record<CameraView,THREE.Vector3>={
  front:new THREE.Vector3(0,.08,1),top:new THREE.Vector3(0,1,.001),angled:new THREE.Vector3(.65,.8,1),close:new THREE.Vector3(0,.45,1)
 };
+type DeskPose={position:THREE.Vector3;target:THREE.Vector3;fov:number};
+
 export class CameraManager {
+ private mouseDrag:{start:DeskPose;board:DeskPose;desk:DeskPose;x:number;y:number}|null=null;
  private focusId:string|null=null;
  private view:CameraView='angled';
  private fov=45;
@@ -25,7 +28,7 @@ export class CameraManager {
  this.focusId=id;this.view=view;
  this.manager.moveCamera(center.clone().addScaledVector(direction,distance),center,this.fov);
  }
- focusDesk(view:DeskCameraView,immediate=false,side=0,depth=0,lift=0){
+ private deskPose(view:DeskCameraView,side=0,depth=0,lift=0):DeskPose|undefined{
  const table=this.manager.objects.get('table');
  if(!table)return;
  const target=table.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(THREE.MathUtils.clamp(side,-1,1)*2.65,-.12,.12));
@@ -36,7 +39,45 @@ export class CameraManager {
  const screenUp=new THREE.Vector3(0,Math.cos(elevation),-Math.sin(elevation));
  target.addScaledVector(screenUp,THREE.MathUtils.clamp(lift,-1,1)*1.45);
  const offset=new THREE.Vector3(0,Math.sin(elevation),Math.cos(elevation)).multiplyScalar(distance * deskDepthScale(depth));
- this.manager.moveCamera(target.clone().add(offset),target,fov,{immediate,orbit:true});
+ return {position:target.clone().add(offset),target,fov};
+ }
+ focusDesk(view:DeskCameraView,immediate=false,side=0,depth=0,lift=0){
+  const pose=this.deskPose(view,side,depth,lift);
+  if(pose)this.manager.moveCamera(pose.position,pose.target,pose.fov,{immediate,orbit:true});
+ }
+ dragDeskView(dx:number,dy:number,start:boolean){
+  if(start){
+   const from=this.manager.viewPose();
+   const desk=this.deskPose('desk');
+   const board=this.manager.objects.get('board');
+   const bounds=board&&new THREE.Box3().setFromObject(board);
+   if(!desk||!bounds||bounds.isEmpty()){
+    this.mouseDrag=null;
+   }else{
+    const target=bounds.getCenter(new THREE.Vector3());
+    const radius=bounds.getBoundingSphere(new THREE.Sphere()).radius;
+    const vertical=THREE.MathUtils.degToRad(from.fov*.5);
+    const horizontal=Math.atan(Math.tan(vertical)*this.manager.camera.aspect);
+    const direction=new THREE.Vector3(0,.7,1).normalize();
+    const fit=radius/Math.sin(Math.min(vertical,horizontal))*1.2;
+    const height=(Math.max(10.5,from.position.y)-target.y)/direction.y;
+    const position=target.clone().addScaledVector(direction,Math.max(fit,height));
+    this.mouseDrag={start:from,desk,board:{position,target,fov:from.fov},x:0,y:0};
+   }
+  }
+  const drag=this.mouseDrag;
+  if(!drag){this.manager.orbitCamera(dx,-dy);return}
+  drag.x+=dx;
+  drag.y=THREE.MathUtils.clamp(drag.y+dy,-180,180);
+  const rising=drag.y<0;
+  const end=rising?drag.board:drag.desk;
+  const progress=Math.abs(drag.y)/180;
+  const eased=progress*progress*(3-2*progress);
+  const target=drag.start.target.clone().lerp(end.target,eased);
+  const position=drag.start.position.clone().lerp(end.position,eased);
+  const yaw=-drag.x*.005*(rising?1-eased:1);
+  position.sub(target).applyAxisAngle(new THREE.Vector3(0,1,0),yaw).add(target);
+  this.manager.moveCamera(position,target,THREE.MathUtils.lerp(drag.start.fov,end.fov,eased),{immediate:true});
  }
  setFov(value:number){if(!Number.isFinite(value))return;this.fov=THREE.MathUtils.clamp(value,15,90);if(this.focusId)this.focus(this.focusId)}
  setFraming(padding:number){if(!Number.isFinite(padding))return;this.padding=THREE.MathUtils.clamp(padding,1.01,4);if(this.focusId)this.focus(this.focusId)}

@@ -110,6 +110,7 @@ export class SceneManager {
   this.moveCamera(position,target,fov,{orbit:true});
  }
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
+ viewPose(){return {position:this.camera.position.clone(),target:this.target.clone(),fov:this.camera.fov}}
  releaseCamera(){this.frameSurface=null;this.destination=null}
  moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45,options:{immediate?:boolean;orbit?:boolean}={}){
   if(this.disposed)return;

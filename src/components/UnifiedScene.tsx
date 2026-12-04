@@ -83,7 +83,11 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
  tray.position.set(0,-1.29,.12);add('board-frame',tray);
  graph.get('board').position.set(0,.42,.19);
  const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
- const cornerLamp=lampModel('corner');cornerLamp.position.set(5.36,-3.69,-1.43);add('table',cornerLamp);
+ const cornerLamp=lampModel('corner');
+ const cornerLampScale=3;
+ cornerLamp.position.set(5.36,-3.69,-1.43);
+ cornerLamp.scale.setScalar(cornerLampScale);
+ add('table',cornerLamp);
  const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.55,.11,.2);notebookLamp.scale.setScalar(3);add('table',notebookLamp);
  boardLamp.userData.sceneId='lamp-board';
  cornerLamp.userData.sceneId='lamp-floor';
@@ -187,8 +191,11 @@ export function UnifiedScene({pitch,offset,cover,agenda,onBookOptions,activeAxes
   const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top-close':null;
   if(!next)return;
   setSide(0);setDepth(0);setLift(0);setView(next);
- });
+ },(dx,dy,start)=>camera.dragDeskView(dx,dy,start));
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
+ // Scale the fixture above its base while retaining the old light target in world space.
+ lampSources.floor.target.position.divideScalar(cornerLampScale);
+ lampSources.floor.distance+=lampSources.floor.position.y*(cornerLampScale-1);
  const defaultPowers=new Map(Object.values(lampSources).map(source=>[source,source.intensity]));
  for(const source of Object.values(lampSources))source.userData.configuredPower=source.intensity;
  const diffusers=new Map<THREE.MeshStandardMaterial,{level:number;source:THREE.SpotLight}>();
