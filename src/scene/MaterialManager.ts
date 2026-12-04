@@ -1,0 +1,39 @@
+import * as THREE from 'three';
+export type SurfaceKind='wood'|'leather'|'paper'|'metal'|'glass';
+export type MapKind='map'|'normalMap'|'bumpMap'|'roughnessMap'|'metalnessMap'|'displacementMap';
+export type SurfaceSettings={color:string;roughness:number;metalness:number;clearcoat:number;clearcoatRoughness:number;transmission:number;thickness:number;ior:number;bumpScale:number;normalStrength:number;displacementScale:number;repeatX:number;repeatY:number;rotation:number;mirrorX:boolean;mirrorY:boolean;flipX:boolean;flipY:boolean;offsetX:number;offsetY:number;resolution:number;sheen:number};
+const base:SurfaceSettings={color:'#ffffff',roughness:.7,metalness:0,clearcoat:0,clearcoatRoughness:.4,transmission:0,thickness:.01,ior:1.5,bumpScale:.02,normalStrength:1,displacementScale:0,repeatX:1,repeatY:1,rotation:0,mirrorX:false,mirrorY:false,flipX:false,flipY:false,offsetX:0,offsetY:0,resolution:0,sheen:0};
+const presets:Record<SurfaceKind,Partial<SurfaceSettings>>={wood:{roughness:.55,clearcoat:.15},leather:{roughness:.68,sheen:.25},paper:{roughness:.9},metal:{metalness:1,roughness:.28},glass:{transmission:1,roughness:.08,thickness:.05,ior:1.5}};
+type Entry={material:THREE.MeshPhysicalMaterial;settings:SurfaceSettings;maps:Map<MapKind,THREE.Texture>;versions:Map<MapKind,number>};
+export class MaterialManager {
+ private entries=new Map<string,Entry>();
+ private loader=new THREE.TextureLoader();
+ create(id:string,kind:SurfaceKind,patch:Partial<SurfaceSettings>={}){
+ if(this.entries.has(id))throw Error('Duplicate material: '+id);
+ const e:Entry={material:new THREE.MeshPhysicalMaterial(),settings:{...base,...presets[kind],...patch},maps:new Map(),versions:new Map()};
+ this.entries.set(id,e);this.apply(e);return e.material;
+ }
+ private entry(id:string){const e=this.entries.get(id);if(!e)throw Error('Unknown material: '+id);return e}
+ get(id:string){return this.entry(id).material}
+ update(id:string,patch:Partial<SurfaceSettings>){const e=this.entry(id);Object.assign(e.settings,patch);this.apply(e)}
+ private transform(t:THREE.Texture,s:SurfaceSettings){
+ t.wrapS=s.mirrorX?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;t.wrapT=s.mirrorY?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;
+ t.repeat.set(Math.max(.001,Math.abs(s.repeatX))*(s.flipX?-1:1),Math.max(.001,Math.abs(s.repeatY))*(s.flipY?-1:1));t.center.set(.5,.5);t.rotation=THREE.MathUtils.degToRad(s.rotation);t.offset.set(s.offsetX,s.offsetY);t.needsUpdate=true;
+ }
+ private apply(e:Entry){const s=e.settings,m=e.material,c=(n:number)=>THREE.MathUtils.clamp(n,0,1);
+ m.color.set(s.color);m.roughness=c(s.roughness);m.metalness=c(s.metalness);m.clearcoat=c(s.clearcoat);m.clearcoatRoughness=c(s.clearcoatRoughness);m.transmission=c(s.transmission);m.thickness=Math.max(0,s.thickness);m.ior=THREE.MathUtils.clamp(s.ior,1,2.333);m.bumpScale=s.bumpScale;m.normalScale.set(s.normalStrength,s.normalStrength);m.displacementScale=s.displacementScale;m.sheen=c(s.sheen);m.sheenColor.set(s.color);for(const t of e.maps.values())this.transform(t,s);m.needsUpdate=true;
+ }
+ async setMap(id:string,kind:MapKind,url:string|null){
+ const e=this.entry(id),version=(e.versions.get(kind)||0)+1;e.versions.set(kind,version);
+ if(!url){e.maps.get(kind)?.dispose();e.maps.delete(kind);e.material[kind]=null;e.material.needsUpdate=true;return}
+ const t=await this.loader.loadAsync(url);
+ if(this.entries.get(id)!==e||e.versions.get(kind)!==version){t.dispose();return}
+ const limit=e.settings.resolution;
+ if(limit>0&&t.image?.width&&t.image?.height){const k=Math.min(1,limit/Math.max(t.image.width,t.image.height));if(k<1){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(t.image.width*k));canvas.height=Math.max(1,Math.round(t.image.height*k));const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(t.image,0,0,canvas.width,canvas.height);t.image=canvas}}}
+ t.colorSpace=kind==='map'?THREE.SRGBColorSpace:THREE.NoColorSpace;this.transform(t,e.settings);
+ e.maps.get(kind)?.dispose();e.maps.set(kind,t);e.material[kind]=t;e.material.needsUpdate=true;
+ }
+ snapshot(id:string){return {...this.entry(id).settings}}
+ remove(id:string){const e=this.entries.get(id);if(!e)return;for(const t of e.maps.values())t.dispose();e.material.dispose();this.entries.delete(id)}
+ dispose(){for(const id of this.entries.keys())this.remove(id)}
+}
