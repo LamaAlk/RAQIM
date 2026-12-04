@@ -123,6 +123,7 @@ export const DEFAULT_DESK_BOOKS: DeskBook[] = [
 const SEND_AWAY_PX = 110;
 
 export const DeskBooks: React.FC<{
+  shelfMode?:boolean;
   books: DeskBook[] | undefined;
   onChange: (books: DeskBook[]) => void;
   isDark: boolean;
@@ -133,7 +134,7 @@ export const DeskBooks: React.FC<{
   onUnshelve?: () => void;
   /** Dragged to the left: the books move aside. */
   onShelve?: () => void;
-}> = ({ books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
+}> = ({ shelfMode=false, books: booksProp, onChange, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   useEffect(() => {
     if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;
@@ -153,7 +154,7 @@ export const DeskBooks: React.FC<{
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booksProp]);
-  const H = useNotebookHeight();
+  const fullH = useNotebookHeight();const H=shelfMode?Math.min(fullH,Math.max(110,window.innerWidth*.38)):fullH;
   const sizeOf = (shape: DeskBookShape) => ({ w: Math.round(H * SHAPE[shape].ratio), h: Math.round(H) });
   const rub = useRef<RubHandle | null>(null);
   const lastMove = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -410,8 +411,9 @@ export const DeskBooks: React.FC<{
         )
       : null;
 
+  if(shelfMode&&!open)return <div ref={rootRef} style={{display:'flex',alignItems:'end',gap:5,minHeight:150,overflowX:'auto',padding:'8px 4px 0'}}>{books.map((b,i)=><button key={b.id} onClick={()=>openBook(b.id)} style={{...coverStyle(b),position:'relative',width:36,flexShrink:0,height:110+(i%3)*12,borderRadius:'3px 2px 2px 3px',boxShadow:'inset 4px 0 5px #0004,2px 2px 4px #0005',color:'#fff5df',writingMode:'vertical-rl',padding:6}}>{b.title||'دفتر '+(i+1)}</button>)}</div>;
   return (
-    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none">
+    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none" style={shelfMode?{position:"fixed",zIndex:100,background:"#40372e",pointerEvents:"auto"}:undefined}>
       {shelfEdge}
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"

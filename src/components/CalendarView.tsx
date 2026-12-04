@@ -59,6 +59,7 @@ import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
 import { DeskBooks } from './DeskBooks';
+import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
 import { Whiteboard, requestWhiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
@@ -863,6 +864,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [isWideScreen, setIsWideScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
   );
+  const phoneWorkspace=usePhoneWorkspace();
   const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
   useEffect(() => {
     if (!camOn) setDeskPitch(0);
@@ -2328,13 +2330,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             enabled={camOn}
             floor={renderDeskFloor()}
             wallNear={
-              wallsReady && (
+              (wallsReady || phoneWorkspace) && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-end justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
                     <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative', maxWidth:'100%', maxHeight:'100%', minHeight:0, minWidth:0 }}>
                     <Whiteboard
                       pins
-                      listening={deskView === 'front' && !deskAtFar}
+                      listening={phoneWorkspace || (deskView === 'front' && !deskAtFar)}
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
@@ -2347,6 +2349,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             farSide={
               <>
                 <DeskBooks
+                  shelfMode={phoneWorkspace}
                   books={state.deskBooks}
                   isDark={isDark}
                   soundOn={notebookSoundOn}
