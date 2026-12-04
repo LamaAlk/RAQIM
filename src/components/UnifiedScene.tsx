@@ -1,3 +1,5 @@
+import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
+import { readParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
@@ -76,15 +78,30 @@ export function UnifiedScene({pitch,offset,cover,agenda}:{pitch:number;offset:nu
  const movable=['notebook','calendar','books','timeline'];
  const storageKey='raqim.webgl.positions.v1';
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
- const interaction=new InteractionManager(scene,id=>{setSelected(id||'');window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
+ const interaction=new InteractionManager(scene,(id,materialIndex)=>{
+ setSelected(id==='binder-sample'?'دفتر Binder':id||'');
+ window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}));
+ if(id==='binder-sample'&&materialIndex!==undefined){
+  requestAnimationFrame(()=>{if(alive)window.dispatchEvent(new CustomEvent(BINDER_REGION_SELECT,{detail:materialIndex}))});
+ }
+ },id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  runtime.current={scene,camera,lamps:lampSources,book,materials,ink};
  scene.lockFrame('table');
- let alive=true;const imported:THREE.Object3D[]=[];
+ let alive=true;
+ let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
+ const syncBinder=()=>binder?.apply(readParts().binderLooks);
+ window.addEventListener('raqim-parts-change',syncBinder);
+ void loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
+  if(!alive){model.dispose();return}
+  binder=model;model.root.position.set(-3.4,.111,-1.73);
+  scene.register('binder-sample',model.root,'table');syncBinder();
+ }).catch(error=>{if(alive)setError(String(error))});
+ const imported:THREE.Object3D[]=[];
  void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
- return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}ink.left.map?.dispose();ink.right.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);

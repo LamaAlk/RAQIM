@@ -1,3 +1,4 @@
+import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -238,6 +239,7 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     const mapping: Record<string, PartKey> = {table:'table',wall:'wall',board:'whiteboard','board-frame':'board-frame','board-surface':'whiteboard',notebook:'notebook-cover',books:'notebook-cover',calendar:'calendar-paper'};
     const select = (event: Event) => {
       const id = (event as CustomEvent).detail;
+      if (id === 'binder-sample') setTab('texture');
       if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(mapping,id)) setSel(mapping[id]);
     };
     window.addEventListener('raqim:scene-selection',select);
@@ -425,6 +427,8 @@ const SceneStudioBody: React.FC<{
               <div className="text-[12.5px] font-bold">
                 {tab === 'texture' || tab === 'addons' ? `${group.label} ← ${part.label}` : tab === 'sizes' ? 'اختيار العنصر الكامل' : tab === 'motion' ? 'تحديد مجموعة التحريك' : tab === 'decoration' ? 'الزينة الحرة وأشرطة الأقسام' : tab === 'bookdesign' ? 'تحرير الغلاف والصفحات' : 'مصادر الإضاءة'}
               </div>
+
+              {tab === 'texture' && <BinderAtlasEditor />}
 
               {tab === 'coords' && (
                 <>

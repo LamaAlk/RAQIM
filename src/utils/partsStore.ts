@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { BinderRegionLook } from '../scene/BinderAtlas';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
 import tableWoodHeight from '../assets/textures/table-warm-oak-height.webp';
@@ -104,6 +105,7 @@ export interface PartLook {
 }
 
 export interface PartsState {
+  binderLooks?: Record<number, BinderRegionLook>;
   colors: Record<string, string>;
   looks?: Record<string, PartLook>;
   frames?: { calendar?: ScreenMargins; timeline?: ScreenMargins; books?: ScreenMargins; notebook?: ScreenMargins };

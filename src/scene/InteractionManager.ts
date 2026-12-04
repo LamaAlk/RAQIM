@@ -4,13 +4,13 @@ export class InteractionManager {
  private canvas:HTMLCanvasElement;
  private drag:{id:string;object:THREE.Object3D;plane:THREE.Plane;offset:THREE.Vector3;pointer:number}|null=null;
  private ray=new THREE.Raycaster();
- constructor(private manager:SceneManager,private onSelect:(id:string|null)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{}){
+ constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{}){
  this.canvas=manager.renderer.domElement;
  this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
  }
  private down=(e:PointerEvent)=>{
  if(e.button!==0||this.drag)return;
- const hit=this.manager.pick(e.clientX,e.clientY);this.onSelect(hit?.id??null);
+ const hit=this.manager.pick(e.clientX,e.clientY);this.onSelect(hit?.id??null,hit?.materialIndex);
  if(!hit||!this.canDrag(hit.id))return;
  const origin=hit.object.getWorldPosition(new THREE.Vector3());
  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),hit.point);
