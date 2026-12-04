@@ -78,7 +78,7 @@ const readPicture = (file: File, max = 1024): Promise<string> =>
   });
 
 const Card: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, children }) => (
-  <div className="bg-white border border-[#d1d5db] rounded-lg px-3 py-2.5 flex flex-col gap-[7px]">
+  <div className="bg-white/90 border border-white/70 rounded-2xl px-3 py-3 shadow-sm flex flex-col gap-[7px]">
     {title && <div className="text-[12px] font-bold text-[#1f2937]">{title}</div>}
     {children}
   </div>
@@ -125,7 +125,7 @@ const Slider: React.FC<{ value: number; onChange: (v: number) => void; min: numb
     step={step}
     value={value}
     onChange={(e) => onChange(Number(e.target.value))}
-    className="w-[110px] accent-[#00b85c] cursor-pointer"
+    className="w-[110px] accent-[#007aff] cursor-pointer"
   />
 );
 
@@ -314,6 +314,7 @@ const SceneStudioBody: React.FC<{
 
   return createPortal(
     <div dir="rtl" data-scene-studio="" className="fixed inset-0 z-[10000] pointer-events-none font-[system-ui]" style={{ color: '#1f2937' }}>
+      <style>{`[data-scene-studio] {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;} [data-scene-studio] header,[data-scene-studio] aside {backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);} [data-scene-studio] button,[data-scene-studio] select,[data-scene-studio] input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=file]) {border-radius:10px;} [data-scene-studio] input[type=range]{accent-color:#007aff;} [data-scene-studio] input[type=checkbox]{appearance:none;width:32px;height:19px;border-radius:20px;background:#c7c7cc;position:relative;flex-shrink:0;vertical-align:middle;cursor:pointer;} [data-scene-studio] input[type=checkbox]:checked{background:#34c759;} [data-scene-studio] input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;} [data-scene-studio] input[type=checkbox]:checked::after{left:15px;} [data-scene-studio] :focus-visible{outline:2px solid #007aff;outline-offset:2px;} [data-scene-studio] button:disabled{opacity:.45;} `}</style>
       {tab === 'sizes' && !lampSel && <SizesOverlay live={live} sel={sizeSel} />}
       {tab !== 'sizes' && parts.showFrames && (
         <div className="absolute inset-0" aria-hidden="true">
@@ -339,7 +340,7 @@ const SceneStudioBody: React.FC<{
       )}
 
       {/* top bar: the parts in their groups */}
-      <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
+      <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white/80 border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
         {(tab === 'texture' || tab === 'addons') && PART_GROUPS.map((g) => (
           <div key={g.label} className="flex gap-[2px]" title={g.label}>
             {g.keys.map((k) => {
@@ -378,8 +379,8 @@ const SceneStudioBody: React.FC<{
       {!peek && (
         <>
           {/* right: the inspector */}
-          <aside className="pointer-events-auto absolute top-[52px] bottom-2 right-2 w-[330px] flex bg-white rounded-lg border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
-            <div className="w-[34px] bg-[#f9fafb] border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
+          <aside className="pointer-events-auto absolute top-[52px] bottom-2 right-2 w-[min(390px,calc(100vw-16px))] flex bg-[#f2f2f7]/90 rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+            <div className="w-[38px] bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-3 gap-1.5">
               {(
                 [
                   ['texture', 'الخامات'],
@@ -417,7 +418,7 @@ const SceneStudioBody: React.FC<{
                         type="checkbox"
                         checked={!!parts.showFrames}
                         onChange={(e) => writeParts({ showFrames: e.target.checked })}
-                        className="w-4 h-4 accent-[#00b85c]"
+                        className="w-4 h-4 accent-[#007aff]"
                       />
                     </Row>
                   </Card>
@@ -639,7 +640,7 @@ const SceneStudioBody: React.FC<{
           </aside>
 
           {/* left: surface layers only for surface commands */}
-          {(tab === 'texture' || tab === 'addons') && <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d] rounded-md p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+          {(tab === 'texture' || tab === 'addons') && <aside className="pointer-events-auto absolute top-[52px] bottom-2 left-2 w-[180px] bg-[#16181d]/85 rounded-2xl p-2.5 overflow-y-auto flex flex-col gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
             <div className="text-[11px] font-bold text-white/80">{group.label}</div>
             {(group.parent ? [group.parent, ...group.keys.filter((k) => k !== group.parent)] : group.keys).map((k) => {
               const p = PARTS.find((x) => x.key === k)!;
