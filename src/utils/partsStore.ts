@@ -347,9 +347,9 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       d.push('border-radius: 0 !important',`clip-path: polygon(${n}px 0, calc(100% - ${n}px) 0, 100% ${n}px, 100% calc(100% - ${n}px), calc(100% - ${n}px) 100%, ${n}px 100%, 0 calc(100% - ${n}px), 0 ${n}px) !important`);
     } else if (L.radius != null || L.cornerType === 'round') d.push(`border-radius: ${L.radius ?? 12}px !important`, 'clip-path: none !important');
     if (p.key === 'board-frame') {
-      if (L.frameWidth != null) d.push(`width: ${L.frameWidth}% !important`);
-      if (L.frameHeight != null) d.push(`height: ${L.frameHeight}% !important`);
-      if (L.frameThickness != null) d.push(`padding: ${L.frameThickness}px !important`, 'box-sizing: border-box !important');
+      if (L.frameWidth != null) out.push(`[data-board-box] { width: ${L.frameWidth}% !important; }`);
+      if (L.frameHeight != null) out.push(`[data-board-box] { height: ${L.frameHeight}% !important; }`);
+      if (L.frameThickness != null) out.push(`[data-board-box] { --board-frame-w: ${L.frameThickness}px !important; }`);
     }
     out.push(`${p.sel} { ${d.join('; ')}; }`);
   }
