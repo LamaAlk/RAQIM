@@ -3,16 +3,17 @@ import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
 import {CameraManager} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
-import {solid,framedBoard,bookPage,modelPolygonStats} from '../scene/GeometryFactory';
+import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge} from '../scene/RaqimMaterialBridge';
 import {LightManager} from '../scene/LightManager';
 import {InteractionManager} from '../scene/InteractionManager';
 import {BookEngine} from '../scene/BookEngine';
+import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const host=useRef<HTMLDivElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lights:LightManager;book:BookEngine}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [poly,setPoly]=useState<{triangles:number;vertices:number;meshes:number}|null>(null);
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -59,12 +60,15 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const movable=['notebook','calendar','books','timeline'];
  const storageKey='raqim.webgl.positions.v1';
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');for(const id of movable){const p=saved[id];if(Array.isArray(p)&&p.length===3&&p.every(Number.isFinite))graph.get(id).position.fromArray(p)}}catch{}
- const interaction=new InteractionManager(scene,id=>{setSelected(id||'');const object=id?scene.objects.get(id):undefined;setPoly(object?modelPolygonStats(object):null);window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
+ const interaction=new InteractionManager(scene,id=>{setSelected(id||'');window.dispatchEvent(new CustomEvent('raqim:scene-selection',{detail:id}))},id=>movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>[id,graph.get(id).position.toArray()]))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  });
  runtime.current={scene,camera,lights,book};void materials.sync().catch(e=>setError(String(e)));
  scene.lockFrame('table');
- return()=>{runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
+ let alive=true;const imported:THREE.Object3D[]=[];
+ void loadOpenModel(openModels.table,new THREE.Vector3(10,.91,5),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.y=-.345;const table=graph.get('table');const surface=table.children[0];surface.visible=false;legs.visible=false;table.add(model);imported.push(model)}).catch(e=>console.warn('Table asset fallback',e));
+ void loadOpenModel(openModels.books,new THREE.Vector3(2,.45,.75),scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{if(!alive){disposeModel(model);return}model.position.set(3,.335,-1.8);add('table',model);imported.push(model)}).catch(e=>console.warn('Books asset fallback',e));
+ return()=>{alive=false;for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);interaction.dispose();book.dispose();lights.dispose();materials.dispose();scene.dispose()};
  },[]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.scene.lockFrame(pitch>.5?'wall':'table',offset)},[pitch,offset]);
  useEffect(()=>{const r=runtime.current;if(!r)return;r.lights.clear();r.lights.setDarkness(0);
@@ -74,5 +78,5 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  }
  r.scene.effects.setBloom(lamps.some(l=>l.on&&l.engine==='physical'&&(l.glow??0)>0),Math.max(0,...lamps.filter(l=>l.on&&l.engine==='physical').map(l=>(l.glow??0)/100)));
  },[lamps]);
- return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:12,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}{poly&&<div dir="rtl">{poly.triangles.toLocaleString()} مثلث · {poly.vertices.toLocaleString()} رأس · {poly.meshes} مجسم</div>}</div></div>;
+ return <div style={{position:'absolute',inset:0,background:'#24211e'}}><div ref={host} style={{width:'100%',height:'100%',touchAction:'none'}}/><div style={{position:'absolute',top:12,left:12,display:'flex',gap:6,background:'#fff',padding:6}}><button onClick={()=>runtime.current?.book.setOpen(true)}>فتح</button><button onClick={()=>runtime.current?.book.setOpen(false)}>إغلاق</button><button onClick={()=>runtime.current?.book.turn(1)}>التالي</button><button disabled={page<=1} onClick={()=>runtime.current?.book.turn(-1)}>السابق</button><span>صفحة {page}</span></div>{error&&<div role="alert" style={{position:'absolute',top:40,color:'white'}}>{error}</div>}<div style={{position:'absolute',bottom:12,left:12,color:'white',pointerEvents:'none'}}>معاينة المحرك الموحد {selected}</div></div>;
 }
