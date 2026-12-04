@@ -1570,7 +1570,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         const T = parseFloat(String(nbFrame.top));
         const W = parseFloat(String(nbFrame.width));
         const H = parseFloat(String(nbFrame.height));
-        return { position: 'absolute', left: `${L - 10}px`, top: `${T - Math.round(H * 0.058)}px`, bottom: 'auto', width: `${W / 2}px`, height: `${H}px` };
+        return { position: 'absolute', left: `${L - 60}px`, top: `${T - 24}px`, bottom: 'auto', width: `${W / 2}px`, height: `${H}px` };
       })()
     : undefined;
 
@@ -1600,6 +1600,9 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           ...(pbrPhysics ? { boxShadow: pbrPhysics.coverShadow } : undefined),
           ['--nb-ratio' as string]: String(pageRatio),
           ...backStyle,
+          rotate: "-20deg",
+          transformOrigin: "center center",
+          overflow: "visible",
         }}
         className={`hidden sm:block rounded-l-[7px] rounded-r-[3px] cover-${bgCover} closed-book-page-edge overflow-hidden cursor-pointer hover:-translate-y-1 transition-transform ${
           hoverClosed ? 'pointer-events-none' : 'pointer-events-auto'
@@ -1675,6 +1678,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           aria-hidden="true"
           className="closed-cover-studio-sheen absolute inset-0 pointer-events-none z-10"
         />
+        {(notebook?.coverItems?.length ?? 0) > 0 && <NotebookCoverItems items={notebook?.coverItems || []} />}
         {bgCoverTint && (
           <div
             style={{ backgroundColor: 'transparent', opacity: 0 }}
