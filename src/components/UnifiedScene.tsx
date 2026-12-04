@@ -11,6 +11,7 @@ import {BookEngine} from '../scene/BookEngine';
 import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel,tableDetails} from '../scene/DeskModels';
+import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  const host=useRef<HTMLDivElement>(null);
@@ -42,6 +43,9 @@ export function UnifiedScene({pitch,offset}:{pitch:number;offset:number}){
  graph.get('wall').position.set(0,2,-2.65);
  add('board',framedBoard(8,2.6,.12,.16,materials.get('board-frame'),materials.get('whiteboard')));
  graph.get('board').position.set(0,.42,.16);
+ const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
+ const cornerLamp=lampModel('corner');cornerLamp.position.set(4.5,.11,-2.1);add('table',cornerLamp);
+ const notebookLamp=lampModel('notebook');notebookLamp.position.set(3.25,.11,.2);add('table',notebookLamp);
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
  add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding')));
  graph.get('notebook').position.set(2,.18,0);
