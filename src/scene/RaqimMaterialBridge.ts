@@ -33,8 +33,8 @@ export class RaqimMaterialBridge {
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
  const rawSource=l.img||cover?.colorUrl||(lib?materialTile(lib):finish?finishColor(finish,color):null);
  const table=p.key==='table';
- const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l):null;
- const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution):null;
+ const tableColor=table&&rawSource?repeatTile(rawSource,l.repeatPattern,l.textureResolution,l,true):null;
+ const tableBump=table&&l.bump?repeatTile(l.bump,l.repeatPattern,l.textureResolution,undefined,true):null;
  const source=tableColor?.url||rawSource;
  const maps=finish&&!l.img&&!lib?.image?finishMaps(finish):null;
  const repeat=100/Math.max(1,l.scale??100);

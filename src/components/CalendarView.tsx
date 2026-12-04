@@ -320,7 +320,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
   const renderDeskFloor = () => (
     <>
-      {/* الطاولة: تعريف واحد، لون واحد (--part-table). لا خامات ولا طبقات فوقه */}
       <div data-part="table" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
     </>
   );

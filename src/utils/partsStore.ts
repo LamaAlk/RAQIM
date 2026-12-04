@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
+import tableWood from '../assets/textures/table-warm-oak.webp';
 import cork from '../assets/textures/cork.webp';
 import corkShade from '../assets/textures/cork-shade.webp';
 import feltLight from '../assets/textures/felt-light.webp';
@@ -114,6 +115,7 @@ export interface PartsState {
 /** Defaults beyond the material itself (the material comes from each part's `defMat`). */
 export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
   wall: { vignette: 12 },
+  table: { img: tableWood, scale: 56, repeatPattern: { overlap: 18 } },
 };
 
 /** The photos that were the defaults before the high-resolution library: a saved look still carrying
@@ -217,13 +219,13 @@ export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMa
 /** Derived repeat tiles; original images remain untouched. The same layout is used for shading maps. */
 const repeatCache = new Map<string, string>();
 const repeatPending = new Set<string>();
-export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>): { url: string; factor: number } => {
+export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>, preserveAspect = false): { url: string; factor: number } => {
   const patterned = !!pattern && Object.values(pattern).some(Boolean);
   const filter = `saturate(${tone?.saturation??100}%) contrast(${tone?.contrast??100}%) brightness(${tone?.brightness??100}%)`;
   const adjusted = [tone?.saturation,tone?.contrast,tone?.brightness].some(v=>v!==undefined&&v!==100);
   if (!patterned && !resolution && !adjusted) return { url: source, factor: 1 };
   pattern = pattern || {};
-  const key = JSON.stringify([source, pattern, resolution, filter]);
+  const key = JSON.stringify([source, pattern, resolution, filter, preserveAspect]);
   const hit = repeatCache.get(key);
   if (hit) return { url: hit, factor: patterned ? 2 : 1 };
   if (!repeatPending.has(key)) {
@@ -231,7 +233,8 @@ export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], r
     const image = new Image();
     image.onload = () => {
       try {
-        const n = resolution ? Math.min(4096, Math.max(256, resolution)) : Math.min(4096, Math.max(image.naturalWidth, image.naturalHeight));
+        const defaultLimit = preserveAspect ? 1024 : 4096;
+        const n = resolution ? Math.min(4096, Math.max(256, resolution)) : Math.min(defaultLimit, Math.max(image.naturalWidth, image.naturalHeight));
         if (!patterned) {
           const canvas = document.createElement('canvas');
           const ratio = n / Math.max(image.naturalWidth, image.naturalHeight);
@@ -284,7 +287,15 @@ export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], r
           for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
             ctx.drawImage(tile, x - n + dx * period, y - n + dy * period);
         }
-        const url = canvas.toDataURL('image/png');
+        let atlas = canvas;
+        if (preserveAspect && image.naturalWidth !== image.naturalHeight) {
+          atlas = document.createElement('canvas');
+          const scale = period / Math.max(image.naturalWidth, image.naturalHeight);
+          atlas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          atlas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          atlas.getContext('2d')!.drawImage(canvas, 0, 0, atlas.width, atlas.height);
+        }
+        const url = atlas.toDataURL('image/png');
         if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
         repeatCache.set(key, url);
         applyParts();
@@ -333,17 +344,17 @@ export const buildPartsCss = (s: PartsState = readParts()): string => {
       sizes.push('100% 100%'); blends.push('soft-light');
     }
     if (L.bump && (L.reliefDepth ?? 50)>0) {
-      const tile = repeatTile(L.bump, L.repeatPattern, L.textureResolution);
+      const tile = repeatTile(L.bump, L.repeatPattern, L.textureResolution, undefined, p.key === 'table');
       const relief=reliefTile(tile.url,L.reliefDepth??50);
       if(relief){layers.push(`url("${relief}")`);sizes.push(`${(L.scale ?? 100) * tile.factor}%`);blends.push('soft-light');}
     }
     if (L.img) {
-      const tile = repeatTile(L.img, L.repeatPattern, L.textureResolution, L);
+      const tile = repeatTile(L.img, L.repeatPattern, L.textureResolution, L, p.key === 'table');
       layers.push(`url("${tile.url}")`);
       sizes.push(`${(L.scale ?? 100) * tile.factor}%`);
       blends.push('normal');
     } else if (mat && matUrl) {
-      const tile = repeatTile(matUrl, L.repeatPattern, L.textureResolution, L);
+      const tile = repeatTile(matUrl, L.repeatPattern, L.textureResolution, L, p.key === 'table');
       layers.push(`url("${tile.url}")`);
       sizes.push(`${Math.round(mat.tileVmin * tile.factor * ((L.scale ?? 100) / 100) * 100) / 100}vmin`);
       blends.push('normal');
