@@ -52,7 +52,7 @@ export const PARTS: PartDef[] = [
   { key: 'board-frame', label: 'اطار السبورة', def: '#3A2A1C', sel: '[data-part="board-frame"]', surface: true, view: 'front', defMat: 'carved-dark' },
   { key: 'pins', label: 'الوان الدبابيس', def: '#B23A2E', sel: '', surface: false, view: 'front' },
   { key: 'notes', label: 'الملاحظات', def: '#E2E0DC', sel: '', surface: false, view: 'front' },
-  { key: 'table', label: 'الطاولة', def: '#FFD400', sel: '[data-part="table"], [data-material-surface="workspace"]', surface: true, view: 'top', defMat: 'wood-natural' },
+  { key: 'table', label: 'الطاولة', def: '#78634D', sel: '[data-part="table"]', surface: true, view: 'top' },
   { key: 'wall', label: 'الجدر', def: '#2FB34A', sel: '[data-part="wall"]', surface: true, view: 'front', defMat: 'plaster-warm' },
 ];
 
@@ -198,7 +198,7 @@ const tileOf = (mat: LibraryMaterial): string | undefined => {
 export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMaterial | undefined => {
   const L = s.looks?.[k];
   if (L?.img || L?.mat === 'none') return undefined;
-  return materialById(L?.mat ?? PARTS.find((p) => p.key === k)?.defMat);
+  return L?.mat ? materialById(L.mat) : undefined;
 };
 
 /** The one stylesheet the parts are painted from. */
@@ -282,7 +282,10 @@ export const writeParts = (patch: Partial<PartsState>): boolean => {
 
 export const writeLook = (k: PartKey, patch: Partial<PartLook>) => {
   const s = readParts();
-  return writeParts({ looks: { ...s.looks, [k]: { ...s.looks?.[k], ...patch } } });
+  const previous = s.looks?.[k] || {};
+  const replacesSurface = Object.prototype.hasOwnProperty.call(patch, 'mat') || Object.prototype.hasOwnProperty.call(patch, 'img');
+  const base = replacesSurface ? { radius: previous.radius, shadow: previous.shadow } : previous;
+  return writeParts({ looks: { ...s.looks, [k]: { ...base, ...patch } } });
 };
 
 export const resetParts = () => writeParts({ colors: {}, looks: {}, frames: {}, booksFrame: undefined, wallGapVh: undefined });
