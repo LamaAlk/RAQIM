@@ -744,7 +744,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       onUpdateCalPrefs({
         customFontName: cleanBase,
         customFontDataUrl: dataUrl,
-        fontFamily: cssVal,
         contentFontCss: cssVal,
       });
       onUpdateNotebook({ fontCss: cssVal });
@@ -3091,12 +3090,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   value={activeFontCss}
                   onChange={(e) => {
                     onUpdateNotebook({ fontCss: e.target.value });
-                    onUpdateCalPrefs({ fontFamily: e.target.value, contentFontCss: e.target.value });
+                    onUpdateCalPrefs({ contentFontCss: e.target.value });
                   }}
                   className="w-full h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs font-alexandria focus:outline-none"
                 >
                   {calPrefs.customFontName && calPrefs.customFontDataUrl && (
-                    <option value={calPrefs.fontFamily}>
+                    <option value={calPrefs.contentFontCss || calPrefs.fontFamily}>
                       {calPrefs.customFontName} (مرفوع)
                     </option>
                   )}
@@ -3140,7 +3139,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                         onUpdateCalPrefs({
                           customFontName: undefined,
                           customFontDataUrl: undefined,
-                          fontFamily: "'Alexandria', sans-serif",
+                          contentFontCss: "'Amiri', serif",
                         })
                       }
                       data-tip="حذف الخط المرفوع"
@@ -3158,7 +3157,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     selectedFontCss={activeFontCss}
                     onSelectFont={(css) => {
                       onUpdateNotebook({ fontCss: css });
-                      onUpdateCalPrefs({ fontFamily: css, contentFontCss: css });
+                      onUpdateCalPrefs({ contentFontCss: css });
                     }}
                     isDark={isDark}
                     compactLabel="خطوط الجهاز"
