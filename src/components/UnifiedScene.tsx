@@ -256,6 +256,12 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  lampSources.floor.distance+=lampSources.floor.position.y*(cornerLampScale-1);
  const defaultPowers=new Map(Object.values(lampSources).map(source=>[source,source.intensity]));
  for(const source of Object.values(lampSources))source.userData.configuredPower=source.intensity;
+ // Lamp shadows fine enough to draw the pen and the rings on the paper, with a soft, lamp-sized edge.
+ for(const source of Object.values(lampSources)){
+  if(!source.castShadow)continue;
+  source.shadow.mapSize.set(2048,2048);source.shadow.map?.dispose();source.shadow.map=null;
+  source.shadow.radius=Math.max(source.shadow.radius,4);source.shadow.normalBias=Math.max(source.shadow.normalBias,.012);
+ }
  const diffusers=new Map<THREE.MeshStandardMaterial,{level:number;source:THREE.SpotLight}>();
  for(const source of [lampSources.board,lampSources.floor,lampSources.desk]){
   source.parent?.traverse(object=>{
@@ -329,12 +335,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  deskKey.position.set(-2.6,5.7,2.3);
  deskKey.target.position.set(0,.95,.1);
  deskKey.castShadow=true;
- deskKey.shadow.mapSize.set(2048,2048);
+ // 4096 over the 8-unit tabletop: about 2 mm a texel, enough for the page edges and the pen to cast crisp contact shadows.
+ deskKey.shadow.mapSize.set(4096,4096);
  Object.assign(deskKey.shadow.camera,{left:-4,right:4,top:3,bottom:-3,near:.5,far:14});
  deskKey.shadow.camera.updateProjectionMatrix();
- deskKey.shadow.normalBias=.009;
- deskKey.shadow.bias=-.00008;
- deskKey.shadow.radius=2.2;
+ deskKey.shadow.normalBias=.006;
+ deskKey.shadow.bias=-.00006;
+ deskKey.shadow.radius=3;
  const deskFill=new THREE.HemisphereLight(0xf1f4fa,0xb29176,0);
  scene.scene.add(deskKey,deskKey.target,deskFill);
   let windowMode=false;

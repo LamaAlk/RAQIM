@@ -12,6 +12,7 @@ import corkAO from '../assets/textures/cork-board/ao.webp';
 const kinds:Record<PartKey,SurfaceKind>={'notebook-cover':'leather','notebook-paper':'paper','notebook-binding':'leather','calendar-paper':'paper','calendar-leather':'leather',whiteboard:'paper','board-frame':'wood',pins:'metal',notes:'paper',table:'wood',wall:'paper'};
 const finishes = {
  'notebook-paper': 'paper', 'calendar-paper': 'paper',
+ 'notebook-cover': 'leather', 'notebook-binding': 'leather', 'calendar-leather': 'leather',
 } as const;
 const previewColors: Partial<Record<PartKey,string>> = {
  wall:'#c9bdb0', whiteboard:'#354b42', 'board-frame':'#704e35', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
@@ -54,7 +55,7 @@ export class RaqimMaterialBridge {
  const tileFactor=tableColor?.factor??tableBump?.factor??1;
  const textureRepeat=repeat/tileFactor;
  const mapLimit=resolution*tileFactor;
- this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:mapLimit,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
+ this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish==='leather'?100:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:mapLimit,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
  for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??(cork?corkNormal:maps?.normal??null)],['roughnessMap',cork?corkRoughness:maps?.roughness??null],['displacementMap',cork?corkHeight:null],['aoMap',cork?corkAO:null]] as const){
  const key=p.key+'/'+kind,signature=JSON.stringify([url,mapLimit]);
  if(this.signatures.get(key)===signature)continue;
