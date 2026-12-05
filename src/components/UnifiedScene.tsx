@@ -1,7 +1,7 @@
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
-import { DeskCameraFields } from './DeskCameraFields';
+import { DeskCameraFields, DeskLensField } from './DeskCameraFields';
 import { projectDeskSurfaces, type DeskBookContent } from '../scene/DeskSurfaceProjection';
 import topWoodUrl from '../assets/textures/table-warm-oak.webp';
 import { DeskPreviewBook } from './DeskPreviewBook';
@@ -16,7 +16,7 @@ import { readParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
-import {CameraManager,deskCameraAngles} from '../scene/CameraManager';
+import {CameraManager,deskCameraAngles,deskLensRange} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
 import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridge';
@@ -31,6 +31,15 @@ const deskBookIds: Record<string,string> = {
  books:'desk-square',
 };
 
+const deskLensKey='raqim.webgl.focal-length';
+function savedFocalLength() {
+ try {
+  const raw=localStorage.getItem(deskLensKey);
+  const value=Number(raw);
+  return raw!==null&&Number.isFinite(value) ? THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max) : null;
+ } catch { return null; }
+}
+
 const primaryNotebookIds=new Set(['notebook','binder-sample']);
 const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 
@@ -42,6 +51,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const [cameraSettings,setCameraSettings]=useState(false);
+ const [settingsOpen,setSettingsOpen]=useState(false);
+ const [focalLength,setFocalLength]=useState(savedFocalLength);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
  useEffect(()=>{
@@ -275,7 +286,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  topWood.raycast=()=>{};
  add('table',topWood);
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials};
- camera.tiltHead(deskCameraAngles.top,true);
+ camera.setFocalLength(savedFocalLength());
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
@@ -447,6 +458,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
+ const changeFocalLength=(value:number|null)=>{
+  const next=value===null ? null : THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max);
+  setFocalLength(next);
+  runtime.current?.camera.setFocalLength(next);
+  try {
+   if(next===null)localStorage.removeItem(deskLensKey);
+   else localStorage.setItem(deskLensKey,String(next));
+  } catch {}
+ };
  const selectView=(next:'top'|'front')=>{
   runtime.current?.camera.tiltHead(deskCameraAngles[next]);
   setView(next);
@@ -482,9 +502,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <button type="button" onClick={()=>{selectView('top');content.onBinderOpen()}}>دفتر المكتب والتقويم</button>
     <button type="button" onClick={content.onNotebookPages}>صفحات الدفتر</button>
    </>}
-   <details className="relative">
+   <details className="relative" onToggle={event=>setSettingsOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">إعدادات</summary>
     <div className="desk-preview-settings absolute bottom-full left-0 z-10 mb-2 grid w-60 max-w-[calc(100vw-24px)] gap-1 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+     {settingsOpen && !loading && runtime.current && <DeskLensField
+      read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />}
      <button type="button" aria-pressed={cameraSettings} onClick={()=>setCameraSettings(open=>!open)}>إحداثيات الكاميرا</button>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===deskBookIds[selected])??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && deskBookIds[selected] && <button type="button" onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}

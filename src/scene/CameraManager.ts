@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { SceneManager } from './SceneManager';
 
+export const deskLensRange = { min: 12, max: 85 } as const;
+
 export const deskCameraAngles = { top: -84, front: -60 } as const;
 
 export class CameraManager {
  private readonly position = new THREE.Vector3(0, 4.4, .61);
  private readonly look = new THREE.Vector3();
  private requestedTilt: number = deskCameraAngles.top;
+ private focalLength: number | null = null;
 
  constructor(private readonly manager: SceneManager) {}
 
@@ -19,7 +22,17 @@ export class CameraManager {
   const aspect = Math.max(1, this.manager.camera.aspect);
   const tabletopFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(.4, .78 / aspect)));
   const boardFov = Math.min(88, THREE.MathUtils.radToDeg(2 * Math.atan(1.28 / aspect)));
-  this.manager.moveCamera(this.position, this.look, THREE.MathUtils.lerp(tabletopFov, Math.max(tabletopFov, boardFov), progress), { immediate });
+  const autoFov=THREE.MathUtils.lerp(tabletopFov, Math.max(tabletopFov, boardFov), progress);
+  const fov=this.focalLength===null ? autoFov : THREE.MathUtils.radToDeg(
+   2*Math.atan(this.manager.camera.getFilmHeight()/(2*this.focalLength)),
+  );
+  this.manager.moveCamera(this.position, this.look, fov, { immediate });
+ }
+
+ setFocalLength(value: number | null) {
+  if(value!==null&&!Number.isFinite(value))return;
+  this.focalLength=value===null ? null : THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max);
+  this.fitViewport();
  }
 
  fitViewport() {

@@ -122,7 +122,7 @@ export class SceneManager {
   if(![...position.toArray(),...target.toArray(),fov].every(Number.isFinite))throw Error('Invalid camera pose');
   this.releaseCamera();
   this.camera.up.set(0,1,0);
-  const nextFov=THREE.MathUtils.clamp(fov,10,100);
+  const nextFov=THREE.MathUtils.clamp(fov,2,120);
   if(options.immediate){
    this.camera.position.copy(position);this.target.copy(target);this.camera.fov=nextFov;
    this.camera.lookAt(target);this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true);

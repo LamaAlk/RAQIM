@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { deskLensRange } from '../scene/CameraManager';
 import type { CameraAxis, CameraField, CameraTransform } from '../scene/SceneManager';
 
 const axes = [
@@ -18,11 +19,11 @@ function parseNumber(input: string) {
   return Number.isFinite(value) ? value : null;
 }
 
-function CameraInput({ value, name, readOnly, onCommit }: { value: number; name: string; readOnly: boolean; onCommit: (value: number) => void }) {
+function CameraInput({ value, name, readOnly = false, inputMode = 'text', onCommit }: { value: number; name: string; readOnly?: boolean; inputMode?: 'text' | 'decimal'; onCommit: (value: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const cancel = useRef(false);
   return <input
-    type="text" inputMode="text" autoComplete="off" spellCheck={false}
+    type="text" inputMode={inputMode} autoComplete="off" spellCheck={false}
     aria-label={name} readOnly={readOnly} value={draft ?? display(value)}
     className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1.5 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
     onFocus={event => event.currentTarget.select()}
@@ -88,5 +89,33 @@ export function DeskCameraFields({ read, onChange, canEdit, unit }: {
         </div>
       ))}
     </div>
+  );
+}
+
+export function DeskLensField({ read, manual, onChange }: {
+  read: () => number;
+  manual: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  const reader = useRef(read);
+  reader.current = read;
+  const [effective, setEffective] = useState(read);
+  useEffect(() => {
+    if (manual !== null) return;
+    const refresh = () => setEffective(reader.current());
+    refresh();
+    const timer = window.setInterval(refresh, 100);
+    return () => window.clearInterval(timer);
+  }, [manual]);
+
+  return (
+    <fieldset className="grid gap-1 rounded-lg border border-[#a48768]/50 p-2">
+      <legend className="px-1">البعد البؤري (مم)</legend>
+      <div dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <CameraInput inputMode="decimal" name="البعد البؤري (مم)" value={manual ?? effective} onCommit={value => onChange(value)} />
+        <button type="button" aria-pressed={manual === null} onClick={() => onChange(null)}>تلقائي</button>
+      </div>
+      <small className="text-[#e6ceb0]">من {deskLensRange.min} إلى {deskLensRange.max} مم</small>
+    </fieldset>
   );
 }
