@@ -1,4 +1,4 @@
-import { useContentFont } from '../utils/contentTypography';
+import { useContentFont, fittedTextHeight } from '../utils/contentTypography';
 import { DeskPageGrip } from './DeskPageGrip';
 import type { DeskBook, CalendarStylePreferences } from '../types';
 import { BOOK_PAGE_COUNT, BOOK_SECTION_PAGES } from '../utils/deskBookPages';
@@ -11,7 +11,7 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
   close: () => void;
   typography?: Pick<CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentLineHeightPx'|'contentTextOffsetPx'>;
 }) {
-  const measured=useContentFont(typography?.contentFontCss||'Amiri, serif',typography?.contentFontSizePx??15);
+  const measured=useContentFont(typography?.contentFontCss||'Amiri, serif',fittedTextHeight(typography?.contentFontSizePx??15,typography?.contentLineHeightPx??28));
   const first = planning ? BOOK_SECTION_PAGES : 0;
   const end = planning ? BOOK_PAGE_COUNT : BOOK_SECTION_PAGES;
   const stored = planning ? book.planningSpread ?? 0 : book.spread ?? 0;
@@ -32,7 +32,7 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
           {[start, start + 1].filter(page => page < end).map(page => (
             <label key={page} className="flex min-h-0 flex-col rounded-sm bg-[#fbf5e7]/95 p-1.5">
               <textarea aria-label={`صفحة ${page + 1}`} readOnly={!update} value={book.pages[page] ?? ''}
-                style={{fontFamily:typography?.contentFontCss,fontSize:measured,lineHeight:`${typography?.contentLineHeightPx??28}px`,position:'relative',top:-(typography?.contentTextOffsetPx??0)}}
+                style={{fontFamily:typography?.contentFontCss||'Amiri, serif',fontSize:measured,lineHeight:`${typography?.contentLineHeightPx??28}px`,position:'relative',top:-(typography?.contentTextOffsetPx??0)}}
                 className={`desk-book-sheet min-h-0 flex-1 resize-none px-1.5 ${planning ? 'desk-book-plan-sheet' : ''}`}
                 onChange={event => {
                   const pages = Array.from({ length: Math.max(BOOK_PAGE_COUNT, book.pages.length) }, (_, i) => book.pages[i] ?? '');
