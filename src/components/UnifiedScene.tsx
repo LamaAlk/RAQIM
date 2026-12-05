@@ -51,7 +51,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const [cameraSettings,setCameraSettings]=useState(false);
- const [settingsOpen,setSettingsOpen]=useState(false);
+ const [lensOpen,setLensOpen]=useState(false);
  const [focalLength,setFocalLength]=useState(savedFocalLength);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
@@ -502,11 +502,16 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <button type="button" onClick={()=>{selectView('top');content.onBinderOpen()}}>دفتر المكتب والتقويم</button>
     <button type="button" onClick={content.onNotebookPages}>صفحات الدفتر</button>
    </>}
-   <details className="relative" onToggle={event=>setSettingsOpen(event.currentTarget.open)}>
+   {!loading && runtime.current && <details name="desk-preview-tools" className="relative" onToggle={event=>setLensOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">البعد البؤري</summary>
+    <div className="desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 w-56 max-w-[calc(100vw-24px)] translate-x-1/2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+     {lensOpen && <DeskLensField
+      read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />}
+    </div>
+   </details>}
+   <details name="desk-preview-tools" className="relative">
     <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">إعدادات</summary>
     <div className="desk-preview-settings absolute bottom-full left-0 z-10 mb-2 grid w-60 max-w-[calc(100vw-24px)] gap-1 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
-     {settingsOpen && !loading && runtime.current && <DeskLensField
-      read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />}
      <button type="button" aria-pressed={cameraSettings} onClick={()=>setCameraSettings(open=>!open)}>إحداثيات الكاميرا</button>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===deskBookIds[selected])??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && deskBookIds[selected] && <button type="button" onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}
@@ -520,7 +525,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      {renderSize.width>0&&<span className="px-3 text-xs text-white/70">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
     </div>
    </details>
-   <details className="relative">
+   <details name="desk-preview-tools" className="relative">
     <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">الضوء</summary>
     <div className="absolute bottom-full left-0 z-10 mb-2 max-h-[calc(100dvh-130px)] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-3 shadow-lg">
      <SkyLightControls />
