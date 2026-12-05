@@ -19,7 +19,7 @@ export class SceneManager {
  private frame = 0;
  private disposed = false;
  private target = new THREE.Vector3(0,0.8,0);
- private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number;orbit:boolean}|null=null;
+ private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number;orbit:boolean;orientation?:THREE.Quaternion}|null=null;
  private previous=0;
  private frameSurface:'table'|'wall'|null=null;
  private frameOffset=0;
@@ -130,6 +130,24 @@ export class SceneManager {
   }
   this.destination={position:position.clone(),target:target.clone(),fov:nextFov,orbit:options.orbit??false};
  }
+ moveCameraTransform(transform:CameraTransform,fov:number,immediate=false){
+  const {position,rotation}=transform;
+  const eye=new THREE.Vector3(position.x,position.y,position.z);
+  const orientation=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+   THREE.MathUtils.degToRad(rotation.x),THREE.MathUtils.degToRad(rotation.y),THREE.MathUtils.degToRad(rotation.z),
+  ));
+  const target=new THREE.Vector3(0,0,-4.1).applyQuaternion(orientation).add(eye);
+  this.moveCamera(eye,target,fov,{immediate});
+  if(immediate){
+   this.camera.quaternion.copy(orientation);
+   this.camera.updateMatrixWorld(true);
+  }else if(this.destination)this.destination.orientation=orientation;
+ }
+ setCameraFov(fov:number){
+  this.camera.fov=THREE.MathUtils.clamp(fov,2,120);
+  if(this.destination)this.destination.fov=this.camera.fov;
+  this.camera.updateProjectionMatrix();
+ }
  pick(clientX:number,clientY:number){
   const r=this.renderer.domElement.getBoundingClientRect();
   if(this.disposed||this.contextLost||r.width<=0||r.height<=0||clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return null;
@@ -162,10 +180,13 @@ export class SceneManager {
     this.target.lerp(d.target,k);
    }
    this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,d.fov,k);
-   if(this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){
+   if(d.orientation)this.camera.quaternion.slerp(d.orientation,k);
+   const aligned=!d.orientation||this.camera.quaternion.angleTo(d.orientation)<.0001;
+   if(aligned&&this.camera.position.distanceToSquared(d.position)<1e-8&&this.target.distanceToSquared(d.target)<1e-8&&Math.abs(this.camera.fov-d.fov)<.001){
     this.camera.position.copy(d.position);this.target.copy(d.target);this.camera.fov=d.fov;this.destination=null;
+    if(d.orientation)this.camera.quaternion.copy(d.orientation);
    }
-   this.camera.lookAt(this.target);
+   if(!d.orientation)this.camera.lookAt(this.target);
    this.camera.updateProjectionMatrix();
   }
   const easing=1-Math.exp(-9*dt);

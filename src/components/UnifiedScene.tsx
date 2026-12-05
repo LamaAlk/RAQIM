@@ -15,7 +15,8 @@ import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
-import {SceneManager} from '../scene/SceneManager';
+import {SceneManager,type CameraAxis,type CameraField} from '../scene/SceneManager';
+import {deskCameraKeyMotion,readCameraStations,saveCameraStations,type DeskCameraStation} from '../scene/DeskCameraStations';
 import {CameraManager,deskCameraAngles,deskLensRange} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
 import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
@@ -50,8 +51,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
- const [cameraSettings,setCameraSettings]=useState(false);
- const [lensOpen,setLensOpen]=useState(false);
+ const cameraPanel=useRef<HTMLElement>(null);
+ const [stations,setStations]=useState(readCameraStations);
+ const [activeStation,setActiveStation]=useState<number|null>(null);
+ const [stationsError,setStationsError]=useState(false);
  const [focalLength,setFocalLength]=useState(savedFocalLength);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
  const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
@@ -224,7 +227,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>setView(null),(id,event)=>{
+ },()=>{setView(null);setActiveStation(null)},(id,event)=>{
   if(id&&(!cameraTapSurfaces.has(id)))return;
   const bounds=scene.renderer.domElement.getBoundingClientRect();
   if(bounds.width<=0||bounds.height<=0)return;
@@ -235,6 +238,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(!next)return;
   camera.tiltHead(deskCameraAngles[next]);
   setView(next);
+  setActiveStation(null);
  },(_dx,dy)=>camera.dragDeskView(dy));
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
@@ -287,6 +291,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  add('table',topWood);
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials};
  camera.setFocalLength(savedFocalLength());
+ camera.tiltHead(deskCameraAngles.top,true);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
@@ -459,6 +464,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
  const changeFocalLength=(value:number|null)=>{
+  setActiveStation(null);
   const next=value===null ? null : THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max);
   setFocalLength(next);
   runtime.current?.camera.setFocalLength(next);
@@ -470,7 +476,49 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const selectView=(next:'top'|'front')=>{
   runtime.current?.camera.tiltHead(deskCameraAngles[next]);
   setView(next);
+  setActiveStation(null);
  };
+ const changeCameraAxis=(field:CameraField,axis:CameraAxis,value:number)=>{
+  runtime.current?.camera.edit(field,axis,value);
+  setView(null);
+  setActiveStation(null);
+ };
+ const updateStations=(next:DeskCameraStation[])=>{
+  setStations(next);
+  setStationsError(!saveCameraStations(next));
+ };
+ const addStation=()=>{
+  const current=runtime.current;
+  if(!current)return;
+  const number=Math.max(0,...stations.map(station=>station.number))+1;
+  updateStations([...stations,{number,transform:current.scene.readTransform(),focalLength}]);
+  setActiveStation(number);
+ };
+ const recallStation=(station:DeskCameraStation)=>{
+  changeFocalLength(station.focalLength);
+  runtime.current?.camera.recall(station.transform);
+  setView(null);
+  setActiveStation(station.number);
+ };
+ useEffect(()=>{
+  if(loading)return;
+  const keydown=(event:KeyboardEvent)=>{
+   const target=event.target;
+   if(target instanceof Element&&target.closest('input, textarea, select, [contenteditable], [role="textbox"], dialog'))return;
+   if(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'))return;
+   const motion=deskCameraKeyMotion(event);
+   const current=runtime.current;
+   if(!motion||!current)return;
+   const {field,axis,delta}=motion;
+   event.preventDefault();
+   event.stopPropagation();
+   current.camera.edit(field,axis,current.scene.readTransform()[field][axis]+delta);
+   setView(null);
+   setActiveStation(null);
+  };
+  window.addEventListener('keydown',keydown,true);
+  return ()=>window.removeEventListener('keydown',keydown,true);
+ },[loading]);
  const notebook=content?.notebook;
  useEffect(()=>{
  const r=runtime.current;if(!r)return;
@@ -487,12 +535,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
-  {cameraSettings && !loading && runtime.current && <div className="pointer-events-none absolute inset-0 z-30"><DeskCameraFields unit="وحدة" read={()=>runtime.current!.scene.readTransform()}
-    canEdit={(field,axis)=>field==='rotation'&&axis==='x'}
-    onChange={(_field,_axis,value)=>{
-     runtime.current?.camera.tiltHead(value,true);
-     setView(value<=deskCameraAngles.top?'top':value>=deskCameraAngles.front?'front':null);
-    }} /></div>}
+  {!loading && runtime.current && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
+    className="absolute left-3 top-[90px] z-30 w-fit max-w-[calc(100%-24px)] space-y-1 rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[12px] text-[#fff1da] sm:left-14">
+   <DeskCameraFields embedded unit="وحدة" read={()=>runtime.current!.scene.readTransform()} onChange={changeCameraAxis} />
+   <DeskLensField read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
+  </aside>}
   <div dir="rtl" aria-label="أدوات معاينة المكتب" className="desk-preview-controls absolute inset-x-3 bottom-4 z-30 mx-auto flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center justify-center gap-1 rounded-2xl border border-[#e4c49b]/25 bg-[#211a15]/95 p-[6px] text-[13px] text-[#fbefdd] shadow-lg">
    <div role="group" aria-label="منظور الكاميرا" className="flex rounded-xl bg-black/20 p-0.5">
     <button type="button" aria-pressed={view==='top'} onClick={()=>selectView('top')}>٢ · رأسي</button>
@@ -502,17 +549,30 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <button type="button" onClick={()=>{selectView('top');content.onBinderOpen()}}>دفتر المكتب والتقويم</button>
     <button type="button" onClick={content.onNotebookPages}>صفحات الدفتر</button>
    </>}
-   {!loading && runtime.current && <details name="desk-preview-tools" className="relative" onToggle={event=>setLensOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">البعد البؤري</summary>
-    <div className="desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 w-56 max-w-[calc(100vw-24px)] translate-x-1/2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
-     {lensOpen && <DeskLensField
-      read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />}
-    </div>
-   </details>}
+   {!loading && runtime.current && <>
+    <button type="button" onClick={()=>cameraPanel.current?.querySelector<HTMLInputElement>('input[aria-label="البعد البؤري (مم)"]')?.focus()}>البعد البؤري</button>
+    <details name="desk-preview-tools" className="relative">
+     <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">محطات الكاميرا</summary>
+     <div className="desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+      <button type="button" onClick={addStation}>إضافة محطة</button>
+      <ul className="m-0 grid max-h-52 list-none gap-1 overflow-auto p-0">
+       {stations.map(station=><li key={station.number} className="flex justify-between gap-2 rounded-md bg-white/5">
+        <button type="button" className="flex-1 rounded-md px-2 py-1 text-right" aria-pressed={activeStation===station.number} onClick={()=>recallStation(station)}>محطة {station.number}</button>
+        <button type="button" className="rounded-md px-2 py-1 text-[#ffd2c2]" aria-label={`حذف محطة ${station.number}`}
+         onClick={()=>{
+          updateStations(stations.filter(item=>item.number!==station.number));
+          if(activeStation===station.number)setActiveStation(null);
+         }}>حذف</button>
+       </li>)}
+      </ul>
+      {stationsError&&<p role="status" className="m-1 text-xs">تعذّر حفظ المحطات في المتصفح.</p>}
+     </div>
+    </details>
+   </>}
    <details name="desk-preview-tools" className="relative">
     <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">إعدادات</summary>
     <div className="desk-preview-settings absolute bottom-full left-0 z-10 mb-2 grid w-60 max-w-[calc(100vw-24px)] gap-1 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
-     <button type="button" aria-pressed={cameraSettings} onClick={()=>setCameraSettings(open=>!open)}>إحداثيات الكاميرا</button>
+     <p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===deskBookIds[selected])??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && deskBookIds[selected] && <button type="button" onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}
      <button type="button" disabled={notebook?.closed===false} onClick={()=>content ? content.onNotebookClosed(false) : runtime.current?.book.setOpen(true)}>فتح</button>

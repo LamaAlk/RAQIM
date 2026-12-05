@@ -1,32 +1,50 @@
 import * as THREE from 'three';
-import type { SceneManager } from './SceneManager';
+import type { CameraAxis, CameraField, CameraTransform, SceneManager } from './SceneManager';
 
 export const deskLensRange = { min: 12, max: 85 } as const;
 
 export const deskCameraAngles = { top: -84, front: -60 } as const;
 
 export class CameraManager {
- private readonly position = new THREE.Vector3(0, 4.4, .61);
- private readonly look = new THREE.Vector3();
+ private readonly position = { x: 0, y: 4.4, z: .61 };
  private requestedTilt: number = deskCameraAngles.top;
  private focalLength: number | null = null;
+ private manual = false;
 
  constructor(private readonly manager: SceneManager) {}
 
- tiltHead(degrees: number, immediate = false) {
-  const angle = THREE.MathUtils.clamp(degrees, deskCameraAngles.top, deskCameraAngles.front);
-  this.requestedTilt=angle;
-  const radians = THREE.MathUtils.degToRad(angle);
-  const progress = THREE.MathUtils.inverseLerp(deskCameraAngles.top, deskCameraAngles.front, angle);
-  this.look.set(0, Math.sin(radians), -Math.cos(radians)).multiplyScalar(4.1).add(this.position);
-  const aspect = Math.max(1, this.manager.camera.aspect);
-  const tabletopFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(.4, .78 / aspect)));
-  const boardFov = Math.min(88, THREE.MathUtils.radToDeg(2 * Math.atan(1.28 / aspect)));
-  const autoFov=THREE.MathUtils.lerp(tabletopFov, Math.max(tabletopFov, boardFov), progress);
-  const fov=this.focalLength===null ? autoFov : THREE.MathUtils.radToDeg(
+ private fieldOfView() {
+  if(this.focalLength!==null)return THREE.MathUtils.radToDeg(
    2*Math.atan(this.manager.camera.getFilmHeight()/(2*this.focalLength)),
   );
-  this.manager.moveCamera(this.position, this.look, fov, { immediate });
+  const angle=THREE.MathUtils.clamp(this.requestedTilt,deskCameraAngles.top,deskCameraAngles.front);
+  const progress=THREE.MathUtils.inverseLerp(deskCameraAngles.top,deskCameraAngles.front,angle);
+  const aspect=Math.max(1,this.manager.camera.aspect);
+  const tabletopFov=THREE.MathUtils.radToDeg(2*Math.atan(Math.max(.4,.78/aspect)));
+  const boardFov=Math.min(88,THREE.MathUtils.radToDeg(2*Math.atan(1.28/aspect)));
+  return THREE.MathUtils.lerp(tabletopFov,Math.max(tabletopFov,boardFov),progress);
+ }
+
+ tiltHead(degrees: number, immediate = false) {
+  this.manual=false;
+  this.requestedTilt=THREE.MathUtils.clamp(degrees,deskCameraAngles.top,deskCameraAngles.front);
+  this.manager.moveCameraTransform({
+   position:this.position,rotation:{x:this.requestedTilt,y:0,z:0},
+  },this.fieldOfView(),immediate);
+ }
+
+ edit(field: CameraField, axis: CameraAxis, value: number) {
+  if(!Number.isFinite(value))return;
+  this.manual=true;
+  this.manager.setTransform(field,axis,value);
+  this.requestedTilt=this.manager.readTransform().rotation.x;
+  this.fitViewport();
+ }
+
+ recall(transform: CameraTransform) {
+  this.manual=true;
+  this.requestedTilt=transform.rotation.x;
+  this.manager.moveCameraTransform(transform,this.fieldOfView());
  }
 
  setFocalLength(value: number | null) {
@@ -36,11 +54,13 @@ export class CameraManager {
  }
 
  fitViewport() {
-  this.tiltHead(this.requestedTilt, true);
+  this.manager.setCameraFov(this.fieldOfView());
  }
 
  dragDeskView(vertical: number) {
-  this.tiltHead(THREE.MathUtils.radToDeg(this.manager.camera.rotation.x) - vertical * .24, true);
+  const angle=this.manager.readTransform().rotation.x-vertical*.24;
+  if(this.manual)this.edit('rotation','x',angle);
+  else this.tiltHead(angle,true);
  }
 }
 

@@ -19,12 +19,12 @@ function parseNumber(input: string) {
   return Number.isFinite(value) ? value : null;
 }
 
-function CameraInput({ value, name, readOnly = false, inputMode = 'text', onCommit }: { value: number; name: string; readOnly?: boolean; inputMode?: 'text' | 'decimal'; onCommit: (value: number) => void }) {
+function CameraInput({ value, name, inputMode = 'text', onCommit }: { value: number; name: string; inputMode?: 'text' | 'decimal'; onCommit: (value: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const cancel = useRef(false);
   return <input
     type="text" inputMode={inputMode} autoComplete="off" spellCheck={false}
-    aria-label={name} readOnly={readOnly} value={draft ?? display(value)}
+    aria-label={name} value={draft ?? display(value)}
     className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1.5 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
     onFocus={event => event.currentTarget.select()}
     onChange={event => setDraft(event.currentTarget.value)}
@@ -47,11 +47,11 @@ function CameraInput({ value, name, readOnly = false, inputMode = 'text', onComm
   />;
 }
 
-export function DeskCameraFields({ read, onChange, canEdit, unit }: {
+export function DeskCameraFields({ read, onChange, unit, embedded = false }: {
   read: () => CameraTransform;
-  canEdit?: (field: CameraField, axis: CameraAxis) => boolean;
   onChange: (field: CameraField, axis: CameraAxis, value: number) => void;
   unit: string;
+  embedded?: boolean;
 }) {
   const reader = useRef(read);
   reader.current = read;
@@ -68,7 +68,9 @@ export function DeskCameraFields({ read, onChange, canEdit, unit }: {
 
   return (
     <div data-sahifa-dial="" dir="ltr" role="group" aria-label="إحداثيات الكاميرا"
-      className="pointer-events-auto absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-[16] grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-1 rounded-lg border border-[#a48768]/60 bg-[#211913]/95 p-2 text-[#fff1da] sm:left-[max(56px,env(safe-area-inset-left))]"
+      className={`pointer-events-auto grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-1 p-2 text-[#fff1da] ${embedded
+        ? 'max-w-full'
+        : 'absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-[16] rounded-lg border border-[#a48768]/60 bg-[#211913]/95 sm:left-[max(56px,env(safe-area-inset-left))]'}`}
       onPointerDown={event => event.stopPropagation()}
     >
       <span aria-hidden="true" />
@@ -76,10 +78,10 @@ export function DeskCameraFields({ read, onChange, canEdit, unit }: {
       <span dir="rtl" className="text-center text-[10px]">الدوران (°)</span>
       {axes.map(({ key, color }) => (
         <div key={key} className="contents" style={{ color }}>
-          <span className="px-1 text-center font-mono text-sm">{key.toUpperCase()}</span>
+          <span className="px-1 text-center font-mono text-sm">{embedded && key === 'z' ? 'H' : key.toUpperCase()}</span>
           {fields.map(field => (
-            <Fragment key={field}><CameraInput value={pose[field][key]} readOnly={canEdit?.(field,key)===false}
-              name={`${field === 'position' ? 'موضع' : 'دوران'} ${key.toUpperCase()}`}
+            <Fragment key={field}><CameraInput value={pose[field][key]}
+              name={`${field === 'position' ? 'موضع' : 'دوران'} ${embedded && key === 'z' ? 'H' : key.toUpperCase()}`}
               onCommit={value => {
                 onChange(field, key, value);
                 refresh();
