@@ -2,12 +2,15 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
 type Direction = 'right' | 'left' | 'up' | 'down';
 
-function sheetTransform(direction: Direction, progress: number) {
-  const angle = Math.acos(1 - 2 * progress) * 180 / Math.PI;
+function sheetTransform(direction: Direction, angle: number) {
   if (direction === 'up' || direction === 'down') {
     return `rotateX(${direction === 'up' ? angle : -angle}deg)`;
   }
   return `rotateY(${direction === 'right' ? angle : -angle}deg)`;
+}
+
+function pointerAngle(progress: number) {
+  return Math.acos(1 - progress) * 180 / Math.PI;
 }
 
 export function DeskPageGrip({ direction, onTurn, children, label, disabled, className }: {
@@ -43,7 +46,7 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
     const distance = (horizontal ? event.clientX : event.clientY) - current.start;
     current.travel = Math.max(current.travel, Math.abs(distance));
     current.progress = Math.min(1, Math.max(0, (positive ? distance : -distance) / current.length));
-    current.sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, current.progress));
+    current.sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, pointerAngle(current.progress)));
   };
 
   const release = (event: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
@@ -60,7 +63,7 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
       return;
     }
     const animation = sheet.animate(
-      [{ transform: sheetTransform(direction, progress) }, { transform: sheetTransform(direction, complete ? 1 : 0) }],
+      [{ transform: sheetTransform(direction, pointerAngle(progress)) }, { transform: sheetTransform(direction, complete ? 180 : 0) }],
       { duration: 150, easing: 'ease-out', fill: 'forwards' },
     );
     settling.current = { sheet, animation };
@@ -85,9 +88,11 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
         if (!sheet || sheet.hasAttribute('data-desk-turning')) return;
         event.stopPropagation();
         const bounds = sheet.getBoundingClientRect();
+        const start = horizontal ? event.clientX : event.clientY;
+        const hinges = { right: bounds.right, left: bounds.left, up: bounds.top, down: bounds.bottom };
         drag.current = {
-          id: event.pointerId, sheet, start: horizontal ? event.clientX : event.clientY,
-          length: Math.max(32, horizontal ? bounds.width : bounds.height), progress: 0, travel: 0,
+          id: event.pointerId, sheet, start,
+          length: Math.max(32, Math.abs(hinges[direction] - start)), progress: 0, travel: 0,
         };
         const origin = { right: 'right center', left: 'left center', up: 'center top', down: 'center bottom' };
         sheet.style.setProperty('--desk-turn-origin', origin[direction]);
