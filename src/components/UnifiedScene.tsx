@@ -655,6 +655,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <details name="desk-preview-tools" className="relative">
      <summary data-tip="محطات الكاميرا" aria-label="محطات الكاميرا" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Camera size={18} /></summary>
      <div className="desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+      <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
       <div role="group" aria-label="محطات جاهزة" className="grid grid-cols-3 gap-1">
        {deskStationPresets.map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
       </div>
@@ -676,6 +677,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    <details name="desk-preview-tools" className="relative">
     <summary data-tip="إعدادات" aria-label="إعدادات" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Settings size={18} /></summary>
     <div className="desk-preview-settings absolute bottom-full left-0 z-10 mb-2 grid w-60 max-w-[calc(100vw-24px)] gap-1 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+      <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
      <p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===selected)??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && content?.books.some(item=>item.id===selected) && <button type="button" onClick={()=>onBookOptions(selected)}>خيارات الكتاب</button>}
@@ -692,6 +694,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    <details name="desk-preview-tools" className="relative">
     <summary data-tip="الضوء" aria-label="الضوء" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Sun size={18} /></summary>
     <div className="absolute bottom-full left-0 z-10 mb-2 max-h-[calc(100dvh-130px)] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-3 shadow-lg">
+      <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
      <SkyLightControls />
     </div>
    </details>
