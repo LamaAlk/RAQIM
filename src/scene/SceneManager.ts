@@ -21,6 +21,19 @@ export class SceneManager {
  private target = new THREE.Vector3(0,0.8,0);
  private destination: {position:THREE.Vector3;target:THREE.Vector3;fov:number;orbit:boolean;orientation?:THREE.Quaternion}|null=null;
  private previous=0;
+ private frameAverage=16.7;
+ private sampleCount=0;
+ private qualityCooldown=0;
+ private adaptResolution(dt:number,time:number){
+ if(dt<=0||dt>.1)return;
+ this.frameAverage=this.frameAverage*.95+dt*1000*.05;
+ if(++this.sampleCount<45||time<this.qualityCooldown)return;
+ this.sampleCount=0;
+ const current=this.renderer.getPixelRatio(),max=Math.min(window.devicePixelRatio||1,2),min=Math.min(1,max);
+ const next=this.frameAverage>23?Math.max(min,current-.25):this.frameAverage<17.5?Math.min(max,current+.25):current;
+ if(Math.abs(next-current)>.01){this.renderer.setPixelRatio(next);this.resize();this.qualityCooldown=time+2500;}
+ }
+
  private frameSurface:'table'|'wall'|null=null;
  private frameOffset=0;
  private frameOffsetGoal=0;
@@ -164,6 +177,7 @@ export class SceneManager {
   this.frame=0;
   if(this.disposed||this.contextLost||document.hidden||this.failed)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
+  this.adaptResolution(dt,time);
   if(this.destination){
    const d=this.destination,k=1-Math.exp(-7*dt);
    if(d.orbit){
@@ -193,7 +207,7 @@ export class SceneManager {
   this.frameOffset=THREE.MathUtils.lerp(this.frameOffset,this.frameOffsetGoal,easing);
   this.frameDepth=THREE.MathUtils.lerp(this.frameDepth,this.frameDepthGoal,easing);
   this.frameLift=THREE.MathUtils.lerp(this.frameLift,this.frameLiftGoal,easing);
-  this.constrainFrame();
+  if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
   try{this.onFrame?.();this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
  dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
