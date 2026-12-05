@@ -2491,3 +2491,7 @@ img {
 /* Glass popup: transparent centre, graduated dark edges, no flat fill. */
 .raqim-popup-glass, [data-scene-studio] aside { background: radial-gradient(ellipse at center,rgba(22,19,16,.12) 0%,rgba(22,19,16,.26) 55%,rgba(22,19,16,.72) 100%) !important; backdrop-filter:blur(70px); -webkit-backdrop-filter:blur(70px); box-shadow:inset 0 0 36px rgba(0,0,0,.38),0 8px 24px rgba(0,0,0,.16) !important; }
 .raqim-popup-glass { isolation:isolate; }
+
+/* Shared translucent popup surfaces, preserving fixed overlays and page text. */
+.raqim-popup-glass, [data-scene-studio] aside, [role="menu"], dialog, [role="dialog"]:not(.fixed.inset-0), [aria-modal="true"]:not(.fixed.inset-0) { background:radial-gradient(ellipse at center,rgba(128,128,128,.06),rgba(128,128,128,.16) 65%,rgba(0,0,0,.38)) !important; backdrop-filter:blur(70px); -webkit-backdrop-filter:blur(70px); box-shadow:inset 0 0 38px rgba(0,0,0,.34),0 8px 24px rgba(0,0,0,.16) !important; }
+.raqim-content-line { margin:0; }
