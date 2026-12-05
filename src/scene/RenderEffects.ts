@@ -15,7 +15,13 @@ export class RenderEffects {
  private previousEnvironment:THREE.Texture|null;
  constructor(private manager:SceneManager){
  const {renderer,scene,camera}=manager;this.previousEnvironment=scene.environment;
- this.composer=new EffectComposer(renderer);
+ // Preserve edge coverage when rendering through the HDR post-processing pipeline.
+ const size=renderer.getDrawingBufferSize(new THREE.Vector2());
+ const target=new THREE.WebGLRenderTarget(Math.max(1,size.x),Math.max(1,size.y),{
+  type:THREE.HalfFloatType,depthBuffer:true,stencilBuffer:false,
+  samples:Math.min(4,renderer.capabilities.maxSamples),
+ });
+ this.composer=new EffectComposer(renderer,target);
  this.composer.addPass(new RenderPass(scene,camera));
  this.bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.3,.4,.85);this.bloom.enabled=false;
  this.dof=new BokehPass(scene,camera,{focus:3,aperture:.001,maxblur:.01});this.dof.enabled=false;
