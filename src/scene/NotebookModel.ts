@@ -2,9 +2,21 @@ import * as THREE from 'three';
 import {solid} from './GeometryFactory';
 export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:THREE.Material,showBookmark=true){
  const root=new THREE.Group();
+ const coverThread=new THREE.MeshPhysicalMaterial({color:0xb49a79,roughness:.94,sheen:.35});
+ const stitchGeometry=new THREE.CapsuleGeometry(.0016,.012,3,6);
+ const stitchUp=new THREE.Vector3(0,1,0);
+ const stitchMatrix=new THREE.Matrix4();
+ const stitchRotation=new THREE.Quaternion();
+ const stitchScale=new THREE.Vector3(1,1,1);
  for(const side of [-1,1]){
  const board=solid({width:1,height:.035,depth:1.5},cover,.016,3);
  board.position.set(side*.502,-.068,0);board.rotation.z=side*.018;root.add(board);
+ // Independent sparse saddle stitches following the inset cover perimeter.
+ const outline=new THREE.Path();const x=.474,z=.724,r=.023;
+ outline.moveTo(-x+r,-z);outline.lineTo(x-r,-z);outline.quadraticCurveTo(x,-z,x,-z+r);outline.lineTo(x,z-r);outline.quadraticCurveTo(x,z,x-r,z);outline.lineTo(-x+r,z);outline.quadraticCurveTo(-x,z,-x,z-r);outline.lineTo(-x,-z+r);outline.quadraticCurveTo(-x,-z,-x+r,-z);
+ const count=76;const stitches=new THREE.InstancedMesh(stitchGeometry,coverThread,count);
+ for(let i=0;i<count;i++){const u=(i+.5)/count,p=outline.getPointAt(u),t=outline.getTangentAt(u);stitchRotation.setFromUnitVectors(stitchUp,new THREE.Vector3(t.x,0,t.y).normalize());stitchMatrix.compose(new THREE.Vector3(p.x,.018,p.y),stitchRotation,stitchScale);stitches.setMatrixAt(i,stitchMatrix)}
+ stitches.instanceMatrix.needsUpdate=true;stitches.castShadow=true;stitches.receiveShadow=true;board.add(stitches);
  }
  const pageRise=(u:number,v:number)=>.085*(1-Math.exp(-u*9))-.05*u*u+.012*Math.pow(Math.abs(v),5)+.0025*Math.sin(u*Math.PI)*Math.cos(v*Math.PI*2);
  const edge=new THREE.MeshPhysicalMaterial({color:0xe1d3b9,roughness:.88,vertexColors:true,side:THREE.DoubleSide});
