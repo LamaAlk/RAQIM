@@ -89,9 +89,9 @@ function paperHeight(size: number) {
   return height;
 }
 
-/** Normal and roughness from one 1024 px height field for the surfaces seen up close: paper and leather. */
+/** Normal and roughness from one 2048 px height field for the surfaces seen up close: paper and leather. */
 function detailedMaps(finish: 'paper' | 'leather') {
-  const size = 1024;
+  const size = 2048;
   const height = finish === 'paper' ? paperHeight(size) : leatherHeight(size);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -126,7 +126,7 @@ export function finishMaps(finish: Finish) {
   if (cached) return cached;
   if (finish === 'paper' || finish === 'leather') return detailedMaps(finish);
 
-  const size = 128;
+  const size = 2048;
   const height = new Float32Array(size * size);
   const tau = 2 * Math.PI;
   for (let y = 0; y < size; y++) {
@@ -171,7 +171,7 @@ export function finishColor(finish: Finish, color: string) {
   const cached = pigments.get(key);
   if (cached) return cached;
 
-  const size = 256;
+  const size = 2048;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
@@ -181,7 +181,7 @@ export function finishColor(finish: Finish, color: string) {
   if (finish === 'leather') {
     // Same seeded grain as the normal map, so the creases darken exactly where they dip, over a slow
     // mottle of the hide's own dye.
-    const grainSize = 512;
+    const grainSize = 2048;
     canvas.width = canvas.height = grainSize;
     const grain = leatherHeight(grainSize), mottle = periodicNoise(grainSize, 5, 21);
     const hide = ctx.createImageData(grainSize, grainSize);
