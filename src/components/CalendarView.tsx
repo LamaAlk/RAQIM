@@ -2963,7 +2963,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                       backgroundColor: pTheme.muted,
                                       color: pTheme.text70,
                                     }}
-                                    className="px-1 py-0.5 rounded text-[9px] font-alexandria font-bold truncate cursor-grab active:cursor-grabbing flex items-center gap-1"
+                                    className="raqim-workspace-text px-1 py-0.5 rounded text-[9px] font-bold truncate cursor-grab active:cursor-grabbing flex items-center gap-1"
                                     title={`${plan.name} (انقر لفتح الكتاب أو اسحب لنقل البداية)`}
                                   >
                                     <span
@@ -2985,7 +2985,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                         backgroundColor: evColors.bg,
                                         color: evColors.color,
                                       }}
-                                      className="px-1 py-0.5 rounded text-[9px] font-alexandria font-medium truncate"
+                                      className="raqim-workspace-text px-1 py-0.5 rounded text-[9px] font-medium truncate"
                                       title={s.title}
                                     >
                                       {s.title}
