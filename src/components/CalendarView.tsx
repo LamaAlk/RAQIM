@@ -2683,7 +2683,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               ? { color: calPrefs.calendarTextHex || '#7D6A54', fontSize: '12px' }
                               : { fontSize: '12px' }
                           }
-                          className="opacity-60 inline-flex items-center"
+                          className="inline-flex items-center leading-none"
                         >
                           {(calPrefs.calendarNumberStyle || 'radial') === 'radial' ? (
                             <SvgDigits value={viewYear} scaleMultiplier={1.05} />
@@ -2698,8 +2698,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                   {/* Independent Day Squares Group (Monthly Mode) */}
                   {ganttMode === 'monthly' && (() => {
-                    const cellW = calPrefs.dayCellWidthPx ?? 52;
-                    const cellH = calPrefs.dayCellHeightPx ?? 48;
                     const gapX = calPrefs.dayCellGapXPx ?? calPrefs.dayCellGapPx ?? 4;
                     const gapY = calPrefs.dayCellGapYPx ?? calPrefs.dayCellGapPx ?? 4;
                     const marginTop = calPrefs.dayGroupMarginTopPx ?? 4;
@@ -2710,7 +2708,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                     return (
                       <div
-                        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="flex flex-col flex-1 min-h-0 overflow-hidden"
                         title="مرّر لأعلى لإظهار الأيام التي يغطيها الدفتر"
                       >
                         <div
@@ -2720,20 +2718,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             paddingRight: `${marginRight}px`,
                             paddingLeft: `${marginLeft}px`,
                           }}
-                          className="flex justify-center items-start w-full min-w-0"
+                          className="flex flex-1 min-h-0 w-full min-w-0"
                         >
                           <div
                             style={{
                               width: '100%',
-                              maxWidth: `${7 * cellW + 6 * gapX}px`,
+                              
                             }}
-                            className="flex flex-col min-w-0"
+                            className="flex flex-col flex-1 min-h-0 min-w-0"
                           >
                             {/* Weekday Headers: SUN MON TUE WED THU FRI SAT */}
                             <div
                               style={{
                                 columnGap: `${gapX}px`,
-                                gridTemplateColumns: `repeat(7, minmax(0, ${cellW}px))`,
+                                gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
                               }}
                               className="grid mb-1 shrink-0 w-full"
                             >
@@ -2757,10 +2755,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               style={{
                                 columnGap: `${gapX}px`,
                                 rowGap: `${gapY}px`,
-                                gridTemplateColumns: `repeat(7, minmax(0, ${cellW}px))`,
-                                gridAutoRows: `${cellH}px`,
+                                gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                                gridAutoRows: "minmax(0, 1fr)",
                               }}
-                              className="grid shrink-0 w-full"
+                              className="grid flex-1 min-h-0 w-full"
                             >
                               {calendarGridDays.map((cell) => {
                                 const isSelected = cell.dateStr === selectedDateStr;
@@ -3001,13 +2999,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             </div>
                           </div>
                         </div>
-                        {previewOpen ? (
-                          <div className="mx-auto mt-3 max-w-[42rem] px-2" style={{ color: calPrefs.calendarTextHex || undefined }}>
-                            <CalendarDayText date={selectedDateFormatted}
-                              entries={notebookCalendarItems.get(selectedDateStr) ?? []}
-                              formatHour={formatNotebookEventHour} />
-                          </div>
-                        ) : <div aria-hidden="true" style={{ height: '100vh' }} />}
+                        
                       </div>
                     );
                   })()}
