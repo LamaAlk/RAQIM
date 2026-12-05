@@ -6,6 +6,7 @@
  * Nothing here is repeated on the round dial. Things are added by dragging them out of the menu (never by a click),
  * and only in the view from above.
  */
+import { ModelLibrary } from './ModelLibrary';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookPlus, Bookmark, Brush, CalendarPlus, ChevronDown, Eraser, Image as ImageIcon, StickyNote, Sticker, Type } from 'lucide-react';
@@ -211,6 +212,7 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
             className="fixed z-[60] -translate-x-1/2 w-[236px] max-h-[75vh] overflow-y-auto rounded-2xl bg-[#F5F2ED] dark:bg-[#1C1A17] border border-[#D1D1D1]/55 dark:border-[#C5A572]/25 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35)] py-1.5"
             style={{ left: open.left, top: open.top }}
           >
+            {current.id==='more'&&<ModelLibrary/>}
             {current.items.map((it) => (
               <React.Fragment key={it.id}>
                 <button
