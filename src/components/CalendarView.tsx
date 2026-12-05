@@ -3258,6 +3258,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           )}
           {previewOpen && binderSection !== 'pages' && (
             <DeskBinderPage
+              typography={calPrefs}
               section={binderSection}
               onSection={setBinderSection}
               onNotebookPlans={() => openBookSection(true)}
