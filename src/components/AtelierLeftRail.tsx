@@ -681,8 +681,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     setOpenDrawer((cur) => (cur === tab ? null : tab));
   };
 
-  const activeFontCss = notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
-  const activeFontSize = notebook?.fontSizePx || 15;
+  const activeFontCss = calPrefs.contentFontCss || notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
+  const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
+  useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
   const activeInkColor = calPrefs.calendarTextHex || notebook?.inkColorHex || '#1A1917';
   const paperTintHex = notebook?.paperTintHex || '#FAF8F3';
   const spreads = notebook?.spreads || [];
@@ -744,6 +745,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         customFontName: cleanBase,
         customFontDataUrl: dataUrl,
         fontFamily: cssVal,
+        contentFontCss: cssVal,
       });
       onUpdateNotebook({ fontCss: cssVal });
     };
@@ -1870,6 +1872,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           dir="rtl"
           className="fixed left-[46px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
         >
+          <button type="button" aria-label="إغلاق محرر الصحيفة" className="self-end rounded border px-2 text-lg" onClick={()=>setOpenDrawer(null)}>×</button>
           {/* Top 5-Tab Segmented Bar (Pinned Header) */}
           <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#24211D] shrink-0">
             {(
@@ -3082,13 +3085,13 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
-                  نوع الخط (لصفحة صحيفة فقط)
+                  خط المحتوى — الدفاتر والأوراق والنوتات
                 </label>
                 <select
                   value={activeFontCss}
                   onChange={(e) => {
                     onUpdateNotebook({ fontCss: e.target.value });
-                    onUpdateCalPrefs({ fontFamily: e.target.value });
+                    onUpdateCalPrefs({ fontFamily: e.target.value, contentFontCss: e.target.value });
                   }}
                   className="w-full h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs font-alexandria focus:outline-none"
                 >
@@ -3155,7 +3158,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     selectedFontCss={activeFontCss}
                     onSelectFont={(css) => {
                       onUpdateNotebook({ fontCss: css });
-                      onUpdateCalPrefs({ fontFamily: css });
+                      onUpdateCalPrefs({ fontFamily: css, contentFontCss: css });
                     }}
                     isDark={isDark}
                     compactLabel="خطوط الجهاز"
@@ -3165,7 +3168,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">حجم خط الدفتر</span>
+                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">حجم خط المحتوى</span>
                   <span className="font-mono font-bold">{activeFontSize} px</span>
                 </div>
                 <input
@@ -3174,7 +3177,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   max={26}
                   step={1}
                   value={activeFontSize}
-                  onChange={(e) => onUpdateNotebook({ fontSizePx: Number(e.target.value) })}
+                  onChange={(e) => { onUpdateNotebook({ fontSizePx: Number(e.target.value) }); onUpdateCalPrefs({ contentFontSizePx: Number(e.target.value) }); }}
                   className="w-full accent-[#8B6F47] cursor-pointer"
                 />
               </div>
@@ -3197,6 +3200,14 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 />
               </div>
 
+              <div className="rounded-lg border p-2 space-y-2">
+                {([['contentFontTopPct','الهامش العلوي'],['contentFontBottomPct','الهامش السفلي']] as const).map(([key,label])=><label key={key} className="block">
+                  <span className="flex justify-between"><span>{label}</span><span>{calPrefs[key] ?? -30}%</span></span>
+                  <input type="range" aria-label={label} min={-50} max={100} step={1} value={calPrefs[key] ?? -30} onChange={e=>onUpdateCalPrefs({[key]:Number(e.target.value)})} className="w-full"/>
+                  <input type="number" aria-label={label+' رقمياً'} min={-50} max={100} value={calPrefs[key] ?? -30} onChange={e=>onUpdateCalPrefs({[key]:Math.max(-50,Math.min(100,Number(e.target.value)))})} className="w-20 rounded border px-1"/>
+                </label>)}
+                <button type="button" className="rounded border px-2 py-1" onClick={()=>onUpdateCalPrefs({contentFontTopPct:-30,contentFontBottomPct:-30})}>استعادة −30% لكل هامش</button>
+              </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
@@ -3254,6 +3265,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   style={{
                     fontFamily: activeFontCss,
                     fontSize: `${activeFontSize}px`,
+                    lineHeight: `${Math.max(1,1.6+((calPrefs.contentFontTopPct??-30)+(calPrefs.contentFontBottomPct??-30))/100) }`,
+                    position: 'relative', top: `${((calPrefs.contentFontTopPct??-30)-(calPrefs.contentFontBottomPct??-30))/200}em`,
                     color: isDark && activeInkColor === '#1A1917' ? '#F3EFE6' : activeInkColor,
                   }}
                   className="leading-relaxed"
