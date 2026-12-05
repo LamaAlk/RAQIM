@@ -18,3 +18,6 @@ export function useContentFont(family:string,height:number) {
   },[family,height]);
   return size;
 }
+export function fittedTextHeight(requested:number,container:number) {
+  return Math.min(Math.max(1,requested),Math.max(1,container));
+}
