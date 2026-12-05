@@ -1438,7 +1438,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               top: `${contentTop}px`,
             }}
             data-placeholder=""
-            className={`relative z-10 w-full min-h-[180px] sm:min-h-full focus:outline-none ${
+            className={`raqim-notebook-content relative z-10 w-full min-h-[180px] sm:min-h-full focus:outline-none ${
               activeTool !== 'type' ? 'pointer-events-none select-none' : ''
             }`}
           />
