@@ -505,7 +505,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
    if(!object){button.style.visibility='hidden';continue;}
    const bounds=new THREE.Box3().setFromObject(object);
-   const p=new THREE.Vector3(bounds.max.x-.08,id==='board'?bounds.max.y-.08:bounds.max.y+.025,id==='board'?bounds.max.z+.02:bounds.min.z+.08);
+   const p=id==='board'?new THREE.Vector3(bounds.max.x-.08,bounds.max.y-.08,bounds.max.z+.02):object.localToWorld(id==='calendar'?new THREE.Vector3(.91,.067,-.70):scene.objects.has('binder-sample')?new THREE.Vector3(.54,.092,-.435):new THREE.Vector3(1.15,.11,-.62));
    const local=p.clone().applyMatrix4(scene.camera.matrixWorldInverse);
    p.project(scene.camera);
    const visible=local.z<0&&Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z>=-1&&p.z<=1&&(!focusRef.current||focusRef.current===id);
@@ -652,9 +652,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
   {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
-    className="raqim-popup-glass absolute left-3 bottom-3 z-30 w-fit max-w-[calc(100%-24px)] space-y-0.5 rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
+    className="raqim-popup-glass absolute left-3 bottom-3 z-30 w-fit max-w-[calc(100%-24px)] rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
    <button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)} className="block mr-auto px-2">×</button>
-   <svg viewBox="0 0 240 142" role="img" aria-label="محاور الكاميرا: X يمين ويسار، Y ارتفاع، H عمق" className="mx-auto block h-[76px] w-[140px] max-w-full" dir="ltr">
+   <svg viewBox="0 0 240 142" role="img" aria-label="محاور الكاميرا: X يمين ويسار، Y ارتفاع، H عمق" className="mx-auto block h-[60px] w-[110px] max-w-full" dir="ltr">
     <g stroke="#d8c6ad" strokeWidth=".55" opacity=".4">
      {Array.from({length:11},(_,i)=>{const t=i/10;return <g key={i}><line x1={25+95*t} y1={78-35*t} x2={120+95*t} y2={113-35*t}/><line x1={25+95*t} y1={78+35*t} x2={120+95*t} y2={43+35*t}/></g>})}
     </g>
