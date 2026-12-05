@@ -2271,6 +2271,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
               ...tlFrame,
               ...(tlFrame && timelineFolded ? { width: 14 } : undefined),
+              ...(previewOpen ? { left: 'auto', right: 0, top: 72, bottom: 76, height: 'auto', transform: 'none', width: timelineFolded ? 18 : 'min(300px, 30vw)' } : undefined),
             } as React.CSSProperties
           }
           className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
@@ -2284,7 +2285,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             aria-label={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
             aria-expanded={!timelineFolded}
             title={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
-            className="hidden sm:flex absolute top-1/2 -translate-y-1/2 -left-[11px] z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer"
+            className={`hidden sm:flex absolute ${previewOpen && timelineFolded ? 'top-0 left-0' : 'top-1/2 -translate-y-1/2 -left-[11px]'} z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer`}
           >
             {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
           </button>
@@ -2351,7 +2352,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               setPreviewOpen(open);
               setCalendarHovered(false);
               if (open) {
-                setBinderSection('cover');
+                setBinderSection('plans');
                 setPreviewTimelineFolded(true);
                 if (ganttMode === 'plan' || ganttMode === 'plans_tool') setGanttMode('monthly');
               }
@@ -2668,7 +2669,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
                 </div>
 
-                <div className="relative z-10 flex flex-col flex-1 min-h-0">
+                <div data-desk-calendar-content className="relative z-10 flex flex-col flex-1 min-h-0">
                   {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
                   {ganttMode === 'daily' && (
                     <div className="flex justify-end mb-1.5 shrink-0">{calendarScaleSwitch}</div>

@@ -1,23 +1,29 @@
 import * as THREE from 'three';
 import type { SceneManager } from './SceneManager';
 
-export const deskCameraAngles = { top: -85, front: -60 } as const;
+export const deskCameraAngles = { top: -84, front: -60 } as const;
 
 export class CameraManager {
- private readonly position = new THREE.Vector3(0, 5, 0);
+ private readonly position = new THREE.Vector3(0, 4.4, .61);
  private readonly look = new THREE.Vector3();
+ private requestedTilt: number = deskCameraAngles.top;
 
  constructor(private readonly manager: SceneManager) {}
 
  tiltHead(degrees: number, immediate = false) {
   const angle = THREE.MathUtils.clamp(degrees, deskCameraAngles.top, deskCameraAngles.front);
+  this.requestedTilt=angle;
   const radians = THREE.MathUtils.degToRad(angle);
   const progress = THREE.MathUtils.inverseLerp(deskCameraAngles.top, deskCameraAngles.front, angle);
   this.look.set(0, Math.sin(radians), -Math.cos(radians)).multiplyScalar(4.1).add(this.position);
   const aspect = Math.max(1, this.manager.camera.aspect);
-  const tabletopFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 8) * Math.max(1, 1.8 / aspect)));
+  const tabletopFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(.4, .78 / aspect)));
   const boardFov = Math.min(88, THREE.MathUtils.radToDeg(2 * Math.atan(1.28 / aspect)));
   this.manager.moveCamera(this.position, this.look, THREE.MathUtils.lerp(tabletopFov, Math.max(tabletopFov, boardFov), progress), { immediate });
+ }
+
+ fitViewport() {
+  this.tiltHead(this.requestedTilt, true);
  }
 
  dragDeskView(vertical: number) {
