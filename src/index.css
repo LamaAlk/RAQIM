@@ -2460,3 +2460,46 @@ img {
   clip-path: inset(-12px -40px calc(100% - var(--strap-head, 47px)) -40px) !important;
   filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
 }
+
+.desk-page-grip {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.desk-page-grip:active { cursor: grabbing; }
+.desk-page-grip:disabled { cursor: default; opacity: .35; }
+[data-desk-turning] {
+  transform: var(--desk-turn-transform);
+  transform-origin: var(--desk-turn-origin);
+  transition: none !important;
+  backface-visibility: hidden;
+  box-shadow: 0 4px 14px #30231755;
+}
+.desk-notebook-turn {
+  position: absolute;
+  inset: auto 8px 4px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  direction: ltr;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #503b29;
+  background-color: #f4e8d2;
+  font-size: 12px;
+}
+.desk-notebook-turn .desk-page-grip { padding-inline: 5px; }
+.desk-calendar-turn {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  translate: -50% 0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #f4e8d2;
+  color: #503b29;
+  font-size: 11px;
+}
+[data-desk-calendar-content][data-desk-turn-sheet] { padding-bottom: 22px; }
+[data-desk-calendar-content][data-desk-turning] { background: inherit; }

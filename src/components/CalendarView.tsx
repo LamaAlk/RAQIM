@@ -1,4 +1,5 @@
-import { BOOK_WRITING_SPREADS, bookWritingSpreads } from '../utils/deskBookPages';
+import { DeskPageGrip } from './DeskPageGrip';
+import { BOOK_PAGE_COUNT, BOOK_SECTION_PAGES, BOOK_WRITING_SPREADS, bookWritingSpreads } from '../utils/deskBookPages';
 import { CalendarDayText, type CalendarNotebookEvent } from './CalendarDayText';
 import { DeskBinderPage, type DeskBinderSection } from './DeskBinderPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -309,6 +310,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [deskPageHalf, setDeskPageHalf] = useState<0 | 1>(0);
+  const [deskPlansSpread, setDeskPlansSpread] = useState(0);
   const [binderSection, setBinderSection] = useState<DeskBinderSection>('cover');
   const [previewTimelineFolded, setPreviewTimelineFolded] = useState(true);
   // the timeline board can be folded away by the arrow on its left edge (remembered)
@@ -1178,6 +1181,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const openBookSection = (plans: boolean) => {
+    setDeskPageHalf(0);
     setNotebookIsClosed(false);
     setNotebookPlansOpen(plans);
     setBinderSection('pages');
@@ -1487,6 +1491,48 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const safeIdx = Math.max(0, Math.min(Math.max(0, spreads.length - 1), nextIdx));
     playPaperRustleSound(notebookSoundOn);
     handlePatchActiveNotebook({ ...(previewOpen && spreads.length > activeNotebook.spreads.length ? { spreads } : {}), activeSpreadIndex: safeIdx });
+  };
+
+  const writingSpread = deskNotebook.activeSpreadIndex ?? 0;
+  const savedPage = writingSpread * 2 + deskPageHalf + 1;
+  const readingSavedPages = !notebookPlansOpen && savedPage > BOOK_SECTION_PAGES;
+  const deskPage = notebookPlansOpen
+    ? BOOK_SECTION_PAGES + deskPlansSpread * 2 + deskPageHalf + 1
+    : savedPage;
+  const deskPageCount = readingSavedPages ? deskNotebook.spreads.length * 2 : BOOK_PAGE_COUNT;
+  const lastWritingSpread = deskNotebook.spreads[BOOK_WRITING_SPREADS - 1];
+  const hasSavedLeftPage = Boolean(lastWritingSpread && (
+    lastWritingSpread.leftHtml || lastWritingSpread.leftDrawing || lastWritingSpread.leftPhotos?.length ||
+    lastWritingSpread.leftStickers?.length || lastWritingSpread.stickies?.some(note => note.side === 'left')
+  ));
+  const savedStart = hasSavedLeftPage ? BOOK_SECTION_PAGES + 1 : BOOK_SECTION_PAGES + 2;
+  const showSavedPages = !readingSavedPages && deskPage === BOOK_SECTION_PAGES &&
+    (hasSavedLeftPage || deskNotebook.spreads.length > BOOK_WRITING_SPREADS);
+
+  const setDeskWritingPage = (page: number) => {
+    const spread = Math.floor((page - 1) / 2);
+    setDeskPageHalf(page % 2 === 0 ? 1 : 0);
+    if (spread !== writingSpread) handleSwitchSpreadInNotebook(spread);
+    else playPaperRustleSound(notebookSoundOn);
+  };
+
+  const turnDeskPage = (direction: -1 | 1) => {
+    const next = deskPage + direction;
+    if (next < 1 || next > deskPageCount) return;
+    if (readingSavedPages) {
+      setDeskWritingPage(next < savedStart ? BOOK_SECTION_PAGES : next);
+      return;
+    }
+    const plans = next > BOOK_SECTION_PAGES;
+    setNotebookPlansOpen(plans);
+    if (!plans) {
+      setDeskWritingPage(next);
+      return;
+    }
+    const sectionIndex = next - BOOK_SECTION_PAGES - 1;
+    setDeskPlansSpread(Math.floor(sectionIndex / 2));
+    setDeskPageHalf(sectionIndex % 2 === 0 ? 0 : 1);
+    playPaperRustleSound(notebookSoundOn);
   };
 
   const handleAddNewSpreadInNotebook = () => {
@@ -2300,7 +2346,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             previewContent={{
               typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentFontTopPct:calPrefs.contentFontTopPct,contentFontBottomPct:calPrefs.contentFontBottomPct},
               renderedSpread: binderSection === 'pages',
-              notebook: { index: deskNotebook.activeSpreadIndex ?? 0, count: deskNotebook.spreads.length, closed: binderSection === 'cover' },
+              notebook: { page: deskPage, count: deskPageCount, closed: binderSection === 'cover' },
               onNotebookClosed: closed => {
                 setNotebookIsClosed(closed);
                 setBinderSection(closed ? 'cover' : 'plans');
@@ -2309,7 +2355,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               onNotebookPlans: () => openBookSection(true),
               onNotebookPages: () => openBookSection(false),
               books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
-              onSpread: handleSwitchSpreadInNotebook,
+              onPage: turnDeskPage,
               onBookChange: onUpdateState ? book => onUpdateState(previous => ({
                 ...previous,
                 deskBooks: (previous.deskBooks?.length ? previous.deskBooks : DEFAULT_DESK_BOOKS)
@@ -2602,7 +2648,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
                 </div>
 
-                <div data-desk-calendar-content className="relative z-10 flex flex-col flex-1 min-h-0">
+                <div data-desk-calendar-content data-desk-turn-sheet={previewOpen ? '' : undefined} className="relative z-10 flex flex-col flex-1 min-h-0">
                   {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
                   {ganttMode === 'daily' && (
                     <div className="flex justify-end mb-1.5 shrink-0">{calendarScaleSwitch}</div>
@@ -3157,6 +3203,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </div>
                     </div>
                   )}
+                  {previewOpen && (ganttMode === 'monthly' || ganttMode === 'daily') && (
+                    <DeskPageGrip direction={ganttMode === 'monthly' ? 'up' : 'down'}
+                      className={`desk-calendar-turn ${ganttMode === 'monthly' ? 'bottom-0' : 'top-0'}`}
+                      label={ganttMode === 'monthly' ? 'اسحب لأعلى لفتح تقويم اليوم' : 'اسحب لأسفل للعودة إلى الشهر'}
+                      onTurn={() => setGanttMode(ganttMode === 'monthly' ? 'daily' : 'monthly')}>
+                      {ganttMode === 'monthly' ? '↑ تقويم اليوم' : '↓ تقويم الشهر'}
+                    </DeskPageGrip>
+                  )}
                 </div>
               </div>
 
@@ -3164,6 +3218,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {ganttMode !== 'plan' && (
                 <ProjectNotebookView
                   projectedBook={previewOpen}
+                  deskPagination={previewOpen ? {
+                    page: deskPage, count: deskPageCount, side: deskPageHalf === 0 ? 'right' : 'left',
+                    plansSpread: deskPlansSpread, onTurn: turnDeskPage,
+                    onJump: () => setDeskPageHalf(0),
+                    onOpenSaved: showSavedPages ? () => setDeskWritingPage(savedStart) : undefined,
+                  } : undefined}
                   project={deskProject}
                   staggeredProjects={projects.filter((p) => p.id !== effectiveProject.id)}
                   selectedDateStr={selectedDateStr}
@@ -3194,7 +3254,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   appState={state}
                   onUpdateAppState={onUpdateState || (() => {})}
                   isPlansOpen={notebookPlansOpen}
-                  onSetPlansOpen={setNotebookPlansOpen}
+                  onSetPlansOpen={open => {
+                    if (previewOpen) setDeskPageHalf(0);
+                    setNotebookPlansOpen(open);
+                  }}
                   plansSubTab={plansToolSubTab}
                   onChangePlansSubTab={setPlansToolSubTab}
                   syncedHourDec={syncedHourDec}
@@ -3209,6 +3272,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               section={binderSection}
               onSection={setBinderSection}
               onNotebookPlans={() => openBookSection(true)}
+              onOpenPages={() => openBookSection(false)}
               plans={projects.length ? projects : [effectiveProject]}
               activePlan={effectiveProject.id}
               onPlan={setSelectedProjectId}

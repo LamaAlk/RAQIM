@@ -3,9 +3,9 @@ import type { SceneManager } from './SceneManager';
 
 export type DeskBookContent = {
   typography?: Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentFontTopPct'|'contentFontBottomPct'>;
-  notebook: { index: number; count: number; closed: boolean };
+  notebook: { page: number; count: number; closed: boolean };
   books: import('../types').DeskBook[];
-  onSpread: (index: number) => void;
+  onPage: (direction: -1 | 1) => void;
   onNotebookClosed: (closed: boolean) => void;
   onBinderOpen: () => void;
   onNotebookPages: () => void;
@@ -109,8 +109,7 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
       if (!element || !object) continue;
       const offsetWidth = binderHost ? element.offsetWidth / 2 : element.offsetWidth, { offsetHeight } = element;
       if (binderHost) {
-        const side = desk.dataset.deskPageSide === 'left' ? 'left' : 'right';
-        if (element.dataset.deskPageSide !== side) element.dataset.deskPageSide = side;
+        const side = element.dataset.deskPageSide;
         const shift = side === 'left' ? '0px' : `${-offsetWidth}px`;
         if (element.style.getPropertyValue('--desk-page-shift') !== shift) element.style.setProperty('--desk-page-shift', shift);
       }

@@ -1,3 +1,4 @@
+import { DeskPageGrip } from './DeskPageGrip';
 import { BOOK_SECTION_PAGES, BOOK_WRITING_SPREADS } from '../utils/deskBookPages';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import mainCowhide from '../assets/covers/main-cowhide.png';
@@ -64,6 +65,16 @@ interface ProjectNotebookViewProps {
   textDir: 'rtl' | 'ltr';
   desktopPositioned?: boolean;
   projectedBook?: boolean;
+  deskPagination?: {
+    page: number;
+    count: number;
+    side: NotebookPageSide;
+    plansSpread: number;
+    onTurn: (direction: -1 | 1) => void;
+    onJump: () => void;
+    onOpenSaved?: () => void;
+  };
+
   notebookLowered?: boolean;
   pbrPhysics?: LayeredShadowPhysics;
   uncompressed4kTextures?: Partial<Record<TactileSurfaceId, { url: string; name: string }>>;
@@ -250,6 +261,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   textDir,
   desktopPositioned = false,
   projectedBook = false,
+  deskPagination,
   notebookLowered = false,
   pbrPhysics,
   uncompressed4kTextures,
@@ -297,7 +309,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   const PLANS_PER_SPREAD = 4;
   const allPlans: ProjectPlan[] = appState?.projects || [];
   const totalPlansSpreads = projectedBook ? BOOK_WRITING_SPREADS : Math.max(1, Math.ceil(allPlans.length / PLANS_PER_SPREAD));
-  const safePlansPageIdx = Math.max(0, Math.min(totalPlansSpreads - 1, plansPageIdx));
+  const safePlansPageIdx = Math.max(0, Math.min(totalPlansSpreads - 1, deskPagination?.plansSpread ?? plansPageIdx));
   const visiblePlans = useMemo(
     () =>
       allPlans.slice(
@@ -606,6 +618,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     return () => window.removeEventListener(RIBBONS_PANEL_EVENT, on);
   }, []);
   const jumpToSpread = (i: number) => {
+    deskPagination?.onJump();
     if (isClosedCover) onSetClosedCover(false); // from the cover: open the book there
     if (isPlansOpen) onSetPlansOpen?.(false);
     if (i === activeSpreadIdx) return;
@@ -900,6 +913,19 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   const resolvedBgPbrUrl = pbrCoverUrl; // the same notebook: its own cover picture
   const bgCoverStyle: React.CSSProperties | undefined = undefined;
 
+  const renderDeskPageGrips = (side: NotebookPageSide) => {
+    if (!deskPagination || deskPagination.side !== side || isClosedCover) return null;
+    const { page, count, onTurn } = deskPagination;
+    return (
+      <div className="desk-notebook-turn">
+        <DeskPageGrip direction="right" disabled={page >= count} onTurn={() => onTurn(1)}>التالي</DeskPageGrip>
+        <span aria-live="polite">{toArabicDigits(page)} / {toArabicDigits(count)}</span>
+        {deskPagination.onOpenSaved && <button type="button" onClick={deskPagination.onOpenSaved}>الصفحات المحفوظة</button>}
+        <DeskPageGrip direction="left" disabled={page <= 1} onTurn={() => onTurn(-1)}>السابق</DeskPageGrip>
+      </div>
+    );
+  };
+
   const renderPageSheet = (side: NotebookPageSide) => {
     const isActive = activeSide === side;
     const photos = side === 'right' ? currentSpread.rightPhotos || [] : currentSpread.leftPhotos || [];
@@ -942,6 +968,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         <div data-part="notebook-paper"
           dir="rtl"
           data-nb-page={side}
+          data-desk-turn-sheet={projectedBook ? '' : undefined}
           onClick={(e) => e.stopPropagation()}
           style={{ backgroundColor: 'var(--part-notebook-paper)' }}
           className={`relative min-h-[260px] sm:min-h-0 sm:h-full px-3 sm:px-4 pt-2.5 pb-3 flex flex-col justify-between transition-all overflow-hidden text-[12px] ${inkCls} ${paperClass} ${
@@ -1247,8 +1274,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             )}
           </div>
 
-          {/* Bottom Natural RTL Page Flip Controls (Left page flips Left -> Right to advance) */}
-          <div className="relative z-10 pt-1.5 flex items-center justify-between shrink-0 text-[12px]">
+          {renderDeskPageGrips(side)}
+          {!deskPagination && <div className="relative z-10 pt-1.5 flex items-center justify-between shrink-0 text-[12px]">
             {side === 'right' ? (
               <>
                 <button
@@ -1286,7 +1313,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                 </button>
               </>
             )}
-          </div>
+          </div>}
 
           {/* Realistic Cylindrical Specular Studio Highlight & Gutter Shadow */}
           <div
@@ -1313,6 +1340,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
     return (
       <div data-part="notebook-paper"
+        data-desk-turn-sheet={projectedBook ? '' : undefined}
         onClick={() => onSelectSide(side)}
         style={{ backgroundColor: 'var(--part-notebook-paper)' }}
         className={`relative min-h-[260px] sm:min-h-0 sm:h-full pt-3 pb-4 pr-2 sm:pr-3 pl-7 sm:pl-10 md:pl-12 flex flex-col justify-between transition-all cursor-text overflow-hidden ${paperClass} ${
@@ -1533,14 +1561,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           />
         </div>
 
-        {projectedBook && (
-          <button type="button"
-            className={`absolute bottom-1.5 z-[17] rounded px-1.5 py-0.5 text-[12px] ${side==='right'?'left-2':'right-2'}`}
-            disabled={side==='right' ? activeSpreadIdx===0 : activeSpreadIdx+1>=spreads.length}
-            onClick={event=>{event.stopPropagation();jumpToSpread(activeSpreadIdx+(side==='right'?-1:1));}}>
-            {side==='right'?'السابق':'التالي'}
-          </button>
-        )}
+        {renderDeskPageGrips(side)}
 
         {/* Minimal Page Corner Number */}
         <span
@@ -1715,6 +1736,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       <div
         ref={nbFrameRef}
         data-desk-projected="notebook"
+        data-desk-page-side={deskPagination?.side}
         data-physical-book={projectedBook ? (isPlansOpen ? 'plans' : 'writing') : undefined}
         style={dropStyle}
         className={`book-scene mt-8 sm:mt-0 ${

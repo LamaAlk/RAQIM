@@ -25,7 +25,6 @@ import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridg
 import {InteractionManager} from '../scene/InteractionManager';
 import {disposeModel} from '../scene/OpenModels';
 import { deskBookModel } from '../scene/DeskBooks3D';
-import { BOOK_SECTION_PAGES } from '../utils/deskBookPages';
 import { WB_EVENT, type WhiteboardRequest } from './Whiteboard';
 import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel} from '../scene/DeskModels';
@@ -68,24 +67,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const [boardDraft,setBoardDraft]=useState<{mode:'note'|'text';text:string;color:string}|null>(null);
  const [boardNotice,setBoardNotice]=useState('');
  const [preset,setPreset]=useState<string|null>(null);
- /** Which page of the open spread lies on the binder's single sheet. */
- const [pageSide,setPageSide]=useState<'right'|'left'>('right');
- useEffect(()=>{const desk=host.current?.closest<HTMLElement>('[data-desk-surface]');if(desk)desk.dataset.deskPageSide=pageSide},[pageSide]);
- const spreadIndex=content?.notebook.index;
- const sideStep=useRef(false);
- // A spread turned from the page itself (its own «التالي/السابق») starts again on its right page.
- useEffect(()=>{if(sideStep.current){sideStep.current=false;return}setPageSide('right')},[spreadIndex]);
  const stepPage=(direction:1|-1)=>{
-  const current=contentRef.current;if(!current)return;
-  if(!current.renderedSpread){current.onNotebookPages();setPageSide('right');return}
-  const index=current.notebook.index;
-  if(direction>0){
-   if(pageSide==='right'){setPageSide('left');return}
-   if(index+1<current.notebook.count){sideStep.current=true;setPageSide('right');current.onSpread(index+1)}
-  }else{
-   if(pageSide==='left'){setPageSide('right');return}
-   if(index>0){sideStep.current=true;setPageSide('left');current.onSpread(index-1)}
-  }
+  if(!content)return;
+  if(!content.renderedSpread){content.onNotebookPages();return}
+  content.onPage(direction);
  };
  const imageInput=useRef<HTMLInputElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;materials:RaqimMaterialBridge;board:BoardLayer}|null>(null);
@@ -632,7 +617,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    <DeskLensField read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
   </aside>}
   <div dir="rtl" aria-label="أدوات معاينة المكتب" className="desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]">
-   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{selectView('top');setPageSide('right');content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
+   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{selectView('top');content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
    <div role="group" aria-label="منظور الكاميرا" className="flex rounded-xl bg-black/20 p-0.5">
     <button type="button" data-tip="رأسي" aria-label="رأسي" aria-pressed={view==='top'} onClick={()=>selectView('top')}><ArrowDownToDot size={18} /></button>
     <button type="button" data-tip="أمامي" aria-label="أمامي" aria-pressed={view==='front'} onClick={()=>selectView('front')}><Eye size={18} /></button>
@@ -642,10 +627,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    </div></>}
    {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><button type="button" data-tip="أدوات السبورة" aria-label="أدوات السبورة" aria-pressed={boardPanel} onClick={()=>boardPanel?setBoardPanel(false):recallPreset('board')}><PencilRuler size={18} /></button></>}
    {content && <><span className="desk-bar-sep" aria-hidden="true" />
-    <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{setPageSide('right');content.onNotebookPages()}}><BookOpen size={18} /></button>
+    <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
     {content.renderedSpread && notebook && <>
-     <button type="button" data-tip="الصفحة السابقة" aria-label="الصفحة السابقة" disabled={notebook.index<=0&&pageSide==='right'} onClick={()=>stepPage(-1)}><ChevronRight size={18} /></button>
-     <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.index+1>=notebook.count&&pageSide==='left'} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
+     <button type="button" data-tip="الصفحة السابقة" aria-label="الصفحة السابقة" disabled={notebook.page<=1} onClick={()=>stepPage(-1)}><ChevronRight size={18} /></button>
+     <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.page>=notebook.count} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
     </>}
     <button type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
    </>}
@@ -684,9 +669,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      <button type="button" disabled={notebook?.closed===false} onClick={()=>content?.onNotebookClosed(false)}>فتح</button>
      <button type="button" disabled={notebook?.closed===true} onClick={()=>content?.onNotebookClosed(true)}>إغلاق</button>
      <div className="flex items-center justify-between">
-      <button type="button" disabled={!notebook||(notebook.index<=0&&pageSide==='right')} onClick={()=>stepPage(-1)}>السابق</button>
-      <span>{notebook && (notebook.index*2+1>BOOK_SECTION_PAGES ? 'صفحات محفوظة' : `صفحة ${notebook.index*2+(pageSide==='left'?2:1)}`)}</span>
-      <button type="button" disabled={!notebook||(notebook.index+1>=notebook.count&&pageSide==='left')} onClick={()=>stepPage(1)}>التالي</button>
+      <button type="button" disabled={!notebook||(notebook.page<=1)} onClick={()=>stepPage(-1)}>السابق</button>
+      <span>{notebook && `صفحة ${notebook.page}`}</span>
+      <button type="button" disabled={!notebook||(notebook.page>=notebook.count)} onClick={()=>stepPage(1)}>التالي</button>
      </div>
      {renderSize.width>0&&<span className="px-3 text-xs text-white/70">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
     </div>
