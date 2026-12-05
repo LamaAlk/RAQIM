@@ -10,6 +10,9 @@ export class CameraManager {
  private requestedTilt: number = deskCameraAngles.top;
  private focalLength: number | null = null;
  private manual = false;
+ private locks = new Set<string>();
+ setLocks(locks:readonly string[]){this.locks=new Set(locks)}
+ private constrain(next:CameraTransform):CameraTransform {const current=this.manager.readTransform();for(const field of ['position','rotation'] as const)for(const axis of ['x','y','z'] as const)if(this.locks.has(`${field}.${axis}`))next[field][axis]=current[field][axis];return next;}
 
  constructor(private readonly manager: SceneManager) {}
 
@@ -28,13 +31,13 @@ export class CameraManager {
  tiltHead(degrees: number, immediate = false) {
   this.manual=false;
   this.requestedTilt=THREE.MathUtils.clamp(degrees,deskCameraAngles.top,deskCameraAngles.front);
-  this.manager.moveCameraTransform({
-   position:this.position,rotation:{x:this.requestedTilt,y:0,z:0},
-  },this.fieldOfView(),immediate);
+  this.manager.moveCameraTransform(this.constrain({
+   position:{...this.position},rotation:{x:this.requestedTilt,y:0,z:0},
+  }),this.fieldOfView(),immediate);
  }
 
  edit(field: CameraField, axis: CameraAxis, value: number) {
-  if(!Number.isFinite(value))return;
+  if(!Number.isFinite(value)||this.locks.has(`${field}.${axis}`))return;
   this.manual=true;
   this.manager.setTransform(field,axis,value);
   this.requestedTilt=this.manager.readTransform().rotation.x;
@@ -44,11 +47,11 @@ export class CameraManager {
  recall(transform: CameraTransform) {
   this.manual=true;
   this.requestedTilt=transform.rotation.x;
-  this.manager.moveCameraTransform(transform,this.fieldOfView());
+  this.manager.moveCameraTransform(this.constrain({position:{...transform.position},rotation:{...transform.rotation}}),this.fieldOfView());
  }
 
  setFocalLength(value: number | null) {
-  if(value!==null&&!Number.isFinite(value))return;
+  if(this.locks.has('lens')||(value!==null&&!Number.isFinite(value)))return;
   this.focalLength=value===null ? null : THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max);
   this.fitViewport();
  }
@@ -65,7 +68,9 @@ export class CameraManager {
   const look=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
   look.y-=THREE.MathUtils.degToRad(horizontal*.24);
   look.x=THREE.MathUtils.clamp(look.x-THREE.MathUtils.degToRad(vertical*.24),-Math.PI/2+.01,Math.PI/2-.01);
-  look.z=0;
+  const old=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+  for(const axis of ['x','y','z'] as const)if(this.locks.has(`rotation.${axis}`))look[axis]=old[axis];
+  if(!this.locks.has('rotation.z'))look.z=old.z;
   camera.quaternion.setFromEuler(look);
   camera.updateMatrixWorld(true);
   this.manual=true;
@@ -77,7 +82,9 @@ export class CameraManager {
  dolly(amount: number) {
   const camera=this.manager.camera;
   this.manager.releaseCamera();
-  camera.position.addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),amount);
+  const move=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(amount);
+  for(const axis of ['x','y','z'] as const)if(this.locks.has(`position.${axis}`))move[axis]=0;
+  camera.position.add(move);
   camera.updateMatrixWorld(true);
   this.manual=true;
  }
