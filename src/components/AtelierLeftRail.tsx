@@ -686,7 +686,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const [fontDraft,setFontDraft]=useState<string|null>(null);
   const [fontStatus,setFontStatus]=useState('');
   const chosenFont=fontDraft??activeFontCss;
-  const activateFont=async()=>{setFontStatus('جارٍ تحميل الخط…');try{const family=chosenFont.match(/^['"]?([^'",]+)['"]?/)?.[1]?.trim();if(family?.startsWith('RaqimCustom_')&&calPrefs.customFontDataUrl){const face=new FontFace(family,`url(${calPrefs.customFontDataUrl})`);await face.load();document.fonts.add(face);}await document.fonts.load('16px '+chosenFont,'أبجد');onUpdateCalPrefs({contentFontCss:chosenFont});setFontStatus('تم تفعيل خط المحتوى');}catch{setFontStatus('تعذر تحميل الخط؛ اختاري الملف مجددًا');}};
+  const activateFont=async()=>{setFontStatus('جارٍ تحميل الخط…');try{const family=chosenFont.match(/^['"]?([^'",]+)['"]?/)?.[1]?.trim();if(family?.startsWith('RaqimCustom_')&&calPrefs.customFontDataUrl){const face=new FontFace(family,`url(${calPrefs.customFontDataUrl})`);await face.load();document.fonts.add(face);}const loaded=await document.fonts.load('16px '+chosenFont,'أبجد');if(family?.startsWith('RaqimCustom_')&&!loaded.some(f=>f.family.replace(/[\'"]/g,'')===family&&f.status==='loaded'))throw Error('font not loaded');onUpdateCalPrefs({contentFontCss:chosenFont});setFontStatus('تم تحميل الخط وتفعيله');}catch{setFontStatus('تعذر تحميل الخط؛ اختاري الملف مجددًا');}};
   const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
   const measuredFontSize = useContentFont(chosenFont,fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28));
   useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
@@ -1876,7 +1876,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {openDrawer && (
         <div
           dir="rtl"
-          className="raqim-popup-glass fixed left-[46px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="raqim-popup-glass fixed left-[46px] top-[20px] bottom-[20px] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <button type="button" aria-label="إغلاق محرر الصحيفة" className="self-end rounded border px-2 text-lg" onClick={()=>setOpenDrawer(null)}>×</button>
           {/* Top 5-Tab Segmented Bar (Pinned Header) */}
