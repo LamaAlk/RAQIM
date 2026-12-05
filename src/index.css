@@ -2495,3 +2495,6 @@ img {
 /* Shared translucent popup surfaces, preserving fixed overlays and page text. */
 .raqim-popup-glass, [data-scene-studio] aside, [role="menu"], dialog, [role="dialog"]:not(.fixed.inset-0), [aria-modal="true"]:not(.fixed.inset-0) { background:radial-gradient(ellipse at center,rgba(128,128,128,.06),rgba(128,128,128,.16) 65%,rgba(0,0,0,.38)) !important; backdrop-filter:blur(70px); -webkit-backdrop-filter:blur(70px); box-shadow:inset 0 0 38px rgba(0,0,0,.34),0 8px 24px rgba(0,0,0,.16) !important; }
 .raqim-content-line { margin:0; }
+
+/* The selected workspace font must also override old pasted inline fonts, without changing UI typography. */
+.raqim-notebook-content :where(span,font,p,div,b,strong,i,em,a,li,ul,ol) {font-family:inherit !important;font-size:inherit !important;line-height:inherit !important;}
