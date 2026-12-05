@@ -1,4 +1,4 @@
-import { useContentFont } from '../utils/contentTypography';
+import { useContentFont, fittedTextHeight } from '../utils/contentTypography';
 import { DeskPageGrip } from './DeskPageGrip';
 import { BOOK_SECTION_PAGES, BOOK_WRITING_SPREADS } from '../utils/deskBookPages';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -669,7 +669,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
   const inkColor = notebook?.inkColorHex || '#2C241D';
   const fontCss = calPrefs?.contentFontCss || notebook?.fontCss || "'Amiri', serif";
-  const fontSizePx = useContentFont(fontCss,calPrefs?.contentFontSizePx || notebook?.fontSizePx || 15);
+  const fontSizePx = useContentFont(fontCss,fittedTextHeight(calPrefs?.contentFontSizePx || notebook?.fontSizePx || 15,calPrefs?.contentLineHeightPx??28));
   const contentLineHeight = calPrefs?.contentLineHeightPx ?? 28;
   const contentTop = -(calPrefs?.contentTextOffsetPx ?? 0);
 
