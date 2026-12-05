@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../assets/binder/binder.glb?url';
-import colorUrl from '../assets/binder/color.webp';
 import normalUrl from '../assets/binder/normal.webp';
 import surfaceUrl from '../assets/binder/surface.webp';
 import maskUrl from '../assets/binder/regions.png';
 import regions from '../assets/binder/regions.json';
 
+const colorUrl = `${import.meta.env.BASE_URL}binder/binder-notebook.svg`;
 export { colorUrl as binderColorUrl, maskUrl as binderMaskUrl, regions as binderRegions };
 export const BINDER_REGION_SELECT = 'raqim:binder-region-select';
 
