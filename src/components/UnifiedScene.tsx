@@ -58,6 +58,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const cameraPanel=useRef<HTMLElement>(null);
+ const focusButtons=useRef<Record<string,HTMLButtonElement|null>>({});
  const [stations,setStations]=useState(readCameraStations);
  const [activeStation,setActiveStation]=useState<number|null>(null);
  const [stationsError,setStationsError]=useState(false);
@@ -493,6 +494,20 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    previousReader=readerRef.current;
   }
   projectFrame?.();
+  scene.camera.updateMatrixWorld();
+  const viewport=scene.renderer.domElement;
+  for(const id of ['board','notebook','calendar'] as const){
+   const button=focusButtons.current[id];if(!button)continue;
+   const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
+   if(!object){button.style.visibility='hidden';continue;}
+   const bounds=new THREE.Box3().setFromObject(object);
+   const p=new THREE.Vector3(bounds.max.x-.08,id==='board'?bounds.max.y-.08:bounds.max.y+.025,id==='board'?bounds.max.z+.02:bounds.min.z+.08);
+   const local=p.clone().applyMatrix4(scene.camera.matrixWorldInverse);
+   p.project(scene.camera);
+   const visible=local.z<0&&Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z>=-1&&p.z<=1&&(!focusRef.current||focusRef.current===id);
+   button.style.visibility=visible?'visible':'hidden';
+   if(visible){button.style.left=`${(p.x+1)*viewport.clientWidth/2}px`;button.style.top=`${(1-p.y)*viewport.clientHeight/2}px`;}
+  }
  };
  const handleBoardRequest=(event:Event)=>{
   const action=(event as CustomEvent<WhiteboardRequest>).detail?.action;
@@ -637,7 +652,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    <DeskCameraFields embedded unit="وحدة" read={()=>runtime.current!.scene.readTransform()} onChange={changeCameraAxis} />
    <DeskLensField read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
   </aside>}
-  {!loading&&<div className="absolute right-[76px] top-[76px] z-[35] flex gap-1 rounded-xl bg-[#211913]/80 p-1 text-[#fff1da]" dir="rtl">{focusMode?<button type="button" className="flex items-center gap-2 rounded px-3 py-2" onClick={exitFocus}><Minimize2 size={18}/> خروج من وضع التحرير ×</button>:([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} type="button" aria-label={`تكبير ${label} للتحرير`} title={`تكبير ${label} للتحرير`} className="flex items-center gap-1 rounded px-2 py-1" onClick={()=>enterFocus(id)}><Maximize2 size={16}/>{label}</button>)}</div>}
+  {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
    {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{selectView('top');content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
    <div role="group" aria-label="منظور الكاميرا" className="flex rounded-xl bg-black/20 p-0.5">
