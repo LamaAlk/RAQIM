@@ -12,6 +12,6 @@ export const deskStationPresets: DeskStationPreset[] = [
   station('notebook', 'الدفتر', [-1.12, 3, 1.55], [-59.5, 0], 30),
   station('calendar', 'التقويم', [1.24, 2.9, 1.2], [-59.4, 0], 30),
   station('top', 'من فوق', [0, 6.2, .34], [-89, 0], 22),
-  station('books', 'كتب المكتب', [-3.95, 3.45, .44], [-86, 0], 21),
+  station('books', 'كتب المكتب', [-3.95, 3.75, .26], [-86, 0], 19),
   station('room', 'الغرفة', [3.2, 3.4, 6.2], [-14, 24], 24),
 ];
