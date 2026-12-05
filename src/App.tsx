@@ -152,10 +152,7 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  useEffect(() => {
-    const scale = Math.max(0.85, Math.min(1.3, displayedState.appFontScale ?? 1));
-    document.documentElement.style.fontSize = `${Math.round(scale * 16 * 100) / 100}px`;
-  }, [displayedState.appFontScale]);
+  useEffect(() => { document.documentElement.style.fontSize = '16px'; }, []);
 
   useEffect(() => {
     saveState(state);
@@ -572,11 +569,6 @@ export default function App() {
     <div
       dir="rtl"
       data-theme={isDarkMode ? 'dark' : 'light'}
-      style={
-        displayedState.appFontFamily
-          ? { fontFamily: displayedState.appFontFamily }
-          : undefined
-      }
       className={`relative flex flex-col h-screen w-screen overflow-hidden font-tajawal transition-colors duration-200 ${
         isDarkMode ? 'dark bg-[#141311] text-[#F3EFE6]' : 'bg-[#F6F4EF] text-[#1A1917]'
       }`}
