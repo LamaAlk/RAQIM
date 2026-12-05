@@ -57,14 +57,14 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
     const { sheet, progress } = current;
     const tap = !cancelled && current.travel < 4;
     const complete = !cancelled && (tap || progress >= .32);
-    if (tap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       reset(sheet);
       if (complete) onTurn();
       return;
     }
     const animation = sheet.animate(
       [{ transform: sheetTransform(direction, pointerAngle(progress)) }, { transform: sheetTransform(direction, complete ? 180 : 0) }],
-      { duration: 150, easing: 'ease-out', fill: 'forwards' },
+      { duration: tap ? 480 : 280, easing: 'ease-in-out', fill: 'forwards' },
     );
     settling.current = { sheet, animation };
     animation.onfinish = () => {
