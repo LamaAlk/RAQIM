@@ -22,7 +22,7 @@ import {
   readyCoverById,
   readyTextureById,
 } from '../utils/readyTextures';
-import { compressImageDataUrl } from '../cloud/cloud';
+
 
 /** The books are bound in cloth, in Lama's palette (unless she lays another material on one). */
 export const BOOK_CLOTH_COLORS: Record<string, string> = {
@@ -1030,7 +1030,7 @@ const MaterialPicker: React.FC<{ book: DeskBook; onChange: (b: DeskBook) => void
             const fr = new FileReader();
             fr.onload = async () => {
               const raw = String(fr.result || '');
-              const small = await compressImageDataUrl(raw, 900, 0.8).catch(() => raw);
+              const small = raw;
               set({ coverImageUrl: small });
             };
             fr.readAsDataURL(f);
