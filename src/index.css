@@ -222,25 +222,9 @@
   animation: sky-shooting-star 9s ease-out infinite;
 }
 
-/* Live typography scope for CalendarView (font-family + font-size scaling) */
-.calendar-typo-scope {
-  font-family: var(--cal-font-family, inherit);
-}
-.calendar-typo-scope *:not(.font-mono):not(.rd-svg-glyph-run):not(svg):not(path) {
-  font-family: var(--cal-font-family, inherit);
-}
-.calendar-typo-scope .font-alexandria,
-.calendar-typo-scope .font-tajawal,
-.calendar-typo-scope .font-quran {
-  font-family: var(--cal-font-family, inherit);
-}
-.calendar-typo-scope .text-sm { font-size: calc(0.875rem * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-xs { font-size: calc(0.75rem * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-\[11px\] { font-size: calc(8.2px * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-\[10\.5px\] { font-size: calc(8px * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-\[10px\] { font-size: calc(7.5px * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-\[9px\] { font-size: calc(6.8px * var(--cal-font-scale, 1)) !important; }
-.calendar-typo-scope .text-\[8\.5px\] { font-size: calc(6.5px * var(--cal-font-scale, 1)) !important; }
+/* Workspace typography is opt-in; interface controls and calendar numerals retain their own fonts. */
+.raqim-workspace-text { font-family: var(--workspace-font, inherit); }
+.raqim-workspace-text input, .raqim-workspace-text textarea { font-family: inherit; }
 
 /* =====================================================================
    Radial Daily Section (صحيفة — القسم اليومي) Scoped Editorial Styles
