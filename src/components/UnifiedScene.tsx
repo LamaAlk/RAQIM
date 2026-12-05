@@ -635,6 +635,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   window.addEventListener('keydown',keydown,true);
   return ()=>window.removeEventListener('keydown',keydown,true);
  },[loading]);
+ const typography=content?.typography;
+ useEffect(()=>{const board=runtime.current?.board;if(!board||loading)return;let alive=true;board.setTypography(typography);const family=typography?.contentFontCss;if(family)void document.fonts.load('100px '+family,'أبجد').then(()=>{if(alive)board.setTypography(typography)}).catch(()=>{});return()=>{alive=false}},[loading,typography?.contentFontCss,typography?.contentFontSizePx,typography?.contentLineHeightPx,typography?.contentTextOffsetPx]);
  const notebook=content?.notebook;
  useEffect(()=>{
  const r=runtime.current;if(!r)return;
