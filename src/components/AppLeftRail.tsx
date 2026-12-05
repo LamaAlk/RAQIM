@@ -375,7 +375,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
               <div
                 dir="rtl"
                 role="menu"
-                className="absolute top-0 left-[calc(100%+10px)] z-50 w-56 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
+                className="raqim-popup-glass absolute top-0 left-[calc(100%+10px)] z-50 w-56 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
                 <button type="button" aria-label="إغلاق الإعدادات" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>setShowSettingsMenu(false)}>×</button>
                 <MenuItem
@@ -510,7 +510,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 dir="rtl"
                 role="menu"
                 aria-label="إضاءة الغرفة"
-                className="absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
+                className="raqim-popup-glass absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
               >
                 <button type="button" aria-label="إغلاق الإضاءة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>setShowLightMenu(false)}>×</button>
                 <LightingPresetMenu />
