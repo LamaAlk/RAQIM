@@ -410,7 +410,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       if (el) el.textContent = '';
       return;
     }
-    const match = (calPrefs.fontFamily || '').match(/^['"]?([^'",]+)['"]?/);
+    const match = (calPrefs.contentFontCss || calPrefs.fontFamily || '').match(/^['"]?([^'",]+)['"]?/);
     const familyName =
       match?.[1]?.trim() || calPrefs.customFontName || 'RaqimCustomUploaded';
     if (!el) {
@@ -419,7 +419,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       document.head.appendChild(el);
     }
     el.textContent = `@font-face { font-family: '${familyName.replace(/'/g, '')}'; src: url('${dataUrl}'); font-display: swap; }`;
-  }, [calPrefs.customFontDataUrl, calPrefs.fontFamily, calPrefs.customFontName]);
+  }, [calPrefs.customFontDataUrl, calPrefs.contentFontCss, calPrefs.fontFamily, calPrefs.customFontName]);
 
   const stickerDragRef = useRef<{
     id: string;
@@ -2210,7 +2210,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       style={
         {
           color: isDark ? darkModeTextColor : calPrefs.calendarTextHex || dk('#F4EFE6'),
-          '--cal-font-family': calPrefs.contentFontCss || calPrefs.fontFamily,
+          '--workspace-font': calPrefs.contentFontCss || calPrefs.fontFamily,
           '--cal-font-scale': String(calScale),
         } as React.CSSProperties
       }
@@ -2441,9 +2441,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
                     '--cal-y': `${calendarOffset.y}vh`,
                     ...calFrame,
-                    fontFamily: calPrefs.contentFontCss || calPrefs.fontFamily,
-                    paddingTop: Math.max(0,14+calPrefs.fontSize*(calPrefs.contentFontTopPct??-30)/100),
-                    paddingBottom: Math.max(0,14+calPrefs.fontSize*(calPrefs.contentFontBottomPct??-30)/100),
                     boxShadow: pbrPhysics.calendarShadow,
                   } as React.CSSProperties
                 }
@@ -2936,7 +2933,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                             <div className="space-y-0.5 mt-0.5 min-h-0 overflow-hidden">
                               {(notebookCalendarItems.get(cell.dateStr) ?? []).slice(0, 1).map(item => (
-                                <button key={item.id} type="button" className="block max-w-full truncate rounded bg-[#e1d7c1] px-1 text-[9px] text-[#413525]"
+                                <button key={item.id} type="button" className="raqim-workspace-text block max-w-full truncate rounded bg-[#e1d7c1] px-1 text-[9px] text-[#413525]"
                                   title={item.title} onClick={e => {
                                     e.stopPropagation();
                                     setSelectedProjectId(item.projectId);
