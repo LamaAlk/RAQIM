@@ -26,7 +26,7 @@ function CameraInput({ value, name, inputMode = 'text', onCommit }: { value: num
   return <input
     type="text" inputMode={inputMode} autoComplete="off" spellCheck={false}
     aria-label={name} value={draft ?? display(value)}
-    className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
+    className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-3 py-1 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
     onFocus={event => event.currentTarget.select()}
     onChange={event => setDraft(event.currentTarget.value)}
     onBlur={event => {
@@ -83,13 +83,13 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false, locks
         <div key={key} className="contents" style={{ color }}>
           <span className="px-1 text-center font-mono text-sm">{embedded && key === 'z' ? 'H' : key.toUpperCase()}</span>
           {fields.map(field => (
-            <Fragment key={field}><div className="relative grid pb-2"><CameraInput value={pose[field][key]}
+            <Fragment key={field}><div className="relative grid"><CameraInput value={pose[field][key]}
               name={`${field === 'position' ? 'موضع' : 'دوران'} ${embedded && key === 'z' ? 'H' : key.toUpperCase()}`}
               onCommit={value => {
                 if(!locks.includes(`${field}.${key}`))onChange(field, key, value);
                 refresh();
               }}
-            />{onToggleLock&&<button type="button" className="absolute bottom-0 right-0 rounded p-0.5" aria-label={`${locks.includes(`${field}.${key}`)?'فتح':'قفل'} ${field} ${key}`} aria-pressed={locks.includes(`${field}.${key}`)} onClick={()=>onToggleLock(`${field}.${key}`)}>{locks.includes(`${field}.${key}`)?<Lock size={12}/>:<Unlock size={12}/>}</button>}</div></Fragment>
+            />{onToggleLock&&<button type="button" className="absolute bottom-0 right-0 rounded p-0.5 bg-[#372b23]" aria-label={`${locks.includes(`${field}.${key}`)?'فتح':'قفل'} ${field} ${key}`} aria-pressed={locks.includes(`${field}.${key}`)} onClick={()=>onToggleLock(`${field}.${key}`)}>{locks.includes(`${field}.${key}`)?<Lock size={12}/>:<Unlock size={12}/>}</button>}</div></Fragment>
           ))}
         </div>
       ))}
