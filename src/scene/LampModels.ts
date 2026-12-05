@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { solid } from './GeometryFactory';
 
 export function lampModel(kind: 'board' | 'corner' | 'notebook') {
@@ -45,10 +46,30 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
     const bar = cylinder(.075, 3.5, 0, .12, .06);
     bar.rotation.z = Math.PI / 2;
     housing(3.23, .026, .074, 0, .051, .066, diffuser);
-    light.position.set(0, .028, .09);
-    light.target.position.set(0, -1.06, -.26);
-    light.intensity = 16;
-    light.angle = Math.PI * .39;
+    const strip = root.children[root.children.length - 1];
+    // The head (bar, diffuser and emitter) turns 30° toward the board about the bar's own axis.
+    const head = new THREE.Group();
+    head.position.set(0, .12, .06);
+    root.add(head);
+    head.attach(bar);
+    head.attach(strip);
+    light.position.set(0, .028 - .12, .09 - .06);
+    head.add(light);
+    head.rotation.x = THREE.MathUtils.degToRad(30);
+    // Soft, wide spot kept low: it only gives blurred shadows.
+    light.target.position.set(0, -2.73, -.22);
+    light.angle = Math.PI * .4;
+    light.penumbra = 1;
+    light.decay = 1.2;
+    light.distance = 9;
+    light.shadow.radius = 8;
+    light.shadow.blurSamples = 16;
+    light.intensity = 2.5;
+    // The long, smooth wash: a strip as long as the diffuser (follows the spot's on/off as its child).
+    RectAreaLightUniformsLib.init();
+    const wash = new THREE.RectAreaLight(0xffe3ba, 45, 3.1, .06);
+    wash.rotation.x = -Math.PI / 2;
+    light.add(wash);
   } else if (kind === 'corner') {
     cylinder(.36, .095, 0, .05, 0, trim);
     cylinder(.31, .045, 0, .115);
@@ -107,6 +128,7 @@ export function lampModel(kind: 'board' | 'corner' | 'notebook') {
     light.intensity = 19;
   }
 
-  root.add(light, light.target);
+  if (!light.parent) root.add(light);
+  root.add(light.target);
   return root;
 }

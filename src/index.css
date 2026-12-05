@@ -2261,6 +2261,22 @@ img {
 .desk-preview-settings button:disabled {
   opacity: .4;
 }
+.board-tools button:not([style]) {
+  padding: 6px 10px;
+  border-radius: .55rem;
+  text-align: right;
+}
+.board-tools button[aria-pressed="true"]:not([style]) {
+  color: #251b13;
+  background: #e6ceb0;
+}
+.board-tools button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px #e6ceb075;
+}
+.board-tools button:disabled {
+  opacity: .42;
+  cursor: default;
+}
 [data-desk-projection="3d"] [data-desk-calendar-content] {
   zoom: 1.16;
 }

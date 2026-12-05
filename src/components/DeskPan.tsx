@@ -106,6 +106,9 @@ export const DeskPan: React.FC<{
   if(phone && wallNear) return <MobileShelves board={wallNear} books={farSide}>{children}</MobileShelves>;
   if (!enabled) return <>{children}</>;
 
+  // Longhand edges only: mixing the inset shorthand with left/top makes React drop the box's edges on
+  // re-render, which collapsed it to the corner and threw the projected calendar and binder off-screen.
+  const edges = { left: 0, top: 0, right: 0, bottom: 0 };
   const projection = cameraBridge.project(width,height,pitch,offsetNow,camY-position.y,camZ-position.z,rotation);
   const wallStyle: React.CSSProperties = {
     position: 'absolute',
@@ -145,10 +148,10 @@ export const DeskPan: React.FC<{
         style={{ visibility:unified?'hidden':'visible', left: -width, width: width * 2, zIndex: unified ? 20 : undefined, pointerEvents: unified ? 'none' : undefined, transform: unified ? undefined : projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: unified ? undefined : 'preserve-3d' }}>
         {floor && <div aria-hidden="true" className="absolute pointer-events-none" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
         <div className="absolute top-0 bottom-0 right-0" style={{ width }} aria-hidden={!unified && atFar}>
-          <div className="absolute" style={{ inset: 0, ...(unified ? undefined : contentInset), pointerEvents: front ? 'none' : undefined }}>{children}</div>
+          <div className="absolute" style={{ ...edges, ...(unified ? undefined : contentInset), pointerEvents: front ? 'none' : undefined }}>{children}</div>
         </div>
         <div className="absolute top-0 bottom-0 left-0" style={{ width }} aria-hidden={!atFar}>
-          <div className="absolute" style={{ inset: 0, ...(farInset ?? contentInset), pointerEvents: front ? 'none' : undefined }}>{farSide}</div>
+          <div className="absolute" style={{ ...edges, ...(farInset ?? contentInset), pointerEvents: front ? 'none' : undefined }}>{farSide}</div>
         </div>
         <div style={wallStyle} data-desk-wall="continuous">
           <div className="absolute inset-y-0 right-0" style={{ width }}>{wallNear}</div>

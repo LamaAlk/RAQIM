@@ -27,6 +27,9 @@ import {loadOpenModel,openModels,disposeModel} from '../scene/OpenModels';
 import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
+import {stickyNote} from '../scene/StickyNotes';
+import {BoardLayer,noteColors,readBoardState,type BoardLayout,type BoardState} from '../scene/BoardLayer';
+import {deskStationPresets} from '../scene/DeskStationPresets';
 import {useLamps} from './LightingStudio';
 const deskBookIds: Record<string,string> = {
  books:'desk-square',
@@ -56,8 +59,14 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const [activeStation,setActiveStation]=useState<number|null>(null);
  const [stationsError,setStationsError]=useState(false);
  const [focalLength,setFocalLength]=useState(savedFocalLength);
- const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
+ const [boardState,setBoardState]=useState<BoardState>(readBoardState);
+ const [boardPanel,setBoardPanel]=useState(false);
+ const [boardDraft,setBoardDraft]=useState<{mode:'note'|'text';text:string;color:string}|null>(null);
+ const [boardNotice,setBoardNotice]=useState('');
+ const [preset,setPreset]=useState<string|null>(null);
+ const imageInput=useRef<HTMLInputElement>(null);
+ const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge;board:BoardLayer}|null>(null);
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('front');
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -111,14 +120,21 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  wall.position.y=-1.445;add('wall',wall);
  graph.get('wall').position.set(0,2,tableBack-.4-.075);
  const frameMaterial=materials.get('board-frame');
- const board=framedBoard(tableWidth*.5,2.6,.14,.16,frameMaterial,materials.get('whiteboard'),[64,32]);
+ const boardWidth=tableWidth*.56,boardHeight=2.6,boardDepth=.1,boardRail=.075;
+ const board=framedBoard(boardWidth,boardHeight,boardDepth,boardRail,frameMaterial,materials.get('whiteboard'),[64,32]);
  const [panel]=board.children;
  add('board-surface',panel);
  add('board-frame',board);
- const tray=solid({width:4.72,height:.07,depth:.23},frameMaterial,.014,2);
+ const tray=solid({width:boardWidth*.94,height:.06,depth:.2},frameMaterial,.014,2);
  tray.position.set(0,-1.29,.12);add('board-frame',tray);
  graph.get('board').position.set(0,.42,.19);
+ const boardLayer=new BoardLayer(panel as THREE.Mesh,boardWidth-2*boardRail,boardHeight-2*boardRail,boardDepth*.3+.001);
+ boardLayer.onChange=state=>setBoardState({...state});
+ add('board-content',boardLayer.group);
  const boardLamp=lampModel('board');boardLamp.position.set(0,1.85,.45);add('wall',boardLamp);
+ // The bar spans the same share of the (wider) board as before; the wash strip is sized, not scaled.
+ const boardLampStretch=boardWidth*.7/3.5;boardLamp.scale.x=boardLampStretch;
+ boardLamp.traverse(o=>{if(o instanceof THREE.RectAreaLight)o.width*=boardLampStretch});
  const cornerLamp=lampModel('corner');
  const cornerLampScale=3;
  cornerLamp.position.set(5.36,-3.69,-1.43);
@@ -239,8 +255,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   camera.tiltHead(deskCameraAngles[next]);
   setView(next);
   setActiveStation(null);
- },(_dx,dy)=>camera.dragDeskView(dy));
- const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
+ },(dx,dy)=>{camera.dragDeskView(dx,dy);setPreset(null)});
+ const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.getObjectByProperty('isSpotLight',true)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
  lampSources.floor.distance+=lampSources.floor.position.y*(cornerLampScale-1);
@@ -289,9 +305,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  topWood.visible=false;
  topWood.raycast=()=>{};
  add('table',topWood);
- runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials};
+ for(const [color,x,z,turn,seed] of [['#f6d860',.35,.95,.22,5],['#f5a3b5',-2.6,.85,-.15,6]] as const){
+  const note=stickyNote(color,.4,.035,seed);note.rotation.set(-Math.PI/2,0,turn);note.position.set(x,tabletopY+.006,z);add('table',note);
+ }
+ runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
- camera.tiltHead(deskCameraAngles.top,true);
+ // The wheel walks the camera along where it looks: the view is open in every direction.
+ const onWheel=(event:WheelEvent)=>{event.preventDefault();camera.dolly(-event.deltaY*.004);setView(null);setActiveStation(null);setPreset(null)};
+ scene.renderer.domElement.addEventListener('wheel',onWheel,{passive:false});
+ camera.tiltHead(deskCameraAngles.front,true);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
@@ -432,22 +454,20 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   map.anisotropy=scene.renderer.capabilities.getMaxAnisotropy();
   topWoodMaterial.map=map;
   topWoodMaterial.needsUpdate=true;
-  topWood.visible=scene.camera.rotation.x < -1.39;
+  topWood.visible=false;
  }).catch(error=>{if(alive)console.warn('Overhead oak texture',error)});
  const projectFrame=scene.onFrame;
  scene.onFrame=()=>{
-  const tilt=THREE.MathUtils.radToDeg(scene.camera.rotation.x);
-  const overhead=1-THREE.MathUtils.smoothstep(tilt,-83,-72);
-  const tabletopOnly=tilt < -77;
-  for(const object of backdropObjects)object.visible=!tabletopOnly;
-  topWood.visible=!!topWoodMaterial.map&&tabletopOnly;
+  // One open 3D world at every angle: looking down no longer swaps in a tabletop-only scene,
+  // a different light or a darker floor (it used to switch near -77°).
+  const overhead=0;
+  topWood.visible=false;
   deskKey.intensity=1.95*overhead;
   deskKey.visible=overhead>0;
   deskFill.intensity=.72*overhead;
-  plainFloor.color.lerpColors(floorStandard,floorDark,overhead);
-  scene.scene.environmentIntensity=sourceEnvironmentLevel*(1-.68*overhead);
-  skyShadow.intensity=sourceShadowLevel*(1-.76*overhead);
-  const bloom=sourceBloom*(1-overhead);
+  scene.scene.environmentIntensity=sourceEnvironmentLevel;
+  skyShadow.intensity=sourceShadowLevel;
+  const bloom=sourceBloom;
   scene.effects.setBloom(bloom>.01,bloom,.55,.9);
   projectFrame?.();
  };
@@ -459,7 +479,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
   readyFrame=requestAnimationFrame(()=>{if(alive)setLoading(false)});
  });
- return()=>{alive=false;cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();book.dispose();for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -477,11 +497,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   runtime.current?.camera.tiltHead(deskCameraAngles[next]);
   setView(next);
   setActiveStation(null);
+  setPreset(null);
  };
  const changeCameraAxis=(field:CameraField,axis:CameraAxis,value:number)=>{
   runtime.current?.camera.edit(field,axis,value);
   setView(null);
   setActiveStation(null);
+  setPreset(null);
  };
  const updateStations=(next:DeskCameraStation[])=>{
   setStations(next);
@@ -499,7 +521,28 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   runtime.current?.camera.recall(station.transform);
   setView(null);
   setActiveStation(station.number);
+  setPreset(null);
  };
+ const recallPreset=(id:string)=>{
+  const station=deskStationPresets.find(item=>item.id===id);
+  if(!station)return;
+  changeFocalLength(station.focalLength);
+  runtime.current?.camera.recall(station.transform);
+  setView(null);
+  setPreset(id);
+  if(id==='board')setBoardPanel(true);
+ };
+ const board=runtime.current?.board;
+ const boardSaved=(saved:boolean)=>setBoardNotice(saved?'':'المساحة في المتصفح ممتلئة: ستبقى الإضافة حتى تغلقي الصفحة فقط.');
+ const submitDraft=(event:React.FormEvent)=>{
+  event.preventDefault();
+  if(!board||!boardDraft||!boardDraft.text.trim())return;
+  boardSaved(boardDraft.mode==='note'?board.addNote(boardDraft.text.trim(),boardDraft.color):board.addText(boardDraft.text.trim()));
+  setBoardDraft(null);
+ };
+ const layouts:[BoardLayout,string][]=[['dots','نقاط'],['grid','شبكة مربعات'],['mind','خريطة ذهنية'],['wheel','عجلة'],['polar','قطبي']];
+ const boardPage=boardState.pages[boardState.page];
+ const soon='يصل في خطوة قادمة';
  useEffect(()=>{
   if(loading)return;
   const keydown=(event:KeyboardEvent)=>{
@@ -545,6 +588,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <button type="button" aria-pressed={view==='top'} onClick={()=>selectView('top')}>٢ · رأسي</button>
     <button type="button" aria-pressed={view==='front'} onClick={()=>selectView('front')}>١ · أمامي</button>
    </div>
+   {!loading && runtime.current && <div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex rounded-xl bg-black/20 p-0.5">
+    {deskStationPresets.slice(0,4).map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
+   </div>}
+   {!loading && runtime.current && <button type="button" aria-pressed={boardPanel} onClick={()=>boardPanel?setBoardPanel(false):recallPreset('board')}>أدوات السبورة</button>}
    {content && <>
     <button type="button" onClick={()=>{selectView('top');content.onBinderOpen()}}>دفتر المكتب والتقويم</button>
     <button type="button" onClick={content.onNotebookPages}>صفحات الدفتر</button>
@@ -554,6 +601,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <details name="desk-preview-tools" className="relative">
      <summary className="cursor-pointer rounded-lg px-[10px] py-[7px]">محطات الكاميرا</summary>
      <div className="desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
+      <div role="group" aria-label="محطات جاهزة" className="grid grid-cols-3 gap-1">
+       {deskStationPresets.map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
+      </div>
       <button type="button" onClick={addStation}>إضافة محطة</button>
       <ul className="m-0 grid max-h-52 list-none gap-1 overflow-auto p-0">
        {stations.map(station=><li key={station.number} className="flex justify-between gap-2 rounded-md bg-white/5">
@@ -592,6 +642,50 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     </div>
    </details>
   </div>
+  {boardPanel&&board&&<aside dir="rtl" aria-label="أدوات السبورة" className="board-tools absolute right-12 top-[90px] z-30 grid max-h-[calc(100%-180px)] w-60 gap-1 overflow-y-auto rounded-xl border border-[#e4c49b]/30 bg-[#211913]/95 p-2 text-[13px] text-[#fbefdd] shadow-lg">
+   <div className="flex items-center justify-between px-1"><strong>السبورة</strong><button type="button" aria-label="إغلاق أدوات السبورة" onClick={()=>setBoardPanel(false)}>✕</button></div>
+   <div role="group" aria-label="صفحة السبورة" className="grid gap-1">
+    <button type="button" aria-pressed={boardState.page===1} onClick={()=>board.setPage(1)}>الصفحة ١ · خشب مضغوط<small className="block text-[11px] text-[#e6ceb0]">للأمور الشخصية</small></button>
+    <button type="button" aria-pressed={boardState.page===2} onClick={()=>board.setPage(2)}>الصفحة ٢ · {boardState.tone==='beige'?'بيج فاتح':'رمادي'}<small className="block text-[11px] text-[#e6ceb0]">للأمور العملية</small></button>
+    {boardState.page===2&&<div role="group" aria-label="لون الصفحة ٢" className="flex gap-1 px-1">
+     <button type="button" aria-pressed={boardState.tone==='beige'} onClick={()=>board.setTone('beige')}>بيج</button>
+     <button type="button" aria-pressed={boardState.tone==='grey'} onClick={()=>board.setTone('grey')}>رمادي</button>
+    </div>}
+   </div>
+   <hr className="my-1 border-[#e4c49b]/20" />
+   <button type="button" disabled title={soon}>استورد جدول</button>
+   <button type="button" aria-pressed={boardDraft?.mode==='note'} onClick={()=>setBoardDraft({mode:'note',text:'',color:noteColors[boardPage.items.length%noteColors.length]})}>أضف ملاحظة</button>
+   <button type="button" disabled title={soon}>ارسم</button>
+   <button type="button" onClick={()=>imageInput.current?.click()}>صورة أو ستكر</button>
+   <input ref={imageInput} type="file" accept="image/*" hidden onChange={event=>{
+    const file=event.target.files?.[0];event.target.value='';
+    if(file)void board.addImage(file).then(boardSaved).catch(()=>setBoardNotice('تعذّر فتح الصورة.'));
+   }} />
+   <button type="button" disabled title={soon}>مكتبة المحفوظات</button>
+   <button type="button" aria-pressed={boardDraft?.mode==='text'} onClick={()=>setBoardDraft({mode:'text',text:'',color:''})}>أضف نص</button>
+   <button type="button" disabled title={soon}>أضف نص من صورة</button>
+   <button type="button" disabled title={soon}>أضف نص من المكتبة</button>
+   {boardDraft&&<form onSubmit={submitDraft} className="grid gap-1 rounded-lg bg-black/25 p-1.5">
+    <textarea autoFocus rows={2} value={boardDraft.text} placeholder={boardDraft.mode==='note'?'نص الملاحظة':'النص'} onChange={event=>setBoardDraft({...boardDraft,text:event.target.value})}
+     className="resize-none rounded-md bg-[#fff8ec] p-1.5 text-[#2b2118]" />
+    {boardDraft.mode==='note'&&<div role="group" aria-label="لون الملاحظة" className="flex gap-1">
+     {noteColors.map(color=><button key={color} type="button" aria-label={`لون ${color}`} aria-pressed={boardDraft.color===color} onClick={()=>setBoardDraft({...boardDraft,color})}
+      className="h-6 w-6 rounded-full border-2 border-transparent aria-pressed:border-white" style={{background:color}} />)}
+    </div>}
+    <div className="flex gap-1"><button type="submit" disabled={!boardDraft.text.trim()}>ثبّتها على السبورة</button><button type="button" onClick={()=>setBoardDraft(null)}>إلغاء</button></div>
+   </form>}
+   <details className="rounded-lg">
+    <summary className="cursor-pointer rounded-lg px-2 py-1.5">أضف تخطيط{boardPage.layout&&boardPage.layout!=='group'?' ✓':''}</summary>
+    <p className="m-1 text-[11px] text-[#e6ceb0]">طبقة مغناطيسية تحت الإضافات.</p>
+    <div className="grid grid-cols-2 gap-1 p-1">
+     {layouts.map(([id,label])=><button key={id} type="button" aria-pressed={boardPage.layout===id} onClick={()=>board.setLayout(boardPage.layout===id?null:id)}>{label}</button>)}
+    </div>
+   </details>
+   <button type="button" aria-pressed={boardPage.layout==='group'} onClick={()=>board.setLayout(boardPage.layout==='group'?null:'group')}>أضف مساحة مجموعة</button>
+   <hr className="my-1 border-[#e4c49b]/20" />
+   <button type="button" disabled={!boardPage.items.length} onClick={()=>board.undo()}>تراجع عن آخر إضافة</button>
+   {boardNotice&&<p role="status" className="m-1 text-[11px] text-[#ffd2c2]">{boardNotice}</p>}
+  </aside>}
   {reader&&content&&<DeskPreviewBook books={content.books} book={reader} select={setReaderId} update={content.onBookChange} close={()=>setReaderId(null)} />}
   {error&&<div role="alert" className="absolute left-3 top-28 z-30 text-white">{error}</div>}
   {selected&&<div className="pointer-events-none absolute bottom-[4.5rem] z-30 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر المكتب':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}

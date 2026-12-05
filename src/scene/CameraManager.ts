@@ -57,10 +57,29 @@ export class CameraManager {
   this.manager.setCameraFov(this.fieldOfView());
  }
 
- dragDeskView(vertical: number) {
-  const angle=this.manager.readTransform().rotation.x-vertical*.24;
-  if(this.manual)this.edit('rotation','x',angle);
-  else this.tiltHead(angle,true);
+ /** Free look: drag turns the head left/right about the vertical and up/down, at any angle, with no
+  *  switch of view on the way (the horizon stays level). */
+ dragDeskView(horizontal: number, vertical: number) {
+  const camera=this.manager.camera;
+  this.manager.releaseCamera();
+  const look=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+  look.y-=THREE.MathUtils.degToRad(horizontal*.24);
+  look.x=THREE.MathUtils.clamp(look.x-THREE.MathUtils.degToRad(vertical*.24),-Math.PI/2+.01,Math.PI/2-.01);
+  look.z=0;
+  camera.quaternion.setFromEuler(look);
+  camera.updateMatrixWorld(true);
+  this.manual=true;
+  this.requestedTilt=this.manager.readTransform().rotation.x;
+  this.fitViewport();
+ }
+
+ /** Walk the camera forward (positive) or back along where it looks. */
+ dolly(amount: number) {
+  const camera=this.manager.camera;
+  this.manager.releaseCamera();
+  camera.position.addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),amount);
+  camera.updateMatrixWorld(true);
+  this.manual=true;
  }
 }
 
