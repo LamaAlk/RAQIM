@@ -2501,3 +2501,6 @@ img {
 .raqim-content-line {margin:0;}
 /* The selected workspace font must also override old pasted inline fonts, without changing UI typography. */
 .raqim-notebook-content :where(span,font,p,div,b,strong,i,em,a,li,ul,ol) {font-family:inherit !important;font-size:inherit !important;line-height:inherit !important;}
+
+.raqim-plan-content :is(td,th,input,select,textarea):not(.font-mono) {font-family:inherit !important;}
+.raqim-workspace-text :is(p,h4,span,input,textarea):not(.font-mono) {font-family:inherit !important;}
