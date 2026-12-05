@@ -52,7 +52,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return lines;
 }
 
-type TextStyle = Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentFontTopPct'|'contentFontBottomPct'>;
+type TextStyle = Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentLineHeightPx'|'contentTextOffsetPx'>;
 function textCanvas(text: string, width: number, height: number, background: string | null, size: number, typography: TextStyle = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
@@ -69,11 +69,12 @@ function textCanvas(text: string, width: number, height: number, background: str
   size *= (typography.contentFontSizePx ?? 15)/15;
   ctx.font = `700 ${size}px ${typography.contentFontCss || '"Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif'}`;
   const lines = wrap(ctx, text, width * .84).slice(0, 6);
-  const top=typography.contentFontTopPct??-30, bottom=typography.contentFontBottomPct??-30;
+  const offset=typography.contentTextOffsetPx??0;
   const metrics=ctx.measureText('أبجد هَوِيّ حُروف');
   const glyphHeight=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
-  const step=Math.max(glyphHeight||size,size*(1.6+(top+bottom)/100));
-  lines.forEach((line,i)=>ctx.fillText(line,width/2,height/2+size*(top-bottom)/200+(i-(lines.length-1)/2)*step));
+  if(glyphHeight>0)ctx.font=`700 ${size*size/glyphHeight}px ${typography.contentFontCss || '"Noto Naskh Arabic", sans-serif'}`;
+  const step=size*(typography.contentLineHeightPx??28)/(typography.contentFontSizePx??15);
+  lines.forEach((line,i)=>ctx.fillText(line,width/2,height/2-size*offset/(typography.contentFontSizePx??15)+(i-(lines.length-1)/2)*step));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
