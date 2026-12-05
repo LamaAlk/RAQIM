@@ -2344,7 +2344,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               }
             }}
             previewContent={{
-              typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentFontTopPct:calPrefs.contentFontTopPct,contentFontBottomPct:calPrefs.contentFontBottomPct},
+              typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentLineHeightPx:calPrefs.contentLineHeightPx,contentTextOffsetPx:calPrefs.contentTextOffsetPx},
               renderedSpread: binderSection === 'pages',
               notebook: { page: deskPage, count: deskPageCount, closed: binderSection === 'cover' },
               onNotebookClosed: closed => {
