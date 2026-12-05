@@ -164,6 +164,7 @@ export const Whiteboard: React.FC<{
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
   const [tableOpen,setTableOpen]=useState(false);
+  const [postEdit,setPostEdit]=useState(false);const [postText,setPostText]=useState('');const [postLight,setPostLight]=useState(50);const [postTilt,setPostTilt]=useState(0);const [postSize,setPostSize]=useState(20);const [postWeight,setPostWeight]=useState(400);
   const [tableRows,setTableRows]=useState<string[][]>([]);
   const [tableColumns,setTableColumns]=useState<number[]>([]);
   const [groupColumn,setGroupColumn]=useState(-1);
@@ -443,7 +444,7 @@ export const Whiteboard: React.FC<{
         })}
       </div>
       {!bare&&<div style={{position:'absolute',right:0,top:'var(--board-frame-w, 40px)',bottom:'var(--board-frame-w, 40px)',width:'var(--board-frame-w, 40px)',display:'flex',flexDirection:'column',alignItems:'center',gap:6,zIndex:30}} onPointerDown={e=>e.stopPropagation()}>
-        {([{label:'إضافة ملاحظة',symbol:'＋',action:()=>addCard()},{label:'إضافة صورة',symbol:'▧',action:()=>fileRef.current?.click()},{label:'استيراد جدول',symbol:'▤',action:()=>setTableOpen(v=>!v)},{label:'مكتبة التخطيط',symbol:'▦',action:()=>setLayoutOpen(v=>!v)},{label:'الدبابيس والخيوط',symbol:'●',action:()=>setPinMenu(v=>!v)},{label:'حذف المحدد',symbol:'×',action:()=>remove()}]).map(a=><button key={a.label} type="button" title={a.label} aria-label={a.label} onClick={a.action} style={{color:'#fff',background:'#0004',border:'1px solid #ffffff30',borderRadius:5,width:'85%',minHeight:26}}>{a.symbol}</button>)}
+        {([{label:'منشور مضاء',symbol:'✦',action:()=>{setPostText('');setPostEdit(true)}},{label:'إضافة ملاحظة',symbol:'＋',action:()=>addCard()},{label:'إضافة صورة',symbol:'▧',action:()=>fileRef.current?.click()},{label:'استيراد جدول',symbol:'▤',action:()=>setTableOpen(v=>!v)},{label:'مكتبة التخطيط',symbol:'▦',action:()=>setLayoutOpen(v=>!v)},{label:'الدبابيس والخيوط',symbol:'●',action:()=>setPinMenu(v=>!v)},{label:'حذف المحدد',symbol:'×',action:()=>remove()}]).map(a=><button key={a.label} type="button" title={a.label} aria-label={a.label} onClick={a.action} style={{color:'#fff',background:'#0004',border:'1px solid #ffffff30',borderRadius:5,width:'85%',minHeight:26}}>{a.symbol}</button>)}
         {tableOpen&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:300,maxHeight:420,overflow:'auto',padding:12,background:'#f6f4ef',color:'#34312e',borderRadius:10,boxShadow:'0 4px 18px #0004',display:'grid',gap:8}}>
           <strong>استيراد جدول</strong><input type="file" accept=".csv,.tsv,.xlsx" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const rows=await readBoardTable(f);setTableRows(rows);setTableColumns((rows[0]||[]).map((_,i)=>i));setGroupColumn(-1);setTableError('')}catch{setTableError('تعذر قراءة الجدول');setTableRows([])}}}/>
           {tableError&&<span>{tableError}</span>}
@@ -454,6 +455,7 @@ export const Whiteboard: React.FC<{
           <button disabled={!tableColumns.length||tableRows.length<2} onClick={()=>{const rows=tableRows.slice(1);if(groupColumn>=0)rows.sort((a,b)=>(a[groupColumn]||'').localeCompare(b[groupColumn]||''));const groups=[...new Set(rows.map(row=>row[groupColumn]||''))];const cols=Math.ceil(Math.sqrt(rows.length));const nr=Math.ceil(rows.length/cols);const cards=rows.map((row,i)=>({id:uid('card'),x:(i%cols)/cols+.01/cols,y:Math.floor(i/cols)/nr+.01/nr,w:.94/cols,h:.94/nr,text:tableColumns.map(j=>(tableRows[0][j]||'')+': '+(row[j]||'')).join('\n').slice(0,textLimit),color:CARD_COLORS[(groupColumn<0?i:groups.indexOf(row[groupColumn]||''))%CARD_COLORS.length]}));onChange({...board,cards:[...board.cards,...cards]});setTableOpen(false)}}>إضافة {tableRows.length-1} بطاقة</button></>}
           <button onClick={()=>setTableOpen(false)}>إغلاق</button>
         </div>}
+        {postEdit&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:'min(280px,70vw)',padding:12,background:'#f6f4ef',color:'#34312e',zIndex:50,display:'grid',gap:8}}><strong>استديو المنشور</strong><div style={{minHeight:100,padding:16,background:'radial-gradient(ellipse at '+postLight+'% 35%, #f5dfb3, #38332c 85%)',color:'#fff8e8',display:'grid',placeItems:'center'}}><span style={{fontFamily:'cursive',fontSize:postSize,fontWeight:postWeight,transform:'skewX('+postTilt+'deg)',whiteSpace:'pre-wrap'}}>{postText||'اكتب هنا'}</span></div><textarea value={postText} onChange={e=>setPostText(e.target.value)} placeholder="نص المنشور"/><label>موضع الضوء <input type="range" min="0" max="100" value={postLight} onChange={e=>setPostLight(+e.target.value)}/></label><label>ميل الخط <input type="range" min="-20" max="20" value={postTilt} onChange={e=>setPostTilt(+e.target.value)}/></label><label>الحجم <input type="range" min="12" max="40" value={postSize} onChange={e=>setPostSize(+e.target.value)}/></label><label>السماكة <input type="range" min="100" max="900" step="100" value={postWeight} onChange={e=>setPostWeight(+e.target.value)}/></label><button disabled={!postText.trim()} onClick={()=>{const card={id:uid('card'),x:.25,y:.25,w:.5,h:.35,text:postText,color:'#38332c',postStyle:{light:postLight,tilt:postTilt,size:postSize,weight:postWeight}};onChange({...board,cards:[...board.cards,card]});setPostEdit(false)}}>تثبيت على السبورة</button><button onClick={()=>setPostEdit(false)}>إلغاء</button></div>}
         {layoutOpen&&<div dir="rtl" style={{position:'absolute',right:'100%',top:0,width:220,padding:12,background:'#f6f4ef',color:'#34312e',borderRadius:10,boxShadow:'0 4px 18px #0004',display:'grid',gap:8}}>
           <strong>مكتبة التخطيط</strong><select value={layout} onChange={e=>setLayout(e.target.value)}>{[['none','بلا تخطيط'],['grid','مربعات'],['dots','نقاط'],['lines','سطور'],['radial','دوائر شعاعية'],['quadrants','مصفوفة رباعية']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
           <label>لون القلم <input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label><label>التباعد <input type="range" min="8" max="100" value={spacing} onChange={e=>setSpacing(+e.target.value)}/></label><label>السماكة <input type="range" min=".5" max="5" step=".5" value={lineWidth} onChange={e=>setLineWidth(+e.target.value)}/></label><label>الشفافية <input type="range" min=".05" max="1" step=".05" value={inkOpacity} onChange={e=>setInkOpacity(+e.target.value)}/></label><button onClick={()=>setLayoutOpen(false)}>إغلاق</button>
@@ -497,6 +499,7 @@ export const Whiteboard: React.FC<{
         </svg>}
         {/* cards */}
         {layered.map((c) => {
+          const post=(c as typeof c & {postStyle?:{light:number;tilt:number;size:number;weight:number}}).postStyle;
           const live = moving?.kind === 'card' && moving.id === c.id && moving.moved;
           const x = live ? Math.max(0, Math.min(1 - c.w, moving!.x - (moving!.offX ?? 0))) : c.x;
           const y = live ? Math.max(0, Math.min(1 - c.h, moving!.y - (moving!.offY ?? 0))) : c.y;
@@ -520,12 +523,13 @@ export const Whiteboard: React.FC<{
                 top: px(y, 'y'),
                 width: px(c.w, 'x'),
                 height: px(c.h, 'y'),
-                background: c.url ? `center / cover no-repeat url(${c.url})` : c.color,
+                background: c.url ? `center / cover no-repeat url(${c.url})` : post ? 'radial-gradient(ellipse at '+post.light+'% 35%, #e5cda0, #38332c 85%)' : c.color,
                 boxShadow: live
                   ? `${shX * 2}px ${shY * 3}px 18px rgba(0,0,0,0.5)`
                   : `${shX}px ${shY}px 9px rgba(0,0,0,0.42), ${Math.round(shX / 3)}px ${Math.round(shY / 3)}px 2px rgba(0,0,0,0.35)`,
               }}
             >
+              {!c.url && <textarea aria-label="نص البطاقة" value={c.text||''} onChange={e=>onChange({...board,cards:board.cards.map(b=>b.id===c.id?{...b,text:e.target.value}:b)})} onPointerDown={e=>e.stopPropagation()} style={{position:'absolute',inset:'8%',width:'84%',height:'84%',resize:'none',background:'transparent',color:post?'#fff8e8':'#34312e',fontFamily:post?'cursive':undefined,fontSize:post?.size||14,fontWeight:post?.weight||400,transform:post?'skewX('+post.tilt+'deg)':undefined,textAlign:'center',border:0}}/>}
               {!c.url && (
                 // a photo-card's pressed inner border: the paper has a frame and a wider foot
                 <span aria-hidden="true" className="absolute pointer-events-none border border-black/10" style={{ inset: '4% 4% 15% 4%', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.5)' }} />
