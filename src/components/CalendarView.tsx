@@ -2164,7 +2164,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       style={
         {
           color: isDark ? darkModeTextColor : calPrefs.calendarTextHex || dk('#F4EFE6'),
-          '--cal-font-family': calPrefs.fontFamily,
+          '--cal-font-family': calPrefs.contentFontCss || calPrefs.fontFamily,
           '--cal-font-scale': String(calScale),
         } as React.CSSProperties
       }
@@ -2298,6 +2298,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               }
             }}
             previewContent={{
+              typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentFontTopPct:calPrefs.contentFontTopPct,contentFontBottomPct:calPrefs.contentFontBottomPct},
               renderedSpread: binderSection === 'pages',
               notebook: { index: deskNotebook.activeSpreadIndex ?? 0, count: deskNotebook.spreads.length, closed: binderSection === 'cover' },
               onNotebookClosed: closed => {
@@ -2394,6 +2395,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
                     '--cal-y': `${calendarOffset.y}vh`,
                     ...calFrame,
+                    fontFamily: calPrefs.contentFontCss || calPrefs.fontFamily,
+                    paddingTop: Math.max(0,14+calPrefs.fontSize*(calPrefs.contentFontTopPct??-30)/100),
+                    paddingBottom: Math.max(0,14+calPrefs.fontSize*(calPrefs.contentFontBottomPct??-30)/100),
                     boxShadow: pbrPhysics.calendarShadow,
                   } as React.CSSProperties
                 }
