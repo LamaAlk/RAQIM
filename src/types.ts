@@ -782,6 +782,8 @@ export interface DeskBook {
   pages: string[];
   /** The spread last opened (0 = pages 1–2). */
   spread?: number;
+  /** The last spread in the plans section (0 = pages 26–27). */
+  planningSpread?: number;
   /** Cover material: a ready cover picture, a ready texture over the colour, or her own picture. */
   coverPicture?: string;
   coverTexture?: string;

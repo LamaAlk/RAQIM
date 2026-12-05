@@ -82,20 +82,3 @@ export class CameraManager {
   this.manual=true;
  }
 }
-
-export class DeskCameraBridge {
- readonly camera=new THREE.PerspectiveCamera(45,1,.01,20000);
- private fovOverride:number|null=null;
- setFov(value:number|null){this.fovOverride=value===null?null:THREE.MathUtils.clamp(value,15,90)}
- project(width:number,height:number,pitch:number,offset:number,camY:number,camZ:number,rotation={x:0,y:0,z:0}){
-  const w=Math.max(1,width),h=Math.max(1,height);
-  this.camera.aspect=w/h;
-  this.camera.fov=this.fovOverride??THREE.MathUtils.radToDeg(2*Math.atan(h/3000));
-  this.camera.updateProjectionMatrix();
-  const perspective=h*this.camera.projectionMatrix.elements[5]/2;
-  this.camera.position.set(-offset,-camY,perspective-camZ);
-  this.camera.rotation.set(THREE.MathUtils.degToRad(rotation.x-pitch*90),THREE.MathUtils.degToRad(rotation.y),THREE.MathUtils.degToRad(rotation.z));
-  this.camera.updateMatrixWorld(true);
-  return {perspective,transform:`translate3d(${offset}px, ${pitch*height*.8+camY}px, ${camZ}px) rotateZ(${-rotation.z}deg) rotateY(${-rotation.y}deg) rotateX(${pitch*90-rotation.x}deg)`};
- }
-}

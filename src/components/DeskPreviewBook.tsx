@@ -1,44 +1,47 @@
-import { useEffect, useRef } from 'react';
 import type { DeskBook } from '../types';
+import { BOOK_PAGE_COUNT, BOOK_SECTION_PAGES } from '../utils/deskBookPages';
 
-export function DeskPreviewBook({ books, book, select, update, close }: {
-  books: DeskBook[];
+export function DeskPreviewBook({ book, planning, onSection, update, close }: {
   book: DeskBook;
-  select: (id: string) => void;
+  planning: boolean;
+  onSection: (plans: boolean) => void;
   update?: (book: DeskBook) => void;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  const pageCount = Math.max(2, book.pages.length);
-  const spread = Math.min(Math.floor((pageCount - 1) / 2), Math.max(0, book.spread ?? 0));
+  const first = planning ? BOOK_SECTION_PAGES : 0;
+  const end = planning ? BOOK_PAGE_COUNT : BOOK_SECTION_PAGES;
+  const stored = planning ? book.planningSpread ?? 0 : book.spread ?? 0;
+  const index = Math.min(end - 1, first + Math.max(0,stored) * 2);
+  const start = first + 2 * Math.floor((index - first) / 2);
+  const go = (page: number) => update?.({ ...book, [planning ? 'planningSpread' : 'spread']: (page-first)/2 });
+
   return (
-    <dialog ref={dialog} onCancel={close} dir="rtl" aria-label="محتوى دفاتر المكتب"
-      className="m-auto w-[min(92vw,720px)] max-h-[90dvh] rounded-xl bg-[#30251e] p-4 text-sm text-[#fff1da] backdrop:bg-black/55">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <select value={book.id} aria-label="الدفتر" className="rounded bg-[#4a392d] p-2" onChange={e=>select(e.currentTarget.value)}>
-          {books.map((item,index)=><option key={item.id} value={item.id}>{item.title||`الدفتر ${index+1}`}</option>)}
-        </select>
-        <button type="button" onClick={close} className="rounded border px-2 py-1">إغلاق</button>
+    <section data-desk-projected="side-book" data-desk-object={book.id} dir="rtl" aria-label={book.title || 'دفتر جانبي'}
+      className="absolute flex h-[340px] w-[510px] flex-col gap-2 p-2 text-[16px] text-[#3d2d25]">
+      <div className="flex items-center justify-between gap-2 rounded bg-[#f8efdf]/95 px-2 py-1">
+        <strong>{book.title || 'دفتر المكتب'}</strong>
+        <button type="button" aria-pressed={!planning} onClick={() => onSection(false)}>الصفحات المسطّرة</button>
+        <button type="button" onClick={close}>إغلاق</button>
       </div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        {[spread * 2, spread * 2 + 1].map(index => <textarea key={index} aria-label={`صفحة ${index+1}`}
-          readOnly={!update} value={book.pages[index] ?? ''} className="min-h-44 rounded bg-[#f8eedb] p-3 text-stone-900"
-          onChange={e => {
-            const pages = Array.from({length:Math.max(pageCount,index+1)},(_,i)=>book.pages[i]??'');
-            pages[index]=e.currentTarget.value;
-            update?.({...book,pages});
-          }} />)}
+      <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
+        {[start, start + 1].filter(page => page < end).map(page => (
+          <label key={page} className="flex min-h-0 flex-col rounded-sm bg-[#fbf5e7]/95 p-1.5">
+            <textarea aria-label={`صفحة ${page + 1}`} readOnly={!update} value={book.pages[page] ?? ''}
+              className={`desk-book-sheet min-h-0 flex-1 resize-none px-1.5 ${planning ? 'desk-book-plan-sheet' : ''}`}
+              onChange={event => {
+                const pages = Array.from({ length: Math.max(BOOK_PAGE_COUNT, book.pages.length) }, (_, i) => book.pages[i] ?? '');
+                pages[page] = event.currentTarget.value;
+                update?.({ ...book, pages });
+              }} />
+            <span className="text-center text-xs">{page + 1}</span>
+          </label>
+        ))}
       </div>
-      {update && <div className="mt-3 flex items-center gap-3">
-        <button type="button" disabled={spread===0} onClick={()=>update({...book,spread:spread-1})}>السابق</button>
-        <span>{spread+1}</span>
-        <button type="button" onClick={()=>{
-          const next=spread+1;
-          const pages=Array.from({length:Math.max(pageCount,next*2+2)},(_,i)=>book.pages[i]??'');
-          update({...book,pages,spread:next});
-        }}>التالي</button>
-      </div>}
-    </dialog>
+      <div className="flex items-center justify-between rounded bg-[#f8efdf]/95 px-2 py-1">
+        <button type="button" disabled={start<=first || !update} onClick={() => go(start - 2)}>السابق</button>
+        <span>{planning ? 'الخطط · ٢٦–٥٠' : 'مسطّرة · ١–٢٥'}</span>
+        <button type="button" disabled={start+2>=end || !update} onClick={() => go(start + 2)}>التالي</button>
+      </div>
+    </section>
   );
 }

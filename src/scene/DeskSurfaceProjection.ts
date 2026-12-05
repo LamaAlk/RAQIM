@@ -8,12 +8,16 @@ export type DeskBookContent = {
   onNotebookClosed: (closed: boolean) => void;
   onBinderOpen: () => void;
   onNotebookPages: () => void;
+  onNotebookPlans: () => void;
+  renderedSpread: boolean;
   onBookChange?: (book: import('../types').DeskBook) => void;
 };
 
 const surfaces = [
   { id: 'calendar', objectId: 'calendar', left: -.95, top: -.74, width: 1.9, depth: 1.55, height: .0645 },
-  { id: 'notebook', objectId: 'notebook', left: -1.19, top: -.66, width: 2.32, depth: 1.32, height: .124 },
+  { id: 'notebook', objectId: 'notebook', left: -1.19, top: -.66, width: 2.38, depth: 1.32, height: .107 },
+  { id: 'side-book', left: -.93, top: -.68, width: 1.86, depth: 1.36, height: .108 },
+  { id: 'book-ribbon', left: .04, top: -.77, width: .41, depth: .3, height: .118 },
   { id: 'binder', objectId: 'binder-sample', left: -.09, top: -.475, width: .67, depth: .95, height: .089 },
 ] as const;
 
@@ -32,9 +36,10 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
     const halfWidth = scene.renderer.domElement.clientWidth / 2;
     const halfHeight = scene.renderer.domElement.clientHeight / 2;
 
-    for (const surface of surfaces) {
-      const element = desk.querySelector<HTMLElement>(`[data-desk-projected="${surface.id}"]`);
-      const object = scene.objects.get(surface.objectId);
+    for (const element of desk.querySelectorAll<HTMLElement>('[data-desk-projected]')) {
+      const surface = surfaces.find(item => item.id === element.dataset.deskProjected);
+      if (!surface) continue;
+      const object = scene.objects.get('objectId' in surface ? surface.objectId : element.dataset.deskObject ?? '');
       if (!element || !object) continue;
       const { offsetWidth, offsetHeight } = element;
       if (!offsetWidth || !offsetHeight) continue;

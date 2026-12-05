@@ -2280,3 +2280,39 @@ img {
 [data-desk-projection="3d"] [data-desk-calendar-content] {
   zoom: 1.16;
 }
+
+.desk-plans-ribbon {
+  z-index: 4;
+  width: 110px;
+  min-height: 47px;
+  padding: 6px 9px;
+  border-radius: 2px 2px 4px 4px;
+  background: #9e1530;
+  color: #fff4e1;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+[data-desk-projection="3d"] [data-desk-projected="binder"] .desk-plans-ribbon {
+  width: auto;
+  min-height: 29px;
+}
+[data-desk-projection="3d"] [data-desk-projected="side-book"] {
+  z-index: 2;
+}
+.desk-book-sheet,
+[data-physical-book="writing"] [data-placeholder] {
+  line-height: 26px;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 25px, #927d6544 25px 26px);
+}
+.desk-book-plan-sheet {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 25px, #a05c583b 25px 26px);
+}
+[data-physical-book] :is(.book-board-left,.book-board-right) {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+[data-physical-book] :is(.book-page-highlight-left,.book-page-highlight-right,.book-page-shadow-left,.book-page-shadow-right) {
+  opacity: .25;
+}

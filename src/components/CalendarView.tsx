@@ -1,3 +1,4 @@
+import { BOOK_WRITING_SPREADS, bookWritingSpreads } from '../utils/deskBookPages';
 import { CalendarDayText, type CalendarNotebookEvent } from './CalendarDayText';
 import { DeskBinderPage, type DeskBinderSection } from './DeskBinderPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -76,7 +77,7 @@ import { STICKERS_REPLACED_EVENT } from '../utils/stickerStorage';
 import { DailyCircleView } from './DailyCircleView';
 import { DailyGanttTimelineRail } from './DailyGanttTimelineRail';
 import { useScreenFrame } from '../utils/screenFrame';
-import { BOOKS_FRAME_DEFAULT, CALENDAR_FRAME_DEFAULT, TIMELINE_FRAME_DEFAULT, useParts } from '../utils/partsStore';
+import { CALENDAR_FRAME_DEFAULT, TIMELINE_FRAME_DEFAULT, useParts } from '../utils/partsStore';
 import {
   BUILTIN_ATELIER_STAMPS,
   createDefaultNotebookForProject,
@@ -279,12 +280,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookPlansOpen, setNotebookPlansOpen] = useState<boolean>(false);
   const [materialsFolderAt, setMaterialsFolderAt] = useState<{ left: number; top: number } | null>(null);
   /** The windows the dials open: the saved looks, and the brushes legend. */
-  /** The camera: looking down at the desk, or at the wall behind it; and the camera stick. */
-  const [deskPitch, setDeskPitch] = useState(0);
-  const deskView: 'down' | 'front' = deskPitch > 0.5 ? 'front' : 'down';
-  const [camY, setCamY] = useState(0);
-  // The work area is the whole screen; the calendar, notebook and dials keep the place the old bounded slot gave them.
-  const deskSlotRef = useRef<HTMLDivElement>(null);
   // Auto Full Screen: the screen is the reference, the margins (in %) decide each part's size
   const [isSm, setIsSm] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches);
   useEffect(() => {
@@ -293,31 +288,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const [deskInset, setDeskInset] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
-  useEffect(() => {
-    const el = deskSlotRef.current;
-    if (!el) return;
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      // never under the app's side rail
-      const rail = document.querySelector('aside[aria-label="الشريط الجانبي"]')?.getBoundingClientRect();
-      const left = Math.max(Math.round(r.left), rail ? Math.round(rail.right) + 8 : 0);
-      // the work area is 40% narrower (20% off each side); the desk still pans by its full width, so the travel is unchanged
-      const rightRaw = Math.round(window.innerWidth - r.right);
-      const trim = Math.round(Math.max(0, window.innerWidth - left - rightRaw) * 0.2);
-      setDeskInset({ left: left + trim, top: Math.round(r.top), right: rightRaw + trim, bottom: Math.round(window.innerHeight - r.bottom) });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener('resize', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-  // The end pose fills the whole work area with the wall, edge to edge, on any screen: the wall is as tall as
-  // the desk, and the camera's height is a share of the desk's height (152 at 758 px).
   const boardStyle = useBoardStyle();
   const padFx = useFx('pad');
   // The table (wood or her material) is part of the desk: it tips and slides with the camera.
@@ -334,66 +304,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           height: `${boardStyle.sizePct}%`,
         };
   const WALL_BOARD_INSET = `${boardStyle.marginTop ?? 100}px ${boardStyle.marginRight ?? 10}% ${boardStyle.marginBottom ?? 10}px ${boardStyle.marginLeft ?? 10}%`;
-  const [deskH, setDeskH] = useState(758);
-  const endH = () => Math.round((152 / 758) * deskH);
-  // the green arrows: two poses only — start (head bowed over the desk, X -90, H 0) and end (head straight, X 0, H 152).
-  const poseNow = useRef({ p: 0, y: 0 });
-  poseNow.current = { p: deskPitch, y: camY };
-  // the board's panel listens only from the front view: look at the wall first, then ask
-  const openBoardAction = (action: 'panel' | 'image' | 'card') => {
-    if (poseNow.current.p < 0.99) {
-      jumpTo(true);
-      window.setTimeout(() => requestWhiteboard({ action }), 1800);
-    } else requestWhiteboard({ action });
-  };
-  const openBoardPanel = () => openBoardAction('panel');
-  // X and H jump instantly between the two poses: (X -90, H 0) and (X 0, H 152)
-  const jumpRaf = useRef(0);
-  const jumpTo = (up: boolean) => {
-    cancelAnimationFrame(jumpRaf.current);
-    const from = { ...poseNow.current };
-    const to = up ? { p: 1, y: endH() } : { p: 0, y: 0 };
-    if (from.p === to.p && from.y === to.y) return;
-    const t0 = performance.now();
-    const D = 1700; // a slow, cinematic move
-    const ease = (k: number) => (k < 0.5 ? 16 * k ** 5 : 1 - Math.pow(-2 * k + 2, 5) / 2); // easeInOutQuint
-    const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / D);
-      const e = ease(k);
-      setDeskPitch(from.p + (to.p - from.p) * e);
-      setCamY(from.y + (to.y - from.y) * e);
-      if (k < 1) jumpRaf.current = requestAnimationFrame(step);
-      else {
-        // the front view starts at the wall's threshold (its foot) whatever the screen: measure it and settle
-        if (up) {
-          const root = document.querySelector('[data-desk-surface="true"]') as HTMLElement | null;
-          const wall = document.querySelector('[data-desk-wall="near"],[data-desk-wall="far"]') as HTMLElement | null;
-          const wallEl = (document.querySelector('[data-desk-wall]:not([style*="pointer-events: none"])') as HTMLElement | null) || wall;
-          if (root && wallEl) {
-            const d = root.getBoundingClientRect().bottom - wallEl.getBoundingClientRect().bottom;
-            if (Math.abs(d) > 1 && Math.abs(d) < 600) {
-              const y0 = to.y;
-              const t1 = performance.now();
-              const fix = (n: number) => {
-                const kk = Math.min(1, (n - t1) / 500);
-                setCamY(y0 + d * (1 - Math.pow(1 - kk, 3)));
-                if (kk < 1) jumpRaf.current = requestAnimationFrame(fix);
-              };
-              jumpRaf.current = requestAnimationFrame(fix);
-              return;
-            }
-          }
-        }
-      }
-    };
-    jumpRaf.current = requestAnimationFrame(step);
-  };
-  /** The walls are built the first time she looks up, and stay for the way back down. */
-  const wallsReady = true;
+  const openBoardPanel = () => requestWhiteboard({ action: 'panel' });
 
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
-  const [deskAtFar, setDeskAtFar] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [binderSection, setBinderSection] = useState<DeskBinderSection>('cover');
   const [previewTimelineFolded, setPreviewTimelineFolded] = useState(true);
@@ -466,8 +380,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
   // the studio's store is the one definition of each element's space; the older saved values are the fallback
   const parts = useParts();
-  const booksFrame = parts.frames?.books ?? BOOKS_FRAME_DEFAULT;
-  const wallGapVh = parts.wallGapVh ?? calPrefs.wallGapVh;
   const [calFrame, calFrameRef] = useScreenFrame(parts.frames?.calendar ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
   const [tlFrame, tlFrameRef] = useScreenFrame(parts.frames?.timeline ?? TIMELINE_FRAME_DEFAULT, isSm);
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
@@ -834,9 +746,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const phoneWorkspace=usePhoneWorkspace();
   const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
-  useEffect(() => {
-    if (!camOn) setDeskPitch(0);
-  }, [camOn]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -1268,6 +1177,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setViewMonth(month - 1);
   };
 
+  const openBookSection = (plans: boolean) => {
+    setNotebookIsClosed(false);
+    setNotebookPlansOpen(plans);
+    setBinderSection('pages');
+  };
+
   const handleUpdateProjectNotebook = (projectId: string, notebook: ProjectNotebookData) => {
     if (!onUpdateState) return;
     onUpdateState((prev) => {
@@ -1296,6 +1211,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
     return createDefaultNotebookForProject(effectiveProject, selectedDateStr);
   }, [effectiveProject, selectedDateStr]);
+
+  const deskNotebook = useMemo(() => previewOpen ? {
+    ...activeNotebook,
+    spreads: bookWritingSpreads(activeNotebook, effectiveProject.id),
+  } : activeNotebook, [previewOpen, activeNotebook, effectiveProject.id]);
+  const deskProject = useMemo(() => previewOpen ? { ...effectiveProject, notebook: deskNotebook } : effectiveProject,
+    [previewOpen, effectiveProject, deskNotebook]);
 
   /** Patch the notebook of the project open NOW, on top of its latest saved copy (not this render's copy):
    *  two quick edits, or one that lands after a picture finishes loading, must not undo each other. */
@@ -1561,15 +1483,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleSwitchSpreadInNotebook = (nextIdx: number) => {
-    const spreads = activeNotebook.spreads || [];
+    const spreads = deskNotebook.spreads || [];
     const safeIdx = Math.max(0, Math.min(Math.max(0, spreads.length - 1), nextIdx));
     playPaperRustleSound(notebookSoundOn);
-    handlePatchActiveNotebook({ activeSpreadIndex: safeIdx });
+    handlePatchActiveNotebook({ ...(previewOpen && spreads.length > activeNotebook.spreads.length ? { spreads } : {}), activeSpreadIndex: safeIdx });
   };
 
   const handleAddNewSpreadInNotebook = () => {
     const spreads = activeNotebook.spreads || [];
-    // one notebook holds at most 100 pages (50 spreads)
+    if (previewOpen) {
+      if ((deskNotebook.activeSpreadIndex ?? 0) < BOOK_WRITING_SPREADS - 1) handleSwitchSpreadInNotebook((deskNotebook.activeSpreadIndex ?? 0) + 1);
+      return;
+    }
     if ((spreads.length + 1) * 2 > MAX_NOTEBOOK_PAGES) {
       window.alert(`الدفتر الواحد ما يتجاوز ${MAX_NOTEBOOK_PAGES} صفحة. ابدئي دفتر جديد.`);
       return;
@@ -2340,7 +2265,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
 
         {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
-        <div ref={deskSlotRef} className="relative flex-1 min-w-0 flex flex-col sm:block">
+        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
           <div
             data-material-surface="workspace"
             className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
@@ -2373,17 +2298,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               }
             }}
             previewContent={{
-              notebook: { index: activeNotebook.activeSpreadIndex ?? 0, count: activeNotebook.spreads.length, closed: binderSection === 'cover' },
+              renderedSpread: binderSection === 'pages',
+              notebook: { index: deskNotebook.activeSpreadIndex ?? 0, count: deskNotebook.spreads.length, closed: binderSection === 'cover' },
               onNotebookClosed: closed => {
                 setNotebookIsClosed(closed);
                 setBinderSection(closed ? 'cover' : 'plans');
               },
               onBinderOpen: () => setBinderSection(section => section === 'cover' || section === 'pages' ? 'plans' : section),
-              onNotebookPages: () => {
-                setNotebookIsClosed(false);
-                setNotebookPlansOpen(false);
-                setBinderSection('pages');
-              },
+              onNotebookPlans: () => openBookSection(true),
+              onNotebookPages: () => openBookSection(false),
               books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
               onSpread: handleSwitchSpreadInNotebook,
               onBookChange: onUpdateState ? book => onUpdateState(previous => ({
@@ -2393,24 +2316,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               })) : undefined,
             }}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
-            onSideChange={setDeskAtFar}
-            pitch={deskPitch}
-            camY={camY}
-            onPose={jumpTo}
-            contentInset={camOn ? deskInset : undefined}
-            wallGapVh={wallGapVh}
-            farInset={camOn ? { top: `${booksFrame.t}%`, right: `${booksFrame.r}%`, bottom: `${booksFrame.b}%`, left: `${booksFrame.l}%` } : undefined}
-            onSize={(_w, h) => setDeskH(h)}
             enabled={camOn}
-            floor={renderDeskFloor()}
             wallNear={
-              (wallsReady || phoneWorkspace) && (
+              phoneWorkspace && (
                 <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
                   <div className="absolute flex items-end justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
                     <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative', maxWidth:'100%', maxHeight:'100%', minHeight:0, minWidth:0 }}>
                     <Whiteboard
                       pins
-                      listening={phoneWorkspace || (deskView === 'front' && !deskAtFar)}
+                      listening={phoneWorkspace}
                       lightAngleDeg={pbrSettings.lightAngleDeg}
                       data={state.wallBoard}
                       onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
@@ -3245,7 +3159,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
               {ganttMode !== 'plan' && (
                 <ProjectNotebookView
-                  project={effectiveProject}
+                  projectedBook={previewOpen}
+                  project={deskProject}
                   staggeredProjects={projects.filter((p) => p.id !== effectiveProject.id)}
                   selectedDateStr={selectedDateStr}
                   selectedDateFormatted={selectedDateFormatted}
@@ -3289,6 +3204,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <DeskBinderPage
               section={binderSection}
               onSection={setBinderSection}
+              onNotebookPlans={() => openBookSection(true)}
               plans={projects.length ? projects : [effectiveProject]}
               activePlan={effectiveProject.id}
               onPlan={setSelectedProjectId}
@@ -3322,7 +3238,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {!visitStickers && (
               <SahifaAddBar
-                topView={deskView === 'down'}
+                topView
                 onAgenda={() => setShowNewPlanModal(true)}
                 onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
                 onBookmark={(anchor) => requestRibbonsPanel(anchor)}
@@ -3379,7 +3295,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
           <PageRail label="أدوات الصحيفة" className="py-1.5">
             <DialRailButtons
-              atFar={deskAtFar}
+              atFar={false}
               shelved={!!state.deskBooksShelved}
               onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
             />

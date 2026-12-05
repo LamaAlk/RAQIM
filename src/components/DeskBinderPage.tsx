@@ -2,21 +2,23 @@ import type { DailyTimelineEntry, ProjectPlan } from '../types';
 
 export type DeskBinderSection = 'cover' | 'plans' | 'daily' | 'pages';
 
-export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, date, onStepDay, events, formatHour }: {
+export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, date, onStepDay, onNotebookPlans, events, formatHour }: {
   section: DeskBinderSection;
   onSection: (section: DeskBinderSection) => void;
   plans: ProjectPlan[];
   activePlan: string;
   onPlan: (id: string) => void;
   date: string;
+  onNotebookPlans: () => void;
   onStepDay: (offset: -1 | 1) => void;
   events: readonly DailyTimelineEntry[];
   formatHour: (event: DailyTimelineEntry) => string;
 }) {
   return (
     <section data-desk-projected="binder" dir="rtl" aria-label="دفتر المكتب الأساسي"
-      className="absolute flex h-[29rem] w-[21rem] flex-col overflow-hidden rounded-sm p-4 text-lg text-[#392f25]"
+      className="absolute flex h-[29rem] w-[21rem] flex-col rounded-sm p-4 text-lg text-[#392f25]"
       style={{ backgroundColor: section === 'cover' ? 'transparent' : '#f5eddb' }}>
+      <button type="button" aria-label="شريط الخطط الأحمر" className="desk-plans-ribbon absolute bottom-full right-5" onClick={onNotebookPlans}>الخطط</button>
       {section === 'cover' ? (
         <button className="mt-auto self-center rounded bg-[#292218]/90 px-4 py-2 text-lg font-semibold text-[#fff2d8]" onClick={() => onSection('plans')}>
           فتح دفتر المكتب

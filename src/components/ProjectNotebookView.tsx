@@ -1,3 +1,4 @@
+import { BOOK_SECTION_PAGES, BOOK_WRITING_SPREADS } from '../utils/deskBookPages';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import mainCowhide from '../assets/covers/main-cowhide.png';
 import { PlansStrap } from './PlansStrap';
@@ -62,6 +63,7 @@ interface ProjectNotebookViewProps {
   soundOn: boolean;
   textDir: 'rtl' | 'ltr';
   desktopPositioned?: boolean;
+  projectedBook?: boolean;
   notebookLowered?: boolean;
   pbrPhysics?: LayeredShadowPhysics;
   uncompressed4kTextures?: Partial<Record<TactileSurfaceId, { url: string; name: string }>>;
@@ -247,6 +249,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   soundOn,
   textDir,
   desktopPositioned = false,
+  projectedBook = false,
   notebookLowered = false,
   pbrPhysics,
   uncompressed4kTextures,
@@ -293,7 +296,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
   const PLANS_PER_SPREAD = 4;
   const allPlans: ProjectPlan[] = appState?.projects || [];
-  const totalPlansSpreads = Math.max(1, Math.ceil(allPlans.length / PLANS_PER_SPREAD));
+  const totalPlansSpreads = projectedBook ? BOOK_WRITING_SPREADS : Math.max(1, Math.ceil(allPlans.length / PLANS_PER_SPREAD));
   const safePlansPageIdx = Math.max(0, Math.min(totalPlansSpreads - 1, plansPageIdx));
   const visiblePlans = useMemo(
     () =>
@@ -638,7 +641,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     };
     drawSide(rightCanvasRef.current, currentSpread.rightDrawing);
     drawSide(leftCanvasRef.current, currentSpread.leftDrawing);
-  }, [loadedSpreadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadedSpreadKey, isPlansOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateActiveSpread = useCallback(
     (patch: Partial<NotebookSpread>) => {
@@ -913,6 +916,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     const deltaFromPageStart = ((effectiveHourDec - pageStartHour) + 24) % 24;
     const showSyncedRedTimeLine = deltaFromPageStart >= 0 && deltaFromPageStart < 2;
     const syncedLineTopPct = (deltaFromPageStart / 2) * 100;
+
+    const finalHalf=projectedBook && side==='left' && (isPlansOpen ? safePlansPageIdx===BOOK_WRITING_SPREADS-1 :
+      pageNumVal===BOOK_SECTION_PAGES+1 && !currentSpread.leftHtml && !currentSpread.leftDrawing &&
+      !photos.length && !pageStickers.length && !stickies.length);
+    if(finalHalf) return !isPlansOpen && activeSpreadIdx+1<spreads.length
+      ? <button type="button" className="m-auto rounded bg-[#f5e6ce] p-2 text-[#352b25]" onClick={()=>jumpToSpread(activeSpreadIdx+1)}>الصفحات المحفوظة</button>
+      : null;
 
     if (isPlansOpen) {
       const paddedRows: (ProjectPlan | null)[] = Array.from(
@@ -1251,13 +1261,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   <span>السابق</span>
                 </button>
                 <span dir="ltr" className={`font-mono tabular-nums text-[12px] ${mutedInkCls}`}>
-                  {toArabicDigits(safePlansPageIdx * 2 + 1)}
+                  {toArabicDigits(safePlansPageIdx * 2 + 1 + (projectedBook ? BOOK_SECTION_PAGES : 0))}
                 </span>
               </>
             ) : (
               <>
                 <span dir="ltr" className={`font-mono tabular-nums text-[12px] ${mutedInkCls}`}>
-                  {toArabicDigits(safePlansPageIdx * 2 + 2)}
+                  {toArabicDigits(safePlansPageIdx * 2 + 2 + (projectedBook ? BOOK_SECTION_PAGES : 0))}
                 </span>
                 <button
                   type="button"
@@ -1518,6 +1528,15 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           />
         </div>
 
+        {projectedBook && (
+          <button type="button"
+            className={`absolute bottom-1.5 z-[17] rounded px-1.5 py-0.5 text-[12px] ${side==='right'?'left-2':'right-2'}`}
+            disabled={side==='right' ? activeSpreadIdx===0 : activeSpreadIdx+1>=spreads.length}
+            onClick={event=>{event.stopPropagation();jumpToSpread(activeSpreadIdx+(side==='right'?-1:1));}}>
+            {side==='right'?'السابق':'التالي'}
+          </button>
+        )}
+
         {/* Minimal Page Corner Number */}
         <span
           dir="ltr"
@@ -1525,7 +1544,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             side === 'right' ? 'right-3' : 'left-3'
           }`}
         >
-          <SvgDigits value={pageNumVal} scaleMultiplier={1.08} />
+          {projectedBook && pageNumVal > BOOK_SECTION_PAGES ? <span>صفحة محفوظة</span> : <SvgDigits value={pageNumVal} scaleMultiplier={1.08} />}
         </span>
 
         {/* Realistic Cylindrical Specular Studio Highlight across the Page Arch */}
@@ -1691,6 +1710,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       <div
         ref={nbFrameRef}
         data-desk-projected="notebook"
+        data-physical-book={projectedBook ? (isPlansOpen ? 'plans' : 'writing') : undefined}
         style={dropStyle}
         className={`book-scene mt-8 sm:mt-0 ${
           desktopPositioned
@@ -1718,7 +1738,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               bandImageUrl={calPrefs?.plansStrapBandImageUrl}
               offsetPx={calPrefs?.plansStrapOffsetPx}
               yPx={calPrefs?.plansStrapYPx}
-              colorHex={calPrefs?.plansStrapColorHex}
+              colorHex={projectedBook ? '#9e1530' : calPrefs?.plansStrapColorHex}
               glossPct={calPrefs?.plansStrapGlossPct}
               depthPct={calPrefs?.plansStrapDepthPct}
               onPull={() => {

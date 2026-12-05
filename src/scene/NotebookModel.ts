@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {solid} from './GeometryFactory';
-export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:THREE.Material){
+export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:THREE.Material,showBookmark=true){
  const root=new THREE.Group();
  for(const side of [-1,1]){
  const board=solid({width:1,height:.035,depth:1.5},cover,.016,3);
@@ -53,7 +53,9 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.46,32),binding);spine.rotation.x=Math.PI/2;spine.position.y=-.025;root.add(spine);
  const thread=new THREE.MeshPhysicalMaterial({color:0x92724e,roughness:.85});
  for(let i=0;i<9;i++){const z=-.61+i*.15;const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.04,.044,z-.018),new THREE.Vector3(0,.029,z),new THREE.Vector3(.04,.044,z+.018)]);root.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.003,6,false),thread))}
+ if(showBookmark){
  const ribbon=new THREE.PlaneGeometry(.065,.48,4,32);ribbon.rotateX(-Math.PI/2);const rp=ribbon.attributes.position;for(let i=0;i<rp.count;i++){const z=rp.getZ(i);rp.setY(i,.012-.043*Math.sin((z+.24)/.48*Math.PI))}ribbon.computeVertexNormals();
  const bookmark=new THREE.Mesh(ribbon,new THREE.MeshPhysicalMaterial({color:0x8c1728,roughness:.65,sheen:1,sheenColor:new THREE.Color(0xb84450),side:THREE.DoubleSide}));bookmark.position.set(.02,0,.91);root.add(bookmark);
+ }
  return root;
 }
