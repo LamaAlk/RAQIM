@@ -2488,13 +2488,16 @@ img {
 [data-desk-calendar-content][data-desk-turn-sheet] { padding-bottom: 22px; }
 [data-desk-calendar-content][data-desk-turning] { background: inherit; }
 
-/* Glass popup: transparent centre, graduated dark edges, no flat fill. */
-.raqim-popup-glass, [data-scene-studio] aside { background: radial-gradient(ellipse at center,rgba(22,19,16,.12) 0%,rgba(22,19,16,.26) 55%,rgba(22,19,16,.72) 100%) !important; backdrop-filter:blur(70px); -webkit-backdrop-filter:blur(70px); box-shadow:inset 0 0 36px rgba(0,0,0,.38),0 8px 24px rgba(0,0,0,.16) !important; }
-.raqim-popup-glass { isolation:isolate; }
-
-/* Shared translucent popup surfaces, preserving fixed overlays and page text. */
-.raqim-popup-glass, [data-scene-studio] aside, [role="menu"], dialog, [role="dialog"]:not(.fixed.inset-0), [aria-modal="true"]:not(.fixed.inset-0) { background:radial-gradient(ellipse at center,rgba(128,128,128,.06),rgba(128,128,128,.16) 65%,rgba(0,0,0,.38)) !important; backdrop-filter:blur(70px); -webkit-backdrop-filter:blur(70px); box-shadow:inset 0 0 38px rgba(0,0,0,.34),0 8px 24px rgba(0,0,0,.16) !important; }
-.raqim-content-line { margin:0; }
-
+/* Unified readable glass surfaces. */
+.raqim-popup-glass, [data-scene-studio] aside, [role="menu"], dialog, [role="dialog"]:not(.fixed.inset-0) {
+ background:linear-gradient(145deg,rgba(33,27,22,.86),rgba(33,27,22,.74)) !important;
+ backdrop-filter:blur(48px) saturate(125%);
+ -webkit-backdrop-filter:blur(48px) saturate(125%);
+ box-shadow:inset 0 0 24px rgba(0,0,0,.24),0 8px 24px rgba(0,0,0,.24) !important;
+ color:#fff1da;
+}
+.raqim-popup-glass label,.raqim-popup-glass [class*="text-[#57534E]"],.raqim-popup-glass [class*="text-[#1A1917]"] {color:#fff1da!important;}
+.raqim-popup-glass input:not([type="color"]):not([type="range"]),.raqim-popup-glass select {background:#342b24;color:#fff1da;}
+.raqim-content-line {margin:0;}
 /* The selected workspace font must also override old pasted inline fonts, without changing UI typography. */
 .raqim-notebook-content :where(span,font,p,div,b,strong,i,em,a,li,ul,ol) {font-family:inherit !important;font-size:inherit !important;line-height:inherit !important;}
