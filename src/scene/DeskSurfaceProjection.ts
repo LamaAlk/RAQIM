@@ -97,11 +97,22 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
     }
 
     for (const element of desk.querySelectorAll<HTMLElement>('[data-desk-projected]')) {
-      const surface = surfaces.find(item => item.id === element.dataset.deskProjected);
+      let surface: typeof surfaces[number] | undefined = surfaces.find(item => item.id === element.dataset.deskProjected);
       if (!surface) continue;
+      // The desk notebook keeps one body: once the ring binder is on the desk, the opened pages are laid on its
+      // own sheet, one page of the spread at a time (the right page first, as an Arabic book reads).
+      const binderHost = surface.id === 'notebook' && scene.objects.has('binder-sample');
+      if (binderHost) surface = surfaces.find(item => item.id === 'binder')!;
+      element.toggleAttribute('data-desk-binder-host', binderHost);
       const object = scene.objects.get('objectId' in surface ? surface.objectId : element.dataset.deskObject ?? '');
       if (!element || !object) continue;
-      const { offsetWidth, offsetHeight } = element;
+      const offsetWidth = binderHost ? element.offsetWidth / 2 : element.offsetWidth, { offsetHeight } = element;
+      if (binderHost) {
+        const side = desk.dataset.deskPageSide === 'left' ? 'left' : 'right';
+        if (element.dataset.deskPageSide !== side) element.dataset.deskPageSide = side;
+        const shift = side === 'left' ? '0px' : `${-offsetWidth}px`;
+        if (element.style.getPropertyValue('--desk-page-shift') !== shift) element.style.setProperty('--desk-page-shift', shift);
+      }
       if (!offsetWidth || !offsetHeight) continue;
       object.updateWorldMatrix(true, false);
       projection.multiplyMatrices(view, object.matrixWorld);

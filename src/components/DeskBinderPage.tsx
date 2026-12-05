@@ -1,4 +1,5 @@
 import type { DailyTimelineEntry, ProjectPlan } from '../types';
+import { PlansStrap } from './PlansStrap';
 
 export type DeskBinderSection = 'cover' | 'plans' | 'daily' | 'pages';
 
@@ -18,7 +19,10 @@ export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, 
     <section data-desk-projected="binder" dir="rtl" aria-label="دفتر المكتب الأساسي"
       className="absolute flex h-[29rem] w-[21rem] flex-col rounded-sm p-4 text-lg text-[#392f25]"
       style={{ backgroundColor: section === 'cover' ? 'transparent' : '#f5eddb' }}>
-      <button type="button" aria-label="شريط الخطط الأحمر" className="desk-plans-ribbon absolute bottom-full right-5" onClick={onNotebookPlans}>الخطط</button>
+      {/* The one «الخطط» strap — the same leather as on the open pages — tucked under the sheets: only its head shows above the page. */}
+      <div className="desk-binder-strap">
+        <PlansStrap active={false} closed={true} colorHex="#9e1530" onPull={onNotebookPlans} />
+      </div>
       {section === 'cover' ? (
         <button className="mt-auto self-center rounded bg-[#292218]/90 px-4 py-2 text-lg font-semibold text-[#fff2d8]" onClick={() => onSection('plans')}>
           فتح دفتر المكتب

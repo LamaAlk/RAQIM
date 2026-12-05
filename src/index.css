@@ -1946,7 +1946,7 @@
 
 .nav-pill {
   background-color: var(--nav-pill-bg);
-  height: 30px;
+  height: 28px;
   min-width: 0;
   padding: 0 14px;
   border-radius: 999px;
@@ -2277,6 +2277,109 @@ img {
   display: flex;
   z-index: 20;
 }
+/* One notebook body: the opened spread is laid on the ring binder's own sheet (21rem × 29rem), one page at a
+   time. The spread is two such pages wide; the projection loop shifts the shown page onto the sheet and
+   the other page is clipped away, so the table and pictures reflow to the binder's page, not the book's. */
+[data-desk-projection="3d"] [data-desk-projected="notebook"][data-desk-binder-host] {
+  --nb-h: 29rem;
+  --nb-page-w: 21rem;
+  width: 42rem !important;
+  height: 29rem !important;
+  z-index: 21;
+  transform: var(--desk-projection, none) translateX(var(--desk-page-shift, 0px));
+  clip-path: inset(-60px 0 0 50%);
+}
+[data-desk-projection="3d"] [data-desk-projected="notebook"][data-desk-binder-host][data-desk-page-side="left"] {
+  clip-path: inset(-60px 50% 0 0);
+}
+/* the strap rides on the shown page, where it sits on the closed binder */
+[data-desk-projection="3d"] [data-desk-binder-host] .notebook-plans-strap {
+  left: 90%;
+}
+[data-desk-projection="3d"] [data-desk-binder-host][data-desk-page-side="left"] .notebook-plans-strap {
+  left: 40%;
+}
+/* The binder's «الخطط» strap: the same leather as on the open pages, tucked under the sheets so only its head
+   shows above the top edge; a tap opens the plans pages. */
+.desk-binder-strap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.desk-binder-strap .notebook-plans-strap {
+  left: 80%;
+  pointer-events: auto;
+}
+
+/* The desk controls: a right rail of icons shaped like the app's left rail (40px, 22px round ends, frosted).
+   It starts below the right edge's panel tab; each icon says its name on hover (and through aria-label). */
+.desk-preview-controls {
+  top: 156px;
+  max-height: calc(100% - 164px);
+  overflow: visible;
+}
+.desk-preview-controls [role="group"] {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.desk-preview-controls :is(button, summary),
+.desk-preview-controls [role="group"] > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  list-style: none;
+}
+.desk-preview-controls button:disabled {
+  opacity: .38;
+}
+/* its menus open beside the rail, toward the room */
+.desk-preview-controls details > div {
+  top: auto !important;
+  bottom: 0 !important;
+  left: auto !important;
+  right: calc(100% + 12px) !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+.desk-preview-controls summary::-webkit-details-marker {
+  display: none;
+}
+.desk-preview-controls [data-tip] {
+  position: relative;
+}
+.desk-preview-controls [data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+  z-index: 40;
+  padding: 4px 9px;
+  border: 1px solid rgba(228, 196, 155, .3);
+  border-radius: .5rem;
+  background: #211913;
+  color: #fbefdd;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+}
+.desk-preview-controls details[open] > summary[data-tip]::after {
+  display: none;
+}
+.desk-bar-sep {
+  align-self: center;
+  width: 22px;
+  height: 1px;
+  margin: 4px 0;
+  background: rgba(228, 196, 155, .35);
+}
 
 .desk-preview-controls > button,
 .desk-preview-controls [role="group"] > button,
@@ -2350,4 +2453,10 @@ img {
 }
 [data-physical-book] :is(.book-page-highlight-left,.book-page-highlight-right,.book-page-shadow-left,.book-page-shadow-right) {
   opacity: .25;
+}
+
+/* On the binder the strap always stays under the sheets, open or not: only its head shows above the page. */
+[data-desk-projection="3d"] [data-desk-binder-host] .notebook-plans-strap {
+  clip-path: inset(-12px -40px calc(100% - var(--strap-head, 47px)) -40px) !important;
+  filter: drop-shadow(0 2px 2px rgba(40, 10, 8, 0.28));
 }
