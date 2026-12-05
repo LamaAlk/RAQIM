@@ -11,12 +11,13 @@ export async function loadOpenModel(id:string,size:THREE.Vector3,anisotropy:numb
  const response=await fetch('https://api.polyhaven.com/files/'+encodeURIComponent(id));
  if(!response.ok)throw Error('Asset manifest unavailable: '+id);
  const manifest=await response.json();
- const file=manifest.gltf?.['2k']?.gltf;
+ const variants=manifest.gltf??{};
+ const file=id===openModels.books?(variants['8k']?.gltf??variants['4k']?.gltf??variants['2k']?.gltf??variants['1k']?.gltf):variants['2k']?.gltf;
  if(!file?.url)throw Error('glTF unavailable: '+id);
  const gltf=await new GLTFLoader().loadAsync(file.url);
  const root=gltf.scene;
  try{
- if(modelPolygonStats(root).triangles>4_500)throw Error('Model exceeds polygon budget');
+ if(modelPolygonStats(root).triangles>(id===openModels.books?1_000_000:4_500))throw Error('Model exceeds polygon budget');
  const bounds=new THREE.Box3().setFromObject(root),original=bounds.getSize(new THREE.Vector3());
  if(Math.min(original.x,original.y,original.z)<=0)throw Error('Invalid model bounds');
  root.scale.multiply(size.clone().divide(original));root.updateMatrixWorld(true);
