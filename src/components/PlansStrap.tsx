@@ -8,7 +8,7 @@ import React from 'react';
 import bandUrl from '../assets/brand/plans-strap-band.webp';
 import heartUrl from '../assets/brand/plans-strap-heart.webp';
 import { CharmArt, RibbonCharmId } from './RibbonCharm';
-import { StrapName, useStrapPull } from './StrapPull';
+
 import { StrapTint, strapImgFilter, strapShadow } from './StrapLook';
 
 /** The band's colour and shine, sized like the band picture (centred, its own width). */
@@ -57,7 +57,7 @@ export const PlansStrap: React.FC<{
   depthPct?: number;
   onPull: () => void;
 }> = ({ active, closed, disabled, charm = 'tag', charmImageUrl, heightShare = 0.57, bandImageUrl, offsetPx = 0, yPx = 0, colorHex, glossPct, depthPct, onPull }) => {
-  const { pull, showName, handlers } = useStrapPull(onPull, disabled);
+
   const pct = (n: number) => `${(n / ART_H) * 100}%`;
   // The book's scene ignores the pointer; the strap's own leather (band and end) takes the tap,
   // so the clear parts around it never block the pages.
@@ -66,13 +66,15 @@ export const PlansStrap: React.FC<{
     <button
       type="button"
       dir="rtl"
-      {...handlers}
+      disabled={disabled}
+      onPointerDown={e=>e.stopPropagation()}
+      onClick={e=>{e.stopPropagation();if(!disabled)onPull();}}
       aria-pressed={active}
-      aria-label="الخطط — اسحبيه لفوق يفتح صفحات الخطط"
+      aria-label="الخطط — اضغط لفتح أو إغلاق صفحات الخطط"
       title="الخطط"
       // On the regular pages only its head shows above the book (a marker); the strap's body and
       // its heart lie over the pages only while the plans pages are open.
-      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${closed && !pull ? 'is-closed' : active || pull > 0 ? '' : 'is-tucked'} ${
+      className={`notebook-plans-strap ${active ? 'is-active' : ''} ${active && !closed ? '' : 'is-tucked'} ${
         disabled ? 'pointer-events-none' : ''
       }`}
       style={{
@@ -83,16 +85,14 @@ export const PlansStrap: React.FC<{
         ...(depthPct != null ? { filter: strapShadow(depthPct, !!active) } : {}),
         // raised by Y: more of the head shows above the book, so it never looks cut off
         ['--strap-head' as string]: `${Math.max(8, 47 - yPx)}px`,
-        clipPath: pull > 0 ? 'none' : undefined,
-        // follows the finger with no lag; let go and it eases back with a small overshoot (it used to snap)
-        translate: pull ? `0 ${-pull}px` : '0 0',
-        transition: pull
-          ? 'transform 0.25s, filter 0.2s, clip-path 0s, translate 0s'
-          : 'transform 0.25s, filter 0.2s, clip-path 0.35s, translate 460ms cubic-bezier(.3,1.45,.5,1)',
-        touchAction: 'none',
+        background: 'transparent',
+        border: 0,
+        padding: 0,
+        clipPath: active && !closed ? 'none' : `inset(0 0 calc(100% - ${Math.max(8,47-yPx)}px) 0)`,
+        transition: 'clip-path 350ms ease, transform 250ms ease',
+        touchAction: 'manipulation',
       }}
     >
-      <StrapName show={showName} name="الخطط" hint={active ? 'اسحبيه لفوق يرجع للصفحات' : 'اسحبيه لفوق يفتح'} />
       <img
         src={bandImageUrl || bandUrl}
         alt=""
