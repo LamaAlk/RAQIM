@@ -556,6 +556,8 @@ export interface SavedAtelierPreset {
 export interface CalendarStylePreferences {
   contentFontCss?: string;
   contentFontSizePx?: number;
+  contentLineHeightPx?: number;
+  contentTextOffsetPx?: number;
   contentFontTopPct?: number;
   contentFontBottomPct?: number;
   fontFamily: string;
