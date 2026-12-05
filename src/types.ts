@@ -554,6 +554,10 @@ export interface SavedAtelierPreset {
 }
 
 export interface CalendarStylePreferences {
+  contentFontCss?: string;
+  contentFontSizePx?: number;
+  contentFontTopPct?: number;
+  contentFontBottomPct?: number;
   fontFamily: string;
   fontSize: number; // 9..20 (12 = 100%)
   textDarkness: number; // 0.15..0.95 (مقدار عتامة الخط إلى الخلفية)
