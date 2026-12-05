@@ -1,3 +1,4 @@
+import { DeskBinderPage, type DeskBinderSection } from './DeskBinderPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
 import { BookOpen, Calendar, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RotateCcw, RotateCw, Sticker, Trash2, Unlock, Users, X } from 'lucide-react';
@@ -387,16 +388,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [deskAtFar, setDeskAtFar] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [binderSection, setBinderSection] = useState<DeskBinderSection>('cover');
+  const [previewTimelineFolded, setPreviewTimelineFolded] = useState(true);
   // the timeline board can be folded away by the arrow on its left edge (remembered)
-  const [timelineFolded, setTimelineFoldedRaw] = useState<boolean>(() => {
+  const [savedTimelineFolded, setTimelineFoldedRaw] = useState<boolean>(() => {
     try {
       return localStorage.getItem('RAQIM_TIMELINE_FOLDED_V1') === '1';
     } catch {
       return false;
     }
   });
+  const timelineFolded = previewOpen ? previewTimelineFolded : savedTimelineFolded;
   const setTimelineFolded = (fn: (v: boolean) => boolean) =>
-    setTimelineFoldedRaw((v) => {
+    previewOpen ? setPreviewTimelineFolded(fn) : setTimelineFoldedRaw((v) => {
       const next = fn(v);
       try {
         localStorage.setItem('RAQIM_TIMELINE_FOLDED_V1', next ? '1' : '0');
@@ -2341,11 +2346,29 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
             previewCover={previewCover}
+            previewSection={binderSection}
+            onPreviewChange={open => {
+              setPreviewOpen(open);
+              setCalendarHovered(false);
+              if (open) {
+                setBinderSection('cover');
+                setPreviewTimelineFolded(true);
+                if (ganttMode === 'plan' || ganttMode === 'plans_tool') setGanttMode('monthly');
+              }
+            }}
             previewContent={{
-              notebook: { index: activeNotebook.activeSpreadIndex ?? 0, count: activeNotebook.spreads.length, closed: notebookIsClosed },
-              onNotebookClosed: setNotebookIsClosed,
+              notebook: { index: activeNotebook.activeSpreadIndex ?? 0, count: activeNotebook.spreads.length, closed: binderSection === 'cover' },
+              onNotebookClosed: closed => {
+                setNotebookIsClosed(closed);
+                setBinderSection(closed ? 'cover' : 'plans');
+              },
+              onBinderOpen: () => setBinderSection(section => section === 'cover' || section === 'pages' ? 'plans' : section),
+              onNotebookPages: () => {
+                setNotebookIsClosed(false);
+                setNotebookPlansOpen(false);
+                setBinderSection('pages');
+              },
               books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
-              onDate: setSelectedDateStr,
               onSpread: handleSwitchSpreadInNotebook,
               onBookChange: onUpdateState ? book => onUpdateState(previous => ({
                 ...previous,
@@ -2434,7 +2457,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
                 data-material-surface="calendar_paper"
                 dir="ltr"
-                onMouseEnter={() => setCalendarHovered(true)}
+                onMouseEnter={() => { if (!previewOpen) setCalendarHovered(true); }}
                 onMouseLeave={() => setCalendarHovered(false)}
                 style={
                   {
@@ -3224,6 +3247,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 />
               )}
             </>
+          )}
+          {previewOpen && binderSection !== 'pages' && (
+            <DeskBinderPage
+              section={binderSection}
+              onSection={setBinderSection}
+              plans={projects.length ? projects : [effectiveProject]}
+              activePlan={effectiveProject.id}
+              onPlan={setSelectedProjectId}
+              date={selectedDateFormatted}
+              events={activeNotebook.timelineEntriesByDate?.[selectedDateStr] ?? []}
+              formatHour={event => toArDigits(
+                `${String(event.hourNum).padStart(2, '0')}:${String(event.startMinute ?? 0).padStart(2, '0')}`
+              )}
+            />
           )}
           </DeskPan>
           {/* The sahifa's round dials — they stay put while the desk slides, and shrink to small

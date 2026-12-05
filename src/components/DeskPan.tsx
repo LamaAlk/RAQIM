@@ -6,6 +6,7 @@
  * looks up at the wall: every part of the desk tips back like a floor and its wall stands up facing
  * you. The view glides between fixed stops along the desk.
  */
+import type { DeskBinderSection } from './DeskBinderPage';
 import type { DeskBookContent } from '../scene/DeskSurfaceProjection';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
 import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
@@ -20,6 +21,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 export const DeskPan: React.FC<{
   enabled: boolean;
   previewCover?: PreviewCover;
+  previewSection?: DeskBinderSection;
+  onPreviewChange?: (open: boolean) => void;
   previewContent?: DeskBookContent;
   onBookOptions?: (id: string) => void;
   onPose?: (front: boolean) => void;
@@ -49,7 +52,7 @@ export const DeskPan: React.FC<{
   /** the table's own layers (wood or her material): drawn inside each desk part so they tip and slide with it */
   floor?: React.ReactNode;
   wallFar?: React.ReactNode;
-}> = ({ enabled, previewCover, previewContent, onBookOptions, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
+}> = ({ enabled, previewCover, previewSection, onPreviewChange, previewContent, onBookOptions, onPose, farSide, children, onSideChange, pitch = 0, camY = 0, camZ = 0, onOffset, onSize, contentInset, farInset, wallGapVh = 2.5, wallNear, wallFar, floor }) => {
   const phone = usePhoneWorkspace();
   const wallGap = Math.round(((wallGapVh) / 100) * (typeof window !== 'undefined' ? window.innerHeight : 900));
   const ref = useRef<HTMLDivElement>(null);
@@ -121,11 +124,12 @@ export const DeskPan: React.FC<{
       ref={ref}
       data-desk-surface="true"
       data-desk-projection={unified ? "3d" : undefined}
+      data-desk-section={unified ? previewSection : undefined}
       className="absolute inset-0 z-[3] overflow-hidden"
       style={{ touchAction: 'pan-y', perspective: unified ? 'none' : `${projection.perspective}px`, perspectiveOrigin: '50% 30%' }}
     >
       <div className="absolute left-2 top-2 z-40 flex max-w-[calc(100%-16px)] flex-wrap gap-1 text-xs text-white" data-sahifa-dial="">
-        <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" onClick={()=>setUnified(v=>!v)}>{unified?'العودة للمشهد الأصلي':'معاينة 3D'}</button>
+        <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" onClick={()=>{onPreviewChange?.(!unified);setUnified(!unified)}}>{unified?'العودة للمشهد الأصلي':'معاينة 3D'}</button>
         {!unified && onPose && <>
           <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={!front} onClick={()=>selectPose(false)}>عرض المكتب</button>
           <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>selectPose(true)}>عرض السبورة</button>
@@ -140,7 +144,7 @@ export const DeskPan: React.FC<{
       <div data-desk-world="true" className="absolute top-0 bottom-0"
         style={{ visibility:unified?'hidden':'visible', left: -width, width: width * 2, zIndex: unified ? 20 : undefined, pointerEvents: unified ? 'none' : undefined, transform: unified ? undefined : projection.transform, transformOrigin: `${width * 1.5}px 0px`, transformStyle: unified ? undefined : 'preserve-3d' }}>
         {floor && <div aria-hidden="true" className="absolute pointer-events-none" style={{ inset: '0 -30px -70% -100px' }}>{floor}</div>}
-        <div className="absolute top-0 bottom-0 right-0" style={{ width }} aria-hidden={atFar}>
+        <div className="absolute top-0 bottom-0 right-0" style={{ width }} aria-hidden={!unified && atFar}>
           <div className="absolute" style={{ inset: 0, ...(unified ? undefined : contentInset), pointerEvents: front ? 'none' : undefined }}>{children}</div>
         </div>
         <div className="absolute top-0 bottom-0 left-0" style={{ width }} aria-hidden={!atFar}>

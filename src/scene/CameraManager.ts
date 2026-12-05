@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { SceneManager } from './SceneManager';
 
-export const deskCameraAngles = { top: -85, front: -52 } as const;
+export const deskCameraAngles = { top: -85, front: -60 } as const;
 
 export class CameraManager {
  private readonly position = new THREE.Vector3(0, 5, 0);

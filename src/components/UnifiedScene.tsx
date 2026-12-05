@@ -28,13 +28,15 @@ import {calendarModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {useLamps} from './LightingStudio';
 const deskBookIds: Record<string,string> = {
- books:'desk-square', 'binder-sample':'desk-portrait', notebook:'desk-landscape',
+ books:'desk-square',
 };
 
+const primaryNotebookIds=new Set(['notebook','binder-sample']);
 const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 
 export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
  const [readerId,setReaderId]=useState<string|null>(null);
+ const contentRef=useRef(content);contentRef.current=content;
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
@@ -106,10 +108,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  cornerLamp.userData.sceneId='lamp-floor';
  notebookLamp.userData.sceneId='lamp-desk';
  const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
- add('notebook',notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding')));
- graph.get('notebook').position.set(2,.18,0);
+ const fallbackNotebook=notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'));
+ add('notebook',fallbackNotebook);
+ graph.get('notebook').position.set(-1.24,.111,-.26);
  add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
- graph.get('calendar').position.set(-.85,.15,-.13);
+ graph.get('calendar').position.set(1.12,.13,-.18);
  const coverMat=materials.get('notebook-cover'),paperMat=materials.get('notebook-paper');
  const rear=solid({width:1.5,height:.04,depth:1.8},coverMat,.015);rear.position.set(.75,-.08,0);add('books',rear);
  const stack=new THREE.Group();const leaf=solid({width:1.44,height:.003,depth:1.74},paperMat,.001,1);for(let i=0;i<36;i++){const sheet=leaf.clone();sheet.position.set(.75,-.055+i*.0032,0);stack.add(sheet)}add('books',stack);
@@ -121,7 +124,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  graph.get('books').position.set(-3.5,.22,.52);
  add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
  graph.get('timeline').position.set(0,.14,1.18);
- const movable=['notebook','calendar','books','timeline'];
+ const movable=['books','timeline'];
  const storageKey='raqim.webgl.positions.v2';
  try{
  const current=localStorage.getItem(storageKey);
@@ -154,6 +157,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   track.frame=requestAnimationFrame(step);
  };
  const showBookOptions=(id:string)=>{
+  if(primaryNotebookIds.has(id)&&contentRef.current){
+   contentRef.current.onBinderOpen();
+   return true;
+  }
   const key=deskBookIds[id];
   if(!key||!bookOptions.current)return false;
   bookOptions.current(key);
@@ -165,9 +172,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  if(id==='binder-sample'&&materialIndex!==undefined){
   requestAnimationFrame(()=>{if(alive)window.dispatchEvent(new CustomEvent(BINDER_REGION_SELECT,{detail:materialIndex}))});
  }
- },id=>!liftTracks.has(id)&&(movable.includes(id)||id==='binder-sample'),()=>{
+ },id=>!liftTracks.has(id)&&movable.includes(id),()=>{
  try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(movable.map(id=>{const p=graph.get(id).position;return [id,[p.x,liftTracks.get(id)?.base??p.y,p.z]]}))))}catch(e){setError('تعذر حفظ مواضع العناصر: '+String(e))}
  },(id,event)=>{
+ if(primaryNotebookIds.has(id)&&contentRef.current){
+  contentRef.current.onBinderOpen();
+  return;
+ }
  if(deskBookIds[id]&&bookOptions.current){
   const hit=scene.pick(event.clientX,event.clientY);
   if(hit?.id===id){
@@ -187,10 +198,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  },pointerType=>pointerType==='touch'||pointerType==='mouse',{
   context:showBookOptions,
   lift:id=>{
-   if(!deskBookIds[id])return;
+   const target=primaryNotebookIds.has(id)?'notebook':id;
+   if(!deskBookIds[id]&&!primaryNotebookIds.has(id))return;
    const previous=raisedBook;
    if(previous)animateBook(previous,false);
-   raisedBook=previous===id?null:id;
+   raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
  },()=>setView(null),(id,event)=>{
@@ -358,8 +370,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  window.addEventListener('raqim-parts-change',syncBinder);
  const initialBinder=loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
   if(!alive){model.dispose();return}
-  binder=model;model.root.position.set(-3.83,.111,-1.02);
-  scene.register('binder-sample',model.root,'table');fitRearEdge(model.root);syncBinder();
+  binder=model;
+  model.root.scale.setScalar(1.28);
+  scene.register('binder-sample',model.root,'notebook');
+  fallbackNotebook.visible=false;
+  syncBinder();
  }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
  const initialTable=loadCommodeTable(
@@ -434,6 +449,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    <button type="button" aria-pressed={view==='front'} onClick={()=>selectView('front')}>١ · أمامي</button>
    <button type="button" aria-pressed={view==='top'} onClick={()=>selectView('top')}>٢ · رأسي</button>
    {content && <>
+    <button type="button" onClick={()=>{selectView('top');content.onBinderOpen()}}>دفتر المكتب والتقويم</button>
+    <button type="button" onClick={content.onNotebookPages}>صفحات الدفتر</button>
+   </>}
+   {content && <>
     {content.books.length>0 && <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===deskBookIds[selected])??content.books[0]).id)}>محتوى الكتب</button>}
    </>}
    {onBookOptions && deskBookIds[selected] && <button onClick={()=>onBookOptions(deskBookIds[selected])}>خيارات الكتاب</button>}
@@ -448,6 +467,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   </div>
   {reader&&content&&<DeskPreviewBook books={content.books} book={reader} select={setReaderId} update={content.onBookChange} close={()=>setReaderId(null)} />}
   {error&&<div role="alert" className="absolute left-3 top-28 z-30 text-white">{error}</div>}
-  {selected&&<div className="pointer-events-none absolute bottom-3 z-30 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر Binder':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
+  {selected&&<div className="pointer-events-none absolute bottom-3 z-30 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر المكتب':selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected}</div>}
  </div>;
 }

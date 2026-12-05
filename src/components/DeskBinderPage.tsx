@@ -1,0 +1,55 @@
+import type { DailyTimelineEntry, ProjectPlan } from '../types';
+
+export type DeskBinderSection = 'cover' | 'plans' | 'daily' | 'pages';
+
+export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, date, events, formatHour }: {
+  section: DeskBinderSection;
+  onSection: (section: DeskBinderSection) => void;
+  plans: ProjectPlan[];
+  activePlan: string;
+  onPlan: (id: string) => void;
+  date: string;
+  events: readonly DailyTimelineEntry[];
+  formatHour: (event: DailyTimelineEntry) => string;
+}) {
+  return (
+    <section data-desk-projected="binder" dir="rtl" aria-label="دفتر المكتب الأساسي"
+      className="absolute flex h-[29rem] w-[21rem] flex-col overflow-hidden rounded-sm p-4 text-lg text-[#392f25]"
+      style={{ backgroundColor: section === 'cover' ? 'transparent' : '#f5eddb' }}>
+      {section === 'cover' ? (
+        <button className="mt-auto self-center rounded bg-[#292218]/90 px-4 py-2 text-lg font-semibold text-[#fff2d8]" onClick={() => onSection('plans')}>
+          فتح دفتر المكتب
+        </button>
+      ) : <>
+        <div className="mb-3 flex shrink-0 flex-wrap gap-2 border-b border-[#ac967d] pb-2">
+          <button type="button" className="rounded px-2 py-1 aria-pressed:bg-[#e4d1ae]"
+            aria-pressed={section === 'plans'} onClick={() => onSection('plans')}>الخطط</button>
+          <button type="button" className="rounded px-2 py-1 aria-pressed:bg-[#e4d1ae]"
+            aria-pressed={section === 'daily'} onClick={() => onSection('daily')}>الأحداث اليومية</button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain">
+          {section === 'plans' && (plans.length ? plans.map(plan => (
+            <button type="button" key={plan.id} aria-pressed={plan.id === activePlan} onClick={() => onPlan(plan.id)}
+              className="block w-full rounded border border-[#c7b498] px-2.5 py-2 text-right aria-pressed:bg-[#e4d1ae]">
+              <span className="block font-semibold">{plan.name}</span>
+              <span className="block text-sm">{plan.tasks.filter(task => task.isDone).length} / {plan.tasks.length} مهام مكتملة</span>
+            </button>
+          )) : <p>ما فيه خطط مضافة.</p>)}
+          {section === 'daily' && <>
+            <h3 className="font-semibold">{date}</h3>
+            {events.length ? [...events].sort((a, b) => a.hourNum - b.hourNum || (a.startMinute ?? 0) - (b.startMinute ?? 0)).map(event => (
+              <article key={event.id} className="rounded border border-[#c7b498] px-2.5 py-2">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <h4 className="font-semibold">{event.title}</h4>
+                  <time>{formatHour(event)}</time>
+                </div>
+                {event.note && <p className="whitespace-pre-wrap break-words">{event.note}</p>}
+                {event.imageDataUrl && <img src={event.imageDataUrl} alt="" className="mt-1 max-h-32 rounded object-contain" />}
+              </article>
+            )) : <p>ما فيه أحداث مسجلة لهذا اليوم في الخطة المحددة.</p>}
+          </>}
+        </div>
+      </>}
+    </section>
+  );
+}
