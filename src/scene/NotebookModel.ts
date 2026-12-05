@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {solid} from './GeometryFactory';
-export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:THREE.Material,ink?:{left:THREE.Material;right:THREE.Material}){
+export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:THREE.Material){
  const root=new THREE.Group();
  for(const side of [-1,1]){
  const board=solid({width:1,height:.035,depth:1.5},cover,.016,3);
@@ -48,16 +48,6 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  folios.instanceMatrix.needsUpdate=true;folios.receiveShadow=true;group.add(folios);
  const edges=new THREE.Mesh(blockEdge,edge);edges.castShadow=true;edges.receiveShadow=true;group.add(edges);
  const top=new THREE.Mesh(sheet,paper);top.position.y=-.05+23*.003;top.castShadow=true;top.receiveShadow=true;group.add(top);
- if(ink){
- const inkGeometry=side<0?sheet.clone():sheet;
- if(side<0){
- const uv=inkGeometry.attributes.uv;
- for(let i=0;i<uv.count;i++)uv.setXY(i,1-uv.getX(i),1-uv.getY(i));
- }
- const print=new THREE.Mesh(inkGeometry,side<0?ink.left:ink.right);
- print.position.y=top.position.y+.0007;print.receiveShadow=true;print.raycast=()=>{};
- group.add(print);
- }
  root.add(group);
  }
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.46,32),binding);spine.rotation.x=Math.PI/2;spine.position.y=-.025;root.add(spine);

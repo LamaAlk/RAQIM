@@ -132,7 +132,6 @@ interface DraftPlanTask {
   dailyTarget: number;
 }
 
-const EMPTY_PREVIEW_EVENTS = [] as const;
 
 const WEEKDAY_NAMES_AR = [
   'الأحد',
@@ -2343,12 +2342,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <DeskPan
             previewCover={previewCover}
             previewContent={{
-              notebook: { spreads: activeNotebook.spreads, index: activeNotebook.activeSpreadIndex ?? 0, font: activeNotebook.fontCss || calPrefs.fontFamily || "'Amiri', serif" },
-              calendar: { title: monthLabel, selectedDate: selectedDateStr, cells: calendarGridDays.map(day => ({
-                dateStr: day.dateStr, dayNum: day.dayNum, inCurrentMonth: day.inCurrentMonth,
-                marked: day.sessions.length > 0 || day.plans.length > 0 || bookCalendarItems.has(day.dateStr) ||
-                  !!activeNotebook.timelineEntriesByDate?.[day.dateStr]?.length,
-              })) },
+              notebook: { index: activeNotebook.activeSpreadIndex ?? 0, count: activeNotebook.spreads.length, closed: notebookIsClosed },
+              onNotebookClosed: setNotebookIsClosed,
               books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
               onDate: setSelectedDateStr,
               onSpread: handleSwitchSpreadInNotebook,
@@ -2359,14 +2354,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               })) : undefined,
             }}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
-            notebookAgenda={{
-              entries: effectiveProject.notebook?.timelineEntriesByDate?.[selectedDateStr] ?? EMPTY_PREVIEW_EVENTS,
-              paper: calPrefs.patternOverlays?.paper === 'lines' ? 'ruled'
-                : calPrefs.patternOverlays?.paper === 'dots' ? 'dotted'
-                : calPrefs.patternOverlays?.paper === 'grid' ? 'grid'
-                : effectiveProject.notebook?.paperStyle ?? 'ruled',
-              font: effectiveProject.notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif",
-            }}
             onSideChange={setDeskAtFar}
             pitch={deskPitch}
             camY={camY}
@@ -2442,6 +2429,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
                   calFrameRef(n);
                 }}
+                data-desk-projected="calendar"
+                data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
                 data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => setCalendarHovered(true)}

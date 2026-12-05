@@ -1,0 +1,69 @@
+import { Matrix4, Vector3, Vector4 } from 'three';
+import type { SceneManager } from './SceneManager';
+
+export type DeskBookContent = {
+  notebook: { index: number; count: number; closed: boolean };
+  books: import('../types').DeskBook[];
+  onSpread: (index: number) => void;
+  onNotebookClosed: (closed: boolean) => void;
+  onBookChange?: (book: import('../types').DeskBook) => void;
+};
+
+const surfaces = [
+  { id: 'calendar', left: -.95, top: -.74, width: 1.9, depth: 1.55, height: .0645 },
+  { id: 'notebook', left: -.95, top: -.72, width: 1.9, depth: 1.44, height: .078 },
+] as const;
+
+export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
+  const view = new Matrix4();
+  const projection = new Matrix4();
+  const origin = new Vector4();
+  const across = new Vector4();
+  const down = new Vector4();
+  const localCamera = new Vector3();
+  const mounted = new Set<HTMLElement>();
+
+  const project = () => {
+    scene.camera.updateMatrixWorld();
+    view.multiplyMatrices(scene.camera.projectionMatrix, scene.camera.matrixWorldInverse);
+    const halfWidth = scene.renderer.domElement.clientWidth / 2;
+    const halfHeight = scene.renderer.domElement.clientHeight / 2;
+
+    for (const surface of surfaces) {
+      const element = desk.querySelector<HTMLElement>(`[data-desk-projected="${surface.id}"]`);
+      const object = scene.objects.get(surface.id);
+      if (!element || !object) continue;
+      const { offsetWidth, offsetHeight } = element;
+      if (!offsetWidth || !offsetHeight) continue;
+      object.updateWorldMatrix(true, false);
+      projection.multiplyMatrices(view, object.matrixWorld);
+      origin.set(surface.left, surface.height, surface.top, 1).applyMatrix4(projection);
+      across.set(surface.width, 0, 0, 0).applyMatrix4(projection);
+      down.set(0, 0, surface.depth, 0).applyMatrix4(projection);
+      const facing = object.worldToLocal(localCamera.copy(scene.camera.position)).y > surface.height;
+      const inFront = Math.min(origin.w, origin.w + across.w, origin.w + down.w, origin.w + across.w + down.w) > scene.camera.near;
+      const matrix = facing && inFront
+        ? `matrix3d(${[
+          halfWidth * (across.x + across.w) / offsetWidth, halfHeight * (across.w - across.y) / offsetWidth, 0, across.w / offsetWidth,
+          halfWidth * (down.x + down.w) / offsetHeight, halfHeight * (down.w - down.y) / offsetHeight, 0, down.w / offsetHeight,
+          0, 0, 1, 0,
+          halfWidth * (origin.x + origin.w), halfHeight * (origin.w - origin.y), 0, origin.w,
+        ].join(',')})`
+        : '';
+      const style = element.style;
+      if (matrix && style.getPropertyValue('--desk-projection') !== matrix) style.setProperty('--desk-projection', matrix);
+      element.toggleAttribute('data-desk-projection-visible', !!matrix);
+      mounted.add(element);
+    }
+    for (const element of mounted) if (!element.isConnected) mounted.delete(element);
+  };
+
+  scene.onFrame = project;
+  return () => {
+    scene.onFrame = undefined;
+    for (const element of mounted) {
+      element.removeAttribute('data-desk-projection-visible');
+      element.style.removeProperty('--desk-projection');
+    }
+  };
+}

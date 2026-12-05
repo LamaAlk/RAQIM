@@ -1690,6 +1690,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
       {/* Foreground Active Studio Book (3D .book-scene > .notebook: Open 40vw × 50vh | Closed folds right page -180° over left) */}
       <div
         ref={nbFrameRef}
+        data-desk-projected="notebook"
         style={dropStyle}
         className={`book-scene mt-8 sm:mt-0 ${
           desktopPositioned

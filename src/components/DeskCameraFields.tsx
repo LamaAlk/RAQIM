@@ -66,7 +66,7 @@ export function DeskCameraFields({ read, onChange, unit }: {
 
   return (
     <div data-sahifa-dial="" dir="ltr" role="group" aria-label="إحداثيات الكاميرا"
-      className="absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-[16] grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-1 rounded-lg border border-[#a48768]/60 bg-[#211913]/95 p-2 text-[#fff1da] sm:left-[max(56px,env(safe-area-inset-left))]"
+      className="pointer-events-auto absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-[16] grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-1 rounded-lg border border-[#a48768]/60 bg-[#211913]/95 p-2 text-[#fff1da] sm:left-[max(56px,env(safe-area-inset-left))]"
       onPointerDown={event => event.stopPropagation()}
     >
       <span aria-hidden="true" />
