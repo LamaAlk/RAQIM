@@ -1,4 +1,4 @@
-import { useContentFont } from '../utils/contentTypography';
+import { useContentFont, fittedTextHeight } from '../utils/contentTypography';
 import React, { useEffect, useRef, useState } from 'react';
 import { MARGIN_LABELS, type ScreenMargins } from '../utils/screenFrame';
 import { createPortal } from 'react-dom';
@@ -684,7 +684,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
   const activeFontCss = calPrefs.contentFontCss || notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
   const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
-  const measuredFontSize = useContentFont(activeFontCss,activeFontSize);
+  const measuredFontSize = useContentFont(activeFontCss,fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28));
   useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
   const activeInkColor = calPrefs.calendarTextHex || notebook?.inkColorHex || '#1A1917';
   const paperTintHex = notebook?.paperTintHex || '#FAF8F3';
@@ -3168,11 +3168,11 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               </div>
 
               <div className="rounded-lg border p-2 space-y-2">
-                {([['contentFontSizePx','ارتفاع النص (px)',6,100,15],['contentLineHeightPx','ارتفاع حاوية السطر (px)',8,120,28],['contentTextOffsetPx','إزاحة النص: + أعلى / − أسفل',-60,60,0]] as const).map(([key,label,min,max,initial])=><label key={key} className="block">
-                  <span className="flex justify-between"><span>{label}</span><span>{calPrefs[key] ?? initial}</span></span>
-                  <input type="range" min={min} max={max} value={calPrefs[key]??initial} onChange={e=>onUpdateCalPrefs({[key]:Number(e.target.value)})} className="w-full"/>
-                  <input type="number" min={min} max={max} value={calPrefs[key]??initial} onChange={e=>onUpdateCalPrefs({[key]:Math.max(min,Math.min(max,Number(e.target.value)))})} className="w-20 rounded border px-1"/>
+                {([['contentFontSizePx','ارتفاع النص (px)',15],['contentLineHeightPx','ارتفاع حاوية السطر (px)',28],['contentTextOffsetPx','إزاحة النص: + أعلى / − أسفل',0]] as const).map(([key,label,initial])=><label key={key} className="flex items-center justify-between gap-2">
+                  <span>{label}</span>
+                  <input type="number" step="any" min={key==='contentTextOffsetPx'?undefined:1} value={calPrefs[key]??initial} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&(key==='contentTextOffsetPx'||n>0))onUpdateCalPrefs({[key]:n})}} className="w-24 rounded border px-1"/>
                 </label>)}
+                <div className="text-xs">الارتفاع بعد ملاءمة الحاوية: {fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28)} px</div>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -3235,7 +3235,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     position: 'relative', top: `${-(calPrefs.contentTextOffsetPx??0)}px`,
                     color: isDark && activeInkColor === '#1A1917' ? '#F3EFE6' : activeInkColor,
                   }}
-                  className="leading-relaxed"
+                  className="raqim-content-line"
                 >
                   لكل فكرة أثر، ولكل يوم صحيفة.
                 </p>
