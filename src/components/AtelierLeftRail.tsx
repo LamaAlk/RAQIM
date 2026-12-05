@@ -1,3 +1,4 @@
+import { useContentFont } from '../utils/contentTypography';
 import React, { useEffect, useRef, useState } from 'react';
 import { MARGIN_LABELS, type ScreenMargins } from '../utils/screenFrame';
 import { createPortal } from 'react-dom';
@@ -683,6 +684,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
   const activeFontCss = calPrefs.contentFontCss || notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
   const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
+  const measuredFontSize = useContentFont(activeFontCss,activeFontSize);
   useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
   const activeInkColor = calPrefs.calendarTextHex || notebook?.inkColorHex || '#1A1917';
   const paperTintHex = notebook?.paperTintHex || '#FAF8F3';
@@ -1421,7 +1423,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'modes' && (
         <div
           dir="rtl"
-          className="fixed left-[46px] top-[20px] z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="raqim-popup-glass fixed left-[46px] top-[20px] z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">{monthLabel}</span>
@@ -1599,7 +1601,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'tools' && (
         <div
           dir="rtl"
-          className="fixed left-[46px] top-[20px] z-50 w-[230px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="raqim-popup-glass fixed left-[46px] top-[20px] z-50 w-[230px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">أدوات الصفحة</span>
@@ -1704,7 +1706,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {activeFlyout === 'books' && (
         <div
           dir="rtl"
-          className="fixed left-[46px] top-[20px] z-50 w-[260px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="raqim-popup-glass fixed left-[46px] top-[20px] z-50 w-[260px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
             <span className="text-xs font-bold font-alexandria">الدفتر والمكتب</span>
@@ -1869,7 +1871,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {openDrawer && (
         <div
           dir="rtl"
-          className="fixed left-[46px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
+          className="raqim-popup-glass fixed left-[46px] top-[20px] bottom-[20px] h-[calc(100vh-40px)] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <button type="button" aria-label="إغلاق محرر الصحيفة" className="self-end rounded border px-2 text-lg" onClick={()=>setOpenDrawer(null)}>×</button>
           {/* Top 5-Tab Segmented Bar (Pinned Header) */}
@@ -3165,47 +3167,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">حجم خط المحتوى</span>
-                  <span className="font-mono font-bold">{activeFontSize} px</span>
-                </div>
-                <input
-                  type="range"
-                  min={11}
-                  max={26}
-                  step={1}
-                  value={activeFontSize}
-                  onChange={(e) => { onUpdateNotebook({ fontSizePx: Number(e.target.value) }); onUpdateCalPrefs({ contentFontSizePx: Number(e.target.value) }); }}
-                  className="w-full accent-[#8B6F47] cursor-pointer"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="font-bold text-[#57534E] dark:text-[#B8B2A6]">
-                    حجم خط التقويم واللوحة
-                  </span>
-                  <span className="font-mono font-bold">{calPrefs.fontSize} px</span>
-                </div>
-                <input
-                  type="range"
-                  min={9}
-                  max={22}
-                  step={1}
-                  value={calPrefs.fontSize}
-                  onChange={(e) => onUpdateCalPrefs({ fontSize: Number(e.target.value) })}
-                  className="w-full accent-[#8B6F47] cursor-pointer"
-                />
-              </div>
-
               <div className="rounded-lg border p-2 space-y-2">
-                {([['contentFontTopPct','الهامش العلوي'],['contentFontBottomPct','الهامش السفلي']] as const).map(([key,label])=><label key={key} className="block">
-                  <span className="flex justify-between"><span>{label}</span><span>{calPrefs[key] ?? -30}%</span></span>
-                  <input type="range" aria-label={label} min={-50} max={100} step={1} value={calPrefs[key] ?? -30} onChange={e=>onUpdateCalPrefs({[key]:Number(e.target.value)})} className="w-full"/>
-                  <input type="number" aria-label={label+' رقمياً'} min={-50} max={100} value={calPrefs[key] ?? -30} onChange={e=>onUpdateCalPrefs({[key]:Math.max(-50,Math.min(100,Number(e.target.value)))})} className="w-20 rounded border px-1"/>
+                {([['contentFontSizePx','ارتفاع النص (px)',6,100,15],['contentLineHeightPx','ارتفاع حاوية السطر (px)',8,120,28],['contentTextOffsetPx','إزاحة النص: + أعلى / − أسفل',-60,60,0]] as const).map(([key,label,min,max,initial])=><label key={key} className="block">
+                  <span className="flex justify-between"><span>{label}</span><span>{calPrefs[key] ?? initial}</span></span>
+                  <input type="range" min={min} max={max} value={calPrefs[key]??initial} onChange={e=>onUpdateCalPrefs({[key]:Number(e.target.value)})} className="w-full"/>
+                  <input type="number" min={min} max={max} value={calPrefs[key]??initial} onChange={e=>onUpdateCalPrefs({[key]:Math.max(min,Math.min(max,Number(e.target.value)))})} className="w-20 rounded border px-1"/>
                 </label>)}
-                <button type="button" className="rounded border px-2 py-1" onClick={()=>onUpdateCalPrefs({contentFontTopPct:-30,contentFontBottomPct:-30})}>استعادة −30% لكل هامش</button>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -3263,9 +3230,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 <p
                   style={{
                     fontFamily: activeFontCss,
-                    fontSize: `${activeFontSize}px`,
-                    lineHeight: `${Math.max(1,1.6+((calPrefs.contentFontTopPct??-30)+(calPrefs.contentFontBottomPct??-30))/100) }`,
-                    position: 'relative', top: `${((calPrefs.contentFontTopPct??-30)-(calPrefs.contentFontBottomPct??-30))/200}em`,
+                    fontSize: `${measuredFontSize}px`,
+                    lineHeight: `${calPrefs.contentLineHeightPx??28}px`,
+                    position: 'relative', top: `${-(calPrefs.contentTextOffsetPx??0)}px`,
                     color: isDark && activeInkColor === '#1A1917' ? '#F3EFE6' : activeInkColor,
                   }}
                   className="leading-relaxed"
