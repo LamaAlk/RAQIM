@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { NotebookIdentity } from './NotebookIdentity';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { A5_PAGE_RATIO, DeskBook, DeskBookShape } from '../types';
 import { NOTEBOOK_FRAME_DEFAULT, readParts, useParts } from '../utils/partsStore';
@@ -166,6 +167,10 @@ export const DeskBooks: React.FC<{
   const start = useRef<{ x: number; y: number; id: string } | null>(null);
   const lastTap = useRef<{ id: string; x: number; y: number; time: number } | null>(null);
 
+  const [identityId,setIdentityId]=useState<string|null>(null);
+  const identityBook=books.find(b=>b.id===identityId);
+  const identityPanel=identityBook?createPortal(<NotebookIdentity key={identityBook.id} book={identityBook} onChange={b=>onChange(books.map(x=>x.id===b.id?b:x))} onClose={()=>setIdentityId(null)}/>,document.body):null;
+  const identityButton=createPortal(<button className="fixed bottom-20 right-4 z-[90] rounded-lg bg-[#534438] text-white px-3 py-2 shadow" onClick={()=>setIdentityId(openId||books[0].id)}>هوية الدفتر</button>,document.body);
   const top = books[0];
 
   const sendTopToBottom = () => {
@@ -412,10 +417,10 @@ export const DeskBooks: React.FC<{
         )
       : null;
 
-  if(shelfMode&&!open)return <div ref={rootRef} style={{display:'flex',alignItems:'end',gap:5,minHeight:150,overflowX:'auto',padding:'8px 4px 0'}}>{books.map((b,i)=><div key={b.id} className="relative"><button onContextMenu={e=>{if(onBookOptions){e.preventDefault();onBookOptions(b.id)}}} onClick={()=>openBook(b.id)} style={{...coverStyle(b),position:'relative',width:36,flexShrink:0,height:110+(i%3)*12,borderRadius:'3px 2px 2px 3px',boxShadow:'inset 4px 0 5px #0004,2px 2px 4px #0005',color:'#fff5df',writingMode:'vertical-rl',padding:6}}>{b.title||'دفتر '+(i+1)}</button>
+  if(shelfMode&&!open)return <div ref={rootRef} style={{display:'flex',alignItems:'end',gap:5,minHeight:150,overflowX:'auto',padding:'8px 4px 0'}}>{identityButton}{identityPanel}{books.map((b,i)=><div key={b.id} className="relative"><button onContextMenu={e=>{if(onBookOptions){e.preventDefault();onBookOptions(b.id)}}} onClick={()=>openBook(b.id)} style={{...coverStyle(b),position:'relative',width:36,flexShrink:0,height:110+(i%3)*12,borderRadius:'3px 2px 2px 3px',boxShadow:'inset 4px 0 5px #0004,2px 2px 4px #0005',color:'#fff5df',writingMode:'vertical-rl',padding:6}}>{b.title||'دفتر '+(i+1)}</button>
     {onBookOptions && <button type="button" className="absolute inset-x-0 top-0 rounded-t bg-black/55 text-white" aria-label={`خيارات ${b.title || 'دفتر '+(i+1)}`} onClick={()=>onBookOptions(b.id)}>⋯</button>}</div>)}</div>;
   return (
-    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none" style={shelfMode?{position:"fixed",zIndex:100,background:"#40372e",pointerEvents:"auto"}:undefined}>
+    <div ref={rootRef} dir="rtl" className="absolute inset-0 select-none overflow-hidden pointer-events-none" style={shelfMode?{position:"fixed",zIndex:100,background:"#40372e",pointerEvents:"auto"}:undefined}>{identityButton}{identityPanel}
       {shelfEdge}
       <p
         className="absolute bottom-3 inset-x-0 text-center text-[10px] text-[#8A8378] dark:text-[#9A9285] pointer-events-none transition-opacity duration-300"
