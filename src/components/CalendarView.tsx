@@ -149,7 +149,7 @@ const WEEKDAY_NAMES_AR = [
 ];
 
 const WEEKDAY_SHORT_AR = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
-const WEEKDAY_EN_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const WEEKDAY_EN_SHORT = ['الأحــــــد', 'الإثنين', 'الثلاثاء', 'الأربعـــــاء', 'الخميس', 'الجمعة', 'السبت'];
 
 const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 function toArDigits(val: number | string): string {
@@ -2743,9 +2743,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                       ? { color: calPrefs.calendarTextHex || '#7D6A54' }
                                       : undefined
                                   }
-                                  className="py-0.5 text-center text-[9.5px] font-alexandria font-bold tracking-[0.05em] opacity-80 truncate"
+                                  className="flex min-w-0 items-center justify-center overflow-visible py-1 opacity-90"
                                 >
-                                  {dayCode}
+                                  <svg viewBox="0 0 180 64" width="100%" height="20" style={{overflow:"visible",display:"block"}} role="img" aria-label={dayCode}><text x="90" y="34" textAnchor="middle" dominantBaseline="central" direction="rtl" fill="currentColor" fontFamily="Free Palestine, Raqim Ghafoori, Amiri, serif" fontSize="31">{dayCode}</text></svg>
                                 </div>
                               ))}
                             </div>
