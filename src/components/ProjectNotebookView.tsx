@@ -654,8 +654,11 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   );
 
   const inkColor = notebook?.inkColorHex || '#2C241D';
-  const fontCss = notebook?.fontCss || "'Amiri', serif";
-  const fontSizePx = notebook?.fontSizePx || 15;
+  const fontCss = calPrefs?.contentFontCss || notebook?.fontCss || "'Amiri', serif";
+  const fontSizePx = calPrefs?.contentFontSizePx || notebook?.fontSizePx || 15;
+  const fontTop = calPrefs?.contentFontTopPct ?? -30, fontBottom = calPrefs?.contentFontBottomPct ?? -30;
+  const contentLineHeight = Math.max(fontSizePx, 28 + fontSizePx * (fontTop+fontBottom)/100);
+  const contentTop = fontSizePx * (fontTop-fontBottom)/200;
 
   const handleEditorBlurOrInput = (side: NotebookPageSide, html: string) => {
     const hashtagsFound = Array.from(
@@ -1403,7 +1406,8 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               fontFamily: fontCss,
               fontSize: `${fontSizePx}px`,
               color: isDark && inkColor === '#2C241D' ? '#F4EFE6' : inkColor,
-              lineHeight: '28px',
+              lineHeight: `${contentLineHeight}px`,
+              top: `${contentTop}px`,
             }}
             data-placeholder=""
             className={`relative z-10 w-full min-h-[180px] sm:min-h-full focus:outline-none ${
@@ -1500,6 +1504,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               </button>
               <textarea
                 value={note.text}
+                style={{fontFamily:fontCss,fontSize:fontSizePx,lineHeight:`${Math.max(fontSizePx,fontSizePx*(1.6+(fontTop+fontBottom)/100))}px`,position:'relative',top:contentTop}}
                 onChange={(e) =>
                   updateActiveSpread({
                     stickies: (currentSpread.stickies || []).map((x) =>
