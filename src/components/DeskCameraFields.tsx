@@ -1,3 +1,4 @@
+import { Lock, Unlock } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { deskLensRange } from '../scene/CameraManager';
 import type { CameraAxis, CameraField, CameraTransform } from '../scene/SceneManager';
@@ -47,11 +48,13 @@ function CameraInput({ value, name, inputMode = 'text', onCommit }: { value: num
   />;
 }
 
-export function DeskCameraFields({ read, onChange, unit, embedded = false }: {
+export function DeskCameraFields({ read, onChange, unit, embedded = false, locks=[], onToggleLock }: {
   read: () => CameraTransform;
   onChange: (field: CameraField, axis: CameraAxis, value: number) => void;
   unit: string;
   embedded?: boolean;
+  locks?: readonly string[];
+  onToggleLock?: (key:string)=>void;
 }) {
   const reader = useRef(read);
   reader.current = read;
@@ -80,13 +83,13 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false }: {
         <div key={key} className="contents" style={{ color }}>
           <span className="px-1 text-center font-mono text-sm">{embedded && key === 'z' ? 'H' : key.toUpperCase()}</span>
           {fields.map(field => (
-            <Fragment key={field}><CameraInput value={pose[field][key]}
+            <Fragment key={field}><div className="relative grid pb-3"><CameraInput value={pose[field][key]}
               name={`${field === 'position' ? 'موضع' : 'دوران'} ${embedded && key === 'z' ? 'H' : key.toUpperCase()}`}
               onCommit={value => {
-                onChange(field, key, value);
+                if(!locks.includes(`${field}.${key}`))onChange(field, key, value);
                 refresh();
               }}
-            /></Fragment>
+            />{onToggleLock&&<button type="button" className="absolute bottom-0 right-0 rounded p-0.5" aria-label={`${locks.includes(`${field}.${key}`)?'فتح':'قفل'} ${field} ${key}`} aria-pressed={locks.includes(`${field}.${key}`)} onClick={()=>onToggleLock(`${field}.${key}`)}>{locks.includes(`${field}.${key}`)?<Lock size={12}/>:<Unlock size={12}/>}</button>}</div></Fragment>
           ))}
         </div>
       ))}
@@ -94,9 +97,11 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false }: {
   );
 }
 
-export function DeskLensField({ read, manual, onChange }: {
+export function DeskLensField({ read, manual, onChange, locked=false, onToggleLock }: {
   read: () => number;
   manual: number | null;
+  locked?: boolean;
+  onToggleLock?: ()=>void;
   onChange: (value: number | null) => void;
 }) {
   const reader = useRef(read);
@@ -114,9 +119,10 @@ export function DeskLensField({ read, manual, onChange }: {
     <fieldset className="grid gap-1 rounded-lg border border-[#a48768]/50 p-2">
       <legend className="px-1">البعد البؤري (مم)</legend>
       <div dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <CameraInput inputMode="decimal" name="البعد البؤري (مم)" value={manual ?? effective} onCommit={value => onChange(value)} />
-        <button type="button" aria-pressed={manual === null} onClick={() => onChange(null)}>تلقائي</button>
+        <CameraInput inputMode="decimal" name="البعد البؤري (مم)" value={manual ?? effective} onCommit={value => {if(!locked)onChange(value)}} />
+        <button type="button" aria-pressed={manual === null} disabled={locked} onClick={() => onChange(null)}>تلقائي</button>
       </div>
+      {onToggleLock&&<button type="button" className="justify-self-end" aria-label="قفل البعد البؤري" aria-pressed={locked} onClick={onToggleLock}>{locked?<Lock size={13}/>:<Unlock size={13}/>}</button>}
       <small className="text-[#e6ceb0]">من {deskLensRange.min} إلى {deskLensRange.max} مم</small>
     </fieldset>
   );
