@@ -55,7 +55,7 @@ export class RaqimMaterialBridge {
  const tileFactor=tableColor?.factor??tableBump?.factor??1;
  const textureRepeat=repeat/tileFactor;
  // Notebook leather keeps source resolution; only the GPU hardware limit applies.
- const mapLimit=p.key==='notebook-cover'||p.key==='notebook-binding'?0:resolution*tileFactor;
+ const mapLimit=p.key==='notebook-cover'||p.key==='notebook-binding'||/book/i.test(p.key)?0:resolution*tileFactor;
  this.manager.update(p.key,{color:source?'#ffffff':color,repeatX:cork?textureRepeat*2:textureRepeat,repeatY:textureRepeat,rotation:table?0:pattern.angle??0,mirrorX:!table&&!!pattern.mirror,mirrorY:!table&&!!pattern.mirror,flipX:!table&&!!pattern.flipX,flipY:!table&&!!pattern.flipY,roughness:(l.rough??(cork?100:cover?.normalUrl?83:table?60:finish==='leather'?100:finish||plainWall||p.key==='whiteboard'?94:70))/100,sheen:cover?.normalUrl?.length ? .42 : 0,clearcoat:(l.sheen??0)/100,bumpScale:(l.reliefDepth??50)/100*.03,resolution:mapLimit,normalStrength:cork ? .7 : 1,displacementScale:cork ? .01 : 0,displacementBias:cork ? -.005 : 0,aoIntensity:cork ? .75 : 1});
  for(const [kind,url] of [['map',source],['bumpMap',tableBump?.url||bump],['normalMap',bump?null:cover?.normalUrl??(cork?corkNormal:maps?.normal??null)],['roughnessMap',cork?corkRoughness:maps?.roughness??null],['displacementMap',cork?corkHeight:null],['aoMap',cork?corkAO:null]] as const){
  const key=p.key+'/'+kind,signature=JSON.stringify([url,mapLimit]);
