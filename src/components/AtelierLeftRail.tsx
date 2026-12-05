@@ -686,7 +686,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const [fontDraft,setFontDraft]=useState<string|null>(null);
   const [fontStatus,setFontStatus]=useState('');
   const chosenFont=fontDraft??activeFontCss;
-  const activateFont=async()=>{setFontStatus('جارٍ تحميل الخط…');try{await document.fonts.load('16px '+chosenFont,'أبجد');onUpdateCalPrefs({contentFontCss:chosenFont});onUpdateNotebook({fontCss:chosenFont});setFontStatus('تم تفعيل خط المحتوى');}catch{setFontStatus('تعذر تحميل الخط؛ اختاري الملف مجددًا');}};
+  const activateFont=async()=>{setFontStatus('جارٍ تحميل الخط…');try{const family=chosenFont.match(/^['"]?([^'",]+)['"]?/)?.[1]?.trim();if(family?.startsWith('RaqimCustom_')&&calPrefs.customFontDataUrl){const face=new FontFace(family,`url(${calPrefs.customFontDataUrl})`);await face.load();document.fonts.add(face);}await document.fonts.load('16px '+chosenFont,'أبجد');onUpdateCalPrefs({contentFontCss:chosenFont});setFontStatus('تم تفعيل خط المحتوى');}catch{setFontStatus('تعذر تحميل الخط؛ اختاري الملف مجددًا');}};
   const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
   const measuredFontSize = useContentFont(chosenFont,fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28));
   useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
