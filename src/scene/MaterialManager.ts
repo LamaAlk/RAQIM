@@ -27,10 +27,11 @@ export class MaterialManager {
  get(id:string){return this.entry(id).material}
  update(id:string,patch:Partial<SurfaceSettings>){const e=this.entry(id);Object.assign(e.settings,patch);this.apply(e)}
  private transform(t:THREE.Texture,s:SurfaceSettings){
- t.wrapS=s.mirrorX?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;t.wrapT=s.mirrorY?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;
+ const wrapS=s.mirrorX?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping,wrapT=s.mirrorY?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;
+ if(t.wrapS!==wrapS||t.wrapT!==wrapT){t.wrapS=wrapS;t.wrapT=wrapT;t.needsUpdate=true;}
  const image=t.image as {width?:number;height?:number}|undefined;
  const aspectFactor=s.surfaceAspect&&image?.width&&image.height?image.width/image.height/s.surfaceAspect:1;
- t.repeat.set(Math.max(.001,Math.abs(s.repeatX))*(s.flipX?-1:1),Math.max(.001,Math.abs(s.repeatY))*aspectFactor*(s.flipY?-1:1));t.center.set(.5,.5);t.rotation=THREE.MathUtils.degToRad(s.rotation);t.offset.set(s.offsetX,s.offsetY+(s.surfaceAspect?1-t.repeat.y:0));t.needsUpdate=true;
+ t.repeat.set(Math.max(.001,Math.abs(s.repeatX))*(s.flipX?-1:1),Math.max(.001,Math.abs(s.repeatY))*aspectFactor*(s.flipY?-1:1));t.center.set(.5,.5);t.rotation=THREE.MathUtils.degToRad(s.rotation);t.offset.set(s.offsetX,s.offsetY+(s.surfaceAspect?1-t.repeat.y:0));t.updateMatrix();
  }
  private apply(e:Entry){const s=e.settings,m=e.material,c=(n:number)=>THREE.MathUtils.clamp(n,0,1);
  m.color.set(s.color);m.roughness=c(s.roughness);m.metalness=c(s.metalness);m.clearcoat=c(s.clearcoat);m.clearcoatRoughness=c(s.clearcoatRoughness);m.transmission=c(s.transmission);m.thickness=Math.max(0,s.thickness);m.ior=THREE.MathUtils.clamp(s.ior,1,2.333);m.bumpScale=s.bumpScale;m.normalScale.set(s.normalStrength,s.normalStrength);m.displacementScale=s.displacementScale;m.displacementBias=s.displacementBias;m.aoMapIntensity=c(s.aoIntensity);m.sheen=c(s.sheen);m.sheenColor.set(s.color);this.finish(e);for(const t of e.maps.values())this.transform(t,s);m.needsUpdate=true;
@@ -52,7 +53,7 @@ export class MaterialManager {
  const limit=Math.min(this.maxTextureSize,e.settings.resolution>0?e.settings.resolution:this.maxTextureSize);
  if(limit>0&&t.image?.width&&t.image?.height){const k=Math.min(1,limit/Math.max(t.image.width,t.image.height));if(k<1){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(t.image.width*k));canvas.height=Math.max(1,Math.round(t.image.height*k));const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(t.image,0,0,canvas.width,canvas.height);(t as THREE.Texture).image=canvas}}}
  t.anisotropy=Math.max(1,Math.min(16,this.maxAnisotropy));t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
- t.colorSpace=kind==='map'?THREE.SRGBColorSpace:THREE.NoColorSpace;this.transform(t,e.settings);
+ t.colorSpace=kind==='map'?THREE.SRGBColorSpace:THREE.NoColorSpace;this.transform(t,e.settings);t.needsUpdate=true;
  e.maps.get(kind)?.dispose();e.maps.set(kind,t);e.material[kind]=t;e.material.needsUpdate=true;
  }
  snapshot(id:string){return {...this.entry(id).settings}}
