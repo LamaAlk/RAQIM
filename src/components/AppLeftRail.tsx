@@ -489,7 +489,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         </div>
 
         {session.isAdmin && <button type="button" className={BTN} title="الاستديو" aria-label="الاستديو" onClick={()=>setStudioOpen(true)}><Palette className="w-4 h-4"/></button>}
-        <button type="button" className={BTN} title="الخطوط" aria-label="الخطوط" onClick={()=>onOpenSettings()}><Type className="w-4 h-4"/></button>
+        <button type="button" className={BTN} title="خط المحتوى" aria-label="خط المحتوى" onClick={()=>{if(activePageName==='صحيفة')window.dispatchEvent(new Event('raqim:content-font'));else onOpenSettings()}}><Type className="w-4 h-4"/></button>
         {/* room light: five choices (four moods and none) */}
         <div className="relative mt-0.5">
           <button
