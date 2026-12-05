@@ -66,15 +66,25 @@ function textCanvas(text: string, width: number, height: number, background: str
   }
   ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#2b2118';
-  size *= (typography.contentFontSizePx ?? 15)/15;
-  ctx.font = `700 ${size}px ${typography.contentFontCss || '"Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif'}`;
-  const lines = wrap(ctx, text, width * .84).slice(0, 6);
-  const offset=typography.contentTextOffsetPx??0;
-  const metrics=ctx.measureText('أبجد هَوِيّ حُروف');
-  const glyphHeight=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
-  if(glyphHeight>0)ctx.font=`700 ${size*size/glyphHeight}px ${typography.contentFontCss || '"Noto Naskh Arabic", sans-serif'}`;
-  const step=size*(typography.contentLineHeightPx??28)/(typography.contentFontSizePx??15);
-  lines.forEach((line,i)=>ctx.fillText(line,width/2,height/2-size*offset/(typography.contentFontSizePx??15)+(i-(lines.length-1)/2)*step));
+  const scale=size/15;
+  const lineHeight=(typography.contentLineHeightPx??28)*scale;
+  const target=Math.min(typography.contentFontSizePx??15,typography.contentLineHeightPx??28)*scale;
+  const family=typography.contentFontCss || '"Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif';
+  ctx.textBaseline='alphabetic';
+  ctx.font='100px '+family;
+  const sample=ctx.measureText('أبجد هَوِيّ حُروف 0123456789');
+  const glyphHeight=sample.actualBoundingBoxAscent+sample.actualBoundingBoxDescent;
+  ctx.font=`${glyphHeight>0?target*100/glyphHeight:target}px ${family}`;
+  const lines=wrap(ctx,text,width*.84);
+  const offset=(typography.contentTextOffsetPx??0)*scale;
+  lines.forEach((line,i)=>{
+    const m=ctx.measureText(line);
+    const center=height/2+(i-(lines.length-1)/2)*lineHeight;
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,center-lineHeight/2,width,lineHeight);ctx.clip();
+    ctx.fillText(line,width/2,center+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2-offset);
+    ctx.restore();
+  });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
