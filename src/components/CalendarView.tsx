@@ -412,14 +412,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
     const match = (calPrefs.contentFontCss || calPrefs.fontFamily || '').match(/^['"]?([^'",]+)['"]?/);
     const familyName =
-      match?.[1]?.trim() || calPrefs.customFontName || 'RaqimCustomUploaded';
+      calPrefs.customContentFontFamily || (match?.[1]?.trim().startsWith('RaqimCustom_') ? match[1].trim() : 'RaqimCustomUploaded');
     if (!el) {
       el = document.createElement('style');
       el.id = styleId;
       document.head.appendChild(el);
     }
     el.textContent = `@font-face { font-family: '${familyName.replace(/'/g, '')}'; src: url('${dataUrl}'); font-display: swap; }`;
-  }, [calPrefs.customFontDataUrl, calPrefs.contentFontCss, calPrefs.fontFamily, calPrefs.customFontName]);
+  }, [calPrefs.customFontDataUrl, calPrefs.customContentFontFamily, calPrefs.contentFontCss, calPrefs.fontFamily, calPrefs.customFontName]);
 
   const stickerDragRef = useRef<{
     id: string;
