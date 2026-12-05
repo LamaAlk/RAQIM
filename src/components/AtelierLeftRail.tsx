@@ -683,8 +683,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   };
 
   const activeFontCss = calPrefs.contentFontCss || notebook?.fontCss || calPrefs.fontFamily || "'Amiri', serif";
+  const [fontDraft,setFontDraft]=useState<string|null>(null);
+  const [fontStatus,setFontStatus]=useState('');
+  const chosenFont=fontDraft??activeFontCss;
+  const activateFont=async()=>{setFontStatus('جارٍ تحميل الخط…');try{await document.fonts.load('16px '+chosenFont,'أبجد');onUpdateCalPrefs({contentFontCss:chosenFont});onUpdateNotebook({fontCss:chosenFont});setFontStatus('تم تفعيل خط المحتوى');}catch{setFontStatus('تعذر تحميل الخط؛ اختاري الملف مجددًا');}};
   const activeFontSize = calPrefs.contentFontSizePx || notebook?.fontSizePx || 15;
-  const measuredFontSize = useContentFont(activeFontCss,fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28));
+  const measuredFontSize = useContentFont(chosenFont,fittedTextHeight(activeFontSize,calPrefs.contentLineHeightPx??28));
   useEffect(() => { const open = () => { setActiveFlyout(null); setOpenDrawer('font'); }; window.addEventListener('raqim:content-font', open); return () => window.removeEventListener('raqim:content-font', open); }, []);
   const activeInkColor = calPrefs.calendarTextHex || notebook?.inkColorHex || '#1A1917';
   const paperTintHex = notebook?.paperTintHex || '#FAF8F3';
@@ -746,9 +750,10 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       onUpdateCalPrefs({
         customFontName: cleanBase,
         customFontDataUrl: dataUrl,
-        contentFontCss: cssVal,
+        customContentFontFamily: uniqueFamily,
       });
-      onUpdateNotebook({ fontCss: cssVal });
+      setFontDraft(cssVal);
+      setFontStatus('الخط جاهز للتفعيل');
     };
     reader.readAsDataURL(file);
   };
@@ -3089,18 +3094,16 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   خط المحتوى — الدفاتر والأوراق والنوتات
                 </label>
                 <select
-                  value={activeFontCss}
-                  onChange={(e) => {
-                    onUpdateNotebook({ fontCss: e.target.value });
-                    onUpdateCalPrefs({ contentFontCss: e.target.value });
-                  }}
+                  value={chosenFont}
+                  onChange={(e) => {setFontDraft(e.target.value);setFontStatus('');}}
                   className="w-full h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs font-alexandria focus:outline-none"
                 >
                   {calPrefs.customFontName && calPrefs.customFontDataUrl && (
-                    <option value={calPrefs.contentFontCss || calPrefs.fontFamily}>
+                    <option value={calPrefs.customContentFontFamily ? `'${calPrefs.customContentFontFamily}', 'Amiri', sans-serif` : (calPrefs.contentFontCss || calPrefs.fontFamily)}>
                       {calPrefs.customFontName} (مرفوع)
                     </option>
                   )}
+                  {!NOTEBOOK_FONTS.some(f=>f.css===chosenFont)&&!chosenFont.includes('RaqimCustom_')&&<option value={chosenFont}>{chosenFont}</option>}
                   {NOTEBOOK_FONTS.map((f) => (
                     <option key={f.id} value={f.css}>
                       {f.label}
@@ -3156,10 +3159,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
                   <span className="text-[10px] font-semibold">خطوط النظام المثبتة</span>
                   <DeviceFontMenu
-                    selectedFontCss={activeFontCss}
+                    selectedFontCss={chosenFont}
                     onSelectFont={(css) => {
-                      onUpdateNotebook({ fontCss: css });
-                      onUpdateCalPrefs({ contentFontCss: css });
+                      setFontDraft(css);setFontStatus('');
                     }}
                     isDark={isDark}
                     compactLabel="خطوط الجهاز"
@@ -3167,6 +3169,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 </div>
               </div>
 
+              <button type="button" onClick={()=>void activateFont()} className="w-full rounded-lg bg-[#1A1917] text-white py-2 font-tajawal font-bold">تفعيل الخط في مساحة العمل</button>
+              {fontStatus&&<p role="status" className="text-xs font-tajawal">{fontStatus}</p>}
               <div className="rounded-lg border p-2 space-y-2">
                 {([['contentFontSizePx','ارتفاع النص (px)',15],['contentLineHeightPx','ارتفاع حاوية السطر (px)',28],['contentTextOffsetPx','إزاحة النص: + أعلى / − أسفل',0]] as const).map(([key,label,initial])=><label key={key} className="flex items-center justify-between gap-2">
                   <span>{label}</span>
@@ -3229,7 +3233,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-3 text-center">
                 <p
                   style={{
-                    fontFamily: activeFontCss,
+                    fontFamily: chosenFont,
                     fontSize: `${measuredFontSize}px`,
                     lineHeight: `${calPrefs.contentLineHeightPx??28}px`,
                     position: 'relative', top: `${-(calPrefs.contentTextOffsetPx??0)}px`,
