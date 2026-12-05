@@ -1179,19 +1179,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [selectedDeskBook, setSelectedDeskBook] = useState<string | null>(null);
   const bookProject = projects.find(project => project.id === state.deskBookProjectIds?.[selectedDeskBook ?? '']);
   const deskBookTitle = (state.deskBooks ?? DEFAULT_DESK_BOOKS).find(book => book.id === selectedDeskBook)?.title;
-  const bookCalendarItems = useMemo(() => {
+  const notebookCalendarItems = useMemo(() => {
     const indexed = new Map<string, { id: string; projectId: string; title: string }[]>();
     for (const project of projects) {
       for (const [date, entries] of Object.entries(project.notebook?.timelineEntriesByDate ?? {})) {
-        const bookEntries = entries.filter(entry => entry.deskBookId);
-        if (!bookEntries.length) continue;
-        indexed.set(date, [...(indexed.get(date) ?? []), ...bookEntries.map(entry => ({
+        if (!entries.length) continue;
+        indexed.set(date, [...(indexed.get(date) ?? []), ...entries.map(entry => ({
           id: entry.id, projectId: project.id, title: entry.title,
         }))]);
       }
     }
     return indexed;
   }, [projects]);
+
+  const selectCalendarDate = (date: string) => {
+    setSelectedDateStr(date);
+    if (previewOpen) {
+      const [year, month] = date.split('-').map(Number);
+      setViewYear(year);
+      setViewMonth(month - 1);
+      setBinderSection('daily');
+    }
+  };
 
   const linkDeskBook = (projectId: string, name: string, deadline: string) => {
     if (!selectedDeskBook || !onUpdateState) return;
@@ -2814,11 +2823,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   <div
                                     key={cell.dateStr}
                                     dir="rtl"
-                                    onClick={() => {
-                                      setSelectedDateStr(cell.dateStr);
+                                    data-calendar-date={cell.dateStr}
+                                    aria-current={isSelected ? 'date' : undefined}
+                                    tabIndex={previewOpen ? 0 : undefined}
+                                    aria-label={previewOpen ? toArDigits(cell.dateStr) : undefined}
+                                    onClick={() => selectCalendarDate(cell.dateStr)}
+                                    onKeyDown={event => {
+                                      if (previewOpen && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                                        event.preventDefault();
+                                        selectCalendarDate(cell.dateStr);
+                                      }
                                     }}
                                     onDoubleClick={() => {
-                                      setSelectedDateStr(cell.dateStr);
+                                      selectCalendarDate(cell.dateStr);
                                       setDayModalDateStr(cell.dateStr);
                                     }}
                                     onDragOver={(e) => {
@@ -2920,7 +2937,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSelectedDateStr(cell.dateStr);
+                                    selectCalendarDate(cell.dateStr);
                                     setDayModalDateStr(cell.dateStr);
                                   }}
                                   title="تفاصيل اليوم"
@@ -2948,13 +2965,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             )}
 
                             <div className="space-y-0.5 mt-0.5 min-h-0 overflow-hidden">
-                              {(bookCalendarItems.get(cell.dateStr) ?? []).slice(0, 1).map(item => (
+                              {(notebookCalendarItems.get(cell.dateStr) ?? []).slice(0, 1).map(item => (
                                 <button key={item.id} type="button" className="block max-w-full truncate rounded bg-[#e1d7c1] px-1 text-[9px] text-[#413525]"
                                   title={item.title} onClick={e => {
                                     e.stopPropagation();
                                     setSelectedProjectId(item.projectId);
-                                    setSelectedDateStr(cell.dateStr);
-                                    setGanttMode('daily');
+                                    selectCalendarDate(cell.dateStr);
+                                    if (!previewOpen) setGanttMode('daily');
                                   }}>{item.title}</button>
                               ))}
                               {cell.plans.slice(0, 1).map((plan) => {
@@ -2967,7 +2984,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setSelectedProjectId(plan.id);
-                                      setSelectedDateStr(cell.dateStr);
+                                      selectCalendarDate(cell.dateStr);
                                     }}
                                     onDragStart={(e) => {
                                       setDraggedPlanId(plan.id);
@@ -3180,7 +3197,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   type="button"
                                   onClick={() => {
                                     setViewMonth(m.monthIndex);
-                                    setSelectedDateStr(d.dateStr);
+                                    selectCalendarDate(d.dateStr);
                                     setGanttMode('monthly');
                                   }}
                                   title={`${d.dayNum} ${m.label} ${viewYear}`}
@@ -3257,6 +3274,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               activePlan={effectiveProject.id}
               onPlan={setSelectedProjectId}
               date={selectedDateFormatted}
+              onStepDay={offset => selectCalendarDate(addDaysToIso(selectedDateStr, offset))}
               events={activeNotebook.timelineEntriesByDate?.[selectedDateStr] ?? []}
               formatHour={event => toArDigits(
                 `${String(event.hourNum).padStart(2, '0')}:${String(event.startMinute ?? 0).padStart(2, '0')}`
@@ -4044,14 +4062,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </button>
             </div>
 
-            {bookCalendarItems.has(dayModalDateStr) && (
+            {notebookCalendarItems.has(dayModalDateStr) && (
               <ul className="space-y-1 text-xs">
-                {bookCalendarItems.get(dayModalDateStr)?.map(item => (
+                {notebookCalendarItems.get(dayModalDateStr)?.map(item => (
                   <li key={item.id}>
                     <button type="button" className="underline" onClick={() => {
                       setSelectedProjectId(item.projectId);
-                      setSelectedDateStr(dayModalDateStr);
-                      setGanttMode('daily');
+                      selectCalendarDate(dayModalDateStr);
+                      if (!previewOpen) setGanttMode('daily');
                       setDayModalDateStr(null);
                     }}>{item.title}</button>
                   </li>

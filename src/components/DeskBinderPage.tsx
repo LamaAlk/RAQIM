@@ -2,13 +2,14 @@ import type { DailyTimelineEntry, ProjectPlan } from '../types';
 
 export type DeskBinderSection = 'cover' | 'plans' | 'daily' | 'pages';
 
-export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, date, events, formatHour }: {
+export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, date, onStepDay, events, formatHour }: {
   section: DeskBinderSection;
   onSection: (section: DeskBinderSection) => void;
   plans: ProjectPlan[];
   activePlan: string;
   onPlan: (id: string) => void;
   date: string;
+  onStepDay: (offset: -1 | 1) => void;
   events: readonly DailyTimelineEntry[];
   formatHour: (event: DailyTimelineEntry) => string;
 }) {
@@ -36,7 +37,11 @@ export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, 
             </button>
           )) : <p>ما فيه خطط مضافة.</p>)}
           {section === 'daily' && <>
-            <h3 className="font-semibold">{date}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" aria-label="اليوم السابق" className="rounded border border-[#c7b498] px-2" onClick={() => onStepDay(-1)}>›</button>
+              <h3 className="text-center font-semibold" aria-live="polite">{date}</h3>
+              <button type="button" aria-label="اليوم التالي" className="rounded border border-[#c7b498] px-2" onClick={() => onStepDay(1)}>‹</button>
+            </div>
             {events.length ? [...events].sort((a, b) => a.hourNum - b.hourNum || (a.startMinute ?? 0) - (b.startMinute ?? 0)).map(event => (
               <article key={event.id} className="rounded border border-[#c7b498] px-2.5 py-2">
                 <div className="flex flex-wrap justify-between gap-2">
