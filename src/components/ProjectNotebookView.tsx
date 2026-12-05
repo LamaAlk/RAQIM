@@ -946,9 +946,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
     const showSyncedRedTimeLine = deltaFromPageStart >= 0 && deltaFromPageStart < 2;
     const syncedLineTopPct = (deltaFromPageStart / 2) * 100;
 
-    const finalHalf=projectedBook && side==='left' && (isPlansOpen ? safePlansPageIdx===BOOK_WRITING_SPREADS-1 :
-      pageNumVal===BOOK_SECTION_PAGES+1 && !currentSpread.leftHtml && !currentSpread.leftDrawing &&
-      !photos.length && !pageStickers.length && !stickies.length);
+    const finalHalf=projectedBook && side==='left' && (BOOK_SECTION_PAGES%2!==0) && (isPlansOpen ? safePlansPageIdx===BOOK_WRITING_SPREADS-1 : pageNumVal===BOOK_SECTION_PAGES+1 && !currentSpread.leftHtml && !currentSpread.leftDrawing && !photos.length && !pageStickers.length && !stickies.length);
     if(finalHalf) return !isPlansOpen && activeSpreadIdx+1<spreads.length
       ? <button type="button" className="m-auto rounded bg-[#f5e6ce] p-2 text-[#352b25]" onClick={()=>jumpToSpread(activeSpreadIdx+1)}>الصفحات المحفوظة</button>
       : null;
