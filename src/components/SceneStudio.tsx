@@ -339,9 +339,9 @@ const SceneStudioBody: React.FC<{
 
   return createPortal(
     <div dir="rtl" data-scene-studio="" className="fixed inset-0 z-[10000] pointer-events-none font-[system-ui]" style={{ color: '#1f2937' }}>
-      <style>{`[data-scene-studio] {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;} [data-scene-studio] header,[data-scene-studio] aside {backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);} [data-scene-studio] button,[data-scene-studio] select,[data-scene-studio] input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=file]) {border-radius:10px;} [data-scene-studio] input[type=range]{accent-color:#007aff;} [data-scene-studio] input[type=checkbox]{appearance:none;width:32px;height:19px;border-radius:20px;background:#c7c7cc;position:relative;flex-shrink:0;vertical-align:middle;cursor:pointer;} [data-scene-studio] input[type=checkbox]:checked{background:#34c759;} [data-scene-studio] input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;} [data-scene-studio] input[type=checkbox]:checked::after{left:15px;} [data-scene-studio] :focus-visible{outline:2px solid #007aff;outline-offset:2px;} [data-scene-studio] button:disabled{opacity:.45;} `}</style>
-      {tab === 'sizes' && !lampSel && <SizesOverlay live={live} sel={sizeSel} />}
-      {tab !== 'sizes' && parts.showFrames && (
+      <style>{`[data-scene-studio] {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;} [data-scene-studio] header,[data-scene-studio] aside {backdrop-filter:blur(70px);-webkit-backdrop-filter:blur(70px);} [data-scene-studio] button,[data-scene-studio] select,[data-scene-studio] input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=file]) {border-radius:10px;} [data-scene-studio] input[type=range]{accent-color:#007aff;} [data-scene-studio] input[type=checkbox]{appearance:none;width:32px;height:19px;border-radius:20px;background:#c7c7cc;position:relative;flex-shrink:0;vertical-align:middle;cursor:pointer;} [data-scene-studio] input[type=checkbox]:checked{background:#34c759;} [data-scene-studio] input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;} [data-scene-studio] input[type=checkbox]:checked::after{left:15px;} [data-scene-studio] :focus-visible{outline:2px solid #007aff;outline-offset:2px;} [data-scene-studio] button:disabled{opacity:.45;} `}</style>
+      {!peek && tab === 'sizes' && !lampSel && <SizesOverlay live={live} sel={sizeSel} />}
+      {!peek && tab !== 'sizes' && parts.showFrames && (
         <div className="absolute inset-0" aria-hidden="true">
           {frames.map(({ k, m }) => (
             <div
@@ -364,8 +364,14 @@ const SceneStudioBody: React.FC<{
         </div>
       )}
 
+      {peek && <button type="button" title="استعادة الاستديو" onClick={()=>setPeek(false)} className="pointer-events-auto absolute right-4 top-4 w-12 h-12 rounded-full flex items-center justify-center border border-white/40" style={{backdropFilter:'blur(70px)',boxShadow:'inset 0 0 18px #0004'}}><Eye className="w-5 h-5"/></button>}
+      {!peek && (
+        <>
+          {/* right: the inspector */}
+          <aside className="pointer-events-auto absolute flex flex-col bg-transparent rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:safeLeft,top:safeTop,width:panelWidth,height:panelHeight,maxWidth:`calc(100vw - ${safeLeft+8}px)`,maxHeight:`calc(100dvh - ${safeTop+8}px)`,resize:'both',direction:'ltr',boxShadow:'inset 0 0 36px rgba(0,0,0,.25), 0 10px 30px rgba(0,0,0,.12)'}}>
+            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'transparent',color:'inherit',textAlign:'center',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:safeLeft,top:safeTop};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
       {/* top bar: the parts in their groups */}
-      <header className="pointer-events-auto absolute top-0 inset-x-0 h-[44px] bg-white/80 border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
+      <header className="pointer-events-auto shrink-0 h-[44px] bg-transparent border-b border-[#e5e7eb] flex items-center px-3 gap-[18px] overflow-x-auto">
         {(tab === 'texture' || tab === 'addons' || tab === 'libraries') && PART_GROUPS.map((g) => (
           <div key={g.label} className="flex gap-[2px]" title={g.label}>
             {g.keys.map((k) => {
@@ -401,13 +407,9 @@ const SceneStudioBody: React.FC<{
         </button>
       </header>
 
-      {!peek && (
-        <>
-          {/* right: the inspector */}
-          <aside className="pointer-events-auto absolute flex flex-col bg-white rounded-2xl border border-[#d1d5db] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.18)]" style={{left:safeLeft,top:safeTop,width:panelWidth,height:panelHeight,maxWidth:`calc(100vw - ${safeLeft+8}px)`,maxHeight:`calc(100dvh - ${safeTop+8}px)`,resize:'both',direction:'ltr'}}>
-            <div style={{cursor:'move',touchAction:'none',padding:'8px 12px',background:'#242424',color:'white',textAlign:'center',direction:'rtl'}} onPointerDown={e=>{panelDrag.current={x:e.clientX,y:e.clientY,left:safeLeft,top:safeTop};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=panelDrag.current;if(d)setPanel({x:Math.max(0,Math.min(window.innerWidth-100,d.left+e.clientX-d.x)),y:Math.max(44,Math.min(window.innerHeight-50,d.top+e.clientY-d.y))})}} onPointerUp={()=>panelDrag.current=null} onPointerCancel={()=>panelDrag.current=null}>⠿ الاستديو — {part.label}</div>
+
             <div dir="rtl" className="flex flex-1 min-h-0">
-            <div className="w-[52px] shrink-0 bg-[#e5e5ea]/80 border-l border-[#d1d5db] flex flex-col pt-2 gap-1 overflow-y-auto">
+            <div className="w-[52px] shrink-0 bg-transparent border-l border-[#d1d5db] flex flex-col pt-2 gap-1 overflow-y-auto">
               {(
                 [
                   ['texture', 'الخامات'],
