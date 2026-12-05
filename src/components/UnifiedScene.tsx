@@ -654,6 +654,16 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
     className="raqim-popup-glass absolute left-3 bottom-3 z-30 w-fit max-w-[calc(100%-24px)] space-y-1 rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[12px] text-[#fff1da] sm:left-14">
    <button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)} className="block mr-auto px-2">×</button>
+   <svg viewBox="0 0 240 142" role="img" aria-label="محاور الكاميرا: X يمين ويسار، Y ارتفاع، H عمق" className="mx-auto block w-[210px] max-w-full" dir="ltr">
+    <g stroke="#d8c6ad" strokeWidth=".55" opacity=".4">
+     {Array.from({length:11},(_,i)=>{const t=i/10;return <g key={i}><line x1={25+95*t} y1={78-35*t} x2={120+95*t} y2={113-35*t}/><line x1={25+95*t} y1={78+35*t} x2={120+95*t} y2={43+35*t}/></g>})}
+    </g>
+    <g strokeWidth="2" fill="none"><path stroke="#ff9f98" d="M20 41 L220 115"/><path stroke="#8fcaff" d="M20 115 L220 41"/><path stroke="#93dfa0" d="M120 132 V10"/></g>
+    <g fill="#ff9f98"><path d="M220 115 l-12 -10 -3 8z"/><path d="M20 41 l12 10 3 -8z"/><text x="223" y="123" fontSize="10">+X</text><text x="3" y="37" fontSize="10">−X</text></g>
+    <g fill="#8fcaff"><path d="M220 41 l-12 10 -3 -8z"/><path d="M20 115 l12 -10 3 8z"/><text x="222" y="37" fontSize="10">−H</text><text x="3" y="125" fontSize="10">+H</text></g>
+    <g fill="#93dfa0"><path d="M120 6 l-5 12 h10z"/><path d="M120 136 l-5 -12 h10z"/><text x="129" y="13" fontSize="10">+Y</text><text x="129" y="139" fontSize="10">−Y</text></g>
+    <circle cx="120" cy="78" r="2.5" fill="#fff1da"/>
+   </svg>
    <DeskCameraFields locks={cameraLocks} onToggleLock={toggleCameraLock} embedded unit="وحدة" read={()=>runtime.current!.scene.readTransform()} onChange={changeCameraAxis} />
    <DeskLensField locked={cameraLocks.includes('lens')} onToggleLock={()=>toggleCameraLock('lens')} read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
    {cameraLocks.length>0&&<div className="flex flex-wrap gap-1">{cameraLocks.map(key=><button type="button" key={key} onClick={()=>toggleCameraLock(key)} className="rounded border px-1">{key==='lens'?'البعد البؤري':key.replace('position.','موضع ').replace('rotation.','دوران ').replace(/z$/,'H').toUpperCase()} ×</button>)}</div>}
