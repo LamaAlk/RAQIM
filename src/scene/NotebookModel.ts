@@ -6,7 +6,7 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  const board=solid({width:1,height:.035,depth:1.5},cover,.016,3);
  board.position.set(side*.502,-.068,0);board.rotation.z=side*.018;root.add(board);
  }
- const pageRise=(u:number,v:number)=>.085*(1-Math.exp(-u*9))-.05*u*u+.015*Math.pow(Math.abs(v),5);
+ const pageRise=(u:number,v:number)=>.085*(1-Math.exp(-u*9))-.05*u*u+.012*Math.pow(Math.abs(v),5)+.0025*Math.sin(u*Math.PI)*Math.cos(v*Math.PI*2);
  const edge=new THREE.MeshPhysicalMaterial({color:0xe1d3b9,roughness:.88,vertexColors:true,side:THREE.DoubleSide});
  function curvedSheet(across: number, along: number) {
  const sheet=new THREE.PlaneGeometry(.94,1.44,across,along);sheet.rotateX(-Math.PI/2);
@@ -19,15 +19,15 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  // pigments, so the curves still pick up their highlights and shadows from scene lights.
  const edgePositions:number[]=[],edgeColors:number[]=[],edgeIndices:number[]=[];
  const perimeter:[number,number][]=[];
- for(let i=0;i<=12;i++)perimeter.push([i/12,-1]);
- for(let i=1;i<=6;i++)perimeter.push([1,-1+i/3]);
- for(let i=11;i>=0;i--)perimeter.push([i/12,1]);
- const rows=12;
+ for(let i=0;i<=48;i++)perimeter.push([i/48,-1]);
+ for(let i=1;i<=24;i++)perimeter.push([1,-1+i/12]);
+ for(let i=47;i>=0;i--)perimeter.push([i/48,1]);
+ const rows=48;
  for(const [column,[u,v]] of perimeter.entries()){
  for(let row=0;row<=rows;row++){
- const grain=.974+(row%3===0?-.049:.015)+.008*Math.sin(row*3+column);
+ const grain=.975+(row%2===0?-.035:.012)+.005*Math.sin(row*3+column*.15);
  const curl=pageRise(u,v);
- edgePositions.push(u*.94-.47,THREE.MathUtils.lerp(-.058+curl*.20,.018+curl,row/rows),v*.72);
+ edgePositions.push(u*.94-.47,THREE.MathUtils.lerp(-.058+curl*.20,.019+curl,row/rows),v*.72);
  edgeColors.push(grain,grain,grain);
  if(column>0&&row>0){
  const index=column*(rows+1)+row;
@@ -39,15 +39,15 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  blockEdge.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));
  blockEdge.setAttribute('color',new THREE.Float32BufferAttribute(edgeColors,3));
  blockEdge.setIndex(edgeIndices);blockEdge.computeVertexNormals();
- const sheet=curvedSheet(40,8);
- const stackSheet=curvedSheet(12,1);
+ const sheet=curvedSheet(96,32);
+ const stackSheet=curvedSheet(32,8);
  for(const side of [-1,1]){
  const group=new THREE.Group();group.position.x=side*.48;if(side<0)group.rotation.y=Math.PI;
  const folios=new THREE.InstancedMesh(stackSheet,paper,4);
  for(let i=0;i<folios.count;i++)folios.setMatrixAt(i,new THREE.Matrix4().makeTranslation(0,-.033+i*.013,0));
  folios.instanceMatrix.needsUpdate=true;folios.receiveShadow=true;group.add(folios);
  const edges=new THREE.Mesh(blockEdge,edge);edges.castShadow=true;edges.receiveShadow=true;group.add(edges);
- const top=new THREE.Mesh(sheet,paper);top.position.y=-.05+23*.003;top.castShadow=true;top.receiveShadow=true;group.add(top);
+ const top=new THREE.Mesh(sheet,paper);top.position.y=.019;top.castShadow=true;top.receiveShadow=true;group.add(top);
  root.add(group);
  }
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.46,32),binding);spine.rotation.x=Math.PI/2;spine.position.y=-.025;root.add(spine);
