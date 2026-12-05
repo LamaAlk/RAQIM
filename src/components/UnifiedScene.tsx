@@ -749,7 +749,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     data-desk-projected="book-ribbon" data-desk-object={item.id} aria-label={`خطط ${item.title||bookTitles[item.shape]}`}
     onClick={()=>{setReaderId(item.id);setSidePlans(true)}}>الخطط</button>)}
    {reader&&content&&<DeskPreviewBook book={reader} planning={sidePlans} onSection={changeSideSection}
-    update={content.onBookChange} close={()=>setReaderId(null)} />}
+    update={content.onBookChange} typography={content.typography} close={()=>setReaderId(null)} />}
   </div>
   {error&&<div role="alert" className="absolute left-3 top-28 z-30 text-white">{error}</div>}
   {selected&&<div className="pointer-events-none absolute bottom-[4.5rem] z-30 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر المكتب':content?.books.find(item=>item.id===selected)?.title|| (selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected)}</div>}
