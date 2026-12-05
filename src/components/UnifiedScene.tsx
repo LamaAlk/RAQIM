@@ -58,6 +58,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const cameraPanel=useRef<HTMLElement>(null);
+ const [cameraPanelOpen,setCameraPanelOpen]=useState(true);
+ const [cameraLocks,setCameraLocks]=useState<string[]>([]);
+ const toggleCameraLock=(key:string)=>setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key]);
+ useEffect(()=>{runtime.current?.camera.setLocks(cameraLocks)},[cameraLocks]);
  const focusButtons=useRef<Record<string,HTMLButtonElement|null>>({});
  const [stations,setStations]=useState(readCameraStations);
  const [activeStation,setActiveStation]=useState<number|null>(null);
@@ -647,10 +651,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
-  {!loading && runtime.current && !focusMode && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
-    className="absolute left-3 top-[90px] z-30 w-fit max-w-[calc(100%-24px)] space-y-1 rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[12px] text-[#fff1da] sm:left-14">
+  {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
+    className="raqim-popup-glass absolute left-3 bottom-3 z-30 w-fit max-w-[calc(100%-24px)] space-y-1 rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[12px] text-[#fff1da] sm:left-14">
    <DeskCameraFields embedded unit="وحدة" read={()=>runtime.current!.scene.readTransform()} onChange={changeCameraAxis} />
-   <DeskLensField read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
+   <DeskLensField locked={cameraLocks.includes('lens')} onToggleLock={()=>toggleCameraLock('lens')} read={()=>runtime.current?.scene.camera.getFocalLength()??deskLensRange.min} manual={focalLength} onChange={changeFocalLength} />
   </aside>}
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
@@ -673,7 +677,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    </>}
    {!loading && runtime.current && <>
     <span className="desk-bar-sep" aria-hidden="true" />
-    <button type="button" data-tip="البعد البؤري" aria-label="البعد البؤري" onClick={()=>cameraPanel.current?.querySelector<HTMLInputElement>('input[aria-label="البعد البؤري (مم)"]')?.focus()}><Focus size={18} /></button>
+    <button type="button" data-tip="البعد البؤري" aria-label="البعد البؤري" onClick={()=>{setCameraPanelOpen(v=>!v)}}><Focus size={18} /></button>
     <details name="desk-preview-tools" className="relative">
      <summary data-tip="محطات الكاميرا" aria-label="محطات الكاميرا" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Camera size={18} /></summary>
      <div className="raqim-popup-glass desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
