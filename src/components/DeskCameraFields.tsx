@@ -18,12 +18,12 @@ function parseNumber(input: string) {
   return Number.isFinite(value) ? value : null;
 }
 
-function CameraInput({ value, name, onCommit }: { value: number; name: string; onCommit: (value: number) => void }) {
+function CameraInput({ value, name, readOnly, onCommit }: { value: number; name: string; readOnly: boolean; onCommit: (value: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const cancel = useRef(false);
   return <input
     type="text" inputMode="text" autoComplete="off" spellCheck={false}
-    aria-label={name} value={draft ?? display(value)}
+    aria-label={name} readOnly={readOnly} value={draft ?? display(value)}
     className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1.5 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
     onFocus={event => event.currentTarget.select()}
     onChange={event => setDraft(event.currentTarget.value)}
@@ -46,8 +46,9 @@ function CameraInput({ value, name, onCommit }: { value: number; name: string; o
   />;
 }
 
-export function DeskCameraFields({ read, onChange, unit }: {
+export function DeskCameraFields({ read, onChange, canEdit, unit }: {
   read: () => CameraTransform;
+  canEdit?: (field: CameraField, axis: CameraAxis) => boolean;
   onChange: (field: CameraField, axis: CameraAxis, value: number) => void;
   unit: string;
 }) {
@@ -76,7 +77,7 @@ export function DeskCameraFields({ read, onChange, unit }: {
         <div key={key} className="contents" style={{ color }}>
           <span className="px-1 text-center font-mono text-sm">{key.toUpperCase()}</span>
           {fields.map(field => (
-            <Fragment key={field}><CameraInput value={pose[field][key]}
+            <Fragment key={field}><CameraInput value={pose[field][key]} readOnly={canEdit?.(field,key)===false}
               name={`${field === 'position' ? 'موضع' : 'دوران'} ${key.toUpperCase()}`}
               onCommit={value => {
                 onChange(field, key, value);

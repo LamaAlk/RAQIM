@@ -4,7 +4,7 @@ export class InteractionManager {
  private canvas:HTMLCanvasElement;
  private drag:{id:string;object:THREE.Object3D;plane:THREE.Plane;offset:THREE.Vector3;pointer:number}|null=null;
  private orbit:{pointer:number;x:number;y:number;started:boolean}|null=null;
- private wheel=(e:WheelEvent)=>{if(!this.canOrbit())return;e.preventDefault();this.manager.zoomCamera(e.deltaY*.025)};
+ private wheel=(e:WheelEvent)=>{if(this.onLookDrag||!this.canOrbit())return;e.preventDefault();this.manager.zoomCamera(e.deltaY*.025)};
  private press:{pointer:number;x:number;y:number;id:string|null;moved:boolean;modified:boolean}|null=null;
  private ray=new THREE.Raycaster();
  private touchTap:{id:string;x:number;y:number;time:number}|null=null;
@@ -16,7 +16,7 @@ export class InteractionManager {
   const hit=this.manager.pick(e.clientX,e.clientY);
   if(hit)this.bookActions?.lift(hit.id);
  };
- constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string,event:PointerEvent)=>void=()=>{},private canOrbit:(pointerType?:string)=>boolean=()=>true,private bookActions?:{context:(id:string)=>boolean;lift:(id:string)=>void},private onOrbitStart:()=>void=()=>{},private onSceneTap:(id:string|null,event:PointerEvent)=>void=()=>{},private onMouseOrbit?:(dx:number,dy:number,start:boolean)=>void){
+ constructor(private manager:SceneManager,private onSelect:(id:string|null,materialIndex?:number)=>void,private canDrag:(id:string)=>boolean=()=>false,private onCommit:(id:string,position:THREE.Vector3)=>void=()=>{},private onActivate:(id:string,event:PointerEvent)=>void=()=>{},private canOrbit:(pointerType?:string)=>boolean=()=>true,private bookActions?:{context:(id:string)=>boolean;lift:(id:string)=>void},private onOrbitStart:()=>void=()=>{},private onSceneTap:(id:string|null,event:PointerEvent)=>void=()=>{},private onLookDrag?:(dx:number,dy:number,start:boolean)=>void){
  this.canvas=manager.renderer.domElement;this.canvas.addEventListener('wheel',this.wheel,{passive:false});
  this.canvas.addEventListener('contextmenu',this.openContext);this.canvas.addEventListener('dblclick',this.doubleClick);
  this.canvas.addEventListener('pointerdown',this.down);this.canvas.addEventListener('pointermove',this.move);this.canvas.addEventListener('pointerup',this.up);this.canvas.addEventListener('pointercancel',this.cancel);this.canvas.addEventListener('lostpointercapture',this.cancel);
@@ -43,7 +43,7 @@ export class InteractionManager {
   if(start){orbit.started=true;this.onOrbitStart()}
   const horizontal=e.clientX-orbit.x;
   const vertical=e.clientY-orbit.y;
-  if(e.pointerType==='mouse'&&this.onMouseOrbit)this.onMouseOrbit(horizontal,vertical,start);
+  if(this.onLookDrag)this.onLookDrag(horizontal,vertical,start);
   else this.manager.orbitCamera(horizontal,e.pointerType==='mouse'?-vertical:vertical);
   orbit.x=e.clientX;
   orbit.y=e.clientY;

@@ -16,7 +16,7 @@ import { readParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import {SceneManager} from '../scene/SceneManager';
-import {CameraManager,type DeskCameraView} from '../scene/CameraManager';
+import {CameraManager,deskCameraAngles} from '../scene/CameraManager';
 import {createRoomGraph} from '../scene/SceneGraph';
 import {solid,framedBoard,bookPage} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridge';
@@ -33,15 +33,14 @@ const deskBookIds: Record<string,string> = {
 
 const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 
-export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:number;offset:number;cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
+export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
  const [readerId,setReaderId]=useState<string|null>(null);
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
- const freeCamera=useRef(false);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;book:BookEngine;materials:RaqimMaterialBridge}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<DeskCameraView|'free'|'notebook'>('top');
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [page,setPage]=useState(1);const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -177,8 +176,7 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
   }
   return;
  }
- if(id==='notebook')setView('notebook');
- else if(id==='books')book.setOpen(true);
+ if(id==='books')book.setOpen(true);
  else if(id==='lamp-board'||id==='lamp-floor'||id==='lamp-desk'){
   const lampId=id==='lamp-board'?'board':id==='lamp-floor'?'floor':'desk';
   const source=lampSources[lampId];
@@ -186,7 +184,7 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
   writeParts({lampOverrides:{...settings.lampOverrides,[lampId]:!(source.visible&&source.intensity>0)}});
  }
  else drawers?.toggle(id);
- },pointerType=>freeCamera.current||pointerType==='touch'||pointerType==='mouse',{
+ },pointerType=>pointerType==='touch'||pointerType==='mouse',{
   context:showBookOptions,
   lift:id=>{
    if(!deskBookIds[id])return;
@@ -195,17 +193,18 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
    raisedBook=previous===id?null:id;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>{freeCamera.current=true;setView('free')},(id,event)=>{
+ },()=>setView(null),(id,event)=>{
   if(id&&(!cameraTapSurfaces.has(id)))return;
   const bounds=scene.renderer.domElement.getBoundingClientRect();
   if(bounds.width<=0||bounds.height<=0)return;
   const x=(event.clientX-bounds.left)/bounds.width;
   const y=(event.clientY-bounds.top)/bounds.height;
   if(x<0||x>1||y<0||y>1)return;
-  const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top-close':null;
+  const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top':null;
   if(!next)return;
+  camera.tiltHead(deskCameraAngles[next]);
   setView(next);
- },(dx,dy,start)=>camera.dragDeskView(dx,dy,start));
+ },(_dx,dy)=>camera.dragDeskView(dy));
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.children.find(o=>o instanceof THREE.SpotLight)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
@@ -256,7 +255,7 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
  topWood.raycast=()=>{};
  add('table',topWood);
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,book,materials};
- camera.focusDesk('top',true);
+ camera.tiltHead(deskCameraAngles.top,true);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
@@ -399,14 +398,10 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
- useEffect(()=>{
- const r=runtime.current;if(!r)return;
- freeCamera.current=view==='free';
- if(view==='free')return;
- if(view==='notebook'){r.camera.focus('notebook','angled');return}
- if(view==='desk'&&pitch>.5){r.scene.lockFrame('wall',offset);return}
- r.camera.focusDesk(view);
- },[pitch,offset,view,renderSize.width,renderSize.height]);
+ const selectView=(next:'top'|'front')=>{
+  runtime.current?.camera.tiltHead(deskCameraAngles[next]);
+  setView(next);
+ };
  const notebook=content?.notebook;
  useEffect(()=>{
  const r=runtime.current;if(!r)return;
@@ -424,12 +419,10 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
   {!loading && runtime.current && <div className="pointer-events-none absolute inset-0 z-30"><DeskCameraFields unit="وحدة" read={()=>runtime.current!.scene.readTransform()}
-    onChange={(field,axis,value)=>{
-     const scene=runtime.current?.scene;
-     if(!scene)return;
-     scene.setTransform(field,axis,value);
-     freeCamera.current=true;
-     setView('free');
+    canEdit={(field,axis)=>field==='rotation'&&axis==='x'}
+    onChange={(_field,_axis,value)=>{
+     runtime.current?.camera.tiltHead(value,true);
+     setView(value<=deskCameraAngles.top?'top':value>=deskCameraAngles.front?'front':null);
     }} /></div>}
   <div dir="rtl" className="absolute inset-x-3 top-12 z-30 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-lg bg-[#211913]/90 p-2 text-xs text-white">
    <details className="relative">
@@ -438,11 +431,8 @@ export function UnifiedScene({pitch,offset,cover,content,onBookOptions}:{pitch:n
      <SkyLightControls />
     </div>
    </details>
-   <button type="button" aria-pressed={view==='desk'} onClick={()=>setView('desk')}>عرض المكتب</button>
-   <button type="button" aria-pressed={view==='front'} onClick={()=>setView('front')}>١ · أمامي</button>
-   <button type="button" aria-pressed={view==='top'||view==='top-close'} title="عرض رأسي" onClick={()=>setView('top')}>٢ · رأسي</button>
-   <button type="button" aria-pressed={view==='free'} onClick={()=>{runtime.current?.scene.releaseCamera();setView('free')}}>كاميرا حرة</button>
-   <button type="button" aria-pressed={view==='notebook'} onClick={()=>setView('notebook')}>٣ · قرب الدفتر</button>
+   <button type="button" aria-pressed={view==='front'} onClick={()=>selectView('front')}>١ · أمامي</button>
+   <button type="button" aria-pressed={view==='top'} onClick={()=>selectView('top')}>٢ · رأسي</button>
    {content && <>
     {content.books.length>0 && <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===deskBookIds[selected])??content.books[0]).id)}>محتوى الكتب</button>}
    </>}

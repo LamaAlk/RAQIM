@@ -131,7 +131,7 @@ export const DeskPan: React.FC<{
           <button type="button" className="rounded-md bg-[#24211e] px-2.5 py-1.5" aria-pressed={front} onClick={()=>selectPose(true)}>عرض السبورة</button>
         </>}
       </div>
-      {unified && <UnifiedScene content={previewContent} onBookOptions={onBookOptions} cover={previewCover} pitch={pitch} offset={width?offsetNow/width:0} />}
+      {unified && <UnifiedScene content={previewContent} onBookOptions={onBookOptions} cover={previewCover} />}
       {!unified && <DeskCameraFields unit="px" read={()=>({
         position: { x: position.x, y: position.y-camY, z: position.z-camZ },
         rotation: { x: rotation.x-pitch*90, y: rotation.y, z: rotation.z },

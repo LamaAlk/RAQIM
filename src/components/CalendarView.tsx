@@ -2430,6 +2430,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   calFrameRef(n);
                 }}
                 data-desk-projected="calendar"
+                data-desk-dark-paper={isDark ? 'true' : undefined}
                 data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
                 data-material-surface="calendar_paper"
                 dir="ltr"

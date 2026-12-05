@@ -2225,3 +2225,9 @@ img {
   width: 100%;
   height: 100%;
 }
+[data-desk-projection="3d"] [data-desk-projected="calendar"] {
+  background-color: #faf7f0;
+}
+[data-desk-projection="3d"] [data-desk-projected="calendar"][data-desk-dark-paper] {
+  background-color: #2c241d;
+}
