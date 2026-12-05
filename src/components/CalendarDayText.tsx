@@ -26,7 +26,7 @@ export function CalendarDayText({ date, entries, formatHour, onStepDay }: {
           {sorted.map(event => (
             <li key={`${event.projectId}:${event.id}`} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-md bg-[#b99b6f]/15 px-2.5 py-2">
               <time dir="ltr" className="font-semibold tabular-nums">{formatHour(event)}</time>
-              <div className="min-w-0 break-words">
+              <div className="raqim-workspace-text min-w-0 break-words">
                 <h4 className="m-0 font-semibold">{event.title}</h4>
                 <p className="m-0 text-[12px] opacity-80">{event.projectName}</p>
                 {event.note && <p className="mb-0 mt-0.5 whitespace-pre-wrap">{event.note}</p>}
