@@ -2,7 +2,7 @@ import { DirectionalLight, type Light, MathUtils, Matrix4, type Object3D, PointL
 import type { SceneManager } from './SceneManager';
 
 export type DeskBookContent = {
-  typography?: Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentFontTopPct'|'contentFontBottomPct'>;
+  typography?: Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentLineHeightPx'|'contentTextOffsetPx'>;
   notebook: { page: number; count: number; closed: boolean };
   books: import('../types').DeskBook[];
   onPage: (direction: -1 | 1) => void;
