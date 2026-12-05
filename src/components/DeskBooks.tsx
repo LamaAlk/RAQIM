@@ -169,7 +169,7 @@ export const DeskBooks: React.FC<{
 
   const [identityId,setIdentityId]=useState<string|null>(null);
   const identityBook=books.find(b=>b.id===identityId);
-  const identityPanel=identityBook?createPortal(<NotebookIdentity key={identityBook.id} book={identityBook} onChange={b=>onChange(books.map(x=>x.id===b.id?b:x))} onClose={()=>setIdentityId(null)}/>,document.body):null;
+  const identityPanel=identityBook?createPortal(<React.Fragment key={identityBook.id}><NotebookIdentity book={identityBook} onChange={b=>onChange(books.map(x=>x.id===b.id?b:x))} onClose={()=>setIdentityId(null)}/></React.Fragment>,document.body):null;
   const identityButton=createPortal(<button className="fixed bottom-20 right-4 z-[90] rounded-lg bg-[#534438] text-white px-3 py-2 shadow" onClick={()=>setIdentityId(openId||books[0].id)}>هوية الدفتر</button>,document.body);
   const top = books[0];
 
