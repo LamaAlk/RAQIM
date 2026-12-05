@@ -26,7 +26,7 @@ function CameraInput({ value, name, inputMode = 'text', onCommit }: { value: num
   return <input
     type="text" inputMode={inputMode} autoComplete="off" spellCheck={false}
     aria-label={name} value={draft ?? display(value)}
-    className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1.5 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
+    className="min-w-0 rounded-md border border-[#ab9178]/70 bg-[#372b23] px-1.5 py-1 text-center font-mono text-xs text-[#fff1da] focus-visible:outline-2 focus-visible:outline-current"
     onFocus={event => event.currentTarget.select()}
     onChange={event => setDraft(event.currentTarget.value)}
     onBlur={event => {
@@ -71,7 +71,7 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false, locks
 
   return (
     <div data-sahifa-dial="" dir="ltr" role="group" aria-label="إحداثيات الكاميرا"
-      className={`pointer-events-auto grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-1 p-2 text-[#fff1da] ${embedded
+      className={`pointer-events-auto grid max-w-[calc(100%-24px)] grid-cols-[auto_minmax(4.25rem,5.5rem)_minmax(4.25rem,5.5rem)] items-center gap-0.5 p-1 text-[#fff1da] ${embedded
         ? 'max-w-full'
         : 'absolute bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-[16] rounded-lg border border-[#a48768]/60 bg-[#211913]/95 sm:left-[max(56px,env(safe-area-inset-left))]'}`}
       onPointerDown={event => event.stopPropagation()}
@@ -83,7 +83,7 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false, locks
         <div key={key} className="contents" style={{ color }}>
           <span className="px-1 text-center font-mono text-sm">{embedded && key === 'z' ? 'H' : key.toUpperCase()}</span>
           {fields.map(field => (
-            <Fragment key={field}><div className="relative grid pb-3"><CameraInput value={pose[field][key]}
+            <Fragment key={field}><div className="relative grid pb-2"><CameraInput value={pose[field][key]}
               name={`${field === 'position' ? 'موضع' : 'دوران'} ${embedded && key === 'z' ? 'H' : key.toUpperCase()}`}
               onCommit={value => {
                 if(!locks.includes(`${field}.${key}`))onChange(field, key, value);
@@ -116,7 +116,7 @@ export function DeskLensField({ read, manual, onChange, locked=false, onToggleLo
   }, [manual]);
 
   return (
-    <fieldset className="grid gap-1 rounded-lg border border-[#a48768]/50 p-2">
+    <fieldset className="grid gap-0.5 rounded-lg border border-[#a48768]/50 p-1">
       <legend className="px-1">البعد البؤري (مم)</legend>
       <div dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <CameraInput inputMode="decimal" name="البعد البؤري (مم)" value={manual ?? effective} onCommit={value => {if(!locked)onChange(value)}} />
