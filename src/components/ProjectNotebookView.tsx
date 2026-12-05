@@ -1054,7 +1054,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           {side === 'right' && planFormMode && (
             <form
               onSubmit={handleSubmitPlanInline}
-              className={`relative z-20 mb-2 p-2 border ${outlineBorder} bg-transparent space-y-1.5 text-[12px] shrink-0`}
+              style={{fontFamily:fontCss}} className={`raqim-plan-content relative z-20 mb-2 p-2 border ${outlineBorder} bg-transparent space-y-1.5 text-[12px] shrink-0`}
             >
               <div className="grid grid-cols-12 gap-1.5">
                 <input
@@ -1112,7 +1112,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           )}
 
           {/* Two-Page Split Outline-Only Transparent Table (12px font size) */}
-          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col">
+          <div className="raqim-plan-content relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col" style={{fontFamily:fontCss,fontSize:fontSizePx,lineHeight:`${contentLineHeight}px`}}>
             {side === 'right' ? (
               <table
                 className={`w-full ${
