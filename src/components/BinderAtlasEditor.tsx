@@ -68,6 +68,7 @@ export function BinderAtlasEditor() {
   return <details ref={details} className="rounded-lg border p-2">
     <summary className="cursor-pointer text-sm font-semibold">خامة مجسّم الـBinder</summary>
     <div className="mt-2 grid gap-2 text-xs">
+      <button type="button" aria-label="إغلاق محرر الخامة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>{if(details.current)details.current.open=false}}>×</button>
       <div className="relative w-full max-w-72">
       <img src={binderColorUrl} alt="أطلس خامة الدفتر. انقري على المنطقة أو اختاريها من القائمة."
         className="aspect-square w-full max-w-72 cursor-crosshair rounded object-contain"
