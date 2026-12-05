@@ -1,3 +1,4 @@
+import { CalendarDayText, type CalendarNotebookEvent } from './CalendarDayText';
 import { DeskBinderPage, type DeskBinderSection } from './DeskBinderPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PatternLayer } from './PatternLayer';
@@ -5,6 +6,7 @@ import { BookOpen, Calendar, ChevronLeft, ChevronRight, Lock, Pencil, Plus, Rota
 import {
   AppState,
   CalendarStylePreferences,
+  DailyTimelineEntry,
   CommunitySticker,
   GanttMode,
   NotebookCoverType,
@@ -151,6 +153,10 @@ const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '
 function toArDigits(val: number | string): string {
   return String(val).replace(/\d/g, (d) => AR_INDIC_DIGITS[Number(d)] ?? d);
 }
+
+const formatNotebookEventHour = (event: DailyTimelineEntry) => toArDigits(
+  `${String(event.hourNum).padStart(2, '0')}:${String(event.startMinute ?? 0).padStart(2, '0')}`
+);
 
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
   fontFamily: "'Alexandria', sans-serif",
@@ -1180,12 +1186,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const bookProject = projects.find(project => project.id === state.deskBookProjectIds?.[selectedDeskBook ?? '']);
   const deskBookTitle = (state.deskBooks ?? DEFAULT_DESK_BOOKS).find(book => book.id === selectedDeskBook)?.title;
   const notebookCalendarItems = useMemo(() => {
-    const indexed = new Map<string, { id: string; projectId: string; title: string }[]>();
+    const indexed = new Map<string, CalendarNotebookEvent[]>();
     for (const project of projects) {
       for (const [date, entries] of Object.entries(project.notebook?.timelineEntriesByDate ?? {})) {
         if (!entries.length) continue;
         indexed.set(date, [...(indexed.get(date) ?? []), ...entries.map(entry => ({
-          id: entry.id, projectId: project.id, title: entry.title,
+          ...entry, projectId: project.id, projectName: project.name,
         }))]);
       }
     }
@@ -2971,7 +2977,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                     e.stopPropagation();
                                     setSelectedProjectId(item.projectId);
                                     selectCalendarDate(cell.dateStr);
-                                    if (!previewOpen) setGanttMode('daily');
+                                    setGanttMode('daily');
                                   }}>{item.title}</button>
                               ))}
                               {cell.plans.slice(0, 1).map((plan) => {
@@ -3034,15 +3040,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             </div>
                           </div>
                         </div>
-                        {/* Room to scroll the weeks up from behind the notebook */}
-                        <div aria-hidden="true" style={{ height: '100vh' }} />
+                        {previewOpen ? (
+                          <div className="mx-auto mt-3 max-w-[42rem] px-2" style={{ color: calPrefs.calendarTextHex || undefined }}>
+                            <CalendarDayText date={selectedDateFormatted}
+                              entries={notebookCalendarItems.get(selectedDateStr) ?? []}
+                              formatHour={formatNotebookEventHour} />
+                          </div>
+                        ) : <div aria-hidden="true" style={{ height: '100vh' }} />}
                       </div>
                     );
                   })()}
 
                   {/* Daily Mode inside the exact same fixed calendar stage with one unified background */}
                   {ganttMode === 'daily' && (
-                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                      {previewOpen && (
+                        <div className="mx-auto max-w-[42rem] px-2" style={{ color: calPrefs.calendarTextHex || undefined }}>
+                          <CalendarDayText date={selectedDateFormatted}
+                            entries={notebookCalendarItems.get(selectedDateStr) ?? []}
+                            formatHour={formatNotebookEventHour}
+                            onStepDay={offset => selectCalendarDate(addDaysToIso(selectedDateStr, offset))} />
+                        </div>
+                      )}
                       <DailyCircleView
                         selectedDateStr={selectedDateStr}
                         selectedDateFormatted={selectedDateFormatted}
@@ -3276,9 +3295,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               date={selectedDateFormatted}
               onStepDay={offset => selectCalendarDate(addDaysToIso(selectedDateStr, offset))}
               events={activeNotebook.timelineEntriesByDate?.[selectedDateStr] ?? []}
-              formatHour={event => toArDigits(
-                `${String(event.hourNum).padStart(2, '0')}:${String(event.startMinute ?? 0).padStart(2, '0')}`
-              )}
+              formatHour={formatNotebookEventHour}
             />
           )}
           </DeskPan>
