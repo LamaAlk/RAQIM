@@ -52,7 +52,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return lines;
 }
 
-function textCanvas(text: string, width: number, height: number, background: string | null, size: number) {
+type TextStyle = Pick<import('../types').CalendarStylePreferences,'contentFontCss'|'contentFontSizePx'|'contentFontTopPct'|'contentFontBottomPct'>;
+function textCanvas(text: string, width: number, height: number, background: string | null, size: number, typography: TextStyle = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d')!;
@@ -65,10 +66,14 @@ function textCanvas(text: string, width: number, height: number, background: str
   }
   ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#2b2118';
-  ctx.font = `700 ${size}px "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif`;
+  size *= (typography.contentFontSizePx ?? 15)/15;
+  ctx.font = `700 ${size}px ${typography.contentFontCss || '"Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif'}`;
   const lines = wrap(ctx, text, width * .84).slice(0, 6);
-  const step = size * 1.3;
-  lines.forEach((line, i) => ctx.fillText(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * step));
+  const top=typography.contentFontTopPct??-30, bottom=typography.contentFontBottomPct??-30;
+  const metrics=ctx.measureText('أبجد هَوِيّ حُروف');
+  const glyphHeight=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+  const step=Math.max(glyphHeight||size,size*(1.6+(top+bottom)/100));
+  lines.forEach((line,i)=>ctx.fillText(line,width/2,height/2+size*(top-bottom)/200+(i-(lines.length-1)/2)*step));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -164,6 +169,9 @@ export class BoardLayer {
     }
   }
 
+  private typography: TextStyle = {};
+  setTypography(value: TextStyle = {}) { this.typography=value; this.render(); }
+
   private render() {
     this.clear();
     const page = this.current, onCork = this.state.page === 1;
@@ -184,12 +192,12 @@ export class BoardLayer {
         object = stickyNote(item.color, .46, .05, i + 1);
         if (item.text) {
           const material = object.material as THREE.MeshPhysicalMaterial;
-          material.map = textCanvas(item.text, 512, 512, item.color, 82);
+          material.map = textCanvas(item.text, 512, 512, item.color, 82, this.typography);
           material.color.set('#ffffff');
         }
       } else if (item.kind === 'text') {
         object = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .4), new THREE.MeshStandardMaterial({
-          map: textCanvas(item.text, 1200, 400, null, 120), transparent: true, roughness: .6, depthWrite: false,
+          map: textCanvas(item.text, 1200, 400, null, 120, this.typography), transparent: true, roughness: .6, depthWrite: false,
         }));
         if (onCork) (object.material as THREE.MeshStandardMaterial).color.set('#fff8ec');
       } else {
