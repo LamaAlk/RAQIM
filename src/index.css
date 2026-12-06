@@ -2542,3 +2542,27 @@ img {
 .desk-sheet-corner:not(:disabled):hover,.desk-sheet-corner:focus-visible {background:#bfa27d22;}
 .desk-notebook-turn {inset:auto 56px 4px 56px;justify-content:center;gap:6px;pointer-events:none;background:transparent;}
 .desk-notebook-turn button {pointer-events:auto;}
+
+
+/* Library only: neutralise existing decorative palettes without changing saved colours.
+   Apply to individual visual layers, not the app root, to preserve fixed-position popups. */
+[data-library-monochrome="true"] main,
+[data-library-monochrome="true"] .raqim-topbar,
+[data-library-monochrome="true"] aside[aria-label="الشريط الجانبي"] {
+  filter: grayscale(1);
+}
+[data-library-monochrome="true"] .mushaf-madinah-frame {
+  background: #fff;
+  border: 1px solid #d4d4d4;
+  box-shadow: 0 2px 12px #0000000d;
+}
+[data-library-monochrome="true"].dark .mushaf-madinah-frame {
+  background: #191919;
+  border-color: #444;
+}
+.raqim-quran-spread { direction: rtl; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; }
+.raqim-quran-spread .mushaf-madinah-body { font-size: clamp(16px,2.15vw,29px); line-height:2.15; }
+@media (max-width: 540px) {
+  .raqim-quran-spread {gap:5px;}
+  .raqim-quran-spread .mushaf-madinah-body {font-size:clamp(12px,3.7vw,19px);line-height:2.1;word-spacing:0;}
+}
