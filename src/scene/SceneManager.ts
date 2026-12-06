@@ -63,7 +63,7 @@ export class SceneManager {
 
  private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.frame=0;this.previous=0};
  private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.schedule()};
- constructor(readonly host:HTMLElement){
+ constructor(readonly host:HTMLElement,readonly flatOnly=false){
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
   this.renderer.setPixelRatio(window.devicePixelRatio || 1);
   this.renderer.shadowMap.enabled=true;
@@ -72,7 +72,7 @@ export class SceneManager {
   this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
   this.camera.position.set(0,4,6);
   this.camera.lookAt(this.target);
-  try{this.effects=new RenderEffects(this)}catch(error){this.renderer.dispose();throw error}
+  try{this.effects=new RenderEffects(this,flatOnly)}catch(error){this.renderer.dispose();throw error}
   host.appendChild(this.renderer.domElement);
   this.renderer.domElement.addEventListener('webglcontextlost',this.onContextLost);
   this.renderer.domElement.addEventListener('webglcontextrestored',this.onContextRestored);
