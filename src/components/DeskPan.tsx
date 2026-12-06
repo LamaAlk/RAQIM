@@ -2,27 +2,22 @@ import { useEffect, type ReactNode } from 'react';
 import type { DeskBinderSection } from './DeskBinderPage';
 import type { DeskBookContent } from '../scene/DeskSurfaceProjection';
 import type { PreviewCover } from '../scene/RaqimMaterialBridge';
-import { MobileShelves, usePhoneWorkspace } from './MobileShelves';
 import { UnifiedScene } from './UnifiedScene';
 
-export function DeskPan({ enabled, previewCover, previewSection, onPreviewChange, previewContent, onBookOptions, wallNear, farSide, children }: {
+export function DeskPan({ enabled, previewCover, previewSection, onPreviewChange, previewContent, onBookOptions, children }: {
   enabled: boolean;
   previewCover?: PreviewCover;
   previewSection?: DeskBinderSection;
   onPreviewChange?: (open: boolean) => void;
   previewContent?: DeskBookContent;
   onBookOptions?: (id: string) => void;
-  wallNear?: ReactNode;
-  farSide: ReactNode;
   children: ReactNode;
 }) {
-  const phone = usePhoneWorkspace();
-  const projected = enabled && !phone;
+  const projected = enabled;
   useEffect(() => {
     onPreviewChange?.(projected);
   }, [projected]); // The callback reflects the calendar state from the render in which the workspace changed.
 
-  if (phone && wallNear) return <MobileShelves board={wallNear} books={farSide}>{children}</MobileShelves>;
   if (!projected) return <>{children}</>;
 
   return (
