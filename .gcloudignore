@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+*.pem
+*.key
+*.log
+graphify-out/
+src/graphify-out/
