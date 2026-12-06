@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2 } from 'lucide-react';
+import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2, Check, Heart, ListChecks, Library } from 'lucide-react';
 import {
   VerseItem,
   SURAHS_META,
@@ -50,6 +50,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
   async function toggleGift(v:GiftVerse){if(!isAdmin||giftBusy)return;setGiftBusy(true);try{const raw=await loadSharedLibrary();if(!raw)throw Error('المكتبة غير متاحة');const data=JSON.parse(raw);const old:GiftVerse[]=Array.isArray(data.dailyQuranGifts)?data.dailyQuranGifts:[];const next=old.some(x=>x.key===v.key)?old.filter(x=>x.key!==v.key):[...old,v];await publishSharedLibrary(JSON.stringify({...data,dailyQuranGifts:next}));setGifts(next);setGiftStatus('تم تحديث مجموعة الهدايا')}catch{setGiftStatus('تعذر حفظ الهدية')}finally{setGiftBusy(false)}}
   async function openGift(){if(giftBusy)return;setGiftBusy(true);try{const raw=await loadSharedLibrary();if(!raw)throw Error();const data=JSON.parse(raw);const pool:GiftVerse[]=Array.isArray(data.dailyQuranGifts)?data.dailyQuranGifts:[];setGifts(pool);if(!pool.length){setGift(null);setGiftStatus('لم تُضف هدايا بعد');return}const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});const key='raqim.quran.gift.'+day;const saved=localStorage.getItem(key);const selected=pool.find(v=>v.key===saved)||pool[Math.floor(Math.random()*pool.length)];localStorage.setItem(key,selected.key);setGift(selected);setGiftStatus('')}catch{setGiftStatus('تعذر فتح الهدية، حاولي مجدداً')}finally{setGiftBusy(false)}}
   const [verses, setVerses] = useState<VerseItem[]>([]);
+  const [secondVerses,setSecondVerses]=useState<VerseItem[]>([]);
+  const [retry,setRetry]=useState(0);
+  const [selecting,setSelecting]=useState(false);
+  const [chosen,setChosen]=useState<Record<string,{verse:VerseItem;page:number}>>({});
+  const [savedNotice,setSavedNotice]=useState('');
+  const [showFavorites,setShowFavorites]=useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [curTimer, setCurTimer] = useState<number>(0);
@@ -62,7 +68,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const curTimerRef = useRef<number>(0);
 
-  const page = state.page;
+  const page = Math.max(1,Math.min(603,Math.floor((Math.max(1,state.page)-1)/2)*2+1));
+  const secondPage=page+1;
+  const favoriteSurahs=state.favoriteSurahs||[];
+  const toggleSurah=(number:number)=>onUpdateState(prev=>({...prev,favoriteSurahs:(prev.favoriteSurahs||[]).includes(number)?(prev.favoriteSurahs||[]).filter(n=>n!==number):[...(prev.favoriteSurahs||[]),number]}));
+  const toggleVerse=(verse:VerseItem,pageNumber:number)=>{setSavedNotice('');setChosen(old=>{const next={...old};if(next[verse.verse_key])delete next[verse.verse_key];else next[verse.verse_key]={verse,page:pageNumber};return next})};
+  const saveChosen=()=>{const items=Object.values(chosen).sort((a,b)=>a.verse.id-b.verse.id);if(!items.length)return;onUpdateState(prev=>{const old=prev.customLibraryVerses||[];const existing=new Set(old.map(v=>v.id));const added=items.flatMap(({verse,page:pageNumber})=>{const number=Number(verse.verse_key.split(':')[0]);const meta=SURAHS_META.find(s=>s.number===number);const id='quran-saved-'+verse.verse_key;if(!meta||existing.has(id))return [];return [{id,groupNumber:99,groupLabel:'آياتي المحفوظة',text:verse.text_uthmani,surahRef:meta.name+': '+verse.verse_number,surahNumber:number,ayahNumber:verse.verse_number,surahName:meta.name,pageNumber}]});return {...prev,customLibraryVerses:[...added,...old],libraryFavoriteIds:[...new Set([...(prev.libraryFavoriteIds||[]),...items.map(x=>'quran-saved-'+x.verse.verse_key)])]}});setChosen({});setSelecting(false);setSavedNotice('حُفظت الآيات في المكتبة — مجموعة آياتي المحفوظة');};
   const surah = getSurahForPage(page);
   const juz = getJuzForPage(page);
   const isBookmarked = state.savedBookmark === page;
@@ -155,10 +166,11 @@ export const QuranView: React.FC<QuranViewProps> = ({
     setLoading(true);
     setError(null);
 
-    fetchQuranPage(page)
-      .then((data) => {
+    Promise.all([fetchQuranPage(page),fetchQuranPage(secondPage)])
+      .then(([data,second]) => {
         if (isCurrent) {
           setVerses(data);
+          setSecondVerses(second);
           setLoading(false);
           if (containerRef.current) {
             containerRef.current.scrollTop = 0;
@@ -175,7 +187,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return () => {
       isCurrent = false;
     };
-  }, [page]);
+  }, [page,secondPage,retry]);
 
   // Smoothly scroll highlighted Ayah into view when navigated from an Ayah card
   useEffect(() => {
@@ -192,10 +204,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
   }, [highlightedVerseKey, loading, verses]);
 
   const handlePageChange = (newPage: number) => {
-    const bounded = Math.max(1, Math.min(604, newPage));
+    const bounded = Math.max(1, Math.min(603, Math.floor((Math.max(1,newPage)-1)/2)*2+1));
     if (bounded === page) return;
 
-    savePageLog(page, curTimer);
+    const elapsed=curTimerRef.current;
+    curTimerRef.current=0;
+    savePageLog(page,elapsed);
     setCurTimer(0);
     setSelectedText('');
     setRibbonPos(null);
@@ -268,136 +282,45 @@ export const QuranView: React.FC<QuranViewProps> = ({
       )}
 
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
-      <div className={`flex-1 min-w-0 max-w-[760px] mx-auto px-3 sm:px-6 pt-3 min-h-0 flex flex-col ${isImmersive ? 'pb-4' : 'pb-10'}`}>
+      <div className={`flex-1 min-w-0 max-w-[1500px] mx-auto px-3 sm:px-6 pt-3 min-h-0 flex flex-col ${isImmersive ? 'pb-4' : 'pb-10'}`}>
         <div className="rounded-xl border border-[#C9B289]/50 p-3 mb-2 text-center shrink-0"><button type="button" disabled={giftBusy} onClick={()=>void openGift()} className="inline-flex items-center gap-2"><Gift size={20}/> هدية اليوم من القرآن</button>{isAdmin&&<div className="text-xs">الآيات المختارة: {gifts.length}</div>}{gift&&<div className="mt-2"><p dir="rtl" className="font-quran text-xl leading-loose">{gift.text}</p><small>سورة {gift.surah} — الآية {gift.number}</small></div>}{giftStatus&&<p role="status" className="text-xs">{giftStatus}</p>}</div>
-        <div
-          ref={containerRef}
-          id="qView"
-          onClick={() => {
-            const sel = window.getSelection()?.toString();
-            if (!sel) onToggleImmersive();
-          }}
-          onMouseUp={handleSelection}
-          onTouchEnd={handleSelection}
-          className="mushaf-madinah-frame flex-1 rounded-xl overflow-y-auto text-[#1A1713] dark:text-[#F3EFE7] select-text px-5 sm:px-11 py-4 sm:py-6 pb-16"
-        >
-          {/* Top Madinah Mushaf Running Header: الجزء (Right) & السورة (Left) */}
-          <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#C9B289]/45 dark:border-[#3C352B]/80 select-none">
-            <span className="font-quran text-sm sm:text-base text-[#735A34] dark:text-[#C5A572]">
-              الجزء {toArIndic(juz)}
-            </span>
-            <span className="font-quran text-sm sm:text-base text-[#735A34] dark:text-[#C5A572]">
-              سورة {surah.name}
-            </span>
-          </div>
-
-          {loading ? (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-[#6E675C] dark:text-[#A59D90] py-20">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
-          ) : error ? (
-            <div className="h-full flex flex-col items-center justify-center gap-3 py-20">
-              <p className="font-alexandria text-xs text-[#6E675C] dark:text-[#A59D90]">{error}</p>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePageChange(page);
-                }}
-                className="font-alexandria text-xs px-4 py-2 bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311] rounded-lg cursor-pointer"
-              >
-                إعادة المحاولة
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {(() => {
-                // Group verses by Surah segment so multi-surah pages (e.g. Juz Amma) render authentic Madinah Surah headers + Basmalah
-                const segments: Array<{
-                  surahNum: number;
-                  startsSurah: boolean;
-                  items: VerseItem[];
-                }> = [];
-
-                verses.forEach((v) => {
-                  const sNum = Number(v.verse_key.split(':')[0]) || surah.number;
-                  const last = segments[segments.length - 1];
-                  if (!last || last.surahNum !== sNum) {
-                    segments.push({
-                      surahNum: sNum,
-                      startsSurah: v.verse_number === 1,
-                      items: [v],
-                    });
-                  } else {
-                    last.items.push(v);
-                  }
-                });
-
-                return segments.map((seg, segIdx) => {
-                  const segMeta =
-                    SURAHS_META.find((s) => s.number === seg.surahNum) || surah;
-                  return (
-                    <div key={`seg_${seg.surahNum}_${segIdx}`} className="space-y-2.5">
-                      {seg.startsSurah && (
-                        <>
-                          <SvgSurahHeader
-                            surahName={segMeta.name}
-                            versesCount={segMeta.versesCount}
-                            className="!my-1"
-                          />
-                          {segMeta.number !== 1 && segMeta.number !== 9 && (
-                            <div className="text-center font-quran text-2xl sm:text-[28px] text-[#1A1713] dark:text-[#F3EFE7] leading-[2] py-0.5">
-                              بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      <div
-                        className={`mushaf-madinah-body ${
-                          page <= 2
-                            ? 'text-2xl sm:text-[32px] text-center'
-                            : 'text-[22px] sm:text-[27px]'
-                        }`}
-                      >
-                        {seg.items.map((verse) => {
-                          const isHighlighted =
-                            Boolean(highlightedVerseKey) &&
-                            verse.verse_key === highlightedVerseKey;
-                          return (
-                            <span
-                              key={verse.id}
-                              data-verse-key={verse.verse_key}
-                              className={`inline transition-colors duration-300 ${
-                                isHighlighted
-                                  ? 'bg-[#C5A572]/28 dark:bg-[#C5A572]/30 rounded-md px-1.5 py-0.5 ring-1 ring-[#8B6F47]/45'
-                                  : ''
-                              }`}
-                            >
-                              {verse.text_uthmani}{' '}
-                              <SvgAyahRosette
-                                verseNumber={verse.verse_number}
-                                size={26}
-                                color={isDark ? '#C5A572' : '#8B6F47'}
-                                badgeBg={isDark ? '#24211D' : '#FAF5E7'}
-                              />{' '}
-                              {isAdmin&&<button type="button" disabled={giftBusy} aria-label="إضافة أو إزالة الآية من الهدايا" aria-pressed={gifts.some(g=>g.key===verse.verse_key)} onClick={e=>{e.stopPropagation();void toggleGift({key:verse.verse_key,text:verse.text_uthmani,surah:segMeta.name,number:verse.verse_number})}} className={gifts.some(g=>g.key===verse.verse_key)?'text-amber-600':'text-gray-400'}><Gift size={15} className="inline"/></button>}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-
-              {/* Bottom Madinah Mushaf Page Number Footer */}
-              <div className="pt-4 mt-4 border-t border-[#C9B289]/40 dark:border-[#3C352B]/70 flex items-center justify-center select-none">
-                <span className="font-quran text-base text-[#735A34] dark:text-[#C5A572]">
-                  {toArIndic(page)}
-                </span>
-              </div>
-            </div>
-          )}
+        <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mb-2 text-xs">
+          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
+          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في المكتبة</button>}
+          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-expanded={showFavorites} onClick={()=>setShowFavorites(v=>!v)}><Heart size={14}/> السور المفضلة ({favoriteSurahs.length})</button>
+          {savedNotice&&<span role="status">{savedNotice}</span>}
+        </div>
+        {showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mb-2 text-xs flex flex-wrap gap-2">
+          {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
+          {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
+        </div>}
+        <div ref={containerRef} id="qView" className="flex-1 min-h-0 overflow-y-auto pb-6" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
+          {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
+          <div className="raqim-quran-spread">
+            {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
+              const meta=getSurahForPage(sheet.number);
+              const segments:Array<{surahNum:number;startsSurah:boolean;items:VerseItem[]}>= [];
+              sheet.items.forEach(v=>{const number=Number(v.verse_key.split(':')[0]);const last=segments[segments.length-1];if(last?.surahNum===number)last.items.push(v);else segments.push({surahNum:number,startsSurah:v.verse_number===1,items:[v]})});
+              return <article key={sheet.number} className="mushaf-madinah-frame min-w-0 min-h-full rounded-lg px-2 sm:px-6 py-3 sm:py-5 flex flex-col" aria-label={'صفحة '+sheet.number}>
+                <header className="flex flex-wrap items-center justify-between gap-1 border-b pb-2 mb-3 text-xs font-quran">
+                  <span>الجزء {toArIndic(getJuzForPage(sheet.number))}</span>
+                  <button type="button" className="flex items-center gap-1" aria-pressed={favoriteSurahs.includes(meta.number)} aria-label={'حفظ سورة '+meta.name+' في المفضلة'} onClick={()=>toggleSurah(meta.number)}>سورة {meta.name}<Heart size={14} fill={favoriteSurahs.includes(meta.number)?'currentColor':'none'}/></button>
+                </header>
+                <div className="flex-1 space-y-3 select-text">{segments.map(seg=>{
+                  const surahMeta=SURAHS_META.find(m=>m.number===seg.surahNum)||meta;
+                  return <section key={seg.surahNum} className="space-y-2">
+                    {seg.startsSurah&&<><button type="button" className="relative w-full block" aria-pressed={favoriteSurahs.includes(seg.surahNum)} aria-label={'حفظ سورة '+surahMeta.name+' في المفضلة'} onClick={()=>toggleSurah(seg.surahNum)}><SvgSurahHeader surahName={surahMeta.name} versesCount={surahMeta.versesCount} className="!my-1"/><Heart size={14} fill={favoriteSurahs.includes(seg.surahNum)?'currentColor':'none'} className="absolute top-1 left-1"/></button>{seg.surahNum!==1&&seg.surahNum!==9&&<div className="font-quran text-center text-xl leading-loose">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</div>}</>}
+                    <div className="mushaf-madinah-body">{seg.items.map(verse=><span key={verse.id} data-verse-key={verse.verse_key} role={selecting?'checkbox':undefined} aria-checked={selecting?!!chosen[verse.verse_key]:undefined} tabIndex={selecting?0:undefined} onClick={selecting?()=>toggleVerse(verse,sheet.number):undefined} onKeyDown={selecting?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggleVerse(verse,sheet.number)}}:undefined} className={(selecting?'cursor-pointer ':'')+(chosen[verse.verse_key]?'bg-neutral-300 dark:bg-neutral-600 rounded ring-1 ring-neutral-500 ':highlightedVerseKey===verse.verse_key?'bg-neutral-200 dark:bg-neutral-700 rounded ':'')}>
+                      {verse.text_uthmani}{' '}<SvgAyahRosette verseNumber={verse.verse_number} size={23} color={isDark?'#ddd':'#555'} badgeBg={isDark?'#222':'#fff'}/>{' '}
+                      {chosen[verse.verse_key]&&<Check size={14} className="inline"/>}
+                      {isAdmin&&!selecting&&<button type="button" disabled={giftBusy} aria-label="إضافة أو إزالة الآية من الهدايا" aria-pressed={gifts.some(g=>g.key===verse.verse_key)} onClick={e=>{e.stopPropagation();void toggleGift({key:verse.verse_key,text:verse.text_uthmani,surah:surahMeta.name,number:verse.verse_number})}} className={gifts.some(g=>g.key===verse.verse_key)?'text-neutral-900':'text-neutral-400'}><Gift size={15} className="inline"/></button>}
+                    </span>)}</div>
+                  </section>
+                })}</div>
+                <footer className="mt-3 pt-2 border-t text-center font-quran text-sm">{toArIndic(sheet.number)}</footer>
+              </article>
+            })}
+          </div>}
         </div>
       </div>
 
@@ -445,7 +368,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           <div className="flex flex-col items-center gap-0.5 py-1 px-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">
             <button
               type="button"
-              onClick={() => handlePageChange(page - 1)}
+              onClick={() => handlePageChange(page - 2)}
               disabled={page <= 1}
               data-tip="الصفحة السابقة"
               data-tip-pos="right"
@@ -475,8 +398,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
             <button
               type="button"
-              onClick={() => handlePageChange(page + 1)}
-              disabled={page >= 604}
+              onClick={() => handlePageChange(page + 2)}
+              disabled={page >= 603}
               data-tip="الصفحة التالية"
               data-tip-pos="right"
               aria-label="التالي"
