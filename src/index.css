@@ -2303,13 +2303,14 @@ img {
   max-height: calc(100% - 164px);
   overflow: visible;
 }
-.desk-preview-controls [role="group"] {
+.desk-preview-controls > [role="group"] {
   flex-direction: column;
   align-items: center;
   gap: 2px;
 }
-.desk-preview-controls :is(button, summary),
-.desk-preview-controls [role="group"] > button {
+.desk-preview-controls > button,
+.desk-preview-controls > details > summary,
+.desk-preview-controls > [role="group"] > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2323,7 +2324,7 @@ img {
   opacity: .38;
 }
 /* its menus open beside the rail, toward the room */
-.desk-preview-controls details > div {
+.desk-preview-controls > details > div {
   top: auto !important;
   bottom: 0 !important;
   left: auto !important;
@@ -2347,8 +2348,10 @@ img {
   padding: 4px 9px;
   border: 1px solid rgba(228, 196, 155, .3);
   border-radius: .5rem;
-  background: #211913;
-  color: #fbefdd;
+  background: rgba(22, 20, 18, .25);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: #fff;
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
@@ -2488,16 +2491,51 @@ img {
 [data-desk-calendar-content][data-desk-turn-sheet] { padding-bottom: 22px; }
 [data-desk-calendar-content][data-desk-turning] { background: inherit; }
 
-/* Unified readable glass surfaces. */
+/* Frosted tool windows: the scene stays visible; no opaque button tiles.
+   Keep explicit colour/material samples and editable page content intact. */
 .raqim-popup-glass, [data-scene-studio] aside, [role="menu"], dialog, [role="dialog"]:not(.fixed.inset-0) {
- background:linear-gradient(145deg,rgba(33,27,22,.86),rgba(33,27,22,.74)) !important;
- backdrop-filter:blur(48px) saturate(125%);
- -webkit-backdrop-filter:blur(48px) saturate(125%);
- box-shadow:inset 0 0 24px rgba(0,0,0,.24),0 8px 24px rgba(0,0,0,.24) !important;
- color:#fff1da;
+  background: rgba(22, 20, 18, .24) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(115%);
+  backdrop-filter: blur(24px) saturate(115%);
+  box-shadow: 0 8px 24px rgba(0,0,0,.15) !important;
+  border-color: rgba(255,255,255,.20) !important;
+  color: #fff;
+  color-scheme: dark;
 }
-.raqim-popup-glass label,.raqim-popup-glass [class*="text-[#57534E]"],.raqim-popup-glass [class*="text-[#1A1917]"] {color:#fff1da!important;}
-.raqim-popup-glass input:not([type="color"]):not([type="range"]),.raqim-popup-glass select {background:#342b24;color:#fff1da;}
+.raqim-popup-glass :where(label, p, span, small, h1, h2, h3, h4, strong, a, button, summary, svg),
+[data-scene-studio] aside :where(label, p, span, small, strong, button, summary, svg),
+[role="menu"] :where(label, p, span, small, strong, button, summary, svg) {
+  color: #fff !important;
+}
+.raqim-popup-glass :is(button, summary):not([style]):not([data-color-swatch]),
+[data-scene-studio] aside :is(button, summary):not([style]),
+[role="menu"] :is(button, summary):not([style]),
+.desk-preview-controls > :is(button, details) > summary,
+.desk-preview-controls > button,
+.desk-preview-controls > [role="group"] > button {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+.desk-preview-controls > [role="group"] { background: transparent !important; }
+.raqim-popup-glass :is(button, summary):focus-visible,
+.desk-preview-controls :is(button, summary):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.raqim-popup-glass button[aria-pressed="true"]:not([style]),
+.desk-preview-controls button[aria-pressed="true"] {
+  outline: 1px solid rgba(255,255,255,.8);
+  outline-offset: -1px;
+}
+.raqim-popup-glass :is(input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: transparent !important;
+  color: #fff !important;
+  border-color: rgba(255,255,255,.30) !important;
+}
+.raqim-popup-glass :is(input,textarea)::placeholder {color:rgba(255,255,255,.7);}
+.desk-preview-controls .desk-preview-settings button { min-height: 28px; width: auto; height: auto; white-space: normal; }
+.desk-preview-controls .desk-preview-settings [role="group"] { align-items: stretch; }
 .raqim-content-line {margin:0;}
 /* The selected workspace font must also override old pasted inline fonts, without changing UI typography. */
 .raqim-notebook-content :where(span,font,p,div,b,strong,i,em,a,li,ul,ol) {font-family:inherit !important;font-size:inherit !important;line-height:inherit !important;}
