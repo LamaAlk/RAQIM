@@ -3050,10 +3050,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onProjectOpen={id => { setSelectedProjectId(id); setGanttMode('daily'); }}
                   onAddProject={() => setShowNewPlanModal(true)}
                   onNotebookPatch={handlePatchActiveNotebook}
-                  onRibbons={() => { openNotebookNow(); requestRibbonsPanel({ left: Math.max(8, window.innerWidth - 320), top: 70 }); }}
-                  onPickBrush={pickBrush}
-                  onEraser={() => { openNotebookNow(); setNotebookActiveTool('eraser'); }}
-                  onAddPhoto={() => { openNotebookNow(); sahifaBarRef.current('images'); }}
+                  onRibbons={() => { openBookSection(false); window.requestAnimationFrame(() => window.requestAnimationFrame(() => requestRibbonsPanel({ left: Math.max(8, window.innerWidth - 320), top: 70 }))); }}
+                  onPickBrush={kind => { openBookSection(false); pickBrush(kind); }}
+                  onEraser={() => { openBookSection(false); setNotebookActiveTool('eraser'); }}
+                  onAddPhoto={() => { openBookSection(false); sahifaBarRef.current('images'); }}
                   onAddSticker={() => sahifaBarRef.current('stickers')}
                   onEditSticker={sticker => { setEditingSticker(sticker); setShowStickerModal(true); }}
                 />}
