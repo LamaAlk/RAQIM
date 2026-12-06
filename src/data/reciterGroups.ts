@@ -217,8 +217,10 @@ export function getRecitersForGroup(
 ): FlowReciterSpec[] {
   if (group === 'disciplined') return DISCIPLINED_RECITERS;
   if (group === 'reverent') return REVERENT_RECITERS;
-  const favSet = new Set(favoriteReciterIds);
-  const favs = ALL_FLOW_RECITERS.filter((r) => favSet.has(r.id));
+  // in the order the favourites were arranged in «استماع»
+  const favs = favoriteReciterIds
+    .map((id) => ALL_FLOW_RECITERS.find((r) => r.id === id))
+    .filter((r): r is FlowReciterSpec => !!r);
   return favs.length > 0 ? favs : [REVERENT_RECITERS[0], DISCIPLINED_RECITERS[0]];
 }
 

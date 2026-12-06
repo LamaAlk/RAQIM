@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2, Check, Heart, ListChecks, Library } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2, Check, Heart, ListChecks, Library, ZoomIn, ZoomOut, Mic, Hand, BookOpenCheck, Square } from 'lucide-react';
+import { useTasmee, tasmeeSupported, type TasmeeWord, type WordState } from '../utils/useTasmee';
+import { TasmeeReportCard } from './TasmeeReport';
+import { spreadReading, surahEndPage, withQuranReading } from '../utils/quranLog';
 import {
   VerseItem,
   SURAHS_META,
@@ -7,7 +10,7 @@ import {
   getSurahForPage,
   getJuzForPage,
 } from '../utils/quranData';
-import { AppState, PageLog, SessionRecord } from '../types';
+import { AppState } from '../types';
 import { SvgAyahRosette } from './SvgEffects';
 import { PageRail } from './PageRail';
 
@@ -104,6 +107,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [showRibbonModal, setShowRibbonModal] = useState<boolean>(false);
   const [ribbonCategory, setRibbonCategory] = useState<string>('أوراد الصباح');
   const [customGroup, setCustomGroup] = useState<string>('');
+  /** read: the Mushaf as is · finger: words appear under the finger · voice: words appear once said (تسميع) */
+  const [mode,setMode]=useState<'read'|'finger'|'voice'>('read');
+  const [revealed,setRevealed]=useState<Set<string>>(()=>new Set());
+  const [zoom,setZoom]=useState(()=>{try{const z=Number(localStorage.getItem('raqim.mushaf.zoom'));return z>=.6&&z<=3?z:1}catch{return 1}});
+  const [surahMenu,setSurahMenu]=useState<{number:number;x:number;y:number}|null>(null);
+  const [showReport,setShowReport]=useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const curTimerRef = useRef<number>(0);
@@ -130,57 +139,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  const savePageLog = useCallback(
-    (pageNumber: number, duration: number) => {
-      if (duration >= 5) {
-        const endTime = Date.now();
-        const startTime = endTime - duration * 1000;
-        const todayStr = new Date().toISOString().split('T')[0];
+  /** Time on the open spread: the first page counts after enough time, the second once you have stayed long enough
+   *  to have moved on to it. The surahs come from the page numbers. */
+  const logSpread = useCallback((anyPage: number, duration: number) => {
+    const first = Math.max(1, Math.min(603, Math.floor((Math.max(1, anyPage) - 1) / 2) * 2 + 1));
+    const reading = spreadReading(first, first + 1, duration);
+    if (reading) onUpdateState(prev => withQuranReading(prev, reading));
+  }, [onUpdateState]);
 
-        const surahInfo = getSurahForPage(pageNumber);
-        const newSession: SessionRecord = {
-          id: 'quran_' + Date.now(),
-          type: 'quran',
-          title: `ص ${pageNumber} · ${surahInfo.name}`,
-          details: `ص ${pageNumber}`,
-          page: pageNumber,
-          startPoint: pageNumber,
-          endPoint: pageNumber,
-          planRefId: 'proj_khatma_10',
-          entrySource: 'auto',
-          startTime,
-          endTime,
-          durationSeconds: duration,
-          date: todayStr,
-        };
-
-        onUpdateState((prev) => {
-          const currentLogs = { ...prev.logs };
-          const existing = currentLogs[pageNumber];
-          const newDur = existing ? existing.dur + duration : duration;
-          const logEntry: PageLog = {
-            dur: newDur,
-            date: new Date().toLocaleDateString('ar-SA'),
-            timestamp: endTime,
-          };
-          return {
-            ...prev,
-            logs: {
-              ...currentLogs,
-              [pageNumber]: logEntry,
-            },
-            sessions: [newSession, ...(prev.sessions || [])],
-          };
-        });
-      }
-    },
-    [onUpdateState]
-  );
-
-  const savePageLogRef = useRef(savePageLog);
+  const savePageLogRef = useRef(logSpread);
   useEffect(() => {
-    savePageLogRef.current = savePageLog;
-  }, [savePageLog]);
+    savePageLogRef.current = logSpread;
+  }, [logSpread]);
 
   useEffect(() => {
     const activePage = state.page;
@@ -248,7 +218,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
     const elapsed=curTimerRef.current;
     curTimerRef.current=0;
-    savePageLog(state.page,elapsed);
+    logSpread(state.page,elapsed);
     setCurTimer(0);
     setSelectedText('');
     setRibbonPos(null);
@@ -288,6 +258,93 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
+  // the two pages' Madinah lines, and their words in reading order
+  const rowsFirst=useMemo(()=>getMushafRows(page,verses),[page,verses]);
+  const rowsSecond=useMemo(()=>getMushafRows(secondPage,secondVerses),[secondPage,secondVerses]);
+  const wordKey=(sheetPage:number,verse:VerseItem,position:number|string)=>sheetPage+':'+verse.verse_key+':'+position;
+  const spreadWords=useMemo<TasmeeWord[]>(()=>{
+    const list:TasmeeWord[]=[];
+    for(const [sheetPage,rows] of [[page,rowsFirst],[secondPage,rowsSecond]] as const){
+      for(const row of rows||[])for(const {word,verse,label} of row.words||[]){
+        if(word.char_type_name==='end')continue;
+        list.push({key:wordKey(sheetPage,verse,word.position),text:word.text_uthmani||label,surah:Number(verse.verse_key.split(':')[0]),ayah:verse.verse_number,position:Number(word.position),page:sheetPage});
+      }
+    }
+    return list;
+  },[page,secondPage,rowsFirst,rowsSecond]);
+  const wordIndex=useMemo(()=>new Map(spreadWords.map((w,i)=>[w.key,i])),[spreadWords]);
+  const modesAvailable=!!rowsFirst&&!!rowsSecond;
+  const tasmee=useTasmee(spreadWords);
+
+  // a new spread starts hidden again
+  useEffect(()=>{setRevealed(new Set());tasmee.reset();setShowReport(false)},[page]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const wordClass=(key:string)=>{
+    if(mode==='finger')return revealed.has(key)?'raqim-word':'raqim-word is-hidden';
+    if(mode==='voice'){const st:WordState=tasmee.states[key]??'hidden';return 'raqim-word is-'+st;}
+    return '';
+  };
+
+  /** Finger mode: the finger rests under a line, so look just above it; touching a word shows it and the next one. */
+  const revealAt=(x:number,y:number)=>{
+    const lineHeight=containerRef.current?.querySelector<HTMLElement>('.raqim-mushaf-line')?.offsetHeight||28;
+    for(const dy of [lineHeight*.55,lineHeight*.2,lineHeight*.9]){
+      const el=document.elementFromPoint(x,y-dy)?.closest<HTMLElement>('[data-wkey]');
+      const key=el?.dataset.wkey;
+      const index=key!=null?wordIndex.get(key):undefined;
+      if(index==null)continue;
+      const next=spreadWords[index+1]?.key;
+      if(revealed.has(key!)&&(!next||revealed.has(next)))return;
+      setRevealed(old=>{const s2=new Set(old);s2.add(key!);if(next)s2.add(next);return s2});
+      return;
+    }
+  };
+  const fingerHandlers=mode==='finger'?{
+    onPointerDown:(e:React.PointerEvent)=>revealAt(e.clientX,e.clientY),
+    onPointerMove:(e:React.PointerEvent)=>{if(e.pointerType==='mouse'||e.buttons)revealAt(e.clientX,e.clientY)},
+  }:{};
+
+  // the voice recitation's report is kept as a reading of the pages reached
+  const reportSaved=useRef<object|null>(null);
+  useEffect(()=>{
+    const r=tasmee.report;
+    if(!r||reportSaved.current===r)return;
+    reportSaved.current=r;
+    setShowReport(true);
+    const reached=spreadWords.filter(w=>{const st=tasmee.states[w.key];return st==='shown'||st==='helped'});
+    if(!reached.length)return;
+    const toPage=Math.max(...reached.map(w=>w.page));
+    onUpdateState(prev=>withQuranReading(prev,{fromPage:page,toPage,seconds:r.seconds,source:'voice',details:'تسميع · الحفظ '+r.memorization+'٪ · الانسيابية '+r.fluency+'٪'}));
+    curTimerRef.current=0;setCurTimer(0);
+  },[tasmee.report]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changeZoom=(z:number)=>{const next=Math.round(Math.max(.6,Math.min(3,z))*100)/100;setZoom(next);try{localStorage.setItem('raqim.mushaf.zoom',String(next))}catch{/* private mode */}};
+  useEffect(()=>{
+    const el=containerRef.current;if(!el)return;
+    const wheel=(e:WheelEvent)=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();setZoom(z=>{const next=Math.round(Math.max(.6,Math.min(3,z*(e.deltaY<0?1.1:1/1.1)))*100)/100;try{localStorage.setItem('raqim.mushaf.zoom',String(next))}catch{/* private mode */}return next})};
+    el.addEventListener('wheel',wheel,{passive:false});
+    return()=>el.removeEventListener('wheel',wheel);
+  },[loading]);
+
+  const flash=(text:string)=>{setSavedNotice(text);window.setTimeout(()=>setSavedNotice(old=>old===text?'':old),4000)};
+  const logSurah=(number:number)=>{
+    const meta=SURAHS_META.find(m=>m.number===number);if(!meta)return;
+    onUpdateState(prev=>withQuranReading(prev,{fromPage:meta.startPage,toPage:surahEndPage(number),seconds:0,source:'manual',title:'سورة '+meta.name,details:'سورة '+meta.name+' كاملة'}));
+    setSurahMenu(null);flash('سُجّلت قراءة سورة '+meta.name+' اليوم');
+  };
+  const logChosen=()=>{
+    const items=(Object.values(chosen) as Array<{verse:VerseItem;page:number}>).sort((a,b)=>a.verse.id-b.verse.id);
+    if(!items.length)return;
+    const runs:string[]=[];
+    let start=items[0],prevItem=items[0];
+    const close=(a:typeof start,b:typeof start)=>{const n=Number(a.verse.verse_key.split(':')[0]);const name=SURAHS_META.find(m=>m.number===n)?.name||'';runs.push(name+' '+toArIndic(a.verse.verse_number)+(b.verse.verse_number!==a.verse.verse_number?'–'+toArIndic(b.verse.verse_number):''))};
+    for(const it of items.slice(1)){if(it.verse.id!==prevItem.verse.id+1){close(start,prevItem);start=it}prevItem=it}
+    close(start,prevItem);
+    const pages=items.map(i=>i.page);
+    onUpdateState(prev=>withQuranReading(prev,{fromPage:Math.min(...pages),toPage:Math.max(...pages),seconds:0,source:'manual',title:runs.join('، '),details:'آيات محددة: '+runs.join('، ')}));
+    setChosen({});setSelecting(false);flash('سُجّلت قراءة '+toArIndic(items.length)+' آية اليوم');
+  };
+
   const handleConfirmAddRibbon = () => {
     const groupName = customGroup.trim() || ribbonCategory;
     if (selectedText) {
@@ -325,6 +382,26 @@ export const QuranView: React.FC<QuranViewProps> = ({
         {!isImmersive&&<div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mb-1 text-xs">
           <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
           {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في المكتبة</button>}
+          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded border px-3 py-1 disabled:opacity-40 flex items-center gap-1" onClick={logChosen}><BookOpenCheck size={14}/> تسجيل قراءتها اليوم</button>}
+          <div role="group" aria-label="طريقة القراءة" className="flex rounded border overflow-hidden">
+            {([['read','قراءة',null],['finger','بالإصبع',<Hand key="h" size={14}/>],['voice','تسميع بالصوت',<Mic key="m" size={14}/>]] as const).map(([id,label,icon])=>
+              <button key={id} type="button" aria-pressed={mode===id} disabled={id!=='read'&&!modesAvailable}
+                onClick={()=>{tasmee.reset();setRevealed(new Set());setSelecting(false);setMode(id)}}
+                className={'px-2 py-1 flex items-center gap-1 disabled:opacity-40 '+(mode===id?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>{icon}{label}</button>)}
+          </div>
+          {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>setRevealed(new Set())}>إخفاء من جديد</button>}
+          {mode==='voice'&&(tasmee.status==='listening'
+            ?<button type="button" className="rounded bg-[#B42318] text-white px-3 py-1 flex items-center gap-1" onClick={tasmee.stop}><Square size={12}/> إنهاء التسميع</button>
+            :<button type="button" className="rounded bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311] px-3 py-1 flex items-center gap-1" disabled={!tasmeeSupported()} onClick={tasmee.start}><Mic size={14}/> {tasmee.status==='done'?'تسميع من جديد':'ابدئي التسميع'}</button>)}
+          {mode==='voice'&&<span className="rounded-full bg-[#FFF4E5] text-[#7A4A12] dark:bg-[#3A2A14] dark:text-[#F0C68A] px-2 py-0.5 text-[11px]">النسخة تحت التدريب</span>}
+          {mode==='voice'&&<span role="status" className="text-[11px]">{
+            !tasmeeSupported()?'التسميع بالصوت يعمل في Chrome وEdge وSafari.'
+            :tasmee.status==='denied'?'اسمحي للموقع باستخدام الميكروفون ثم أعيدي المحاولة.'
+            :tasmee.status==='error'?'انقطعت خدمة التعرّف على الصوت، أعيدي المحاولة.'
+            :tasmee.prompting?'القارئ يكمل عنك… أعيدي ما قاله وأكملي'
+            :tasmee.status==='listening'?'أسمعك… الكلمة التي تتأخرين فيها يتغير لونها، وبعد خمس ثوانٍ يكمل القارئ كلمتين'
+            :'الآيات مخفية وتظهر حين تقولينها'}</span>}
+          {mode!=='read'&&!modesAvailable&&<span className="text-[11px]">هذه الصفحة بلا بيانات أسطر، فالإخفاء غير متاح فيها.</span>}
           <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-expanded={showFavorites} onClick={()=>setShowFavorites(v=>!v)}><Heart size={14}/> السور المفضلة ({favoriteSurahs.length})</button>
           {savedNotice&&<span role="status">{savedNotice}</span>}
         </div>}
@@ -332,12 +409,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
           {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
           {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
         </div>}
-        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
+        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting||mode!=='read'?undefined:handleSelection} onTouchEnd={selecting||mode!=='read'?undefined:handleSelection}>
           {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
-          <div className="raqim-quran-spread">
+          <div className="raqim-quran-spread" style={zoom!==1?{width:zoom*100+'%',height:zoom*100+'%',margin:zoom<1?'0 auto':undefined}:undefined}>
             {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
               const meta=getSurahForPage(sheet.number);
-              const rows=getMushafRows(sheet.number,sheet.items);
+              const rows=sheet.number===page?rowsFirst:rowsSecond;
               const segments:Array<{surahNum:number;startsSurah:boolean;items:VerseItem[]}>= [];
               sheet.items.forEach(v=>{const number=Number(v.verse_key.split(':')[0]);const last=segments[segments.length-1];if(last?.surahNum===number)last.items.push(v);else segments.push({surahNum:number,startsSurah:v.verse_number===1,items:[v]})});
               return <article key={sheet.number} className={"mushaf-madinah-frame raqim-mushaf-sheet min-w-0 flex flex-col "+(rows?"raqim-mushaf-exact":"raqim-mushaf-fallback")} aria-label={'صفحة '+sheet.number}>
@@ -345,12 +422,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   <span>الجزء {toArIndic(getJuzForPage(sheet.number))}</span>
                   <button type="button" className="flex items-center gap-1" aria-pressed={favoriteSurahs.includes(meta.number)} aria-label={'حفظ سورة '+meta.name+' في المفضلة'} onClick={()=>toggleSurah(meta.number)}>سورة {meta.name}<Heart size={14} fill={favoriteSurahs.includes(meta.number)?'currentColor':'none'}/></button>
                 </header>
-                {rows?<div className={'raqim-mushaf-lines '+(sheet.number<=2?'raqim-mushaf-opening':'')} style={{gridTemplateRows:'repeat('+rows.length+',minmax(0,1fr))'}}>
-                  {rows.map(row=>row.words?<FittedMushafLine key={row.line}>{row.words.map(({word,verse,label},i)=><span key={verse.verse_key+'-'+word.position+'-'+i} data-verse-key={verse.verse_key} role={selecting?'checkbox':undefined} aria-checked={selecting?!!chosen[verse.verse_key]:undefined} tabIndex={selecting&&Number(word.position)===1?0:undefined} onClick={selecting?()=>toggleVerse(verse,sheet.number):undefined} onKeyDown={selecting?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleVerse(verse,sheet.number)}}:undefined} className={(selecting?'cursor-pointer ':'')+(chosen[verse.verse_key]||highlightedVerseKey===verse.verse_key?'bg-neutral-200 dark:bg-neutral-700 rounded ':'')}>{word.char_type_name==='end'?<span className="raqim-mushaf-verse-no">{toArIndic(verse.verse_number)}</span>:label}{' '}</span>)}</FittedMushafLine>:<div key={row.line} className="raqim-mushaf-heading">{row.bismillah?'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ':<button type="button" aria-pressed={favoriteSurahs.includes(row.heading!)} onClick={()=>toggleSurah(row.heading!)}>سورة {SURAHS_META.find(m=>m.number===row.heading)?.name}</button>}</div>)}
+                {rows?<div {...fingerHandlers} className={'raqim-mushaf-lines '+(sheet.number<=2?'raqim-mushaf-opening ':'')+(mode==='finger'?'raqim-finger':'')} style={{gridTemplateRows:'repeat('+rows.length+',minmax(0,1fr))'}}>
+                  {rows.map(row=>row.words?<FittedMushafLine key={row.line}>{row.words.map(({word,verse,label},i)=><span key={verse.verse_key+'-'+word.position+'-'+i} data-verse-key={verse.verse_key} data-wkey={word.char_type_name==='end'?undefined:wordKey(sheet.number,verse,word.position)} role={selecting?'checkbox':undefined} aria-checked={selecting?!!chosen[verse.verse_key]:undefined} tabIndex={selecting&&Number(word.position)===1?0:undefined} onClick={selecting?()=>toggleVerse(verse,sheet.number):undefined} onKeyDown={selecting?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleVerse(verse,sheet.number)}}:undefined} className={(word.char_type_name==='end'?'':wordClass(wordKey(sheet.number,verse,word.position))+' ')+(selecting?'cursor-pointer ':'')+(chosen[verse.verse_key]||highlightedVerseKey===verse.verse_key?'bg-neutral-200 dark:bg-neutral-700 rounded ':'')}>{word.char_type_name==='end'?<span className="raqim-mushaf-verse-no">{toArIndic(verse.verse_number)}</span>:label}{' '}</span>)}</FittedMushafLine>:<div key={row.line} className="raqim-mushaf-heading">{row.bismillah?'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ':<button type="button" aria-haspopup="menu" onClick={e=>setSurahMenu({number:row.heading!,x:e.clientX,y:e.clientY})}>سورة {SURAHS_META.find(m=>m.number===row.heading)?.name}</button>}</div>)}
                 </div>:<div className="flex-1 space-y-2 select-text"><p className="text-[10px] text-neutral-500 text-center">عرض نص الصفحة — بيانات الأسطر الأصلية غير متاحة</p>{segments.map(seg=>{
                   const surahMeta=SURAHS_META.find(m=>m.number===seg.surahNum)||meta;
                   return <section key={seg.surahNum} className="space-y-2">
-                    {seg.startsSurah&&<><button type="button" className="relative w-full block" aria-pressed={favoriteSurahs.includes(seg.surahNum)} aria-label={'حفظ سورة '+surahMeta.name+' في المفضلة'} onClick={()=>toggleSurah(seg.surahNum)}><span className="block text-center font-quran text-lg font-medium py-1">سورة {surahMeta.name}</span><Heart size={14} fill={favoriteSurahs.includes(seg.surahNum)?'currentColor':'none'} className="absolute top-1 left-1"/></button>{seg.surahNum!==1&&seg.surahNum!==9&&<div className="font-quran text-center text-xl leading-loose">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</div>}</>}
+                    {seg.startsSurah&&<><button type="button" className="relative w-full block" aria-haspopup="menu" aria-label={'سورة '+surahMeta.name+': تسجيل القراءة أو المفضلة'} onClick={e=>setSurahMenu({number:seg.surahNum,x:e.clientX,y:e.clientY})}><span className="block text-center font-quran text-lg font-medium py-1">سورة {surahMeta.name}</span><Heart size={14} fill={favoriteSurahs.includes(seg.surahNum)?'currentColor':'none'} className="absolute top-1 left-1"/></button>{seg.surahNum!==1&&seg.surahNum!==9&&<div className="font-quran text-center text-xl leading-loose">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</div>}</>}
                     <div className="mushaf-madinah-body">{seg.items.map(verse=><span key={verse.id} data-verse-key={verse.verse_key} role={selecting?'checkbox':undefined} aria-checked={selecting?!!chosen[verse.verse_key]:undefined} tabIndex={selecting?0:undefined} onClick={selecting?()=>toggleVerse(verse,sheet.number):undefined} onKeyDown={selecting?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggleVerse(verse,sheet.number)}}:undefined} className={(selecting?'cursor-pointer ':'')+(chosen[verse.verse_key]?'bg-neutral-300 dark:bg-neutral-600 rounded ring-1 ring-neutral-500 ':highlightedVerseKey===verse.verse_key?'bg-neutral-200 dark:bg-neutral-700 rounded ':'')}>
                       {verse.text_uthmani}{' '}<SvgAyahRosette verseNumber={verse.verse_number} size={23} color={isDark?'#ddd':'#555'} badgeBg={isDark?'#222':'#fff'}/>{' '}
                       {chosen[verse.verse_key]&&<Check size={14} className="inline"/>}
@@ -403,6 +480,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
             >
               <Maximize2 className="w-3 h-3" />
             </button>
+            <button type="button" onClick={()=>changeZoom(zoom+.2)} disabled={zoom>=3} data-tip="تكبير" data-tip-pos="right" aria-label="تكبير الصفحة"
+              className="w-6 h-6 rounded-md border border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#24211D] text-[#5E584F] dark:text-[#A59D90] flex items-center justify-center disabled:opacity-30"><ZoomIn className="w-3 h-3"/></button>
+            <button type="button" onClick={()=>changeZoom(1)} data-tip="الحجم الأصلي" data-tip-pos="right" aria-label={'الحجم '+Math.round(zoom*100)+'٪، العودة للحجم الأصلي'}
+              className="text-[7.5px] font-mono tabular-nums text-[#6E675C] dark:text-[#A59D90] leading-none">{Math.round(zoom*100)}%</button>
+            <button type="button" onClick={()=>changeZoom(zoom-.2)} disabled={zoom<=.6} data-tip="تصغير" data-tip-pos="right" aria-label="تصغير الصفحة"
+              className="w-6 h-6 rounded-md border border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FFFFFF] dark:bg-[#24211D] text-[#5E584F] dark:text-[#A59D90] flex items-center justify-center disabled:opacity-30"><ZoomOut className="w-3 h-3"/></button>
           </div>
 
           {/* Center: Page Turn & Direct Page Jump */}
@@ -468,6 +551,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
           </div>
         </PageRail>
       )}
+
+      {surahMenu&&(()=>{const meta=SURAHS_META.find(m=>m.number===surahMenu.number)!;const fav=favoriteSurahs.includes(meta.number);return <>
+        <div className="fixed inset-0 z-40" onClick={()=>setSurahMenu(null)}/>
+        <div role="menu" aria-label={'سورة '+meta.name} className="fixed z-50 min-w-48 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-xl p-1.5 text-sm"
+          style={{top:Math.min(surahMenu.y+8,window.innerHeight-120),left:Math.max(8,Math.min(surahMenu.x-96,window.innerWidth-200))}}>
+          <button type="button" role="menuitem" autoFocus className="w-full text-right rounded-lg px-3 py-2 hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center gap-2" onClick={()=>logSurah(meta.number)}><BookOpenCheck size={15}/> قرأتُ سورة {meta.name} اليوم</button>
+          <button type="button" role="menuitem" className="w-full text-right rounded-lg px-3 py-2 hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center gap-2" onClick={()=>{toggleSurah(meta.number);setSurahMenu(null)}}><Heart size={15} fill={fav?'currentColor':'none'}/> {fav?'إزالة من المفضلة':'إضافة للمفضلة'}</button>
+        </div></>})()}
+      {showReport&&tasmee.report&&<TasmeeReportCard report={tasmee.report} pages={'ص '+toArIndic(page)+'–'+toArIndic(secondPage)} onClose={()=>setShowReport(false)} onRetry={()=>{setShowReport(false);tasmee.start()}}/>}
 
       {/* Add Ribbon Modal */}
       {showRibbonModal && (

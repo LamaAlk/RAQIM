@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookHeart, BookOpen, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FolderClosed, FolderOpen, GitBranch, GitBranchPlus, Volume2, Heart, ImagePlus, Layers, LayoutGrid, Loader2, Maximize2, Minus, Network, Palette, Pause, Play, Plus, Repeat, RotateCcw, Search, Shield, ShieldCheck, Shuffle, Square, Trash2, Type, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookHeart, Headphones, BookOpen, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FolderClosed, FolderOpen, GitBranch, GitBranchPlus, Volume2, Heart, ImagePlus, Layers, LayoutGrid, Loader2, Maximize2, Minus, Network, Palette, Pause, Play, Plus, Repeat, RotateCcw, Search, Shield, ShieldCheck, Shuffle, Square, Trash2, Type, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   AppState,
   AyahFlowState,
@@ -41,6 +41,7 @@ import { VerseCardsPanel } from './VerseCardsPanel';
 import type { DraggedVerse } from './AyahFlowCanvas';
 import { fetchVerseRun } from '../utils/quranSearch';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
+import { ListeningPanel } from './ListeningPanel';
 import { PageRail } from './PageRail';
 import { LIBRARY_SECTION_EVENT, LibrarySectionRequest, takePendingLibrarySection } from '../utils/libraryRequest';
 
@@ -302,7 +303,7 @@ const MisbahaTabIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h
   </svg>
 );
 
-type LibrarySection = 'duas' | 'dhikr' | 'verses' | 'groups' | 'ayah_flow';
+type LibrarySection = 'duas' | 'dhikr' | 'verses' | 'groups' | 'ayah_flow' | 'listen';
 
 interface DuasViewProps {
   state: AppState;
@@ -1395,6 +1396,8 @@ export const DuasView: React.FC<DuasViewProps> = ({
       ? `${filteredVerses.length} آية`
       : librarySection === 'ayah_flow'
       ? `${ayahFlowState.nodes.length} عقدة`
+      : librarySection === 'listen'
+      ? `${(state.ayahFlow?.playback.favoriteReciterIds.length ?? 0)} قارئ مفضل`
       : `${libraryCollections.length} مجموعة`;
 
   const libraryTabs: Array<{ id: LibrarySection; label: string; icon: React.ReactNode }> = [
@@ -1405,6 +1408,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
     },
     { id: 'verses', label: 'آياتي والسور المفضلة', icon: <Heart className="w-3 h-3 shrink-0" /> },
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
+    { id: 'listen', label: 'استماع — القرّاء المفضلون', icon: <Headphones className="w-3 h-3 shrink-0" /> },
   ];
 
   const saveQuranFavorite=async(v:DraggedVerse)=>{
@@ -2269,6 +2273,8 @@ export const DuasView: React.FC<DuasViewProps> = ({
               )}
             </div>
           )}
+
+          {librarySection === 'listen' && <ListeningPanel state={state} onUpdateState={onUpdateState} />}
 
           {/* ========================================================= */}
           {/* TAB 4: مجموعات (مثل التحصين + مجموعات الآيات والأدعية والورد) */}
