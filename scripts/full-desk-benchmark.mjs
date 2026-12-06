@@ -43,7 +43,7 @@ try{
   });
   try{
    await page.goto('http://127.0.0.1:4180/'+which+'/?profile=1',{waitUntil:'domcontentloaded',timeout:120000});
-   await page.waitForFunction(()=>window.__deskObserved?.ready!==null&&window.__deskObserved?.ready!==undefined,{timeout:180000});
+   await page.waitForFunction(()=>window.__deskObserved?.ready!==null&&window.__deskObserved?.ready!==undefined,undefined,{timeout:180000});
    await page.waitForFunction(()=>window.__deskObserved.frames.length>=61,undefined,{timeout:120000}).catch(()=>{});
    const data=await page.evaluate(()=>{
     const p=window.__deskObserved;
