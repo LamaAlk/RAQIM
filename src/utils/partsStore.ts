@@ -7,14 +7,6 @@ import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
 import tableWoodHeight from '../assets/textures/table-warm-oak-height.webp';
 import tableWood from '../assets/textures/table-warm-oak.webp';
-import cork from '../assets/textures/cork.webp';
-import corkShade from '../assets/textures/cork-shade.webp';
-import feltLight from '../assets/textures/felt-light.webp';
-import feltLightShade from '../assets/textures/felt-light-shade.webp';
-import fibre1 from '../assets/textures/fibre-1.webp';
-import fibre1Shade from '../assets/textures/fibre-1-shade.webp';
-import fibre2 from '../assets/textures/fibre-2.webp';
-import fibre2Shade from '../assets/textures/fibre-2-shade.webp';
 
 /**
  * The named parts of the scene, and their single look. One store, one generated stylesheet:
@@ -134,30 +126,15 @@ export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
   table: { img: tableWood, bump: tableWoodHeight, reliefDepth: 26, scale: 56, repeatPattern: { overlap: 18 } },
 };
 
-/** The photos that were the defaults before the high-resolution library: a saved look still carrying
- *  one of them as-is is the old default, not her choice, so it gives way to the part's material. */
-const OLD_DEFAULT_PICTURES = new Set<string>([cork, corkShade, feltLight, feltLightShade, fibre1, fibre1Shade, fibre2, fibre2Shade]);
-// Recover built-in image references saved by the short-lived split-assets build.
-const bundledLookImages: Record<string, string> = {
-  'table-warm-oak': tableWood, 'table-warm-oak-height': tableWoodHeight,
-  cork, 'cork-shade': corkShade, 'felt-light': feltLight, 'felt-light-shade': feltLightShade,
-  'fibre-1': fibre1, 'fibre-1-shade': fibre1Shade, 'fibre-2': fibre2, 'fibre-2-shade': fibre2Shade,
-};
-function recoverBundledLookImage(value?: string): string | undefined {
-  if (!value || /^(data:|blob:|https?:)/i.test(value)) return value;
-  const name = value.match(/(?:^|\/)assets\/([^/]+)-[A-Za-z0-9_-]{8}\.webp(?:[?#].*)?$/)?.[1];
-  return name && bundledLookImages[name] ? bundledLookImages[name] : value;
-}
-const dropOldDefaults = (looks: Record<string, PartLook> = {}) => {
-  const out: Record<string, PartLook> = {};
-  for (const [k, saved] of Object.entries(looks)) {
-    const L = saved && { ...saved, img: recoverBundledLookImage(saved.img), bump: recoverBundledLookImage(saved.bump) };
-    if (L?.img && OLD_DEFAULT_PICTURES.has(L.img)) {
-      const { img: _i, bump: _b, rough: _r, sharp: _s, scale: _c, ...rest } = L;
-      out[k] = rest;
-    } else out[k] = L;
-  }
-  return out;
+// Retired defaults are never recovered from old bundle paths. Current oak maps remain untouched.
+const retiredDefaultNames=new Set(['felt-dark','felt-light','cork','fibre-1','fibre-2','felt-dark-shade','felt-light-shade','cork-shade','fibre-1-shade','fibre-2-shade']);
+const bundledLookImages:Record<string,string>={'table-warm-oak':tableWood,'table-warm-oak-height':tableWoodHeight};
+function savedBundleName(value?:string){return value&&!/^(data:|blob:|https?:)/i.test(value)?value.match(/(?:^|\/)assets\/([^/]+)-[A-Za-z0-9_-]{8}\.webp(?:[?#].*)?$/)?.[1]:undefined}
+function recoverBundledLookImage(value?:string):string|undefined{const name=savedBundleName(value);if(name&&retiredDefaultNames.has(name))return undefined;return name&&bundledLookImages[name]?bundledLookImages[name]:value}
+const dropOldDefaults=(looks:Record<string,PartLook>={})=>{
+ const out:Record<string,PartLook>={};
+ for(const [key,saved] of Object.entries(looks))out[key]=saved&&{...saved,img:recoverBundledLookImage(saved.img),bump:recoverBundledLookImage(saved.bump)};
+ return out;
 };
 
 export const BOOKS_FRAME_DEFAULT: ScreenMargins = { t: 6, r: 4, b: 6, l: 4 };
