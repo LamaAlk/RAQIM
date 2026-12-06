@@ -327,6 +327,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
 
     // Ayah picker modal state
     const [pickerTarget, setPickerTarget] = useState<AyahPickerTarget | null>(null);
+    const [addingSurah,setAddingSurah]=useState(false);
     const [pickerTab, setPickerTab] = useState<'library' | 'quran'>('library');
     const [pickerSearch, setPickerSearch] = useState('');
     const [pickerSurah, setPickerSurah] = useState<number>(94);
@@ -602,7 +603,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         const queue: QueueEntry[] = [];
         const firstPair = orderedPairs[0];
         const firstIsBasmalah =
-          firstPair.item.surahNumber === 1 && firstPair.item.ayahNumber === 1;
+          (firstPair.item.surahNumber === 1 && firstPair.item.ayahNumber === 1) || firstPair.item.surahNumber===9;
 
         // Basmalah is recited ONCE at the very beginning of the sequence
         if (!firstIsBasmalah) {
@@ -625,10 +626,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
           // a run (e.g. الفاتحة ١–٧) is recited whole each time, by the same reciter
           const last = Math.max(item.ayahNumber, item.ayahEnd ?? item.ayahNumber);
           for (let rep = 1; rep <= reps; rep++) {
-            const reciter = playback.rotateReciterPerRep
-              ? pool[(baseStartIdx + rotationStep) % pool.length]
-              : pool[baseStartIdx];
             for (let a = item.ayahNumber; a <= last; a++) {
+              const reciter = playback.rotateReciterPerAyah || playback.rotateReciterPerRep ? pool[(baseStartIdx + rotationStep) % pool.length] : pool[baseStartIdx];
               queue.push({
                 kind: 'ayah',
                 nodeId,
@@ -640,8 +639,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                 totalReps: reps,
                 reciter,
               });
+              if(playback.rotateReciterPerAyah)rotationStep++;
             }
-            rotationStep += 1;
+            if(!playback.rotateReciterPerAyah)rotationStep += 1;
           }
         });
 
@@ -654,6 +654,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         flashNotice,
         playQueueAt,
         playback.rotateReciterPerRep,
+        playback.rotateReciterPerAyah,
         startReciterForPlayback,
       ]
     );
@@ -1275,6 +1276,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         playback: {
           ...prev.playback,
           rotateReciterPerRep: !prev.playback.rotateReciterPerRep,
+          rotateReciterPerAyah: false,
         },
       }));
       flashNotice(
@@ -1284,6 +1286,19 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
       );
     };
 
+    const toggleRotatePerAyah=()=>{onChangeFlowState(prev=>({...prev,playback:{...prev.playback,rotateReciterPerAyah:!prev.playback.rotateReciterPerAyah,rotateReciterPerRep:false}}));};
+    const addWholeSurah=async()=>{
+      if(!pickerTarget||addingSurah)return;
+      const target=pickerTarget.nodeId,meta=selectedSurahMeta;
+      setAddingSurah(true);
+      try{
+        const text=await mushafText({surahNumber:meta.number,ayahNumber:1,ayahEnd:meta.versesCount});
+        if(!text.trim())throw Error('empty');
+        const item:AyahFlowItem={id:makeId('fi'),surahNumber:meta.number,ayahNumber:1,ayahEnd:meta.versesCount,surahName:meta.name,text,repetitions:1,verified:true};
+        onChangeFlowState(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===target?{...n,items:[...n.items,item]}:n),playback:{...prev.playback,rotateReciterPerAyah:true,rotateReciterPerRep:false}}));
+        setPickerTarget(null);flashNotice('أضيفت السورة كاملة بالتسلسل، كل آية بقارئ مختلف');
+      }catch{flashNotice('تعذر جلب السورة كاملة. حاولي مرة أخرى.');}finally{setAddingSurah(false)}
+    };
     const toggleGroupLoop = (nodeId: string) => {
       setLoopedGroupIds((prev) => {
         const nextVal = !prev[nodeId];
@@ -1333,7 +1348,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         const endY = child.y + 12;
 
         const dy = Math.max(44, Math.abs(endY - startY) * 0.5);
-        const d = `M ${startX} ${startY} C ${startX} ${startY + dy}, ${endX} ${endY - dy}, ${endX} ${endY}`;
+        const midY=startY+(endY-startY)/2;
+        const d = `M ${startX} ${startY} V ${midY} H ${endX} V ${endY}`;
 
         const isActive =
           activePlayback?.entry.nodeId === child.id ||
@@ -1363,7 +1379,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
 
     return (
       <div
-        className="relative w-full h-full overflow-hidden select-none bg-[#F5F3EC] dark:bg-[#141311] transition-colors"
+        className="raqim-flow-canvas relative w-full h-full overflow-hidden select-none bg-[#F5F3EC] dark:bg-[#141311] transition-colors"
         dir="rtl"
       >
         {/* Interactive Pannable / Zoomable Spatial Canvas */}
@@ -1411,7 +1427,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       ? '#557BC0'
                       : '#85A5DB'
                   }
-                  strokeWidth={3.5}
+                  strokeWidth={2.5}
                   strokeLinecap="round"
                 />
               ))}
@@ -2163,6 +2179,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                 </div>
               </label>
 
+              <label className="flex items-start gap-2 p-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 cursor-pointer"><input type="checkbox" checked={!!playback.rotateReciterPerAyah} onChange={toggleRotatePerAyah} className="mt-1 accent-neutral-800"/><span className="text-xs"><strong>كل آية بقارئ مختلف</strong><br/>تشغيل الآيات بالترتيب، وتدوير القراء من المجموعة المختارة بعد كل آية.</span></label>
               {/* Quiet Basmalah Rule Note */}
               <div className="px-2.5 py-1.5 rounded-lg border border-[#EFECE5] dark:border-[#282520] text-[10px] font-alexandria text-[#7D756A] dark:text-[#A69E91]">
                 تُقرأ البسملة مرة واحدة فقط في بداية التسلسل ثم تتوالى الآيات مباشرة.
@@ -2498,6 +2515,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                     />
                   </div>
 
+                  {pickerTarget.mode!=='edit-item'&&<button type="button" disabled={addingSurah} onClick={()=>void addWholeSurah()} className="w-full rounded border border-neutral-400 px-3 py-2 text-xs disabled:opacity-50">{addingSurah?'جاري جلب السورة…':'إضافة السورة كاملة — كل آية بقارئ مختلف'}</button>}
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
