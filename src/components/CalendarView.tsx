@@ -323,24 +323,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [timelineSpeedMult, setTimelineSpeedMult] = useState<number>(1);
   const [localCalPrefs, setLocalCalPrefs] = useState<CalendarStylePreferences>(DEFAULT_CAL_PREFS);
 
-  // Live current-time synchronization shared 1:1 between the side timeline board and the notebook
+  // Keep the visible clock current without timers in hidden tabs.
   useEffect(() => {
-    if (timelinePlaying) {
-      const timer = window.setInterval(() => {
-        setSyncedHourDec((prev) => {
-          const next = prev + 0.03 * timelineSpeedMult;
-          return next >= 24 ? next - 24 : next;
-        });
-      }, 120);
-      return () => window.clearInterval(timer);
-    }
-    const syncRealClock = () => {
-      const d = new Date();
-      setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+    let timer: number | undefined;
+    const tick = () => {
+      if (timelinePlaying) {
+        setSyncedHourDec((prev) => (prev + 0.03 * timelineSpeedMult) % 24);
+      } else {
+        const d = new Date();
+        setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+      }
     };
-    syncRealClock();
-    const id = window.setInterval(syncRealClock, 10000);
-    return () => window.clearInterval(id);
+    const stop = () => { if (timer !== undefined) window.clearInterval(timer); timer = undefined; };
+    const syncVisibility = () => {
+      stop();
+      if (document.hidden) return;
+      if (!timelinePlaying) tick();
+      timer = window.setInterval(tick, timelinePlaying ? 120 : 10000);
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => { stop(); document.removeEventListener('visibilitychange', syncVisibility); };
   }, [timelinePlaying, timelineSpeedMult]);
 
   const rawStoredCalPrefs = onUpdateState ? state.calendarPreferences || {} : localCalPrefs;
@@ -3167,10 +3170,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <PageRail label="أدوات الصحيفة" className="py-1.5">
             <DialRailButtons
               atFar={false}
+              showShelf={!live3D}
               shelved={!!state.deskBooksShelved}
               onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
             />
             <AtelierLeftRail
+          live3D={live3D}
           projects={projects}
           selectedProject={effectiveProject}
           notebook={activeNotebook}
