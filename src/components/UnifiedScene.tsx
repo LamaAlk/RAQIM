@@ -1,3 +1,4 @@
+import { useCloudSession } from '../cloud/CloudSession';
 import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
 import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
@@ -51,6 +52,8 @@ const primaryNotebookIds=new Set(['notebook','binder-sample']);
 const stationIcons:Record<string,LucideIcon>={desk:LampDesk,board:Presentation,notebook:NotebookPen,calendar:CalendarDays};
 
 export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
+ const {isAdmin}=useCloudSession();
+ const adminRef=useRef(isAdmin);adminRef.current=isAdmin;
  const [readerId,setReaderId]=useState<string|null>(null);
  const [sidePlans,setSidePlans]=useState(false);
  const readerRef=useRef(readerId);readerRef.current=readerId;
@@ -62,7 +65,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    const id=(event as CustomEvent<string>).detail;
    if(!contentRef.current?.books.some(book=>book.id===id))return;
    setSidePlans(false);setReaderId(id);setSelected(id);
-   runtime.current?.camera.tiltHead(deskCameraAngles.top);
+   runtime.current?.camera.tiltHead(deskCameraAngles.top,false,!adminRef.current);
    setPreset(null);setActiveStation(null);setFocusMode(null);
   };
   window.addEventListener(OPEN_DESK_BOOK_EVENT,open);
@@ -75,8 +78,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const cameraPanel=useRef<HTMLElement>(null);
  const [cameraPanelOpen,setCameraPanelOpen]=useState(false);
  const [cameraLocks,setCameraLocks]=useState<string[]>(['rotation.z','rotation.y']);
- const toggleCameraLock=(key:string)=>setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key]);
- useEffect(()=>{runtime.current?.camera.setLocks(cameraLocks)},[cameraLocks]);
+ const toggleCameraLock=(key:string)=>{if(isAdmin)setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key])};
+ const effectiveLocks=isAdmin?cameraLocks:['rotation.x','rotation.y','rotation.z'];
+ useEffect(()=>{runtime.current?.camera.setLocks(effectiveLocks);if(!isAdmin)setCameraPanelOpen(false)},[isAdmin,cameraLocks]);
  const focusButtons=useRef<Record<string,HTMLButtonElement|null>>({});
  const [stations,setStations]=useState(readCameraStations);
  const [activeStation,setActiveStation]=useState<number|null>(null);
@@ -104,7 +108,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const hostElement=host.current;
  let scene:SceneManager;
  try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement))}catch(e){finishScene('error');setError(String(e));return}
- const camera=new CameraManager(scene);camera.setLocks(cameraLocks);
+ const camera=new CameraManager(scene);camera.setLocks(effectiveLocks);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
  const onRenderSize=(event:Event)=>{
@@ -312,7 +316,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>{setActiveStation(null)},()=>{},(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
+ },()=>{setActiveStation(null)},()=>{},(dx,dy)=>{if(focusRef.current||!adminRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.getObjectByProperty('isSpotLight',true)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
@@ -376,7 +380,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  // The wheel walks the camera along where it looks: the view is open in every direction.
  const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setActiveStation(null);setPreset(null)};
  scene.renderer.domElement.addEventListener('wheel',onWheel,{passive:false});
- camera.tiltHead(deskCameraAngles.top,true);
+ camera.tiltHead(deskCameraAngles.top,true,!adminRef.current);
  let alive=true;
  let sourceSky:THREE.DataTexture|undefined;
  let skyLobe:ReturnType<typeof dominantSkyLight>|undefined;
@@ -587,7 +591,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   const action=(event as CustomEvent<WhiteboardRequest>).detail?.action;
   if(!action)return;
   const station=deskStationPresets.find(item=>item.id==='board');
-  if(station)camera.recall(station.transform);
+  if(station)camera.recall(station.transform,!adminRef.current);
   setPreset('board');
   
   setBoardPanel(true);
@@ -619,7 +623,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   } catch {}
  };
  const returnHome=()=>{
-  runtime.current?.camera.tiltHead(deskCameraAngles.top);
+  runtime.current?.camera.tiltHead(deskCameraAngles.top,false,!adminRef.current);
   
   setActiveStation(null);
   setPreset(null);
@@ -652,7 +656,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   const station=deskStationPresets.find(item=>item.id===id);
   if(!station)return;
   changeFocalLength(station.focalLength);
-  runtime.current?.camera.recall(station.transform);
+  runtime.current?.camera.recall(station.transform,!isAdmin);
   
   setPreset(id);
   if(id==='board')setBoardPanel(true);
@@ -701,7 +705,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    if(document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]'))return;
    const motion=deskCameraKeyMotion(event);
    const current=runtime.current;
-   if(!motion||!current||focusRef.current)return;
+   if(!motion||!current||focusRef.current||!adminRef.current)return;
    const {field,axis,delta}=motion;
    event.preventDefault();
    event.stopPropagation();
@@ -730,7 +734,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
-  {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
+  {isAdmin && !loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
     className="raqim-popup-glass absolute left-3 bottom-3 z-[45] w-fit max-w-[calc(100%-24px)] rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
    <div className="flex items-center justify-between px-2"><span>الكاميرا · الموضع والدوران</span><button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)}>×</button></div>
    <svg viewBox="0 0 240 142" role="img" aria-label="محاور الكاميرا: X يمين ويسار، Y ارتفاع، H عمق" className="mx-auto block h-[60px] w-[110px] max-w-full" dir="ltr">
@@ -762,7 +766,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
     </>}
     <button type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
    </>}
-   {!loading && runtime.current && <>
+   {isAdmin && !loading && runtime.current && <>
     <span className="desk-bar-sep" aria-hidden="true" />
     <button type="button" data-tip="نافذة الكاميرا — المحاور والبعد البؤري" aria-label="نافذة الكاميرا" aria-expanded={cameraPanelOpen} onClick={()=>{setCameraPanelOpen(v=>!v)}}><Camera size={18} /></button>
     <details name="desk-preview-tools" className="relative">
@@ -791,7 +795,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
     <summary data-tip="إعدادات" aria-label="إعدادات" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Settings size={18} /></summary>
     <div className="raqim-popup-glass desk-preview-settings absolute bottom-full left-0 z-10 mb-2 grid w-60 max-w-[calc(100vw-24px)] gap-1 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
       <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
-     <p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>
+     {isAdmin&&<p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>}
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===selected)??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && content?.books.some(item=>item.id===selected) && <button type="button" onClick={()=>onBookOptions(selected)}>خيارات الكتاب</button>}
      {notebook&&<span className="text-center">صفحة {notebook.page}</span>}
