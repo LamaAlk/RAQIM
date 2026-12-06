@@ -2561,3 +2561,10 @@ img {
 .raqim-archive-content[data-raqim-archive="binder"] [data-desk-projected="calendar"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="binder"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="notebook"]{display:none!important}
 .raqim-archive-content[data-raqim-archive="binder"]>[data-desk-projected="binder"]{background:#fff;color:#222}
 .raqim-archive-content[data-raqim-archive="binder"] [data-desk-projected="notebook"]{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;height:auto!important;visibility:visible!important;pointer-events:auto!important}
+
+/* Left rail: the icons sit on the frosted glass alone — no frame around each button or button group.
+   An active button keeps its filled highlight. */
+aside[aria-label="الشريط الجانبي"] :is(button, nav, div) { border-color: transparent !important; }
+aside[aria-label="الشريط الجانبي"] :is(button, nav, div)[class*="bg-[#FFFFFF]"]:not([class*="!bg-"]),
+aside[aria-label="الشريط الجانبي"] div[class*="bg-[#EFECE5]"] { background: transparent !important; box-shadow: none !important; }
+aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hover { background: rgba(255, 255, 255, 0.12) !important; }
