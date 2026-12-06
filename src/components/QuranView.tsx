@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Loader2, Check, Heart, ListChecks, Library } from 'lucide-react';
+import { BookLoader } from './BookLoader';
+import { ChevronRight, ChevronLeft, RotateCcw, Maximize2, Bookmark, BookmarkCheck, Plus, Check, Heart, ListChecks, Library } from 'lucide-react';
 import {
   VerseItem,
   SURAHS_META,
@@ -333,7 +334,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
         </div>}
         <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
-          {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
+          {loading?<div className="grid place-items-center py-20"><BookLoader label="جارٍ فتح المصحف…"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
           <div className="raqim-quran-spread">
             {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
               const meta=getSurahForPage(sheet.number);

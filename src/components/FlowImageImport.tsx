@@ -1,10 +1,11 @@
 import {useState} from 'react';
-import {ImagePlus,Loader2,Trash2} from 'lucide-react';
+import {ImagePlus,Trash2} from 'lucide-react';
 import type {AyahFlowItem} from '../types';
 import {SURAHS_META} from '../utils/quranData';
 import {fetchVerseRun} from '../utils/quranSearch';
 import {compressPicture} from '../utils/compressPicture';
 import {flowImportToken} from '../cloud/cloud';
+import {BookLoader} from './BookLoader';
 
 type Kind='ayah'|'surah'|'dua'|'note'|'unknown';
 type Row={kind:Kind;text:string;surahNumber:number;fromAyah:number;toAyah:number;repetitions:number;referenceOnly:boolean};
@@ -69,6 +70,6 @@ export default function FlowImageImport({onImport}:{onImport:(title:string,items
  <label className="flex gap-2 items-center text-xs">التكرار<input type="number" min={1} max={99} value={r.repetitions} onChange={e=>change(i,{repetitions:Number(e.target.value)})} className="w-16 border rounded px-1"/></label>
  </div>)}
  {rows.length>0&&<><label className="flex gap-2 text-xs"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> راجعت النص والتصنيف، وأوافق على جلب النص القرآني من المصحف.</label><button type="button" disabled={!confirmed||busy} onClick={()=>void save()} className="w-full bg-black text-white rounded-full p-2 text-xs disabled:opacity-40">حفظ البطاقات في الملف</button></>}
- <div role="status" className="text-xs">{busy&&<Loader2 size={14} className="inline animate-spin"/>} {status}</div>
+ {busy?<BookLoader size={8} label={rows.length?'جارٍ الحفظ والتحقق من المصحف…':'جارٍ قراءة الصورة وتصنيف النصوص…'}/>:<div role="status" className="text-xs">{status}</div>}
  </div>;
 }

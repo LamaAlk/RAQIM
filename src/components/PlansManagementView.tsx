@@ -24,6 +24,7 @@ import {
   parseFortificationInput,
 } from '../utils/fortificationData';
 import { PlanSharingEditor } from './social/PlanSharingEditor';
+import { BookLoader } from './BookLoader';
 
 interface PlansManagementViewProps {
   state: AppState;
@@ -1135,7 +1136,7 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
           <div className="space-y-2">
             <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl bg-white dark:bg-[#1D1C24] cursor-pointer hover:opacity-90 transition-opacity">
               {busy ? (
-                <Loader2 className="w-5 h-5 animate-spin text-[#49494A] dark:text-[#E6E2F0]" />
+                <BookLoader size={4} className="text-[#49494A] dark:text-[#E6E2F0]" />
               ) : (
                 <ImagePlus className="w-5 h-5 text-[#49494A] dark:text-[#E6E2F0]" />
               )}

@@ -2574,6 +2574,11 @@ img {
 .raqim-book-loader .page.left::after{transform:translateX(calc(var(--leaf-width) - var(--page-length) - var(--spine-length)/2 + var(--line-width) - var(--page-offset-x)))}
 .raqim-book-loader .page:not(.left)::after{transform:translateX(calc(var(--spine-length)/2 - var(--line-width) + var(--page-offset-x)))}
 @keyframes raqim-book-flip{to{transform:rotate(-180deg)}}
+/* the shared loader: pages driven from script (they speed up), Arabic page-turn direction, percentage inside the spine */
+.raqim-book-loader-frame{position:relative;display:inline-block;line-height:1}
+.raqim-book-loader-frame .raqim-book-loader{--color:var(--loader-color);transform:scaleX(-1);font-size:inherit}
+.raqim-book-loader .page.driven{animation:none}
+.raqim-book-loader-percent{position:absolute;left:50%;bottom:.7ch;transform:translateX(-50%);width:5ch;text-align:center;font-size:1.35em;font-weight:700;font-variant-numeric:tabular-nums;color:var(--loader-color);direction:rtl}
 @media(prefers-reduced-motion:reduce){.raqim-book-loader .page:not(.static){display:none}}
 
 

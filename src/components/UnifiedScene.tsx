@@ -72,6 +72,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
+ const [loadProgress,setLoadProgress]=useState(0);
  const cameraPanel=useRef<HTMLElement>(null);
  const [cameraPanelOpen,setCameraPanelOpen]=useState(false);
  const [cameraLocks,setCameraLocks]=useState<string[]>(['rotation.z','rotation.y']);
@@ -598,7 +599,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  window.addEventListener(WB_EVENT,handleBoardRequest);
  const initialMaterials=bootTask('scene: material setup',()=>materials.setNotebookCover(cover??{}));
  let readyFrame=0;
- void Promise.allSettled([initialSky,initialBinder,initialTable,initialMaterials,initialTopWood,initialUserModels]).then(results=>{
+ // the loader's percentage: each of the six resources is one step, and the first drawn frame is the last
+ const loadSteps=[initialSky,initialBinder,initialTable,initialMaterials,initialTopWood,initialUserModels];
+ for(const step of loadSteps)void Promise.resolve(step).catch(()=>{}).finally(()=>{if(alive)setLoadProgress(p=>Math.min(6/7,p+1/7))});
+ void Promise.allSettled(loadSteps).then(results=>{
   if(!alive)return;
   const materialLoad=results[3];
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
@@ -729,7 +733,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const reader=content?.books.find(item=>item.id===readerId);
  return <div className="absolute inset-0 bg-[#211913]">
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
-  {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
+  {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading progress={loadProgress} /></div>}
   {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
     className="raqim-popup-glass absolute left-3 bottom-3 z-[45] w-fit max-w-[calc(100%-24px)] rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
    <div className="flex items-center justify-between px-2"><span>الكاميرا · الموضع والدوران</span><button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)}>×</button></div>
