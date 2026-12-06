@@ -23,7 +23,6 @@ import {
   Palette,
   Type,
 } from 'lucide-react';
-import { AMBIENT_LIGHTS, setAmbient, setAmt, useAmbient, useAmt } from '../utils/ambientLight';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
@@ -66,49 +65,6 @@ const MisbahaBeadsNavIcon: React.FC<{ className?: string }> = ({ className = 'w-
 
 const BTN =
   'w-6 h-6 rounded-md bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572] flex items-center justify-center transition-colors cursor-pointer shrink-0';
-
-/** One of the room lights in the rail's bulb menu, with its brightness and contrast under it (0 = almost transparent). */
-const AmbientRow: React.FC<{ l: (typeof AMBIENT_LIGHTS)[number]; active: boolean; onPick: () => void }> = ({ l, active, onPick }) => {
-  const amt = useAmt(l.id);
-  return (
-    <div className={`rounded-lg ${active ? 'bg-[#EFECE5] dark:bg-[#24211D]' : ''}`}>
-      <button
-        type="button"
-        role="menuitemradio"
-        aria-checked={active}
-        onClick={onPick}
-        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right cursor-pointer hover:bg-[#EFECE5] dark:hover:bg-[#24211D]"
-      >
-        <span className="w-5 h-5 rounded-full bg-[#1A1917] text-[#F6D58E] text-[10px] font-bold flex items-center justify-center shrink-0">{l.n}</span>
-        <span className="flex flex-col">
-          <span className="font-semibold">{l.label}</span>
-          <span className="text-[10px] text-[#7A7266] dark:text-[#9A9285]">{l.hint}</span>
-        </span>
-      </button>
-      {l.id !== 'none' && (
-        <div className="px-3 pb-2 grid grid-cols-2 gap-x-3 gap-y-1.5" onClick={(e) => e.stopPropagation()}>
-          {([['b', 'السطوع'], ['c', 'التباين'], ['s', 'الحدة'], ['d', 'بُعد الضوء']] as const).map(([k, t]) => (
-            <label key={k} className="text-[10px] text-[#57534E] dark:text-[#B8B2A6] flex flex-col gap-0.5">
-              <span className="flex justify-between">
-                <span>{t}</span>
-                <strong className="tabular-nums">{amt[k]}</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={amt[k]}
-                aria-label={`${t} — ${l.label}`}
-                onChange={(e) => setAmt(l.id, { [k]: +e.target.value })}
-                className="w-full accent-[#964112]"
-              />
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
 
 const MenuItem: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <button
@@ -231,7 +187,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const [studioLightingRequest, setStudioLightingRequest] = useState(0);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
-  const ambient = useAmbient();
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
   const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
   const [clickSound, setClickSound] = useState<boolean>(() => isClickSoundOn());
@@ -477,7 +432,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
             data-tip-pos="right"
             aria-label="إضاءة الغرفة"
             aria-expanded={showLightMenu}
-            className={`${BTN} ${showLightMenu || ambient !== 'none' ? '!bg-[#1A1917] !text-[#F6D58E] dark:!bg-[#C5A572] dark:!text-[#141311] !border-transparent' : ''}`}
+            className={`${BTN} ${showLightMenu ? '!bg-[#1A1917] !text-[#F6D58E] dark:!bg-[#C5A572] dark:!text-[#141311] !border-transparent' : ''}`}
           >
             <Lightbulb className="w-3 h-3" />
           </button>
@@ -492,7 +447,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
               >
                 <button type="button" aria-label="إغلاق الإضاءة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>setShowLightMenu(false)}>×</button>
                 <LightingPresetMenu />
-                <button type="button" onClick={()=>{setAmbient('none');setShowLightMenu(false);setStudioLightingRequest(n=>n+1);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
+                <button type="button" onClick={()=>{setShowLightMenu(false);setStudioLightingRequest(n=>n+1);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
               </div>
             </>
           )}
