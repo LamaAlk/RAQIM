@@ -515,7 +515,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    previousReader=readerRef.current;
   }
   if(binder&&current){
-   binder.paper.setPage(current.renderedSpread?current.notebook.page:1,current.notebook.count,current.renderedSpread);
+   binder.paper.setPage(current.renderedSpread?Math.min(current.notebook.count-2,current.notebook.page+1):1,current.notebook.count,current.renderedSpread);
    binder.paper.update();
    binder.root.userData.paperSurface={right:binder.paper.surfaceY('right'),left:binder.paper.surfaceY('left'),turning:binder.paper.turning};
   }
@@ -523,7 +523,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    const model=sideBooks.get(item.id);
    if(!model||readerRef.current!==item.id)continue;
    const plans=sidePlansRef.current;
-   const page=(plans?60:0)+2*(plans?item.planningSpread??0:item.spread??0)+(plans?item.planningPageHalf??0:item.pageHalf??0)+1;
+   const page=Math.min(Math.max(120,item.pages.length)-2,(plans?60:0)+2*(plans?item.planningSpread??0:item.spread??0)+2);
    model.paperRig.setPage(page,Math.max(120,item.pages.length));model.paperRig.update();
    model.root.userData.paperSurface={right:model.paperRig.surfaceY('right'),left:model.paperRig.surfaceY('left'),turning:model.paperRig.turning};
   }
@@ -711,7 +711,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
     {content.renderedSpread && notebook && <>
      <button type="button" data-tip="الصفحة السابقة" aria-label="الصفحة السابقة" disabled={notebook.page<=1} onClick={()=>stepPage(-1)}><ChevronRight size={18} /></button>
-     <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.page>=notebook.count} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
+     <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.page+1>=notebook.count} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
     </>}
     <button type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
    </>}

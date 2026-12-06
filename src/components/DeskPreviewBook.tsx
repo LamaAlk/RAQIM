@@ -22,15 +22,14 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
   const first = planning ? BOOK_SECTION_PAGES : 0;
   const end = planning ? BOOK_PAGE_COUNT : BOOK_SECTION_PAGES;
   const stored = planning ? book.planningSpread ?? 0 : book.spread ?? 0;
-  const half=planning?book.planningPageHalf??0:book.pageHalf??0;
-  const index = Math.min(end - 1, first + Math.max(0,stored) * 2 + half);
+  const index = Math.min(end - 2, first + Math.max(0,stored) * 2);
   const go = (page: number) => {
     const next=Math.max(first,Math.min(end-1,page))-first;
-    update?.({...book,[planning?'planningSpread':'spread']:Math.floor(next/2),[planning?'planningPageHalf':'pageHalf']:next%2 as 0|1});
+    update?.({...book,[planning?'planningSpread':'spread']:Math.floor(next/2),[planning?'planningPageHalf':'pageHalf']:0});
   };
 
   return (
-    <section data-desk-projected="side-book" data-desk-object={book.id} data-desk-page-side={index%2?'left':'right'} dir="rtl" aria-label={book.title || 'دفتر جانبي'}
+    <section data-desk-projected="side-book" data-desk-object={book.id} dir="rtl" aria-label={book.title || 'دفتر جانبي'}
       className="absolute flex h-[340px] w-[510px] flex-col gap-2 p-2 text-[16px] text-[#3d2d25]">
       <div className="flex items-center justify-between gap-2 rounded bg-[#f8efdf]/95 px-2 py-1">
         <strong>{book.title || 'دفتر المكتب'}</strong>
@@ -42,7 +41,7 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
       </div>
       <div data-desk-turn-sheet className="relative flex min-h-0 flex-1 flex-col gap-2">
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
-          {[index].map(page => (
+          {[index,index+1].filter(page=>page<end).map(page => (
             <label key={page} className="flex min-h-0 flex-col p-1.5" style={{gridColumn:page%2?2:1,backgroundColor:book.paperColor || "#fbf5e7"}}>
               <textarea aria-label={`صفحة ${page + 1}`} readOnly={!update} value={book.pages[page] ?? ''}
                 style={{fontFamily:typography?.contentFontCss||'Amiri, serif',fontSize:measured,lineHeight:`${typography?.contentLineHeightPx??28}px`,position:'relative',top:-(typography?.contentTextOffsetPx??0),backgroundColor:'transparent',backgroundImage:ruling,backgroundRepeat:'repeat'}}
@@ -57,9 +56,9 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
           ))}
         </div>
         <div className="flex items-center justify-between rounded bg-[#f8efdf]/95 px-2 py-1">
-          <DeskPageGrip direction="right" disabled={index <= first || !update} onTurn={() => go(index - 1)}>السابق</DeskPageGrip>
-          <span>{index+1} / {BOOK_PAGE_COUNT} · {index%2?'ظهر الورقة':'وجه الورقة'}</span>
-          <DeskPageGrip direction="left" disabled={index + 1 >= end || !update} onTurn={() => go(index + 1)}>التالي</DeskPageGrip>
+          <DeskPageGrip direction="right" disabled={index <= first || !update} onTurn={() => go(index - 2)}>السابق</DeskPageGrip>
+          <span>{index+1}–{index+2} / {BOOK_PAGE_COUNT}</span>
+          <DeskPageGrip direction="left" disabled={index + 2 >= end || !update} onTurn={() => go(index + 2)}>التالي</DeskPageGrip>
         </div>
       </div>
     </section>

@@ -102,30 +102,24 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
       if(element.offsetWidth===0||element.offsetHeight===0){element.removeAttribute('data-desk-projection-visible');continue;}
       let surface: typeof surfaces[number] | undefined = surfaces.find(item => item.id === element.dataset.deskProjected);
       if (!surface) continue;
-      // The desk notebook keeps one body: once the ring binder is on the desk, the opened pages are laid on its
-      // own sheet, one page of the spread at a time (the right page first, as an Arabic book reads).
+      // Project the complete spread across both covers; no half-width clipping.
       const binderHost = surface.id === 'notebook' && scene.objects.has('binder-sample');
       if (binderHost) {
         const base = surfaces.find(item => item.id === 'binder')!;
-        const left = element.dataset.deskPageSide === 'left';
         const physical = scene.objects.get('binder-sample')?.userData.paperSurface;
-        surface = {...base,left:base.left-(left?base.width:0),height:physical?.[left?'left':'right']??base.height};
+        surface = {...base,left:base.left-base.width,width:base.width*2,height:Math.max(physical?.left??base.height,physical?.right??base.height)};
         element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
       }
       element.toggleAttribute('data-desk-binder-host', binderHost);
       const object = scene.objects.get(surface.objectId ?? element.dataset.deskObject ?? '');
-      if (!element || !object) continue;
+      if (!object) continue;
       if(surface.id==='side-book'){
         const physical=object.userData.paperSurface;
         element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
-        surface={...surface,height:physical?.[element.dataset.deskPageSide==='left'?'left':'right']??surface.height};
+        surface={...surface,height:Math.max(physical?.left??surface.height,physical?.right??surface.height)};
       }
-      const offsetWidth = binderHost ? element.offsetWidth / 2 : element.offsetWidth, { offsetHeight } = element;
-      if (binderHost) {
-        const side = element.dataset.deskPageSide;
-        const shift = side === 'left' ? '0px' : `${-offsetWidth}px`;
-        if (element.style.getPropertyValue('--desk-page-shift') !== shift) element.style.setProperty('--desk-page-shift', shift);
-      }
+      const {offsetWidth,offsetHeight}=element;
+      element.style.removeProperty('--desk-page-shift');
       if (!offsetWidth || !offsetHeight) continue;
       object.updateWorldMatrix(true, false);
       projection.multiplyMatrices(view, object.matrixWorld);
