@@ -57,8 +57,10 @@ export async function loadBinderAtlas(anisotropy: number) {
   // Preserve the atlas, original vertex positions and material indices. Only the
   // explicitly labelled paper regions move into their own independently addressable mesh.
   const paperRegions = new Set([0, 1, 2, 12, 18, 19, 20, 21, 23, 24]);
-  const paperGeometry = geometry.clone();
-  paperGeometry.clearGroups();
+  // Both meshes select disjoint material groups from the same immutable vertex buffers.
+  const paperGeometry = new THREE.BufferGeometry();
+  paperGeometry.setIndex(geometry.index);
+  for (const [name, attribute] of Object.entries(geometry.attributes)) paperGeometry.setAttribute(name, attribute);
   geometry.clearGroups();
   regions.forEach(({ start, count }, index) => {
     (paperRegions.has(index) ? paperGeometry : geometry).addGroup(start, count, index);
