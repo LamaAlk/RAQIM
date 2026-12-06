@@ -3025,6 +3025,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <SahifaAddBar
                 renderAdditions={close => <AdditionsPanel
                   books={state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS}
+                  mapMemories={state.mapMemories || []}
+                  onMapMemoriesChange={mapMemories => onUpdateState?.(prev => ({ ...prev, mapMemories }))}
                   projects={projects}
                   projectId={effectiveProject.id}
                   notebook={activeNotebook}
