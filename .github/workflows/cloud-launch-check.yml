@@ -1,0 +1,24 @@
+name: Cloud launch check
+on:
+  push:
+    branches: [cloud-launch]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production container
+        run: docker build -t raqim:cloud-test .
+      - name: Verify container responds
+        run: |
+          docker run -d --name raqim-test -p 8080:8080 raqim:cloud-test
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/api/time; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/api/time
+          curl -fsS http://localhost:8080/ -o /tmp/raqim.html
+          test -s /tmp/raqim.html
