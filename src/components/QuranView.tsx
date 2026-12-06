@@ -76,7 +76,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const saveChosen=()=>{const items=Object.values(chosen).sort((a,b)=>a.verse.id-b.verse.id);if(!items.length)return;onUpdateState(prev=>{const old=prev.customLibraryVerses||[];const existing=new Set(old.map(v=>v.id));const added=items.flatMap(({verse,page:pageNumber})=>{const number=Number(verse.verse_key.split(':')[0]);const meta=SURAHS_META.find(s=>s.number===number);const id='quran-saved-'+verse.verse_key;if(!meta||existing.has(id))return [];return [{id,groupNumber:99,groupLabel:'آياتي المحفوظة',text:verse.text_uthmani,surahRef:meta.name+': '+verse.verse_number,surahNumber:number,ayahNumber:verse.verse_number,surahName:meta.name,pageNumber}]});return {...prev,customLibraryVerses:[...added,...old],libraryFavoriteIds:[...new Set([...(prev.libraryFavoriteIds||[]),...items.map(x=>'quran-saved-'+x.verse.verse_key)])]}});setChosen({});setSelecting(false);setSavedNotice('حُفظت الآيات في المكتبة — مجموعة آياتي المحفوظة');};
   const surah = getSurahForPage(page);
   const juz = getJuzForPage(page);
-  const isBookmarked = state.savedBookmark === page;
+  const isBookmarked = state.savedBookmark === state.page;
   const isDark = state.theme === 'dark';
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   }, [savePageLog]);
 
   useEffect(() => {
-    const activePage = page;
+    const activePage = state.page;
     return () => {
       const elapsed = curTimerRef.current;
       if (elapsed >= 5) {
@@ -151,7 +151,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
         savePageLogRef.current(activePage, elapsed);
       }
     };
-  }, [page]);
+  }, [state.page]);
 
   const formatTimer = (sec: number) => {
     const hours = Math.floor(sec / 3600);
@@ -201,15 +201,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
       }
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [highlightedVerseKey, loading, verses]);
+  }, [highlightedVerseKey, loading, verses, secondVerses]);
 
   const handlePageChange = (newPage: number) => {
-    const bounded = Math.max(1, Math.min(603, Math.floor((Math.max(1,newPage)-1)/2)*2+1));
-    if (bounded === page) return;
+    if (newPage === state.page) return;
 
     const elapsed=curTimerRef.current;
     curTimerRef.current=0;
-    savePageLog(page,elapsed);
+    savePageLog(state.page,elapsed);
     setCurTimer(0);
     setSelectedText('');
     setRibbonPos(null);
@@ -217,14 +216,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
     onUpdateState((prev) => ({
       ...prev,
-      page: bounded,
+      page: Math.max(1,Math.min(604,newPage)),
     }));
   };
 
   const toggleBookmark = () => {
     onUpdateState((prev) => ({
       ...prev,
-      savedBookmark: prev.savedBookmark === page ? undefined : page,
+      savedBookmark: prev.savedBookmark === state.page ? undefined : state.page,
     }));
   };
 
@@ -294,7 +293,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
           {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
           {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
         </div>}
-        <div ref={containerRef} id="qView" className="flex-1 min-h-0 overflow-y-auto pb-6" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
+        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="flex-1 min-h-0 overflow-y-auto pb-6" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
           {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
           <div className="raqim-quran-spread">
             {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
@@ -383,7 +382,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               type="number"
               min={1}
               max={604}
-              value={page}
+              value={state.page}
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10);
