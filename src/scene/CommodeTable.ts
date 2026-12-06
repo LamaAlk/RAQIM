@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bootTask} from '../utils/bootProfiler';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../assets/commode/model.glb?url';
 import colorUrl from '../assets/commode/color.webp';
@@ -10,8 +11,8 @@ import { bindCommodeWood, projectCommodeWood } from './CommodeWood';
 export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, anisotropy: number, wood: THREE.MeshPhysicalMaterial) {
   const loader = new THREE.TextureLoader();
   const [asset, ...maps] = await Promise.allSettled([
-    new GLTFLoader().loadAsync(modelUrl),
-    ...[colorUrl, normalUrl, surfaceUrl].map(url => loader.loadAsync(url)),
+    bootTask('table: GLB decode',()=>new GLTFLoader().loadAsync(modelUrl)),
+    ...[colorUrl, normalUrl, surfaceUrl].map((url,i) => bootTask('table: '+['color map','normal map','surface map'][i],()=>loader.loadAsync(url))),
   ] as const);
   const textures = maps.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
   const root = asset.status === 'fulfilled' ? asset.value.scene : undefined;
