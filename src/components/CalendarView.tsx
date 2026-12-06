@@ -1419,10 +1419,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const writingSpread = deskNotebook.activeSpreadIndex ?? 0;
-  const savedPage = writingSpread * 2 + deskPageHalf + 1;
+  const savedPage = writingSpread * 2 + 1;
   const readingSavedPages = !notebookPlansOpen && savedPage > BOOK_SECTION_PAGES;
   const deskPage = notebookPlansOpen
-    ? BOOK_SECTION_PAGES + deskPlansSpread * 2 + deskPageHalf + 1
+    ? BOOK_SECTION_PAGES + deskPlansSpread * 2 + 1
     : savedPage;
   const deskPageCount = readingSavedPages ? deskNotebook.spreads.length * 2 : BOOK_PAGE_COUNT;
   const lastWritingSpread = deskNotebook.spreads[BOOK_WRITING_SPREADS - 1];
@@ -1431,7 +1431,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     lastWritingSpread.leftStickers?.length || lastWritingSpread.stickies?.some(note => note.side === 'left')
   ));
   const savedStart = hasSavedLeftPage ? BOOK_SECTION_PAGES + 1 : BOOK_SECTION_PAGES + 2;
-  const showSavedPages = !readingSavedPages && deskPage === BOOK_SECTION_PAGES &&
+  const showSavedPages = !readingSavedPages && deskPage + 1 === BOOK_SECTION_PAGES &&
     (hasSavedLeftPage || deskNotebook.spreads.length > BOOK_WRITING_SPREADS);
 
   const setDeskWritingPage = (page: number) => {
@@ -1442,10 +1442,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const turnDeskPage = (direction: -1 | 1) => {
-    const next = deskPage + direction;
+    const next = deskPage + direction * 2;
     if (next < 1 || next > deskPageCount) return;
     if (readingSavedPages) {
-      setDeskWritingPage(next < savedStart ? BOOK_SECTION_PAGES : next);
+      setDeskWritingPage(next < savedStart ? BOOK_SECTION_PAGES - 1 : next);
       return;
     }
     const plans = next > BOOK_SECTION_PAGES;

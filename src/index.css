@@ -2261,28 +2261,17 @@ img {
   display: flex;
   z-index: 20;
 }
-/* One notebook body: the opened spread is laid on the ring binder's own sheet (21rem × 29rem), one page at a
-   time. The spread is two such pages wide; the projection loop shifts the shown page onto the sheet and
-   the other page is clipped away, so the table and pictures reflow to the binder's page, not the book's. */
+/* Full open binder: both facing pages remain visible and editable. */
 [data-desk-projection="3d"] [data-desk-projected="notebook"][data-desk-binder-host] {
   --nb-h: 29rem;
   --nb-page-w: 21rem;
   width: 42rem !important;
   height: 29rem !important;
   z-index: 21;
-  transform: var(--desk-projection, none) translateX(var(--desk-page-shift, 0px));
-  clip-path: inset(-60px 0 0 50%);
+  transform: var(--desk-projection, none);
+  clip-path: none;
 }
-[data-desk-projection="3d"] [data-desk-projected="notebook"][data-desk-binder-host][data-desk-page-side="left"] {
-  clip-path: inset(-60px 50% 0 0);
-}
-/* the strap rides on the shown page, where it sits on the closed binder */
-[data-desk-projection="3d"] [data-desk-binder-host] .notebook-plans-strap {
-  left: 90%;
-}
-[data-desk-projection="3d"] [data-desk-binder-host][data-desk-page-side="left"] .notebook-plans-strap {
-  left: 40%;
-}
+[data-desk-projection="3d"] [data-desk-binder-host] .notebook-plans-strap { left: 90%; }
 /* The binder's «الخطط» strap: the same leather as on the open pages, tucked under the sheets so only its head
    shows above the top edge; a tap opens the plans pages. */
 .desk-binder-strap {
