@@ -42,7 +42,7 @@ function summarize(key: keyof FrameSample) {
 export function raqimPerformanceReport() {
   const resources = performance.getEntriesByType('resource').map(entry => {
     const r = entry as PerformanceResourceTiming;
-    const name = r.name.split('?')[0].split('#')[0];
+    const name = /^(data|blob):/i.test(r.name) ? r.name.split(':')[0] + ':[local resource]' : r.name.split('?')[0].split('#')[0];
     return { name, durationMs: rounded(r.duration), transferBytes: r.transferSize, decodedBytes: r.decodedBodySize };
   }).sort((a,b) => b.durationMs-a.durationMs).slice(0,30);
   return { phases: [...phases].sort((a,b) => b.durationMs-a.durationMs), resources, frameSamples: frames.length, update: summarize('updateMs'), renderSubmit: summarize('renderSubmitMs'), sceneCounts: lastScene ?? null };
