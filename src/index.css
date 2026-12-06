@@ -2557,14 +2557,21 @@ img {
 }
 
 
-/* Fast brand-only loading: Sahifa → Marqum → Library → repeat. */
-.raqim-loading-screen{position:absolute;inset:0;display:grid;place-items:center;background:#fff;color:#151515;z-index:18}
-.raqim-loading-mark{position:relative;width:36px;height:46px;direction:ltr}
-.raqim-loading-mark>i{display:block;position:absolute;bottom:4px;width:4px;height:36px;background:currentColor;transform-origin:50% 100%;border-radius:.5px;animation-duration:.9s;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
-.raqim-loading-mark>i:nth-child(1){left:4px;animation-name:raqim-load-one}
-.raqim-loading-mark>i:nth-child(2){left:16px;animation-name:raqim-load-two}
-.raqim-loading-mark>i:nth-child(3){left:28px;animation-name:raqim-load-three}
-@keyframes raqim-load-one{0%,100%{transform:translateY(-5px) scaleY(.75)}33%{transform:scaleY(.40)}66%{transform:skewX(-14deg) scaleY(1)}}
-@keyframes raqim-load-two{0%,100%{transform:scaleY(.75)}33%{transform:scaleY(.70)}66%{transform:scaleY(1)}}
-@keyframes raqim-load-three{0%,100%{transform:translateY(-12px) scaleY(.75)}33%,66%{transform:scaleY(1)}}
-@media(prefers-reduced-motion:reduce){.raqim-loading-mark>i{animation:none}.raqim-loading-mark>i:first-child{transform:scaleY(.4)}.raqim-loading-mark>i:nth-child(2){transform:scaleY(.7)}}
+
+
+/* Owner-supplied book loader, scoped to avoid changing the rest of the app. */
+.raqim-loading-screen{position:absolute;inset:0;display:grid;place-items:center;background:#fff;color:#151515;z-index:18;overflow:hidden}
+.raqim-book-loader{--color:#151515;--line-width:.5ch;--border-half:calc(var(--line-width)/2);--duration:1.2s;--spine-length:5ch;--spine-height:calc(var(--spine-length)*.5);--page-length:7ch;--cover-length:var(--page-length);--page-offset-y:.4ch;--page-offset-x:.5ch;--page-anim-offset:calc(var(--duration)/4);--book-width:calc(2*var(--cover-length) + var(--spine-length) + 2*var(--line-width));--leaf-width:calc(var(--cover-length) + var(--line-width) + var(--spine-length)/2);position:relative;width:var(--book-width);height:calc(var(--leaf-width) + var(--spine-height) + var(--page-offset-y));direction:ltr;font-size:8px;box-sizing:border-box}
+.raqim-book-loader *,.raqim-book-loader *::before,.raqim-book-loader *::after{box-sizing:border-box}
+.raqim-book-loader .spine{border:var(--line-width) solid var(--color);border-radius:0 0 9px 9px;border-top:none;position:absolute;width:var(--spine-length);height:var(--spine-height);left:50%;bottom:0;transform:translateX(-50%)}
+.raqim-book-loader .spine::before,.raqim-book-loader .spine::after{content:"";position:absolute;border:var(--border-half) solid var(--color);width:calc(var(--cover-length) + var(--line-width));top:0}
+.raqim-book-loader .spine::after{border-radius:0 15px 15px 0;left:0;transform:translateX(calc(var(--spine-length) - var(--line-width)))}
+.raqim-book-loader .spine::before{border-radius:15px 0 0 15px;right:0;transform:translateX(calc(-1*var(--spine-length) + var(--line-width)))}
+.raqim-book-loader .page{position:absolute;right:0;bottom:calc(var(--spine-height) + var(--page-offset-y));width:var(--leaf-width);transform-origin:left center}
+.raqim-book-loader .page:not(.static){animation:raqim-book-flip var(--duration) linear infinite;animation-delay:calc((var(--page-num) - 1)*var(--page-anim-offset) - var(--duration))}
+.raqim-book-loader .page.left{left:0;right:auto}
+.raqim-book-loader .page::after{content:"";display:block;border:var(--border-half) solid var(--color);border-radius:15px;width:var(--page-length)}
+.raqim-book-loader .page.left::after{transform:translateX(calc(var(--leaf-width) - var(--page-length) - var(--spine-length)/2 + var(--line-width) - var(--page-offset-x)))}
+.raqim-book-loader .page:not(.left)::after{transform:translateX(calc(var(--spine-length)/2 - var(--line-width) + var(--page-offset-x)))}
+@keyframes raqim-book-flip{to{transform:rotate(-180deg)}}
+@media(prefers-reduced-motion:reduce){.raqim-book-loader .page:not(.static){display:none}}
