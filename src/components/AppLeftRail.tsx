@@ -13,8 +13,6 @@ import {
   CalendarDays,
   Database,
   Eye,
-  FileCode2,
-  FolderGit2,
   Lightbulb,
   Moon,
   Plus,
@@ -175,8 +173,6 @@ interface AppLeftRailProps {
   perspective: ViewPerspective;
   onChangePerspective: (next: ViewPerspective) => void;
   onOpenOwnerSync: () => void;
-  onPrepareForGitHub: () => void;
-  onExportAsHtml: () => void;
   onJumpToBookmark: () => void;
   onToggleTheme: () => void;
   onSelectInputs: (sub: InputsSubTab) => void;
@@ -210,8 +206,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   perspective,
   onChangePerspective,
   onOpenOwnerSync,
-  onPrepareForGitHub,
-  onExportAsHtml,
   onJumpToBookmark,
   onToggleTheme,
   onSelectInputs,
@@ -458,22 +452,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                   label="ملف لمى والمزامنة المحلية"
                   onClick={() => {
                     onOpenOwnerSync();
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                <MenuItem
-                  icon={<FolderGit2 className="w-3.5 h-3.5" />}
-                  label="تجهيز حزمة GitHub"
-                  onClick={() => {
-                    onPrepareForGitHub();
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                <MenuItem
-                  icon={<FileCode2 className="w-3.5 h-3.5" />}
-                  label="تصدير HTML"
-                  onClick={() => {
-                    onExportAsHtml();
                     setShowSettingsMenu(false);
                   }}
                 />
