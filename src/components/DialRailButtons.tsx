@@ -29,12 +29,13 @@ const DialButton: React.FC<{ id: DialId; label: string; Icon: React.FC<{ classNa
 export const DialRailButtons: React.FC<{
   /** Whether the desk shows its far part (the board) — the pins dial belongs there. */
   atFar: boolean;
+  showShelf?: boolean;
   shelved: boolean;
   onToggleShelf: () => void;
-}> = ({ atFar, shelved, onToggleShelf }) => (
+}> = ({ atFar, shelved, onToggleShelf, showShelf = true }) => (
   <div className="flex flex-col items-center gap-1 py-1" role="group" aria-label="دوائر الصحيفة">
     <DialButton id="elements" label="العناصر" Icon={LayoutGrid} />
-    <span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5" />
+    {showShelf && <><span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5" />
     <button
       type="button"
       onClick={onToggleShelf}
@@ -48,6 +49,6 @@ export const DialRailButtons: React.FC<{
       } ${atFar ? '' : 'opacity-80'}`}
     >
       <ArrowLeft className={`w-3 h-3 transition-transform ${shelved ? 'rotate-180' : ''}`} />
-    </button>
+    </button></>}
   </div>
 );
