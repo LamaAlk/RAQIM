@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 
 export default defineConfig(() => {
   return {
@@ -9,14 +10,11 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      viteSingleFile({ removeViteModuleLoader: true }),
     ],
     build: {
-      cssCodeSplit: true,
-      // Keep built-in texture URLs identical to the earlier published app.
-      // Saved material presets compare these image URLs by value. Keep large
-      // GLB/HDR files separate and preserve independent JavaScript chunks.
-      assetsInlineLimit: (filePath, content) => /\.(?:webp|png|jpe?g|gif|svg|avif)$/i.test(filePath) || content.length < 4096,
-      sourcemap: false,
+      cssCodeSplit: false,
+      assetsInlineLimit: 100_000_000,
     },
     resolve: {
       alias: {
