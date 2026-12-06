@@ -18,6 +18,58 @@ const toArIndic = (num: number): string =>
     .map((ch) => (ch >= '0' && ch <= '9' ? ARABIC_INDIC[Number(ch)] : ch))
     .join('');
 
+
+/** Preserve the 604-page Madani line map; never fabricate missing words or line positions. */
+type MushafLineWord={word:NonNullable<VerseItem['words']>[number];verse:VerseItem;label:string};
+function getMushafRows(page:number,verses:VerseItem[]){
+  const count=page<=2?8:15;
+  const lines=new Map<number,MushafLineWord[]>();
+  for(const verse of verses){
+    if(!verse.words?.length)return null;
+    const pageWords=verse.words.filter(w=>Number(w.page_number)===page);
+    if(!pageWords.length)return null;
+    for(const word of pageWords){
+      const line=Number(word.line_number);
+      const label=word.char_type_name==='end'?'۞'+toArIndic(verse.verse_number):word.text_qpc_hafs||word.text_uthmani||word.text||'';
+      if(!Number.isInteger(line)||line<1||line>count||!label||/[\uE000-\uF8FF]/.test(label))return null;
+      const list=lines.get(line)||[];list.push({word,verse,label});lines.set(line,list);
+    }
+  }
+  if(!lines.size)return null;
+  const rows:Array<{line:number;words?:MushafLineWord[];heading?:number;bismillah?:boolean}>=[];
+  for(let line=1;line<=count;line++){
+    const words=lines.get(line);
+    if(words){rows.push({line,words});continue;}
+    let next=line+1;while(next<=count&&!lines.has(next))next++;
+    if(next<=count){
+      const first=lines.get(next)![0];
+      const chapter=Number(first.verse.verse_key.split(':')[0]);
+      if(first.verse.verse_number!==1||Number(first.word.position)!==1||next-line>2)return null;
+      const bismillah=chapter!==1&&chapter!==9&&next===line+1;
+      rows.push({line,heading:chapter,bismillah});
+    }else{
+      if(line!==count||!lines.get(line-1)?.length)return null;
+      const last=lines.get(line-1)!;
+      const chapter=Number(last[last.length-1].verse.verse_key.split(':')[0])+1;
+      if(chapter>114)return null;
+      rows.push({line,heading:chapter});
+    }
+  }
+  return rows;
+}
+function FittedMushafLine({children}:{children:React.ReactNode}){
+  const outer=useRef<HTMLDivElement>(null),inner=useRef<HTMLDivElement>(null);
+  const [scale,setScale]=useState(1);
+  React.useLayoutEffect(()=>{
+    const a=outer.current,b=inner.current;if(!a||!b)return;
+    const fit=()=>{const width=b.offsetWidth;if(width>0)setScale(Math.min(1,a.clientWidth/width))};
+    fit();const observer=new ResizeObserver(fit);observer.observe(a);observer.observe(b);
+    let alive=true;void document.fonts.ready.then(()=>{if(alive)fit()});
+    return()=>{alive=false;observer.disconnect()};
+  },[]);
+  return <div className="raqim-mushaf-line" ref={outer}><div className="raqim-mushaf-line-text" ref={inner} style={{transform:'scaleX('+scale+')'}}>{children}</div></div>;
+}
+
 interface QuranViewProps {
   state: AppState;
   onUpdateState: (updater: (prev: AppState) => AppState) => void;
@@ -269,30 +321,33 @@ export const QuranView: React.FC<QuranViewProps> = ({
       )}
 
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
-      <div className={`flex-1 min-w-0 max-w-[1500px] mx-auto px-3 sm:px-6 pt-3 min-h-0 flex flex-col ${isImmersive ? 'pb-4' : 'pb-10'}`}>
-        <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mb-2 text-xs">
+      <div className="raqim-mushaf-reader flex-1 min-w-0 w-full min-h-0 flex flex-col">
+        {!isImmersive&&<div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mb-1 text-xs">
           <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
           {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في المكتبة</button>}
           <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-expanded={showFavorites} onClick={()=>setShowFavorites(v=>!v)}><Heart size={14}/> السور المفضلة ({favoriteSurahs.length})</button>
           {savedNotice&&<span role="status">{savedNotice}</span>}
-        </div>
-        {showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mb-2 text-xs flex flex-wrap gap-2">
+        </div>}
+        {!isImmersive&&showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mb-2 text-xs flex flex-wrap gap-2">
           {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
           {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
         </div>}
-        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="flex-1 min-h-0 overflow-y-auto pb-6" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
+        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting?undefined:handleSelection} onTouchEnd={selecting?undefined:handleSelection}>
           {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
           <div className="raqim-quran-spread">
             {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
               const meta=getSurahForPage(sheet.number);
+              const rows=getMushafRows(sheet.number,sheet.items);
               const segments:Array<{surahNum:number;startsSurah:boolean;items:VerseItem[]}>= [];
               sheet.items.forEach(v=>{const number=Number(v.verse_key.split(':')[0]);const last=segments[segments.length-1];if(last?.surahNum===number)last.items.push(v);else segments.push({surahNum:number,startsSurah:v.verse_number===1,items:[v]})});
-              return <article key={sheet.number} className="mushaf-madinah-frame min-w-0 min-h-full rounded-lg px-2 sm:px-6 py-3 sm:py-5 flex flex-col" aria-label={'صفحة '+sheet.number}>
-                <header className="flex flex-wrap items-center justify-between gap-1 border-b pb-2 mb-3 text-xs font-quran">
+              return <article key={sheet.number} className={"mushaf-madinah-frame raqim-mushaf-sheet min-w-0 flex flex-col "+(rows?"raqim-mushaf-exact":"raqim-mushaf-fallback")} aria-label={'صفحة '+sheet.number}>
+                <header className="raqim-mushaf-pagehead flex items-center justify-between gap-1 text-xs font-quran shrink-0">
                   <span>الجزء {toArIndic(getJuzForPage(sheet.number))}</span>
                   <button type="button" className="flex items-center gap-1" aria-pressed={favoriteSurahs.includes(meta.number)} aria-label={'حفظ سورة '+meta.name+' في المفضلة'} onClick={()=>toggleSurah(meta.number)}>سورة {meta.name}<Heart size={14} fill={favoriteSurahs.includes(meta.number)?'currentColor':'none'}/></button>
                 </header>
-                <div className="flex-1 space-y-3 select-text">{segments.map(seg=>{
+                {rows?<div className={'raqim-mushaf-lines '+(sheet.number<=2?'raqim-mushaf-opening':'')} style={{gridTemplateRows:'repeat('+rows.length+',minmax(0,1fr))'}}>
+                  {rows.map(row=>row.words?<FittedMushafLine key={row.line}>{row.words.map(({word,verse,label},i)=><span key={verse.verse_key+'-'+word.position+'-'+i} data-verse-key={verse.verse_key} role={selecting?'checkbox':undefined} aria-checked={selecting?!!chosen[verse.verse_key]:undefined} tabIndex={selecting&&Number(word.position)===1?0:undefined} onClick={selecting?()=>toggleVerse(verse,sheet.number):undefined} onKeyDown={selecting?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleVerse(verse,sheet.number)}}:undefined} className={(selecting?'cursor-pointer ':'')+(chosen[verse.verse_key]||highlightedVerseKey===verse.verse_key?'bg-neutral-200 dark:bg-neutral-700 rounded ':'')}>{word.char_type_name==='end'?<span className="raqim-mushaf-verse-no">{toArIndic(verse.verse_number)}</span>:label}{' '}</span>)}</FittedMushafLine>:<div key={row.line} className="raqim-mushaf-heading">{row.bismillah?'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ':<button type="button" aria-pressed={favoriteSurahs.includes(row.heading!)} onClick={()=>toggleSurah(row.heading!)}>سورة {SURAHS_META.find(m=>m.number===row.heading)?.name}</button>}</div>)}
+                </div>:<div className="flex-1 space-y-2 select-text"><p className="text-[10px] text-neutral-500 text-center">عرض نص الصفحة — بيانات الأسطر الأصلية غير متاحة</p>{segments.map(seg=>{
                   const surahMeta=SURAHS_META.find(m=>m.number===seg.surahNum)||meta;
                   return <section key={seg.surahNum} className="space-y-2">
                     {seg.startsSurah&&<><button type="button" className="relative w-full block" aria-pressed={favoriteSurahs.includes(seg.surahNum)} aria-label={'حفظ سورة '+surahMeta.name+' في المفضلة'} onClick={()=>toggleSurah(seg.surahNum)}><span className="block text-center font-quran text-lg font-medium py-1">سورة {surahMeta.name}</span><Heart size={14} fill={favoriteSurahs.includes(seg.surahNum)?'currentColor':'none'} className="absolute top-1 left-1"/></button>{seg.surahNum!==1&&seg.surahNum!==9&&<div className="font-quran text-center text-xl leading-loose">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</div>}</>}
@@ -301,14 +356,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       {chosen[verse.verse_key]&&<Check size={14} className="inline"/>}
                     </span>)}</div>
                   </section>
-                })}</div>
-                <footer className="mt-3 pt-2 border-t text-center font-quran text-sm">{toArIndic(sheet.number)}</footer>
+                })}</div>}
+                <footer className="raqim-mushaf-pagenum text-center font-quran text-xs shrink-0">{toArIndic(sheet.number)}</footer>
               </article>
             })}
           </div>}
         </div>
       </div>
 
+      {isImmersive&&<button type="button" onClick={onToggleImmersive} aria-label="إظهار الأدوات" title="إظهار الأدوات" className="absolute z-30 top-1 left-1 rounded-full p-2 bg-white/90 text-black border border-neutral-200 dark:bg-neutral-900 dark:text-white"><Maximize2 size={14}/></button>}
       {/* Left Vertical Quran Control Rail (30px width) */}
       {!isImmersive && (
         <PageRail label="أدوات المصحف" className="py-1.5 px-0.5">
