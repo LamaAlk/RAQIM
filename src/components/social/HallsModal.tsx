@@ -15,9 +15,11 @@ import {
   listHallPosts,
   parseHallKey,
   publishSharedLibrary,
+  loadSharedLibrary,
   saveFlag,
   todayKey,
 } from '../../cloud/cloud';
+import { publishPublicLook } from '../../cloud/publicLook';
 import { useCloudSession } from '../../cloud/CloudSession';
 import { buildSharedLibrary } from '../../cloud/library';
 import { AppState, CommunitySticker } from '../../types';
@@ -316,9 +318,25 @@ const AdminPanel: React.FC<{ state: AppState; libraryStickers: CommunitySticker[
         <Btn
           className="w-full"
           disabled={busy}
-          onClick={() => void run(() => publishSharedLibrary(JSON.stringify(lib)), 'نُشرت — تصل لكل الحسابات عند فتحهم التطبيق')}
+          onClick={() =>
+            void run(async () => {
+              // Keep what else is published with the library (desk look, scene lamps).
+              const current = await loadSharedLibrary().catch(() => null);
+              const keep = current ? JSON.parse(current) : {};
+              await publishSharedLibrary(JSON.stringify({ ...keep, ...lib }));
+            }, 'نُشرت — تصل لكل الحسابات عند فتحهم التطبيق')
+          }
         >
           <BookOpenCheck className="w-3.5 h-3.5" /> نشر القوائم والأنماط العامة للجميع
+        </Btn>
+      </Card>
+
+      <Card>
+        <SectionTitle hint="الخامات والألوان والإضاءة والسماء والكاميرا كما تظهر عندك تُنشر تلقائيًا بعد كل تعديل، ويلبسها كل زائر عند فتح الموقع">
+          شكل المكتب للزوار
+        </SectionTitle>
+        <Btn className="w-full" disabled={busy} onClick={() => void run(() => publishPublicLook(state).then(() => {}), 'نُشر شكل مكتبك — يظهر للزوار عند فتحهم الموقع')}>
+          <BookOpenCheck className="w-3.5 h-3.5" /> انشري شكل مكتبي الآن
         </Btn>
       </Card>
 

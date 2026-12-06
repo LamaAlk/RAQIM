@@ -1,35 +1,21 @@
-import {beginBootPhase, bootSync} from './utils/bootProfiler';
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
-import {cleanupLegacyStorage} from './utils/legacyCleanup';
-import { applyParts } from './utils/partsStore';
-import App from './App.tsx';
-import {ErrorBoundary} from './components/ErrorBoundary.tsx';
-import './fonts-offline.css';
-import './index.css';
-import {installUiFeedback} from './utils/uiFeedback';
-import {installAppFeel} from './utils/appFeel';
-import {installFullscreenLock} from './utils/fullscreenLock';
-import {installAppInstall} from './utils/installApp';
+import {beginBootPhase} from './utils/bootProfiler';
+import {bootPublicLook, LOOK_PENDING_EVENT} from './cloud/publicLookBoot';
 
 beginBootPhase('entry: document + module evaluation', 0)();
-// soft button clicks + full screen on the first tap
-bootSync('entry: installUiFeedback', installUiFeedback);
-// the page holds still: no selection handles, drag ghosts, pinch-zoom or page pull
-bootSync('entry: installAppFeel', installAppFeel);
-// «تقييد ملء الشاشة»
-bootSync('entry: installFullscreenLock', installFullscreenLock);
-// home-screen install: the browser's prompt, and <html data-app-mode="installed|browser">
-bootSync('entry: installAppInstall', installAppInstall);
 
-bootSync('entry: cleanupLegacyStorage', cleanupLegacyStorage);
-bootSync('entry: applyParts', applyParts);
-const finishRender = beginBootPhase('entry: React render scheduled');
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
-finishRender();
+// A newer desk look that arrives in the first moments, before anything was touched, is worn at once.
+const bootedAt = performance.now();
+let touched = false;
+window.addEventListener('pointerdown', () => { touched = true; }, {once: true, capture: true});
+window.addEventListener(LOOK_PENDING_EVENT, () => {
+  if (!touched && performance.now() - bootedAt < 6000) location.reload();
+});
+
+// The admin's desk look is written into storage first: the app reads it as its modules load.
+const finishLook = beginBootPhase('entry: public desk look');
+bootPublicLook()
+  .catch(() => {})
+  .then(() => {
+    finishLook();
+    return import('./bootApp');
+  });
