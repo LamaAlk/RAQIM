@@ -749,6 +749,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const phoneWorkspace=usePhoneWorkspace();
   const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  const live3D = camOn && !phoneWorkspace;
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -877,6 +878,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const pbrFirstRunRef = useRef(true);
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (live3D) return;
     const applyMaps = () => {
       const bundle = buildTactilePbrMapBundle(pbrSettings);
       const root = document.documentElement;
@@ -895,7 +897,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
     const timer = window.setTimeout(applyMaps, 65);
     return () => window.clearTimeout(timer);
-  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution]);
+  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution, live3D]);
 
   // Dual-Engine (Three.js + Babylon.js) Physically Based Leather, Fuzz & Fur Cover Textures
   // Supports both procedural presets AND Two-Image PBR pairs (Image 1 = Color, Image 2 = Light/Shadow Normal/Alpha)
@@ -924,6 +926,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (live3D && timelineFolded) return;
     let cancelled = false;
     const run = async () => {
       if (cancelled) return;
@@ -1007,6 +1010,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     pbrCoverEngine,
     pbrTextureResolution,
     isDark,
+    live3D,
+    timelineFolded,
   ]);
 
   const calendarDragRef = useRef<{
@@ -2280,7 +2285,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className={`h-full sm:flex sm:flex-col sm:justify-end transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
             aria-hidden={timelineFolded || undefined}
           >
-          <DailyGanttTimelineRail
+          {(!timelineFolded || !isSm) && <DailyGanttTimelineRail
             project={effectiveProject}
             projects={projects}
             selectedDateStr={selectedDateStr}
@@ -2306,7 +2311,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onSelectProject={(pid) => setSelectedProjectId(pid)}
             onUpdateProjectNotebook={handleUpdateProjectNotebook}
             onOpenManualEntry={onOpenManualEntry}
-          />
+          />}
           </div>
         </div>
 
@@ -2325,10 +2330,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }`}
           >
           {!camOn && renderDeskFloor()}
-          <div
-            aria-hidden="true"
-            className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
-          />
+          {!live3D && <div aria-hidden="true" className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]" />}
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
@@ -2381,7 +2383,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 </WallSurface>
               )
             }
-            farSide={
+            farSide={!live3D && (
               <>
                 <DeskBooks
                   onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
@@ -2395,14 +2397,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
                 />
               </>
-            }
+            )}
           >
 
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
-              {ganttMode !== 'plan' && (
+              {ganttMode !== 'plan' && !live3D && (
                 <div data-part="calendar-leather"
                   aria-hidden="true"
                   data-material-surface="desk_pad"
@@ -3204,7 +3206,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
 
               {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
-              {ganttMode !== 'plan' && (
+              {ganttMode !== 'plan' && (!live3D || binderSection === 'pages') && (
                 <ProjectNotebookView
                   projectedBook={previewOpen}
                   deskPagination={previewOpen ? {
