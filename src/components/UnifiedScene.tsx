@@ -522,9 +522,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   for(const item of current?.books??[]){
    const model=sideBooks.get(item.id);
    if(!model||readerRef.current!==item.id)continue;
-   const page=(sidePlansRef.current?60:0)+2*(sidePlansRef.current?item.planningSpread??0:item.spread??0)+1;
-   model.paperRig.setPage(page,120);model.paperRig.update();
-   model.root.userData.paperTurning=model.paperRig.turning;
+   const plans=sidePlansRef.current;
+   const page=(plans?60:0)+2*(plans?item.planningSpread??0:item.spread??0)+(plans?item.planningPageHalf??0:item.pageHalf??0)+1;
+   model.paperRig.setPage(page,Math.max(120,item.pages.length));model.paperRig.update();
+   model.root.userData.paperSurface={right:model.paperRig.surfaceY('right'),left:model.paperRig.surfaceY('left'),turning:model.paperRig.turning};
   }
   projectFrame?.();
   scene.camera.updateMatrixWorld();

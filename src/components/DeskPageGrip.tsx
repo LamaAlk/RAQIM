@@ -101,7 +101,7 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
         const origin = { right: 'right center', left: 'left center', up: 'center top', down: 'center bottom' };
         sheet.style.setProperty('--desk-turn-origin', origin[direction]);
         sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, 0));
-        sheet.setAttribute('data-desk-turning', '');
+        if(!(horizontal&&sheet.closest('[data-desk-projection="3d"]')))sheet.setAttribute('data-desk-turning', '');
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={move}

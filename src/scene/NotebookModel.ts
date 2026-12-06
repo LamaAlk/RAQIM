@@ -24,7 +24,7 @@ export function notebookModel(cover:THREE.Material,paper:THREE.Material,binding:
  for(let i=0;i<count;i++){const u=(i+.5)/count,p=outline.getPointAt(u),t=outline.getTangentAt(u);stitchRotation.setFromUnitVectors(stitchUp,new THREE.Vector3(t.x,0,t.y).normalize());stitchMatrix.compose(new THREE.Vector3(p.x,.018,p.y),stitchRotation,stitchScale);stitches.setMatrixAt(i,stitchMatrix)}
  stitches.name='notebook-cover-stitch-frame';stitches.userData={threadWidth,frameScale};stitches.instanceMatrix.needsUpdate=true;stitches.castShadow=true;stitches.receiveShadow=true;board.add(stitches);
  }
- const rig=createPhysicalPaper(paper,{hinge:0,width:.94,depth:1.44,centerZ:0,baseY:-.048,thickness:.0016});
+ const rig=createPhysicalPaper(paper,{hinge:0,width:.94,depth:1.44,centerZ:0,baseY:-.048,thickness:.0026});
  root.add(rig.root);paperRigs.set(root,rig);
  const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.46,32),binding);spine.rotation.x=Math.PI/2;spine.position.y=-.025;root.add(spine);
  const thread=new THREE.MeshPhysicalMaterial({color:0x92724e,roughness:.85});

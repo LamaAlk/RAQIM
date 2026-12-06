@@ -65,7 +65,7 @@ export function createPhysicalPaper(material:THREE.Material,d:PaperDimensions) {
   setPage(page:number,count=BOOK_PAGE_COUNT,animate=true){
    const nextTotal=Math.max(1,Math.min(capacity,Math.ceil(count/2)));
    const target=Math.min(nextTotal,turnedSheets(page,count));
-   if(!initialized||nextTotal!==total||!animate){initialized=true;total=nextTotal;settle(target);return}
+   if(!initialized||nextTotal!==total||(!animate&&(motion||current!==target))){initialized=true;total=nextTotal;settle(target);return}
    if(motion?.to===target||(!motion&&current===target))return;
    if(motion)settle(motion.to);
    if(Math.abs(target-current)!==1){settle(target);return}
