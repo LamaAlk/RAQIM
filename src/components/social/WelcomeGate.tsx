@@ -430,7 +430,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           >
             {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
           </button>
-          <button type="button" style={{...box(1730,1900,2450,2010),fontSize:'1.4cqw'}} className="absolute rounded-full border bg-white text-[#1E5A2A] font-bold" disabled={loginBusy} onClick={async()=>{setLoginError(null);setLoginBusy(true);try{await loginWithGoogleEmail()}catch{setLoginError('تعذر الدخول بـ Google. اربطي بريدك من الحساب أولاً.');setLoginBusy(false)}}}>الدخول ببريد Google المرتبط</button>
+          <button type="button" className="rounded-full border bg-white px-3 py-1 text-[11px] text-[#1E5A2A] font-bold" disabled={loginBusy} onClick={async()=>{setLoginError(null);setLoginBusy(true);try{await loginWithGoogleEmail()}catch{setLoginError('تعذر الدخول بـ Google. اربطي بريدك من الحساب أولاً.');setLoginBusy(false)}}}>الدخول ببريد Google المرتبط</button>
           {deviceHasData && (
             <p className="px-3 text-[11px] text-[#7A3A12] dark:text-[#E2B985]">
               على هذا الجهاز بيانات سابقة. إذا كانت لك فادخل بحسابك لتُحفظ فيه.
