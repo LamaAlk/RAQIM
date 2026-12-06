@@ -14,7 +14,7 @@ const finishes = {
  'notebook-paper': 'paper', 'calendar-paper': 'paper',
  'notebook-cover': 'leather', 'notebook-binding': 'leather', 'calendar-leather': 'leather',
 } as const;
-const previewColors: Partial<Record<PartKey,string>> = {
+export const previewColors: Partial<Record<PartKey,string>> = {
  wall:'#c9bdb0', whiteboard:'#354b42', 'board-frame':'#704e35', 'notebook-paper':'#f2e9d7', 'notebook-cover':'#543422',
  'notebook-binding':'#5b3528', 'calendar-paper':'#e8dfcc', 'calendar-leather':'#424d43',
 };
@@ -37,7 +37,7 @@ export class RaqimMaterialBridge {
  for(const p of PARTS){
  const l=state.looks?.[p.key]||{},lib=partMaterial(p.key,state),pattern=l.repeatPattern||{};
  const finish=l.mat==='none'?undefined:finishes[p.key as keyof typeof finishes];
- const color=state.colors[p.key]||previewColors[p.key]||partColor(p.key,state);
+ const color=deskPartColor(p.key,state);
  const cover=p.key==='notebook-cover'?this.notebookCover:undefined;
  const plainWall=p.key==='wall';
  const cork=p.key==='whiteboard'&&!l.img&&!lib&&l.mat!=='none';
@@ -69,3 +69,6 @@ export class RaqimMaterialBridge {
  get(key:PartKey){return this.manager.get(key)}
  dispose(){window.removeEventListener('raqim-parts-change',this.listener);window.removeEventListener('raqim-repeat-tile-ready',this.listener);window.removeEventListener('resize',this.listener);this.manager.dispose();this.signatures.clear()}
 }
+
+/** The colour a part has on the 3D desk: her own choice, else the desk's natural colour, else the part's default. */
+export function deskPartColor(key:PartKey,state:PartsState=readParts()){return state.colors[key]||previewColors[key]||partColor(key,state)}

@@ -2990,6 +2990,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             {!visitStickers && (
               <SahifaAddBar
                 renderAdditions={close => <AdditionsPanel
+                  font={calPrefs.contentFontCss}
                   books={state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS}
                   mapMemories={state.mapMemories || []}
                   onMapMemoriesChange={mapMemories => onUpdateState?.(prev => ({ ...prev, mapMemories }))}

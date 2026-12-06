@@ -1,4 +1,5 @@
 import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
+import {DESK_BODIES,DESK_BODIES_EVENT,hiddenBodies} from '../utils/deskBodies';
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
 import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
 import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
@@ -174,6 +175,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  boardLamp.userData.sceneId='lamp-board';
  cornerLamp.userData.sceneId='lamp-floor';
  notebookLamp.userData.sceneId='lamp-desk';
+ boardLamp.name='lamp-board';cornerLamp.name='lamp-corner';notebookLamp.name='lamp-notebook';
  // Archive legacy desk items: no model or texture allocation on startup.
  graph.get('notebook').visible=false;
  graph.get('calendar').visible=false;
@@ -219,6 +221,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   if(dropRay.ray.intersectPlane(dropPlane,dropPoint))placeModel(id,THREE.MathUtils.clamp(dropPoint.x,-tableWidth/2+.3,tableWidth/2-.3),THREE.MathUtils.clamp(dropPoint.z,tableBack+.2,tableFront-.2));
  };
  hostElement.addEventListener('dragover',onModelDragOver);hostElement.addEventListener('drop',onModelDrop);
+ // bodies put away or summoned from «إضافات»; a hidden body also hides its projected page layer
+ const syncBodies=()=>{const hidden=hiddenBodies();for(const body of DESK_BODIES){const object=scene.objects.get(body.id)??scene.scene.getObjectByName(body.id);if(object)object.visible=!hidden.has(body.id)}};
+ syncBodies();window.addEventListener(DESK_BODIES_EVENT,syncBodies);
  window.addEventListener(MODEL_CHANGE,syncUserModels);const initialUserModels=bootTask('scene: selected user models',syncUserModels);
 
  const sideBooks = new Map<string,ReturnType<typeof deskBookModel>>();
@@ -587,7 +592,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
   scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){finishScene();setLoading(false);reportDeskReady()}})};
  });
- return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}hostElement.removeEventListener('dragover',onModelDragOver);hostElement.removeEventListener('drop',onModelDrop);for(const object of customExtras.values()){object.removeFromParent();disposeModel(object)}customExtras.clear();alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);window.removeEventListener(PAPER_DRAG_EVENT,onPaperDrag);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);window.removeEventListener(DESK_BODIES_EVENT,syncBodies);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}hostElement.removeEventListener('dragover',onModelDragOver);hostElement.removeEventListener('drop',onModelDrop);for(const object of customExtras.values()){object.removeFromParent();disposeModel(object)}customExtras.clear();alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);window.removeEventListener(PAPER_DRAG_EVENT,onPaperDrag);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);

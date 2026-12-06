@@ -824,6 +824,15 @@ export interface DeskBook {
   openDir?: 'up' | 'left' | 'right';
   /** Set once the old materials were taken off and the book was bound in cloth. */
   clothV?: number;
+  /** How the book moves in the bodies browser (إضافات), the stage behind it, its cover decoration and side strap. */
+  interaction?: import('./components/InteractiveBook').BookInteraction;
+  stage?: import('./components/InteractiveBook').BookStage;
+  decoration?: import('./components/InteractiveBook').CoverDecoration;
+  decorationColor?: string;
+  /** The side strap (الجلدة الجانبية): its colour, or null for a book without one. */
+  strap?: string | null;
+  /** Pictures and stickers dropped on the cover; positions are shares of the cover. */
+  coverItems?: import('./components/InteractiveBook').CoverItem[];
 }
 
 /** The felt pin-board on the far side of the sahifa desk. Positions are shares (0..1) of the board;
