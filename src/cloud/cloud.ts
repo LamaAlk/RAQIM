@@ -939,3 +939,5 @@ export async function compressImageDataUrl(
     return dataUrl;
   }
 }
+
+export async function flowImportToken():Promise<string>{const {data,error}=await sb().auth.getSession();if(error||!data.session)throw Error('سجلي الدخول بالكود لاستيراد الصور، أو الصقي النص يدوياً.');return data.session.access_token;}
