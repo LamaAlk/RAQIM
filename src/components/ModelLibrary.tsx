@@ -25,10 +25,10 @@ export function ModelLibrary(){
  return <section dir="rtl" className="grid gap-2 border-b border-white/20 p-2 text-xs text-white">
   <strong>مكتبة النماذج ثلاثية الأبعاد</strong>
   <button type="button" disabled={busy} className="flex items-center justify-center gap-2 rounded border border-dashed border-white/40 p-3"
-   onClick={()=>input.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void addFiles(Array.from(e.dataTransfer.files))}}>
+   onClick={()=>input.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void addFiles(Array.from<File>(e.dataTransfer.files))}}>
    <Upload size={16}/>{busy?'جارٍ الاستيراد…':'اسحبي ملفات FBX / OBJ / GLB هنا أو اختاريها'}
   </button>
-  <input ref={input} hidden type="file" multiple accept=".fbx,.obj,.glb" disabled={busy} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void addFiles(files)}}/>
+  <input ref={input} hidden type="file" multiple accept=".fbx,.obj,.glb" disabled={busy} onChange={e=>{const files=Array.from<File>(e.currentTarget.files??[]);e.currentTarget.value='';void addFiles(files)}}/>
   {!models.length&&!busy&&<p>لا توجد نماذج مستوردة على هذا الجهاز بعد.</p>}
   <div className="grid gap-1">
    {models.map(model=><div key={model.id} className="grid grid-cols-[32px_1fr_auto] items-center gap-2 rounded border border-white/20 p-1.5">
