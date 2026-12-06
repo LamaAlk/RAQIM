@@ -1,5 +1,4 @@
 import { LightingPresetMenu } from './LightingStudio';
-import { SceneStudio } from './SceneStudio';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -36,6 +35,8 @@ import { DeskCornerButtons } from './DeskCornerButtons';
 import { MonitorSmartphone } from 'lucide-react';
 import { InstallGuide } from './InstallGuide';
 import { installGuideSeen, installPlatform } from '../utils/installApp';
+
+const SceneStudio = React.lazy(() => import('./SceneStudio').then(m => ({ default: m.SceneStudio })));
 
 const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -305,7 +306,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       aria-label="الشريط الجانبي"
       className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
-      <SceneStudio open={studioOpen} lightingRequest={studioLightingRequest} onClose={() => setStudioOpen(false)} />
+      {studioOpen && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[85] grid place-items-center bg-[#141311]/50 text-white">جارٍ تحميل الاستديو…</div>}><SceneStudio open={studioOpen} lightingRequest={studioLightingRequest} onClose={() => setStudioOpen(false)} /></React.Suspense>}
       <InstallGuide open={showInstallHint} onClose={() => setShowInstallHint(false)} />
       
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
