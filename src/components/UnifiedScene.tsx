@@ -653,16 +653,24 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(id==='notebook')content?.onNotebookPages();
   const object=r.scene.objects.get(id==='notebook'&&r.scene.objects.has('binder-sample')?'binder-sample':id);
   if(!object){recallPreset(id);return}
-  const center=new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
-  const size=new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
-  const aspect=Math.max(.5,r.scene.camera.aspect), lens=28;
-  const tan=r.scene.camera.getFilmHeight()/(2*lens);
-  const distance=Math.max((size.x/2)/(tan*aspect*.76),(id==='board'?size.y:size.z)/2/(tan*.76),.9);
-  r.camera.setFocalLength(lens);setFocalLength(lens);
-  r.camera.recall({position:id==='board'?{x:center.x,y:center.y,z:center.z+distance}:{x:center.x,y:center.y+distance,z:center.z},rotation:{x:id==='board'?0:-90,y:0,z:0}});
+  object.updateWorldMatrix(true,false);
+  const bounds=new THREE.Box3().setFromObject(object);
+  const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+  // Frame the actual two-page writing surface rather than the entire atlas or desk.
+  if(id==='notebook'&&r.scene.objects.has('binder-sample')){
+   const corners=[[-.76,-.475],[.58,-.475],[-.76,.475],[.58,.475]].map(([x,z])=>object.localToWorld(new THREE.Vector3(x,.095,z)));
+   const pageBounds=new THREE.Box3().setFromPoints(corners);
+   pageBounds.getCenter(center);pageBounds.getSize(size);
+  }
+  const aspect=Math.max(.5,r.scene.camera.aspect),lens=id==='notebook'?35:28;
+  const tan=r.scene.camera.getFilmHeight()/(2*lens),fill=id==='notebook'?.94:.85;
+  const distance=Math.max(size.x/(2*tan*aspect*fill),(id==='board'?size.y:size.z)/(2*tan*fill),.22);
+  r.camera.setFocalLength(lens,true);setFocalLength(lens);
+  const target=id==='board'?{x:center.x,y:center.y,z:center.z+distance}:{x:center.x,y:(id==='notebook'?center.y:bounds.max.y)+distance,z:center.z};
+  r.camera.recall({position:target,rotation:{x:id==='board'?0:-89.9,y:0,z:0}},true);
   setPreset(id);
  };
- const exitFocus=()=>{const r=runtime.current,saved=previousFocus.current;previousFocus.current=null;focusRef.current=null;setFocusMode(null);if(r&&saved){r.camera.setFocalLength(saved.focal);setFocalLength(saved.focal);r.camera.recall(saved.transform);setBoardPanel(saved.boardPanel)}else setBoardPanel(false);setPreset(null)};
+ const exitFocus=()=>{const r=runtime.current,saved=previousFocus.current;previousFocus.current=null;focusRef.current=null;setFocusMode(null);if(r&&saved){r.camera.setFocalLength(saved.focal,true);setFocalLength(saved.focal);r.camera.recall(saved.transform,true);setBoardPanel(saved.boardPanel)}else setBoardPanel(false);setPreset(null)};
  useEffect(()=>{if(!focusMode)return;const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();exitFocus()}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[focusMode]);
  const boardSaved=(saved:boolean)=>setBoardNotice(saved?'':'المساحة في المتصفح ممتلئة: ستبقى الإضافة حتى تغلقي الصفحة فقط.');
  const submitDraft=(event:React.FormEvent)=>{
@@ -728,6 +736,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    {cameraLocks.length>0&&<div className="flex flex-wrap gap-1">{cameraLocks.map(key=><button type="button" key={key} onClick={()=>toggleCameraLock(key)} className="rounded border px-1">{key==='lens'?'البعد البؤري':key.replace('position.','موضع ').replace('rotation.','دوران ').replace(/z$/,'H').toUpperCase()} ×</button>)}</div>}
   </aside>}
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
+  {focusMode&&<button type="button" onClick={exitFocus} className="absolute left-3 top-3 z-[60] flex items-center gap-1 rounded-lg bg-[#211913]/90 px-3 py-2 text-xs font-normal text-[#fff1da] shadow" aria-label="الرجوع إلى المكتب"><Minimize2 size={16}/> الرجوع إلى المكتب</button>}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
    {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
    {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex p-0.5">

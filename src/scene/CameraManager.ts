@@ -44,14 +44,14 @@ export class CameraManager {
   this.fitViewport();
  }
 
- recall(transform: CameraTransform) {
+ recall(transform: CameraTransform, bypassLocks=false) {
   this.manual=true;
   this.requestedTilt=transform.rotation.x;
-  this.manager.moveCameraTransform(this.constrain({position:{...transform.position},rotation:{...transform.rotation}}),this.fieldOfView());
+  this.manager.moveCameraTransform(bypassLocks?{position:{...transform.position},rotation:{...transform.rotation}}:this.constrain({position:{...transform.position},rotation:{...transform.rotation}}),this.fieldOfView());
  }
 
- setFocalLength(value: number | null) {
-  if(this.locks.has('lens')||(value!==null&&!Number.isFinite(value)))return;
+ setFocalLength(value: number | null, bypassLocks=false) {
+  if((!bypassLocks&&this.locks.has('lens'))||(value!==null&&!Number.isFinite(value)))return;
   this.focalLength=value===null ? null : THREE.MathUtils.clamp(value,deskLensRange.min,deskLensRange.max);
   this.fitViewport();
  }
