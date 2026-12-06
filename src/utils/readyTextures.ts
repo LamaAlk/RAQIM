@@ -1,17 +1,9 @@
 /**
  * Ready-made textures for the notebook cover (and other surfaces), from Lama.
- *  - url:   the map fed to the lighting engine (fur normal maps, a grain height map)
+ *  - url:   the map fed to the lighting engine (surface relief maps)
  *  - shade: a pre-lit grey relief of the same map, for plain CSS surfaces (desk books, thumbnails)
  */
-import fur1 from '../assets/textures/fur-1.webp';
-import fur2 from '../assets/textures/fur-2.webp';
-import fur3 from '../assets/textures/fur-3.webp';
-import fur4 from '../assets/textures/fur-4.webp';
 import grain1 from '../assets/textures/grain-1.webp';
-import fur1Shade from '../assets/textures/fur-1-shade.webp';
-import fur2Shade from '../assets/textures/fur-2-shade.webp';
-import fur3Shade from '../assets/textures/fur-3-shade.webp';
-import fur4Shade from '../assets/textures/fur-4-shade.webp';
 import grain1Shade from '../assets/textures/grain-1-shade.webp';
 import felt_dark from '../assets/textures/felt-dark.webp';
 import felt_darkShade from '../assets/textures/felt-dark-shade.webp';
@@ -64,10 +56,6 @@ export interface ReadyTexture {
 }
 
 export const READY_TEXTURES: ReadyTexture[] = [
-  { id: 'fur-1', label: 'فرو ١', url: fur1, shade: fur1Shade },
-  { id: 'fur-2', label: 'فرو ٢', url: fur2, shade: fur2Shade },
-  { id: 'fur-3', label: 'فرو ٣', url: fur3, shade: fur3Shade },
-  { id: 'fur-4', label: 'فرو ٤', url: fur4, shade: fur4Shade },
   { id: 'grain-1', label: 'جلد محبّب', url: grain1, shade: grain1Shade },
   { id: 'felt-dark', label: 'لباد فحمي', url: felt_dark, shade: felt_darkShade },
   { id: 'felt-light', label: 'لباد رمادي فاتح', url: felt_light, shade: felt_lightShade },

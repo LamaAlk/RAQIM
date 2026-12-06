@@ -91,8 +91,6 @@ function tileableValueNoise(u: number, v: number, freq: number, seed: number): n
 }
 
 function classifyCoverMaterial(cover: NotebookCoverType): 'leather' | 'fuzz' | 'fur' {
-  if (cover === 'cowhide' || cover === 'fawn' || cover === 'zebra') return 'fur';
-  if (cover === 'linen' || cover === 'blush_hide') return 'fuzz';
   return 'leather';
 }
 
@@ -128,7 +126,7 @@ function buildProceduralCoverMaps(
   const heights = new Float32Array(size * size);
 
   const gScale = Math.max(0.25, Math.min(2.0, grainIntensity / 100));
-  const fScale = Math.max(0.15, Math.min(2.0, fuzzIntensity / 100));
+  
   const matClass = classifyCoverMaterial(cover);
 
   for (let y = 0; y < size; y++) {
@@ -172,80 +170,25 @@ function buildProceduralCoverMaps(
         g = 117 * mixVal;
         b = 98 * mixVal;
         rough = 0.46 + (1 - motif) * 0.3;
-      } else if (cover === 'cowhide') {
-        // Directional combed calf-hair fur patches (rich chocolate brown & warm ivory)
-        const patchMacro =
-          tileableValueNoise(u, v, 4, 3) * 0.62 + tileableValueNoise(u, v, 9, 8) * 0.38;
-        const isDarkPatch = patchMacro > 0.46 ? 1 : 0;
-        const edgeSoft = Math.max(0, Math.min(1, (patchMacro - 0.43) * 14));
-        const combWarp = (tileableValueNoise(u, v, 6, 5) - 0.5) * 0.12;
-        const strand = tileableValueNoise(u + combWarp, v * 0.22, 170, 71);
-        const fineFur = tileableValueNoise(u + combWarp * 1.4, v * 0.14, 290, 93);
-        const hairTip = strand * 0.62 + fineFur * 0.38;
-        h = hairTip * fScale * 0.72 + patchMacro * 0.28;
-
-        const darkR = 72 + hairTip * 54;
-        const darkG = 40 + hairTip * 32;
-        const darkB = 22 + hairTip * 18;
-        const lightR = 216 + hairTip * 32;
-        const lightG = 204 + hairTip * 30;
-        const lightB = 186 + hairTip * 28;
-
-        const blend = edgeSoft * 0.85 + isDarkPatch * 0.15;
-        r = lightR + (darkR - lightR) * blend;
-        g = lightG + (darkG - lightG) * blend;
-        b = lightB + (darkB - lightB) * blend;
-        rough = 0.52 + (1 - hairTip) * 0.34;
-      } else if (cover === 'fawn') {
-        // Warm fawn-deer short directional fur with soft cream speckles
-        const flow = (tileableValueNoise(u, v, 5, 19) - 0.5) * 0.08;
-        const fur =
-          tileableValueNoise(u + flow, v * 0.24, 180, 53) * 0.65 +
-          tileableValueNoise(u + flow, v * 0.15, 310, 61) * 0.35;
-        const spotField = tileableValueNoise(u, v, 14, 37);
-        const spot = Math.max(0, Math.min(1, (spotField - 0.74) * 7.5));
-        const gradSpine = 0.85 + 0.18 * Math.sin(u * Math.PI);
-        h = fur * fScale * 0.76 + spot * 0.24;
-        const baseR = (146 + fur * 46) * gradSpine;
-        const baseG = (104 + fur * 36) * gradSpine;
-        const baseB = (62 + fur * 24) * gradSpine;
-        r = baseR + (246 - baseR) * spot * 0.86;
-        g = baseG + (238 - baseG) * spot * 0.86;
-        b = baseB + (222 - baseB) * spot * 0.86;
-        rough = 0.56 + (1 - fur) * 0.32;
-      } else if (cover === 'zebra') {
-        // Organic combed zebra fur stripes
-        const wave = (tileableValueNoise(u, v, 5, 83) - 0.5) * 0.35;
-        const stripePhase = Math.sin((u * 7.0 + v * 2.2 + wave) * Math.PI * 2);
-        const stripe = Math.max(0, Math.min(1, (stripePhase + 0.15) * 4.2));
-        const fur =
-          tileableValueNoise(u * 0.25, v + wave * 0.2, 190, 97) * 0.65 +
-          tileableValueNoise(u * 0.16, v + wave * 0.2, 300, 101) * 0.35;
-        h = fur * fScale * 0.78 + stripe * 0.22;
-        const ebony = 24 + fur * 26;
-        const ivory = 224 + fur * 24;
-        r = ebony + (ivory - ebony) * stripe;
-        g = ebony * 0.94 + (ivory * 0.96 - ebony * 0.94) * stripe;
-        b = ebony * 0.88 + (ivory * 0.9 - ebony * 0.88) * stripe;
-        rough = 0.54 + (1 - fur) * 0.32;
-      } else if (cover === 'blush_hide') {
-        // Soft suede-velvet rose hide with micro-fuzz nap
-        const mottling = tileableValueNoise(u, v, 7, 13);
-        const fuzz =
-          tileableValueNoise(u, v, 96, 47) * 0.55 + tileableValueNoise(u, v, 220, 59) * 0.45;
-        h = fuzz * fScale * 0.72 + mottling * 0.28;
-        r = 178 + mottling * 34 + (fuzz - 0.5) * 24;
-        g = 132 + mottling * 30 + (fuzz - 0.5) * 20;
-        b = 126 + mottling * 28 + (fuzz - 0.5) * 18;
-        rough = 0.72 + (1 - fuzz) * 0.22;
+      } else if (cover === 'cowhide' || cover === 'fawn' || cover === 'zebra' || cover === 'blush_hide') {
+        const grain=tileableValueNoise(u,v,140,41);
+        h=grain*.18+tileableValueNoise(u,v,28,11)*.82;
+        const patch=tileableValueNoise(u,v,4,3)*.62+tileableValueNoise(u,v,9,8)*.38;
+        const stripe=Math.max(0,Math.min(1,(Math.sin((u*7+v*2.2)*Math.PI*2)+.15)*4.2));
+        const spot=Math.max(0,Math.min(1,(tileableValueNoise(u,v,14,37)-.74)*7.5));
+        const blend=cover==='zebra'?stripe:cover==='fawn'?spot:1-Math.max(0,Math.min(1,(patch-.43)*14));
+        const dark=cover==='zebra'?[24,23,21]:cover==='fawn'?[160,113,69]:cover==='blush_hide'?[156,91,87]:[91,52,29];
+        const light=cover==='blush_hide'?[221,171,160]:[238,225,205];
+        [r,g,b]=dark.map((c,k)=>(c+(light[k]-c)*blend)*(.92+.16*h));
+        rough=.65;
       } else {
         // 'linen': tactile woven linen with velvety textile fuzz sheen
         const jitter = (tileableValueNoise(u, v, 10, 31) - 0.5) * 0.04;
         const warp = Math.pow(Math.sin((u + jitter) * Math.PI * 72), 2);
         const weft = Math.pow(Math.sin((v - jitter) * Math.PI * 72), 2);
         const weave = warp * 0.5 + weft * 0.5;
-        const fuzzNap = tileableValueNoise(u, v, 180, 67);
-        h = weave * 0.56 + fuzzNap * fScale * 0.44;
+        const fineGrain = tileableValueNoise(u, v, 180, 67);
+        h = weave * 0.85 + fineGrain * 0.15;
         const lum = 0.82 + h * 0.28;
         r = 212 * lum;
         g = 199 * lum;
@@ -268,7 +211,7 @@ function buildProceduralCoverMaps(
   }
 
   // Sobel 3x3 tangent-space Normal Map derivation
-  const normalStrength = (matClass === 'fur' ? 4.4 : matClass === 'leather' ? 3.8 : 3.2) * gScale;
+  const normalStrength = (3.8) * gScale;
   for (let y = 0; y < size; y++) {
     const ym = (y - 1 + size) % size;
     const yp = (y + 1) % size;
@@ -422,7 +365,7 @@ function renderWithThreeJs(
   material.normalMap = normalTex;
   material.roughnessMap = roughTex;
 
-  const nScale = (matClass === 'fur' ? 1.85 : matClass === 'leather' ? 1.65 : 1.35) * gNorm;
+  const nScale = (1.65) * gNorm;
   material.normalScale.set(nScale, nScale);
 
   if (matClass === 'leather') {
@@ -430,24 +373,9 @@ function renderWithThreeJs(
     material.roughness = 0.62;
     material.clearcoat = 0.28 * Math.min(1.4, gNorm);
     material.clearcoatRoughness = 0.42;
-    material.sheen = 0.16 * fNorm;
+    material.sheen = 0;
     material.sheenRoughness = 0.72;
     material.sheenColor.set(params.isDark ? 0xd8c2a6 : 0xf2e4cf);
-  } else if (matClass === 'fuzz') {
-    // Velvet / suede / linen fuzz: high physical sheen backscatter
-    material.roughness = 0.88;
-    material.clearcoat = 0.0;
-    material.sheen = Math.min(1.0, 0.82 * fNorm);
-    material.sheenRoughness = 0.56;
-    material.sheenColor.set(params.cover === 'blush_hide' ? 0xf5ddd8 : 0xf7efe2);
-  } else {
-    // Fur / combed hide: velvety fuzz tips + micro-sheen
-    material.roughness = 0.78;
-    material.clearcoat = 0.08;
-    material.clearcoatRoughness = 0.65;
-    material.sheen = Math.min(1.0, 0.9 * fNorm);
-    material.sheenRoughness = 0.48;
-    material.sheenColor.set(0xf5ead7);
   }
 
   material.needsUpdate = true;
@@ -583,7 +511,7 @@ function renderWithBabylonJs(
 
   const albedoTex = canvasToBabylonTexture('albedo', maps.albedoCanvas, scene, true);
   const bumpTex = canvasToBabylonTexture('normal', maps.normalCanvas, scene, false);
-  bumpTex.level = (matClass === 'fur' ? 1.55 : matClass === 'leather' ? 1.35 : 1.15) * gNorm;
+  bumpTex.level = (1.35) * gNorm;
   const roughTex = canvasToBabylonTexture('roughness', maps.roughnessCanvas, scene, false);
 
   material.albedoTexture = albedoTex;
@@ -593,32 +521,11 @@ function renderWithBabylonJs(
   material.useRoughnessFromMetallicTextureAlpha = false;
   material.useMetallnessFromMetallicTextureBlue = false;
 
-  if (matClass === 'fur') {
-    // Anisotropic combed fur strands + soft grazing fuzz sheen
-    material.roughness = 0.72;
-    material.sheen.isEnabled = true;
-    material.sheen.intensity = Math.min(1.0, 0.88 * fNorm);
-    material.sheen.roughness = 0.46;
-    material.sheen.color = new Color3(0.96, 0.91, 0.83);
-    material.anisotropy.isEnabled = true;
-    material.anisotropy.intensity = Math.min(1.0, 0.78 * fNorm);
-    material.anisotropy.direction.set(0.22, 0.97);
-    material.clearCoat.isEnabled = false;
-  } else if (matClass === 'fuzz') {
-    // Velvet/suede/linen soft nap sheen
-    material.roughness = 0.86;
-    material.sheen.isEnabled = true;
-    material.sheen.intensity = Math.min(1.0, 0.95 * fNorm);
-    material.sheen.roughness = 0.58;
-    material.sheen.color =
-      params.cover === 'blush_hide' ? new Color3(0.96, 0.85, 0.83) : new Color3(0.95, 0.92, 0.86);
-    material.anisotropy.isEnabled = false;
-    material.clearCoat.isEnabled = false;
-  } else {
+  {
     // Full-grain leather with clearcoat micro-oil specular
     material.roughness = 0.58;
     material.sheen.isEnabled = true;
-    material.sheen.intensity = 0.22 * fNorm;
+    material.sheen.intensity = 0;
     material.sheen.roughness = 0.7;
     material.anisotropy.isEnabled = false;
     material.clearCoat.isEnabled = true;

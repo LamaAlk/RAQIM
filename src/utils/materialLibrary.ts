@@ -10,7 +10,7 @@ import { generateProcedural, type ProceduralKind } from './proceduralMaterials';
 export type MaterialCategory = 'leather' | 'wood' | 'frame' | 'paper' | 'wall';
 
 export const MATERIAL_CATEGORY_LABEL: Record<MaterialCategory, string> = {
-  leather: 'جلود وفرو',
+  leather: 'جلود',
   wood: 'أخشاب',
   frame: 'إطار السبورة',
   paper: 'أوراق',

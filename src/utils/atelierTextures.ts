@@ -15,8 +15,8 @@ function mulberry32(seed: number) {
 }
 
 /**
- * Generates an organic seamless procedural cowhide fur texture as a cached PNG data URL.
- * Produces rich natural chestnut-brown patches on warm ivory hide with thousands of directional hairs.
+ * Generates an organic seamless procedural cowhide color texture as a cached PNG data URL.
+ * Produces rich natural chestnut-brown patches on warm ivory hide.
  */
 export function getCowhideTextureUrl(variant: 'cowhide' | 'blush_hide' = 'cowhide'): string {
   const cacheKey = `tex_${variant}`;
@@ -107,51 +107,13 @@ export function getCowhideTextureUrl(variant: 'cowhide' | 'blush_hide' = 'cowhid
     drawOrganicPatch(p.cx * W + 6, p.cy * H + 4, p.rx * 0.58, p.ry * 0.55, p.rot + 0.2, innerColor);
   });
 
-  // Sample underlying pixel buffer so every hair fiber inherits natural shaded patch/cream colors
-  const imgData = ctx.getImageData(0, 0, W, H);
-  const px = imgData.data;
-
-  // Draw thousands of fine directional fur strands
-  ctx.lineCap = 'round';
-  const totalHairs = 15500;
-  for (let i = 0; i < totalHairs; i++) {
-    const x = rng() * W;
-    const y = rng() * H;
-    const ix = Math.min(W - 1, Math.max(0, Math.floor(x)));
-    const iy = Math.min(H - 1, Math.max(0, Math.floor(y)));
-    const idx = (iy * W + ix) * 4;
-    const r = px[idx];
-    const g = px[idx + 1];
-    const b = px[idx + 2];
-
-    const delta = (rng() - 0.48) * 52;
-    const hr = Math.min(255, Math.max(0, Math.round(r + delta)));
-    const hg = Math.min(255, Math.max(0, Math.round(g + delta * 0.85)));
-    const hb = Math.min(255, Math.max(0, Math.round(b + delta * 0.72)));
-
-    // Subtle cowhide whorl flow direction
-    const angle =
-      Math.PI * 0.48 +
-      Math.sin((x / W) * Math.PI * 2) * 0.28 +
-      Math.cos((y / H) * Math.PI * 2) * 0.16 +
-      (rng() - 0.5) * 0.35;
-    const len = 4 + rng() * 6.5;
-
-    ctx.strokeStyle = `rgba(${hr},${hg},${hb},${(0.32 + rng() * 0.42).toFixed(2)})`;
-    ctx.lineWidth = 0.65 + rng() * 0.75;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
-    ctx.stroke();
-  }
-
   const url = canvas.toDataURL('image/png');
   textureCache.set(cacheKey, url);
   return url;
 }
 
 /**
- * Generates a warm spotted deer/fawn fur texture as a cached PNG data URL.
+ * Generates a warm spotted deer/fawn color texture as a cached PNG data URL.
  */
 export function getFawnTextureUrl(): string {
   const cacheKey = 'tex_fawn';
@@ -169,7 +131,7 @@ export function getFawnTextureUrl(): string {
 
   const rng = mulberry32(77319);
 
-  // Warm fawn camel fur base
+  // Warm fawn color base
   const grad = ctx.createLinearGradient(0, 0, W, 0);
   grad.addColorStop(0, '#7E542B');
   grad.addColorStop(0.25, '#9F7143');
@@ -193,29 +155,6 @@ export function getFawnTextureUrl(): string {
     ctx.fillStyle = `rgba(248, 240, 224, ${(0.72 + rng() * 0.22).toFixed(2)})`;
     ctx.fill();
     ctx.restore();
-  }
-
-  const imgData = ctx.getImageData(0, 0, W, H);
-  const px = imgData.data;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 12000; i++) {
-    const x = rng() * W;
-    const y = rng() * H;
-    const ix = Math.min(W - 1, Math.max(0, Math.floor(x)));
-    const iy = Math.min(H - 1, Math.max(0, Math.floor(y)));
-    const idx = (iy * W + ix) * 4;
-    const delta = (rng() - 0.5) * 44;
-    const r = Math.min(255, Math.max(0, Math.round(px[idx] + delta)));
-    const g = Math.min(255, Math.max(0, Math.round(px[idx + 1] + delta * 0.88)));
-    const b = Math.min(255, Math.max(0, Math.round(px[idx + 2] + delta * 0.72)));
-    const angle = Math.PI * 0.5 + (rng() - 0.5) * 0.28;
-    const len = 3.5 + rng() * 5.5;
-    ctx.strokeStyle = `rgba(${r},${g},${b},0.46)`;
-    ctx.lineWidth = 0.7 + rng() * 0.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
-    ctx.stroke();
   }
 
   const url = canvas.toDataURL('image/png');
