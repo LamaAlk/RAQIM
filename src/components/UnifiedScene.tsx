@@ -1,6 +1,6 @@
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
 import {MODEL_CHANGE,getModel,modelSelection,loadModel} from '../scene/UserModelLibrary';
-import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, PencilRuler, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
@@ -59,7 +59,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const cameraPanel=useRef<HTMLElement>(null);
- const [cameraPanelOpen,setCameraPanelOpen]=useState(true);
+ const [cameraPanelOpen,setCameraPanelOpen]=useState(false);
  const [cameraLocks,setCameraLocks]=useState<string[]>([]);
  const toggleCameraLock=(key:string)=>setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key]);
  useEffect(()=>{runtime.current?.camera.setLocks(cameraLocks)},[cameraLocks]);
@@ -490,6 +490,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const projectFrame=scene.onFrame;
  let previousBooks:DeskBookContent['books']|undefined;
  let previousReader:string|null|undefined;
+ const focusBounds=new THREE.Box3();
+ const focusPoint=new THREE.Vector3();
+ const focusLocal=new THREE.Vector3();
+ let previousBloom=NaN;
  scene.onFrame=()=>{
   topWood.visible=!!topWoodMaterial.map && defaultTableSurface;
   deskKey.visible=true;
@@ -498,7 +502,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   scene.scene.environmentIntensity=sourceEnvironmentLevel*.55;
   skyShadow.intensity=sourceShadowLevel*.55;
   const bloom=sourceBloom*.4;
-  scene.effects.setBloom(bloom>.01,bloom,.55,.9);
+  if(previousBloom!==bloom){scene.effects.setBloom(bloom>.01,bloom,.55,.9);previousBloom=bloom;}
   const current=contentRef.current;
   if(previousBooks!==current?.books||previousReader!==readerRef.current){
    for(const item of current?.books??[]){
@@ -516,13 +520,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    const button=focusButtons.current[id];if(!button)continue;
    const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
    if(!object){button.style.visibility='hidden';continue;}
-   const bounds=new THREE.Box3().setFromObject(object);
-   const p=id==='board'?new THREE.Vector3(bounds.max.x-.08,bounds.max.y-.08,bounds.max.z+.02):object.localToWorld(id==='calendar'?new THREE.Vector3(.91,.067,-.70):scene.objects.has('binder-sample')?new THREE.Vector3(.54,.092,-.435):new THREE.Vector3(1.15,.11,-.62));
-   const local=p.clone().applyMatrix4(scene.camera.matrixWorldInverse);
+   if(id==='board'){focusBounds.setFromObject(object);focusPoint.set(focusBounds.max.x-.08,focusBounds.max.y-.08,focusBounds.max.z+.02);}
+   else{if(id==='calendar')focusPoint.set(.91,.067,-.70);else if(scene.objects.has('binder-sample'))focusPoint.set(.54,.092,-.435);else focusPoint.set(1.15,.11,-.62);object.localToWorld(focusPoint);}
+   const p=focusPoint;
+   const local=focusLocal.copy(p).applyMatrix4(scene.camera.matrixWorldInverse);
    p.project(scene.camera);
    const visible=local.z<0&&Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z>=-1&&p.z<=1&&(!focusRef.current||focusRef.current===id);
-   button.style.visibility=visible?'visible':'hidden';
-   if(visible){button.style.left=`${(p.x+1)*viewport.clientWidth/2}px`;button.style.top=`${(1-p.y)*viewport.clientHeight/2}px`;}
+   const visibility=visible?'visible':'hidden';
+   if(button.style.visibility!==visibility)button.style.visibility=visibility;
+   if(visible){const left=`${Math.round((p.x+1)*viewport.clientWidth/2)}px`,top=`${Math.round((1-p.y)*viewport.clientHeight/2)}px`;if(button.style.left!==left)button.style.left=left;if(button.style.top!==top)button.style.top=top;}
   }
  };
  const handleBoardRequest=(event:Event)=>{
@@ -627,7 +633,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const layouts:[BoardLayout,string][]=[['dots','نقاط'],['grid','شبكة مربعات'],['mind','خريطة ذهنية'],['wheel','عجلة'],['polar','قطبي']];
  const boardPage=boardState.pages[boardState.page];
- const soon='يصل في خطوة قادمة';
  useEffect(()=>{
   if(loading)return;
   const keydown=(event:KeyboardEvent)=>{
@@ -685,10 +690,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
    {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
-   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex rounded-xl bg-black/20 p-0.5">
-    {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}><Icon size={18} /></button>})}
+   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex p-0.5">
+    {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>item.id==='board'&&boardPanel?setBoardPanel(false):recallPreset(item.id)}><Icon size={18} /></button>})}
    </div></>}
-   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><button type="button" data-tip="أدوات السبورة" aria-label="أدوات السبورة" aria-pressed={boardPanel} onClick={()=>boardPanel?setBoardPanel(false):recallPreset('board')}><PencilRuler size={18} /></button></>}
    {content && <><span className="desk-bar-sep" aria-hidden="true" />
     <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
     {content.renderedSpread && notebook && <>
@@ -705,7 +709,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      <div className="raqim-popup-glass desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
       <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
       <div role="group" aria-label="محطات جاهزة" className="grid grid-cols-3 gap-1">
-       {deskStationPresets.map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
+       {deskStationPresets.filter(item=>!["desk","board","notebook","calendar","books"].includes(item.id)).map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
       </div>
       <button type="button" onClick={addStation}>إضافة محطة</button>
       <ul className="m-0 grid max-h-52 list-none gap-1 overflow-auto p-0">
@@ -729,13 +733,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      <p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===selected)??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && content?.books.some(item=>item.id===selected) && <button type="button" onClick={()=>onBookOptions(selected)}>خيارات الكتاب</button>}
-     <button type="button" disabled={notebook?.closed===false} onClick={()=>content?.onNotebookClosed(false)}>فتح</button>
-     <button type="button" disabled={notebook?.closed===true} onClick={()=>content?.onNotebookClosed(true)}>إغلاق</button>
-     <div className="flex items-center justify-between">
-      <button type="button" disabled={!notebook||(notebook.page<=1)} onClick={()=>stepPage(-1)}>السابق</button>
-      <span>{notebook && `صفحة ${notebook.page}`}</span>
-      <button type="button" disabled={!notebook||(notebook.page>=notebook.count)} onClick={()=>stepPage(1)}>التالي</button>
-     </div>
+     {notebook&&<span className="text-center">صفحة {notebook.page}</span>}
      {renderSize.width>0&&<span className="px-3 text-xs text-white/70">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
     </div>
    </details>
@@ -758,18 +756,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     </div>}
    </div>
    <hr className="my-1 border-[#e4c49b]/20" />
-   <button type="button" disabled title={soon}>استورد جدول</button>
    <button type="button" aria-pressed={boardDraft?.mode==='note'} onClick={()=>setBoardDraft({mode:'note',text:'',color:noteColors[boardPage.items.length%noteColors.length]})}>أضف ملاحظة</button>
-   <button type="button" disabled title={soon}>ارسم</button>
    <button type="button" onClick={()=>imageInput.current?.click()}>صورة أو ستكر</button>
    <input ref={imageInput} type="file" accept="image/*" hidden onChange={event=>{
     const file=event.target.files?.[0];event.target.value='';
     if(file)void board.addImage(file).then(boardSaved).catch(()=>setBoardNotice('تعذّر فتح الصورة.'));
    }} />
-   <button type="button" disabled title={soon}>مكتبة المحفوظات</button>
    <button type="button" aria-pressed={boardDraft?.mode==='text'} onClick={()=>setBoardDraft({mode:'text',text:'',color:''})}>أضف نص</button>
-   <button type="button" disabled title={soon}>أضف نص من صورة</button>
-   <button type="button" disabled title={soon}>أضف نص من المكتبة</button>
    {boardDraft&&<form onSubmit={submitDraft} className="grid gap-1 rounded-lg bg-black/25 p-1.5">
     <textarea autoFocus rows={2} value={boardDraft.text} placeholder={boardDraft.mode==='note'?'نص الملاحظة':'النص'} onChange={event=>setBoardDraft({...boardDraft,text:event.target.value})}
      className="resize-none rounded-md bg-[#fff8ec] p-1.5 text-[#2b2118]" />
