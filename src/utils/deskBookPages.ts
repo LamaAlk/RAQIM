@@ -1,5 +1,6 @@
 import type { NotebookSpread, ProjectNotebookData } from '../types';
 
+export const OPEN_DESK_BOOK_EVENT = 'raqim:open-desk-book';
 export const BOOK_SHEET_COUNT = 60;
 export const BOOK_PAGE_COUNT = BOOK_SHEET_COUNT * 2;
 export const BOOK_SECTION_PAGES = BOOK_PAGE_COUNT / 2;
