@@ -25,16 +25,14 @@ export class RaqimMaterialBridge {
  private notebookCover:PreviewCover={};
  setNotebookCover(cover:PreviewCover){this.notebookCover=cover;return this.sync()}
  private listener=()=>{void this.sync().catch(this.onError)};
- constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096,private readonly cleanDesk=false){
+ constructor(private onError:(error:unknown)=>void=console.error,anisotropy=8,maxTextureSize=4096){
  this.manager=new MaterialManager(anisotropy,maxTextureSize);
  for(const p of PARTS)this.manager.create(p.key,kinds[p.key]);
- if(this.cleanDesk)return;
  window.addEventListener('raqim-parts-change',this.listener);
  window.addEventListener('raqim-repeat-tile-ready',this.listener);
  window.addEventListener('resize',this.listener);
  }
  async sync(state:PartsState=readParts()){
- if(this.cleanDesk)return;
  const tasks:Promise<void>[]=[];
  for(const p of PARTS){
  const l=state.looks?.[p.key]||{},lib=partMaterial(p.key,state),pattern=l.repeatPattern||{};
