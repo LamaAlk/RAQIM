@@ -1,3 +1,4 @@
+import {beginBootPhase, bootSync} from './utils/bootProfiler';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {cleanupLegacyStorage} from './utils/legacyCleanup';
@@ -11,17 +12,19 @@ import {installAppFeel} from './utils/appFeel';
 import {installFullscreenLock} from './utils/fullscreenLock';
 import {installAppInstall} from './utils/installApp';
 
+beginBootPhase('entry: document + module evaluation', 0)();
 // soft button clicks + full screen on the first tap
-installUiFeedback();
+bootSync('entry: installUiFeedback', installUiFeedback);
 // the page holds still: no selection handles, drag ghosts, pinch-zoom or page pull
-installAppFeel();
+bootSync('entry: installAppFeel', installAppFeel);
 // «تقييد ملء الشاشة»
-installFullscreenLock();
+bootSync('entry: installFullscreenLock', installFullscreenLock);
 // home-screen install: the browser's prompt, and <html data-app-mode="installed|browser">
-installAppInstall();
+bootSync('entry: installAppInstall', installAppInstall);
 
-cleanupLegacyStorage();
-applyParts();
+bootSync('entry: cleanupLegacyStorage', cleanupLegacyStorage);
+bootSync('entry: applyParts', applyParts);
+const finishRender = beginBootPhase('entry: React render scheduled');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
@@ -29,3 +32,4 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+finishRender();
