@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bootTask} from '../utils/bootProfiler';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../assets/binder/binder.glb?url';
 import normalUrl from '../assets/binder/normal.webp';
@@ -21,8 +22,8 @@ export const binderRegionDefaults = { tint: '#ffffff', roughness: 1, metalness: 
 
 export async function loadBinderAtlas(anisotropy: number) {
   const loader = new THREE.TextureLoader();
-  const textureTasks = [colorUrl, normalUrl, surfaceUrl].map(url => loader.loadAsync(url));
-  const [asset, ...maps] = await Promise.allSettled([new GLTFLoader().loadAsync(modelUrl), ...textureTasks] as const);
+  const textureTasks = [colorUrl, normalUrl, surfaceUrl].map((url,i) => bootTask('binder: '+['color atlas','normal map','surface map'][i],()=>loader.loadAsync(url)));
+  const [asset, ...maps] = await Promise.allSettled([bootTask('binder: GLB decode',()=>new GLTFLoader().loadAsync(modelUrl)), ...textureTasks] as const);
   const textures = maps.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
   const model = asset.status === 'fulfilled' ? asset.value.scene.children[0] : undefined;
   if (!(model instanceof THREE.Mesh) || textures.length !== 3) {
