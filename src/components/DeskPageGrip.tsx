@@ -46,7 +46,7 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
     const distance = (horizontal ? event.clientX : event.clientY) - current.start;
     current.travel = Math.max(current.travel, Math.abs(distance));
     current.progress = Math.min(1, Math.max(0, (positive ? distance : -distance) / current.length));
-    current.sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, pointerAngle(current.progress)));
+    if(!(horizontal&&current.sheet.closest('[data-desk-projection="3d"]')))current.sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, pointerAngle(current.progress)));
   };
 
   const release = (event: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
@@ -57,6 +57,10 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
     const { sheet, progress } = current;
     const tap = !cancelled && current.travel < 4;
     const complete = !cancelled && (tap || progress >= .32);
+    // Book faces in WebGL turn on their own physical rig. Calendar keeps its original vertical animation.
+    if(horizontal && sheet.closest('[data-desk-projection="3d"]')){
+      reset(sheet);if(complete)onTurn();return;
+    }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       reset(sheet);
       if (complete) onTurn();
@@ -97,7 +101,7 @@ export function DeskPageGrip({ direction, onTurn, children, label, disabled, cla
         const origin = { right: 'right center', left: 'left center', up: 'center top', down: 'center bottom' };
         sheet.style.setProperty('--desk-turn-origin', origin[direction]);
         sheet.style.setProperty('--desk-turn-transform', sheetTransform(direction, 0));
-        sheet.setAttribute('data-desk-turning', '');
+        if(!(horizontal&&sheet.closest('[data-desk-projection="3d"]')))sheet.setAttribute('data-desk-turning', '');
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={move}

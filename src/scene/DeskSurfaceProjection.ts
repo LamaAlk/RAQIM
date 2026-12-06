@@ -14,13 +14,14 @@ export type DeskBookContent = {
   onBookChange?: (book: import('../types').DeskBook) => void;
 };
 
-const surfaces = [
+type ProjectedSurface = { id:string; objectId?:string; left:number; top:number; width:number; depth:number; height:number };
+const surfaces:readonly ProjectedSurface[] = [
   { id: 'calendar', objectId: 'calendar', left: -.95, top: -.74, width: 1.9, depth: 1.55, height: .0645 },
   { id: 'notebook', objectId: 'notebook', left: -1.19, top: -.66, width: 2.38, depth: 1.32, height: .107 },
   { id: 'side-book', left: -.93, top: -.68, width: 1.86, depth: 1.36, height: .108 },
   { id: 'book-ribbon', left: .04, top: -.77, width: .41, depth: .3, height: .118 },
   { id: 'binder', objectId: 'binder-sample', left: -.09, top: -.475, width: .67, depth: .95, height: .089 },
-] as const;
+];
 
 export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
   const view = new Matrix4();
@@ -104,10 +105,21 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
       // The desk notebook keeps one body: once the ring binder is on the desk, the opened pages are laid on its
       // own sheet, one page of the spread at a time (the right page first, as an Arabic book reads).
       const binderHost = surface.id === 'notebook' && scene.objects.has('binder-sample');
-      if (binderHost) surface = surfaces.find(item => item.id === 'binder')!;
+      if (binderHost) {
+        const base = surfaces.find(item => item.id === 'binder')!;
+        const left = element.dataset.deskPageSide === 'left';
+        const physical = scene.objects.get('binder-sample')?.userData.paperSurface;
+        surface = {...base,left:base.left-(left?base.width:0),height:physical?.[left?'left':'right']??base.height};
+        element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
+      }
       element.toggleAttribute('data-desk-binder-host', binderHost);
-      const object = scene.objects.get('objectId' in surface ? surface.objectId : element.dataset.deskObject ?? '');
+      const object = scene.objects.get(surface.objectId ?? element.dataset.deskObject ?? '');
       if (!element || !object) continue;
+      if(surface.id==='side-book'){
+        const physical=object.userData.paperSurface;
+        element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
+        surface={...surface,height:physical?.[element.dataset.deskPageSide==='left'?'left':'right']??surface.height};
+      }
       const offsetWidth = binderHost ? element.offsetWidth / 2 : element.offsetWidth, { offsetHeight } = element;
       if (binderHost) {
         const side = element.dataset.deskPageSide;

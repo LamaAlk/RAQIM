@@ -52,6 +52,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const [readerId,setReaderId]=useState<string|null>(null);
  const [sidePlans,setSidePlans]=useState(false);
  const readerRef=useRef(readerId);readerRef.current=readerId;
+ const sidePlansRef=useRef(sidePlans);sidePlansRef.current=sidePlans;
  const changeSideSection=(plans:boolean)=>setSidePlans(plans);
  const contentRef=useRef(content);contentRef.current=content;
  const bookOptions=useRef(onBookOptions);
@@ -460,7 +461,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
  const syncBinder=()=>binder?.apply(readParts().binderLooks);
  window.addEventListener('raqim-parts-change',syncBinder);
- const initialBinder=bootTask('scene: binder',()=>loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy())).then(model=>{
+ const initialBinder=bootTask('scene: binder',()=>loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy(),notebookPaper)).then(model=>{
   if(!alive){model.dispose();return}
   binder=model;
   model.root.scale.setScalar(1.28);
@@ -512,6 +513,19 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    }
    previousBooks=current?.books;
    previousReader=readerRef.current;
+  }
+  if(binder&&current){
+   binder.paper.setPage(current.renderedSpread?current.notebook.page:1,current.notebook.count,current.renderedSpread);
+   binder.paper.update();
+   binder.root.userData.paperSurface={right:binder.paper.surfaceY('right'),left:binder.paper.surfaceY('left'),turning:binder.paper.turning};
+  }
+  for(const item of current?.books??[]){
+   const model=sideBooks.get(item.id);
+   if(!model||readerRef.current!==item.id)continue;
+   const plans=sidePlansRef.current;
+   const page=(plans?60:0)+2*(plans?item.planningSpread??0:item.spread??0)+(plans?item.planningPageHalf??0:item.pageHalf??0)+1;
+   model.paperRig.setPage(page,Math.max(120,item.pages.length));model.paperRig.update();
+   model.root.userData.paperSurface={right:model.paperRig.surfaceY('right'),left:model.paperRig.surfaceY('left'),turning:model.paperRig.turning};
   }
   projectFrame?.();
   scene.camera.updateMatrixWorld();

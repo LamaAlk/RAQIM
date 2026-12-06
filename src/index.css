@@ -2542,3 +2542,6 @@ img {
 
 .raqim-plan-content :is(td,th,input,select,textarea):not(.font-mono) {font-family:inherit !important;}
 .raqim-workspace-text :is(p,h4,span,input,textarea):not(.font-mono) {font-family:inherit !important;}
+
+/* The physical paper mesh alone bends during a page turn. The editable DOM face returns at rest. */
+[data-desk-projection="3d"] [data-physical-paper-moving] { visibility: hidden !important; pointer-events:none !important; }

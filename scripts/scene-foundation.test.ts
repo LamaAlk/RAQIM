@@ -33,3 +33,13 @@ test('configurable geometry budget',()=>{
  const rounded=solid({width:2,height:3,depth:4},m,.1,2);assert.ok(triangleCount(rounded.geometry)>12);
  for(const mesh of [low,high,rounded])mesh.geometry.dispose();m.dispose();
 });
+
+// Physical leaves: two numbered faces, one sheet, fixed hinge and arc length.
+import {paperLeafPoints,turnedSheets} from '../src/scene/PhysicalPaper';
+test('one sheet advances only after its front face, and all 120 faces fit 60 leaves',()=>{
+ assert.equal(turnedSheets(1),0);assert.equal(turnedSheets(2),1);assert.equal(turnedSheets(3),1);assert.equal(turnedSheets(120),60);
+ const a=paperLeafPoints(1,0),b=paperLeafPoints(1,1),mid=paperLeafPoints(1,.5);
+ assert.ok(Math.abs(a.at(-1)![0]-1)<1e-6);assert.ok(Math.abs(b.at(-1)![0]+1)<1e-6);
+ assert.ok(mid.at(-1)![1]>.9);assert.deepEqual(mid[0],[0,0]);
+ assert.ok(Math.abs(mid.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-mid[i][0],p[1]-mid[i][1]),0)-1)<1e-6);
+});

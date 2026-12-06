@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DeskBook } from '../types';
 import { solid } from './GeometryFactory';
-import { notebookModel } from './NotebookModel';
+import { notebookModel, notebookPaperRig } from './NotebookModel';
 import { readyCoverById, readyTextureById } from '../utils/readyTextures';
 
 const sizes = { square: [.72, .51], portrait: [.57, .77], landscape: [.87, .42] } as const;
@@ -55,8 +55,8 @@ export function deskBookModel(book: DeskBook, slot: number, paper: THREE.Materia
   }
   applyLook(book);
   return {
-    root, applyLook,
+    root, applyLook, paperRig:notebookPaperRig(open),
     setOpen(value: boolean) { closed.visible = !value; open.visible = value; },
-    dispose() { disposed = true; cover.map?.dispose(); cover.bumpMap?.dispose(); },
+    dispose() { notebookPaperRig(open).dispose(); disposed = true; cover.map?.dispose(); cover.bumpMap?.dispose(); },
   };
 }
