@@ -1,0 +1,35 @@
+name: Audit unreferenced materials and 3D models
+on:
+  push:
+    branches: ["cleanup/asset-reference-audit"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan tracked asset references and prune only static unreferenced assets
+        run: node scripts/asset-reference-audit.mjs --prune
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-reference-audit
+          path: asset-audit.json
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: npx tsc --noEmit
+      - run: npx tsx --test scripts/scene-foundation.test.ts
+      - run: bun run build
+      - name: Save verified removal on audit branch only
+        if: github.ref == 'refs/heads/cleanup/asset-reference-audit'
+        run: |
+          if ! git diff --cached --quiet; then
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git commit -m "Remove statically unreferenced material and model assets"
+            git push origin HEAD:cleanup/asset-reference-audit
+          fi
