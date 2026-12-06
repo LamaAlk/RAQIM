@@ -1,3 +1,4 @@
+import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
 import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
 import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
@@ -56,6 +57,17 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const sidePlansRef=useRef(sidePlans);sidePlansRef.current=sidePlans;
  const changeSideSection=(plans:boolean)=>setSidePlans(plans);
  const contentRef=useRef(content);contentRef.current=content;
+ useEffect(()=>{
+  const open=(event:Event)=>{
+   const id=(event as CustomEvent<string>).detail;
+   if(!contentRef.current?.books.some(book=>book.id===id))return;
+   setSidePlans(false);setReaderId(id);setSelected(id);
+   runtime.current?.camera.tiltHead(deskCameraAngles.top);
+   setPreset(null);setActiveStation(null);setFocusMode(null);
+  };
+  window.addEventListener(OPEN_DESK_BOOK_EVENT,open);
+  return()=>window.removeEventListener(OPEN_DESK_BOOK_EVENT,open);
+ },[]);
  const bookOptions=useRef(onBookOptions);
  bookOptions.current=onBookOptions;
  const host=useRef<HTMLDivElement>(null);
