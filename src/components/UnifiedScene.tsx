@@ -1,5 +1,5 @@
 import {MODEL_CHANGE,listModels,modelSelection,loadModel} from '../scene/UserModelLibrary';
-import { ArrowDownToDot, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Eye, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, PencilRuler, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, PencilRuler, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
@@ -45,7 +45,6 @@ function savedFocalLength() {
 }
 
 const primaryNotebookIds=new Set(['notebook','binder-sample']);
-const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 const stationIcons:Record<string,LucideIcon>={desk:LampDesk,board:Presentation,notebook:NotebookPen,calendar:CalendarDays};
 
 export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
@@ -83,7 +82,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const imageInput=useRef<HTMLInputElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;materials:RaqimMaterialBridge;board:BoardLayer}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [renderSize,setRenderSize]=useState({width:0,height:0});
  useEffect(()=>{
  if(!host.current)return;
  let scene:SceneManager;
@@ -276,19 +275,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>{setView(null);setActiveStation(null)},(id,event)=>{
-  if(id&&(!cameraTapSurfaces.has(id)))return;
-  const bounds=scene.renderer.domElement.getBoundingClientRect();
-  if(bounds.width<=0||bounds.height<=0)return;
-  const x=(event.clientX-bounds.left)/bounds.width;
-  const y=(event.clientY-bounds.top)/bounds.height;
-  if(x<0||x>1||y<0||y>1)return;
-  const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top':null;
-  if(!next)return;
-  camera.tiltHead(deskCameraAngles[next]);
-  setView(next);
-  setActiveStation(null);
- },(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
+ },()=>{setActiveStation(null)},()=>{},(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.getObjectByProperty('isSpotLight',true)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
@@ -350,7 +337,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
  // The wheel walks the camera along where it looks: the view is open in every direction.
- const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setView(null);setActiveStation(null);setPreset(null)};
+ const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setActiveStation(null);setPreset(null)};
  scene.renderer.domElement.addEventListener('wheel',onWheel,{passive:false});
  camera.tiltHead(deskCameraAngles.top,true);
  let alive=true;
@@ -543,7 +530,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const station=deskStationPresets.find(item=>item.id==='board');
   if(station)camera.recall(station.transform);
   setPreset('board');
-  setView(null);
+  
   setBoardPanel(true);
   if(action==='image')imageInput.current?.click();
   else if(action==='card')setBoardDraft({mode:'note',text:'',color:noteColors[0]});
@@ -572,15 +559,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    else localStorage.setItem(deskLensKey,String(next));
   } catch {}
  };
- const selectView=(next:'top'|'front')=>{
-  runtime.current?.camera.tiltHead(deskCameraAngles[next]);
-  setView(next);
+ const returnHome=()=>{
+  runtime.current?.camera.tiltHead(deskCameraAngles.top);
+  
   setActiveStation(null);
   setPreset(null);
  };
  const changeCameraAxis=(field:CameraField,axis:CameraAxis,value:number)=>{
   runtime.current?.camera.edit(field,axis,value);
-  setView(null);
+  
   setActiveStation(null);
   setPreset(null);
  };
@@ -598,7 +585,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const recallStation=(station:DeskCameraStation)=>{
   changeFocalLength(station.focalLength);
   runtime.current?.camera.recall(station.transform);
-  setView(null);
+  
   setActiveStation(station.number);
   setPreset(null);
  };
@@ -607,7 +594,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(!station)return;
   changeFocalLength(station.focalLength);
   runtime.current?.camera.recall(station.transform);
-  setView(null);
+  
   setPreset(id);
   if(id==='board')setBoardPanel(true);
  };
@@ -626,7 +613,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const distance=Math.max((size.x/2)/(tan*aspect*.76),(id==='board'?size.y:size.z)/2/(tan*.76),.9);
   r.camera.setFocalLength(lens);setFocalLength(lens);
   r.camera.recall({position:id==='board'?{x:center.x,y:center.y,z:center.z+distance}:{x:center.x,y:center.y+distance,z:center.z},rotation:{x:id==='board'?0:-90,y:0,z:0}});
-  setView(null);setPreset(id);
+  setPreset(id);
  };
  const exitFocus=()=>{const r=runtime.current,saved=previousFocus.current;previousFocus.current=null;focusRef.current=null;setFocusMode(null);if(r&&saved){r.camera.setFocalLength(saved.focal);setFocalLength(saved.focal);r.camera.recall(saved.transform);setBoardPanel(saved.boardPanel)}else setBoardPanel(false);setPreset(null)};
  useEffect(()=>{if(!focusMode)return;const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();exitFocus()}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[focusMode]);
@@ -653,7 +640,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    event.preventDefault();
    event.stopPropagation();
    current.camera.edit(field,axis,current.scene.readTransform()[field][axis]+delta);
-   setView(null);
+   
    setActiveStation(null);
   };
   window.addEventListener('keydown',keydown,true);
@@ -696,11 +683,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   </aside>}
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
-   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{selectView('top');content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
-   <div role="group" aria-label="منظور الكاميرا" className="flex rounded-xl bg-black/20 p-0.5">
-    <button type="button" data-tip="رأسي" aria-label="رأسي" aria-pressed={view==='top'} onClick={()=>selectView('top')}><ArrowDownToDot size={18} /></button>
-    <button type="button" data-tip="أمامي" aria-label="أمامي" aria-pressed={view==='front'} onClick={()=>selectView('front')}><Eye size={18} /></button>
-   </div>
+   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
    {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex rounded-xl bg-black/20 p-0.5">
     {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}><Icon size={18} /></button>})}
    </div></>}
