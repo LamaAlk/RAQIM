@@ -1401,6 +1401,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
       label: 'أدعية',
       icon: <DuaHandsTabIcon className="w-3.5 h-3.5 shrink-0" />,
     },
+    { id: 'verses', label: 'آياتي والسور المفضلة', icon: <Heart className="w-3 h-3 shrink-0" /> },
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
   ];
 
@@ -2002,6 +2003,17 @@ export const DuasView: React.FC<DuasViewProps> = ({
           {/* ========================================================= */}
           {librarySection === 'verses' && (
             <div className="space-y-3 pb-16">
+              <section className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3 space-y-2">
+                <h3 className="font-semibold text-sm">السور المفضلة</h3>
+                {!(state.favoriteSurahs||[]).length&&<p className="text-xs text-neutral-500">احفظي السورة من رأسها في المصحف لتظهر هنا.</p>}
+                <div className="flex flex-wrap gap-2">{SURAHS_META.filter(s=>(state.favoriteSurahs||[]).includes(s.number)).map(s=><div key={s.number} className="flex items-center border rounded-md"><button type="button" onClick={()=>onJumpToPage(s.startPage,s.number+':1')} className="px-3 py-2 text-xs">سورة {s.name}</button><button type="button" aria-label={'إزالة سورة '+s.name} onClick={()=>onUpdateState(prev=>({...prev,favoriteSurahs:(prev.favoriteSurahs||[]).filter(n=>n!==s.number)}))} className="px-2"><Heart className="w-3 h-3 fill-current"/></button></div>)}</div>
+              </section>
+              <section className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3 space-y-2">
+                <h3 className="font-semibold text-sm">آياتي المحفوظة</h3>
+                {!(state.customLibraryVerses||[]).some(v=>v.id.startsWith('quran-saved-'))&&<p className="text-xs text-neutral-500">حددي عدة آيات من المصحف ثم احفظيها.</p>}
+                {(state.customLibraryVerses||[]).filter(v=>v.id.startsWith('quran-saved-')).map(v=><div key={v.id} className="border-b py-2 flex items-center gap-2"><button type="button" className="flex-1 text-right" onClick={()=>onJumpToPage(v.pageNumber||1,v.surahNumber+':'+v.ayahNumber)}><p className="font-quran leading-loose text-base">{v.text}</p><small>{v.surahRef}</small></button><button type="button" aria-label="حذف الآية المحفوظة" onClick={()=>onUpdateState(prev=>({...prev,customLibraryVerses:(prev.customLibraryVerses||[]).filter(x=>x.id!==v.id),libraryFavoriteIds:(prev.libraryFavoriteIds||[]).filter(id=>id!==v.id)}))}><Trash2 size={16}/></button></div>)}
+              </section>
+
               <button
                 type="button"
                 onClick={() => setLibrarySection('ayah_flow')}
