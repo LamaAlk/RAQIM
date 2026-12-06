@@ -14,61 +14,31 @@ const GREY = '#B5B0A7'; // no sources
  * A dua's «!»: sage green when it has sources, grey when it has none.
  * Tapping it lists the sources; each opens a Google search that shows the source itself.
  */
-export const DuaRefsMark: React.FC<{ refs?: DuaReference[] }> = ({ refs }) => {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement | null>(null);
-  const has = !!refs?.length;
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: PointerEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener('pointerdown', off);
-    return () => window.removeEventListener('pointerdown', off);
-  }, [open]);
-  return (
-    <div ref={box} className="relative inline-flex items-center gap-1.5" dir="rtl">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label={has ? 'مراجع الدعاء' : 'لا توجد مراجع لهذا الدعاء'}
-        title={has ? 'مراجع الدعاء' : 'بدون مراجع'}
-        className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[12px] font-bold leading-none cursor-pointer"
-        style={{ background: has ? SAGE : GREY }}
-      >
-        !
-      </button>
-      <span className="font-alexandria text-[10.5px]" style={{ color: has ? SAGE : GREY }}>
-        {has ? 'له مراجع' : 'بدون مراجع'}
-      </span>
-      {open && (
-        <div className="absolute bottom-full mb-2 right-0 w-[250px] rounded-xl bg-[#FFFFFF] dark:bg-[#1E1C19] border border-[#E5E1D8] dark:border-[#302D28] shadow-xl p-2.5 z-50 font-alexandria">
-          {has ? (
-            <>
-              <div className="text-[11px] font-bold text-[#4A4742] dark:text-[#CFC8BA] mb-1.5">{sourcesLine(refs!.length)}</div>
-              <ul className="space-y-1">
-                {refs!.map((r) => (
-                  <li key={r.label}>
-                    <a
-                      href={refUrl(r)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block rounded-md px-2 py-1.5 text-[11px] text-[#3F5A47] dark:text-[#A9C4B0] bg-[#EEF3EF] dark:bg-[#22302A] hover:bg-[#E2EBE4] dark:hover:bg-[#2A3A32]"
-                    >
-                      {r.label} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <div className="text-[9.5px] text-[#8A857C] mt-1.5">يفتح البحث في قوقل لتطّلع على المصدر بنفسك.</div>
-            </>
-          ) : (
-            <div className="text-[11px] text-[#6B665E] dark:text-[#B8B0A2]">لم تُضف مراجع لهذا الدعاء بعد.</div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+export const DuaRefsMark: React.FC<{refs?:DuaReference[];text?:string;onChange?:(refs:DuaReference[])=>void}> = ({refs=[],text='',onChange}) => {
+ const [open,setOpen]=useState(false);
+ const [label,setLabel]=useState('');
+ const [query,setQuery]=useState('');
+ const box=useRef<HTMLDivElement|null>(null);
+ const searchText=text.trim().slice(0,350);
+ const sites=[{label:'الدرر السنية',domain:'dorar.net'},{label:'موقع ابن باز',domain:'binbaz.org.sa'},{label:'إسلام ويب',domain:'islamweb.net'},{label:'الإسلام سؤال وجواب',domain:'islamqa.info'}];
+ const search=(q:string)=>refUrl({label:'بحث',query:q});
+ useEffect(()=>{if(!open)return;const off=(e:PointerEvent)=>{if(box.current&&!box.current.contains(e.target as Node))setOpen(false)};window.addEventListener('pointerdown',off);return()=>window.removeEventListener('pointerdown',off)},[open]);
+ return <div ref={box} dir="rtl" className="relative inline-flex items-center gap-1" data-flow-scroll="true">
+ <button type="button" aria-label="البحث عن مراجع الدعاء" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="w-6 h-6 rounded-full bg-neutral-900 text-white font-bold text-xs">!</button>
+ <span className="text-[10px]">{refs.length?refs.length+' مراجع مضافة':'بحث وتحقق'}</span>
+ {open&&<div className="absolute bottom-full mb-2 left-0 w-[270px] max-h-72 overflow-auto rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 p-3 shadow-xl z-50 text-xs space-y-2">
+ <strong>مراجع الدعاء والبحث</strong>
+ {refs.map((r,i)=><div key={i} className="flex gap-1 items-center"><a className="flex-1 underline" href={refUrl(r)} target="_blank" rel="noopener noreferrer">{r.label}</a>{onChange&&<button type="button" aria-label="إزالة المرجع" onClick={()=>onChange(refs.filter((_,j)=>j!==i))}>×</button>}</div>)}
+ <p className="text-neutral-500">مواقع مقترحة للبحث، وليست مصادر مؤكدة لهذا النص:</p>
+ {sites.map(site=><a key={site.domain} className="block rounded border border-neutral-300 p-1.5" href={search('site:'+site.domain+' '+searchText)} target="_blank" rel="noopener noreferrer">{site.label} ↗</a>)}
+ <a className="block underline" href={search(searchText+' صحة الدعاء ومصدره')} target="_blank" rel="noopener noreferrer">بحث عام في Google ↗</a>
+ {onChange&&<form className="space-y-1" onSubmit={e=>{e.preventDefault();if(label.trim()){onChange([...refs,{label:label.trim(),query:query.trim()||label.trim()+' '+searchText}]);setLabel('');setQuery('')}}}>
+ <input className="w-full border rounded p-1" placeholder="اسم المرجع" value={label} onChange={e=>setLabel(e.target.value)}/>
+ <input className="w-full border rounded p-1" placeholder="عبارة البحث (اختياري)" value={query} onChange={e=>setQuery(e.target.value)}/>
+ <button type="submit" className="rounded border px-2 py-1">إضافة مرجع</button></form>}
+ <p className="text-[10px] text-neutral-500">وجود رابط بحث لا يعني صحة نسبة الدعاء.</p>
+ </div>}
+ </div>;
 };
 
 /**
