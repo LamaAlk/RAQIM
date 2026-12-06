@@ -98,6 +98,7 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
     }
 
     for (const element of desk.querySelectorAll<HTMLElement>('[data-desk-projected]')) {
+      if(element.offsetWidth===0||element.offsetHeight===0){element.removeAttribute('data-desk-projection-visible');continue;}
       let surface: typeof surfaces[number] | undefined = surfaces.find(item => item.id === element.dataset.deskProjected);
       if (!surface) continue;
       // The desk notebook keeps one body: once the ring binder is on the desk, the opened pages are laid on its
