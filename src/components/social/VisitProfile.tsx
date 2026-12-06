@@ -1,3 +1,4 @@
+import { ProfilePhoto } from './ProfilePhoto';
 /**
  * Visiting someone's sahifa: their calendar in their own notebook style with their
  * stickers (only what they shared with you), their shared plans (follow them), their
@@ -135,9 +136,7 @@ export const VisitProfile: React.FC<Props> = ({ viewerState, libraryStickers }) 
           <Btn tone="soft" onClick={close} aria-label="رجوع">
             <ArrowRight className="w-3.5 h-3.5" />
           </Btn>
-          <span className="w-8 h-8 rounded-full bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center text-sm font-bold shrink-0">
-            {owner ? Array.from(owner.name)[0] : '…'}
-          </span>
+          {owner && <ProfilePhoto uid={owner.uid} name={owner.name} size={32}/>} 
           <div className="min-w-0">
             <NameWithCode name={owner?.name || '…'} code={owner?.code} size="md" />
             {owner?.nowStatus && <div className="text-[11px] text-[#5E584F] dark:text-[#A59D90] truncate">{owner.nowStatus}</div>}
