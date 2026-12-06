@@ -186,16 +186,19 @@ export async function fetchQuranPage(page: number): Promise<VerseItem[]> {
   }
 
   try {
-    const res = await fetch(
-      `https://api.quran.com/api/v4/verses/by_page/${page}?language=ar&fields=text_uthmani`
-    );
-    if (!res.ok) {
-      throw new Error(`Quran API error status: ${res.status}`);
-    }
-    const data = await res.json();
-    if (data && data.verses && Array.isArray(data.verses)) {
-      pageCache.set(page, data.verses);
-      return data.verses;
+    const verses: VerseItem[] = [];
+    for(let n=1;n<=20;n++){
+      const res=await fetch(`https://api.quran.com/api/v4/verses/by_page/${page}?language=ar&fields=text_uthmani&per_page=50&page=${n}`);
+      if(!res.ok)throw Error('Quran API error '+res.status);
+      const data=await res.json();
+      if(!Array.isArray(data.verses)||!data.verses.length)throw Error('Invalid page');
+      verses.push(...data.verses);
+      if(!data.pagination?.next_page){
+        const unique=[...new Map(verses.map(v=>[v.verse_key,v])).values()];
+        if(data.pagination?.total_records && unique.length!==Number(data.pagination.total_records))throw Error('Incomplete page');
+        pageCache.set(page,unique);
+        return unique;
+      }
     }
     throw new Error("Invalid response format");
   } catch (err) {
