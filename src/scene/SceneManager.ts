@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RenderEffects } from './RenderEffects';
+import {beginBootPhase, recordFrame, wantsFrameSamples} from '../utils/bootProfiler';
 
 export const deskDepthScale = (step:number) => 1.13 ** -THREE.MathUtils.clamp(step,-2,2);
 
@@ -15,6 +16,8 @@ export class SceneManager {
  readonly raycaster = new THREE.Raycaster();
  readonly effects:RenderEffects;
  onFrame?: () => void;
+ onAfterRender?: () => void;
+ private firstRender = true;
  private observer: ResizeObserver;
  private frame = 0;
  private disposed = false;
@@ -195,7 +198,18 @@ export class SceneManager {
   this.frameDepth=THREE.MathUtils.lerp(this.frameDepth,this.frameDepthGoal,easing);
   this.frameLift=THREE.MathUtils.lerp(this.frameLift,this.frameLiftGoal,easing);
   if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
-  try{this.onFrame?.();this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
+  const sample=wantsFrameSamples();
+  const started=sample?performance.now():0;
+  const finishFirst=this.firstRender?beginBootPhase('scene: first render submission'):undefined;
+  try {
+   this.onFrame?.();
+   const updated=sample?performance.now():0;
+   this.effects.render();
+   if(sample)recordFrame(updated-started,performance.now()-updated,this.renderer.info);
+   if(this.firstRender){this.firstRender=false;finishFirst?.()}
+   this.onAfterRender?.();
+  } catch(error){finishFirst?.('error');this.failed=true;this.report(error);return}
+  this.schedule();
  };
- dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){if(this.disposed)return;this.disposed=true;this.onAfterRender=undefined;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
