@@ -74,7 +74,7 @@ export default function App() {
   );
   // The app always opens on the sahifa.
   const [activeTab, setActiveTab] = useState<ActiveTab>('outputs');
-  const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('duas');
+  const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('quran');
   const [outputsSubTab, setOutputsSubTab] = useState<OutputsSubTab>('calendar');
   const [statsSection, setStatsSection] = useState<StatsViewSection>('charts');
   const [sahifaMode, setSahifaMode] = useState<GanttMode>('monthly');
@@ -472,7 +472,7 @@ export default function App() {
       setIsImmersive(false);
       if (page === 'library') {
         setActiveTab('inputs');
-        setInputsSubTab('duas');
+        setInputsSubTab('quran');
       } else if (page === 'stats') {
         setActiveTab('outputs');
         setOutputsSubTab('stats');
@@ -534,6 +534,7 @@ export default function App() {
     <div
       dir="rtl"
       data-theme={isDarkMode ? 'dark' : 'light'}
+      data-library-monochrome={activeTab === 'inputs' ? 'true' : undefined}
       className={`relative flex flex-col h-screen w-screen overflow-hidden font-tajawal transition-colors duration-200 ${
         isDarkMode ? 'dark bg-[#141311] text-[#F3EFE6]' : 'bg-[#F6F4EF] text-[#1A1917]'
       }`}
@@ -657,6 +658,7 @@ export default function App() {
         }}
         onSelectLibrary={() => {
           setIsImmersive(false);
+          setInputsSubTab('quran');
           setActiveTab('inputs');
         }}
         isImmersive={isImmersive}
