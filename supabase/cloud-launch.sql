@@ -20,11 +20,6 @@ $$;
 revoke execute on function public.get_profile_photo(uuid) from public, anon;
 grant execute on function public.get_profile_photo(uuid) to authenticated;
 -- Enforce the owner's CURRENT privacy choice even if an older snapshot remains.
-drop policy if exists views_select on public.sahifa_views;
-create policy views_select on public.sahifa_views for select to authenticated using (
- owner=auth.uid() or
- exists (select 1 from public.profiles p where p.uid=owner and p.sahifa_privacy <> 'only_me')
-);
 -- Use a security-definer helper because other users' profile rows are private under RLS.
 create or replace function public.can_read_sahifa_snapshot(p_owner uuid,p_level text)
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
