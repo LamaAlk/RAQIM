@@ -3043,6 +3043,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       ...prev, deskBooks: [...(prev.deskBooks?.length ? prev.deskBooks : DEFAULT_DESK_BOOKS),
                         { id, title: 'دفتر جديد', shape: 'portrait', color: '#8c765d', pages: ['', ''], clothV: 1 }]
                     }));
+                    return id;
                   }}
                   onProjectName={(id, name) => onUpdateState?.(prev => ({
                     ...prev, projects: (prev.projects || []).map(project => project.id === id ? { ...project, name } : project)
