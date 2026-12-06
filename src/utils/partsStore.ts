@@ -137,9 +137,21 @@ export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
 /** The photos that were the defaults before the high-resolution library: a saved look still carrying
  *  one of them as-is is the old default, not her choice, so it gives way to the part's material. */
 const OLD_DEFAULT_PICTURES = new Set<string>([cork, corkShade, feltLight, feltLightShade, fibre1, fibre1Shade, fibre2, fibre2Shade]);
+// Recover built-in image references saved by the short-lived split-assets build.
+const bundledLookImages: Record<string, string> = {
+  'table-warm-oak': tableWood, 'table-warm-oak-height': tableWoodHeight,
+  cork, 'cork-shade': corkShade, 'felt-light': feltLight, 'felt-light-shade': feltLightShade,
+  'fibre-1': fibre1, 'fibre-1-shade': fibre1Shade, 'fibre-2': fibre2, 'fibre-2-shade': fibre2Shade,
+};
+function recoverBundledLookImage(value?: string): string | undefined {
+  if (!value || /^(data:|blob:|https?:)/i.test(value)) return value;
+  const name = value.match(/(?:^|\/)assets\/([^/]+)-[A-Za-z0-9_-]{8}\.webp(?:[?#].*)?$/)?.[1];
+  return name && bundledLookImages[name] ? bundledLookImages[name] : value;
+}
 const dropOldDefaults = (looks: Record<string, PartLook> = {}) => {
   const out: Record<string, PartLook> = {};
-  for (const [k, L] of Object.entries(looks)) {
+  for (const [k, saved] of Object.entries(looks)) {
+    const L = saved && { ...saved, img: recoverBundledLookImage(saved.img), bump: recoverBundledLookImage(saved.bump) };
     if (L?.img && OLD_DEFAULT_PICTURES.has(L.img)) {
       const { img: _i, bump: _b, rough: _r, sharp: _s, scale: _c, ...rest } = L;
       out[k] = rest;
