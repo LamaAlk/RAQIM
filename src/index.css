@@ -1385,43 +1385,6 @@
     );
 }
 
-/* =====================================================================
-   HYPER-REALISTIC TACTILE PBR MICRO-RELIEF LAYERS (2048x2048 WEBGL MAPS)
-   ===================================================================== */
-.pbr-relief-workspace {
-  background-image: var(--pbr-map-workspace, none);
-  background-size: 512px 512px;
-  background-repeat: repeat;
-  mix-blend-mode: soft-light;
-  opacity: var(--pbr-opacity-workspace, 0.72);
-}
-.dark .pbr-relief-workspace {
-  opacity: var(--pbr-opacity-workspace-dark, 0.48);
-}
-
-.pbr-workspace-keylight {
-  background: var(--pbr-ws-light-grad, none);
-}
-
-
-
-
-
-
-
-.pbr-relief-notebook {
-  background-image: var(--pbr-map-notebook, none);
-  background-size: 440px 440px;
-  background-repeat: repeat;
-  mix-blend-mode: soft-light;
-  opacity: var(--pbr-opacity-notebook, 0.85);
-}
-.dark .pbr-relief-notebook {
-  opacity: var(--pbr-opacity-notebook-dark, 0.56);
-}
-
-
-
 .center-gutter-crease {
   position: relative;
 }
@@ -2137,7 +2100,6 @@ img {
   color: #fff;
 }
 .frost-dark :is(span, p, button, h1, h2, h3, h4, label, svg, a, div, input, select) { color: #fff; }
-.frost-dark .pbr-relief-cover, .frost-dark .pbr-relief-workspace, .frost-dark .pbr-relief-calendar { display: none; }
 /* light tiles inside the frosted rail become glass too, so white icons stay readable */
 .frost-dark [class*="bg-[#FFFFFF]"], .frost-dark [class*="bg-white"], .frost-dark [class*="bg-[#FAF9F6]"] {
   background: rgba(255, 255, 255, 0.14) !important;
@@ -2147,21 +2109,8 @@ img {
 .timeline-leather-outer.frost-dark .timeline-sheet-panel { background: transparent !important; border-color: rgba(255,255,255,.12); box-shadow: none; }
 .timeline-leather-outer.frost-dark .timeline-sheet-panel * { color: #fff; }
 
-/* ====================================================================
-   THE PARTS — one definition each (flat diagnostic colours; she recolours from here)
-   ==================================================================== */
-:root {
-  --part-table: #FFD400;          /* الطاولة */
-  --part-wall: #2FB34A;           /* الجدار */
-  --part-notebook-paper: #F8EFD9; /* ورق الدفتر */
-  --part-notebook-cover: #1F6FE0; /* غلاف الدفتر */
-  --part-notebook-binding: #E02020; /* جلدة تجليدة الدفتر */
-  --part-calendar-paper: #4FC3F7; /* ورق التقويم */
-  --part-calendar-leather: #8A3FD1; /* جلدة التقويم */
-  --part-whiteboard: #00C2B8;     /* السبورة */
-}
-/* paper surface layers (relief/grain) carry no colour of their own: hide, so each part shows its one colour */
-.pbr-relief-notebook, .pbr-relief-cover, .pbr-relief-calendar, .pbr-relief-workspace, .pbr-workspace-keylight { display: none; }
+/* The parts' colours (--part-*) are set by partsStore.applyParts at start-up from the studio's choices,
+   so no default list is kept here. */
 
 @font-face {
   font-family: 'Raqim Ghafoori';

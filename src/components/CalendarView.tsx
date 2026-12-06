@@ -39,7 +39,6 @@ import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../
 import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import {
-  buildTactilePbrMapBundle,
   computeLayeredShadowPhysics,
   loadCappedLocalTexture,
   TactilePbrSettings,
@@ -57,7 +56,6 @@ import { readyCoverById, readyTextureById, requestMaterials } from '../utils/rea
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
-import { generateProcedural } from '../utils/proceduralMaterials';
 import { DEFAULT_DESK_BOOKS } from './DeskBooks';
 import { DeskBookProject, type BookScheduleItem } from './DeskBookProject';
 import { DeskPan } from './DeskPan';
@@ -781,45 +779,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    const gFactor = Math.max(0, Math.min(2, pbrSettings.grainIntensity / 100));
-    root.style.setProperty('--pbr-ws-light-grad', pbrPhysics.workspaceLightGradient);
     root.style.setProperty('--pbr-shadow-rail', pbrPhysics.sideRailShadow);
     root.style.setProperty('--pbr-page-light-left', `${pbrPhysics.pageLightShiftPctLeft}%`);
     root.style.setProperty('--pbr-page-light-right', `${pbrPhysics.pageLightShiftPctRight}%`);
-    root.style.setProperty('--pbr-opacity-workspace', String(Math.min(0.95, +(0.68 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-workspace-dark', String(Math.min(0.85, +(0.46 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-calendar', String(Math.min(0.95, +(0.78 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-calendar-dark', String(Math.min(0.85, +(0.52 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-cover', String(Math.min(0.98, +(0.86 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-cover-dark', String(Math.min(0.92, +(0.66 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-notebook', String(Math.min(0.96, +(0.82 * gFactor).toFixed(2))));
-    root.style.setProperty('--pbr-opacity-notebook-dark', String(Math.min(0.88, +(0.56 * gFactor).toFixed(2))));
-  }, [pbrPhysics, pbrSettings.grainIntensity]);
-
-  // Generate / re-shade procedural 2048x2048 WebGL Normal/Bump Light Maps on mount & slider updates
-  const pbrFirstRunRef = useRef(true);
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (live3D) return;
-    const applyMaps = () => {
-      const bundle = buildTactilePbrMapBundle(pbrSettings);
-      const root = document.documentElement;
-      root.style.setProperty('--pbr-map-workspace', `url("${bundle.workspace}")`);
-      // the calendar's paper: a fine cotton sheet (neutral grey, laid soft-light over its colour)
-      // instead of the old stucco-like grain
-      root.style.setProperty('--pbr-map-calendar', `url("${generateProcedural('paper', '#808080')}")`);
-      void bundle.calendar;
-      root.style.setProperty('--pbr-map-cover', `url("${bundle.cover}")`);
-      root.style.setProperty('--pbr-map-notebook', `url("${bundle.notebook}")`);
-    };
-    if (pbrFirstRunRef.current) {
-      pbrFirstRunRef.current = false;
-      applyMaps();
-      return;
-    }
-    const timer = window.setTimeout(applyMaps, 65);
-    return () => window.clearTimeout(timer);
-  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution, live3D]);
+  }, [pbrPhysics]);
 
   // Dual-Engine (Three.js + Babylon.js) Physically Based Leather, Fuzz & Fur Cover Textures
   // Supports both procedural presets AND Two-Image PBR pairs (Image 1 = Color, Image 2 = Light/Shadow Normal/Alpha)

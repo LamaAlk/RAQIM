@@ -990,12 +990,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               className="pointer-events-none absolute inset-0 z-0"
             />
           )}
-          {!projectedBook && !hasPaperTextureMap && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-notebook pointer-events-none absolute inset-0 z-[1]"
-            />
-          )}
           <SeamlessAlphaPbrLayer
             config={undefined}
             lightAngleDeg={lightAngleDeg}
@@ -1363,13 +1357,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           />
         )}
 
-        {/* Procedural Heavy Tactile Matte Paper Fiber Normal/Bump Relief (suppressed when custom texture map is active) */}
-        {!projectedBook && !hasPaperTextureMap && (
-          <div
-            aria-hidden="true"
-            className="pbr-relief-notebook pointer-events-none absolute inset-0 z-[1]"
-          />
-        )}
         <SeamlessAlphaPbrLayer
           config={undefined}
           lightAngleDeg={lightAngleDeg}
@@ -1655,13 +1642,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             : 'absolute left-0 top-0 z-0 w-[268px] sm:w-[300px] h-[345px] sm:h-[395px]'
         }`}
       >
-        {/* Procedural Woven Linen/Leather Normal Map Specular Relief (suppressed when custom texture map is active) */}
-        {!projectedBook && !hasCoverTextureMap && (
-          <div
-            aria-hidden="true"
-            className="pbr-relief-cover absolute inset-0 pointer-events-none z-[8]"
-          />
-        )}
         {!projectedBook && !coverPbrPairActive && (
           <SeamlessAlphaPbrLayer
             config={alphaOverlays?.cover}
@@ -1838,13 +1818,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               isClosedCover ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
-            {/* Procedural Woven Linen/Leather Specular Relief on Open Hardcover Rim */}
-            {!projectedBook && !hasCoverTextureMap && (
-              <div
-                aria-hidden="true"
-                className="pbr-relief-cover pointer-events-none absolute inset-0 z-[1]"
-              />
-            )}
             {!projectedBook && !coverPbrPairActive && (
               <SeamlessAlphaPbrLayer
                 config={alphaOverlays?.cover}
@@ -1920,13 +1893,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               }}
               className={`book-board-right right-page-inner absolute inset-0 ${coverClass} overflow-hidden flex flex-col`}
             >
-              {/* Procedural Woven Linen/Leather Specular Relief on Open Hardcover Rim */}
-              {!projectedBook && !hasCoverTextureMap && (
-                <div
-                  aria-hidden="true"
-                  className="pbr-relief-cover pointer-events-none absolute inset-0 z-[1]"
-                />
-              )}
               {!projectedBook && !coverPbrPairActive && (
                 <SeamlessAlphaPbrLayer
                   config={alphaOverlays?.cover}
@@ -2013,13 +1979,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
                   : 'pointer-events-none'
               }`}
             >
-              {/* Procedural Woven Linen/Leather Normal Map Specular Relief */}
-              {!projectedBook && !hasCoverTextureMap && (
-                <div
-                  aria-hidden="true"
-                  className="pbr-relief-cover absolute inset-0 pointer-events-none z-[8]"
-                />
-              )}
               {!projectedBook && !coverPbrPairActive && (
                 <SeamlessAlphaPbrLayer
                   config={alphaOverlays?.cover}

@@ -439,13 +439,6 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
       data-material-surface="timeline_frame"
       className="timeline-leather-outer relative w-full h-full shrink-0 overflow-hidden"
     >
-      {/* Layer 1: Board Background (خلفية اللوح) PBR Relief */}
-      {!calPrefs?.alphaOverlays?.timeline_frame?.imageUrl && (
-        <div
-          aria-hidden="true"
-          className="pbr-relief-cover pointer-events-none absolute inset-0 z-[1]"
-        />
-      )}
       <SeamlessAlphaPbrLayer
         config={calPrefs?.alphaOverlays?.timeline_frame}
         lightAngleDeg={lightAngleDeg}
@@ -499,13 +492,6 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
                     }),
               }}
               className="pointer-events-none absolute inset-0 z-0"
-            />
-          )}
-          {/* Uncoated Cardstock Paper Fiber PBR Normal Map Relief */}
-          {!calPrefs?.alphaOverlays?.timeline_paper?.imageUrl && (
-            <div
-              aria-hidden="true"
-              className="pbr-relief-calendar pointer-events-none absolute inset-0 z-[1]"
             />
           )}
           <SeamlessAlphaPbrLayer
