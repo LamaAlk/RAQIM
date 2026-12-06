@@ -170,7 +170,9 @@ export function getJuzForPage(page: number): number {
   return 30;
 }
 
+export interface MushafWord { id:number; position:number; page_number:number; line_number:number; char_type_name:string; text_uthmani?:string; text_qpc_hafs?:string; text?:string; }
 export interface VerseItem {
+  words?: MushafWord[];
   id: number;
   verse_key: string;
   verse_number: number;
@@ -188,7 +190,7 @@ export async function fetchQuranPage(page: number): Promise<VerseItem[]> {
   try {
     const verses: VerseItem[] = [];
     for(let n=1;n<=20;n++){
-      const res=await fetch(`https://api.quran.com/api/v4/verses/by_page/${page}?language=ar&fields=text_uthmani&per_page=50&page=${n}`);
+      const res=await fetch(`https://api.quran.com/api/v4/verses/by_page/${page}?language=ar&fields=text_uthmani&words=true&word_fields=text_uthmani,text_qpc_hafs,page_number,line_number&per_page=50&mushaf=1&page=${n}`);
       if(!res.ok)throw Error('Quran API error '+res.status);
       const data=await res.json();
       if(!Array.isArray(data.verses)||!data.verses.length)throw Error('Invalid page');
