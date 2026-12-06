@@ -359,6 +359,32 @@ export async function loginWithCode(code: string, password: string): Promise<voi
   check(await sb().auth.signInWithPassword({ email: codeToEmail(clean), password }));
 }
 
+/** Link a verified Google identity to the existing code account without replacing its UID. */
+const returnToApp = () => window.location.origin + window.location.pathname;
+export async function linkGoogleEmail(): Promise<void> {
+  const {data,error}=await sb().auth.getUser();
+  if(error||!data.user)throw new CloudError('auth','سجلي الدخول بالكود أولاً.');
+  if(isAdminUser({uid:data.user.id,email:data.user.email||''}))throw new CloudError('admin','ربط حساب المشرفة غير متاح.');
+  check(await sb().auth.linkIdentity({provider:'google',options:{redirectTo:returnToApp(),queryParams:{prompt:'select_account'}}}));
+}
+export async function loginWithGoogleEmail(): Promise<void> {
+  check(await sb().auth.signInWithOAuth({provider:'google',options:{redirectTo:returnToApp(),queryParams:{prompt:'select_account'}}}));
+}
+export async function linkedGoogleEmail(): Promise<string> {
+  const data=check(await sb().auth.getUserIdentities());
+  const identity=data?.identities?.find(item=>item.provider==='google');
+  return typeof identity?.identity_data?.email==='string'?identity.identity_data.email:'';
+}
+export async function readProfilePhoto(uid:string):Promise<string> {
+  const data=check(await sb().rpc('get_profile_photo',{p_uid:uid}));
+  return typeof data==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data)?data:'';
+}
+export async function saveProfilePhoto(uid:string,photo:string):Promise<void> {
+  if(!photo){check(await sb().from('profile_photos').delete().eq('owner',uid));return;}
+  if(photo.length>100000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo))throw new CloudError('photo','الصورة كبيرة أو غير صالحة.');
+  check(await sb().from('profile_photos').upsert({owner:uid,photo},{onConflict:'owner'}));
+}
+
 /** Admin sign-in ("admin" + password). Creates her code and profile on first sign-in. */
 export async function loginAsAdmin(loginName: string, password: string, nameIfNew = 'لمى'): Promise<void> {
   if (loginName.trim().toLowerCase() !== ADMIN_LOGIN_NAME) {
