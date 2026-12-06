@@ -506,6 +506,33 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
       return inGroup || activeGroupReciters[0] || getFlowReciterById(playback.selectedReciterId);
     }, [activeGroupReciters, playback.selectedReciterId]);
 
+    const [knownDurations,setKnownDurations]=useState<Record<string,number>>({});
+    const durationKey=(reciter:string,surah:number,ayah:number)=>reciter+':'+surah+':'+ayah;
+    const estimate=useMemo(()=>{
+      const pool=activeGroupReciters.length?activeGroupReciters:[startReciterForPlayback];
+      const start=Math.max(0,pool.findIndex(r=>r.id===startReciterForPlayback.id));
+      let seconds=0,unknown=0,step=0,parts=0;
+      for(const node of nodes)for(const item of node.items){
+        if(item.kind==='dua'||item.kind==='note')continue;
+        const end=Math.max(item.ayahNumber,item.ayahEnd??item.ayahNumber);
+        const count=end-item.ayahNumber+1;
+        const wordCount=item.text.trim().split(/\s+/).filter(Boolean).length;
+        const approx=wordCount?Math.max(2,wordCount*0.85/count):8;
+        for(let rep=0;rep<Math.max(1,Math.min(99,item.repetitions||1));rep++){
+          for(let ayah=item.ayahNumber;ayah<=end;ayah++){
+            const reader=pool[(start+((playback.rotateReciterPerAyah||playback.rotateReciterPerRep)?step:0))%pool.length];
+            const known=knownDurations[durationKey(reader.id,item.surahNumber,ayah)];
+            seconds+=(known??approx)/(reader.playbackRate||1);
+            if(known===undefined)unknown++;
+            parts++;
+            if(playback.rotateReciterPerAyah)step++;
+          }
+          if(!playback.rotateReciterPerAyah)step++;
+        }
+      }
+      return {seconds:Math.round(seconds),unknown,parts};
+    },[nodes,activeGroupReciters,startReciterForPlayback,playback.rotateReciterPerAyah,playback.rotateReciterPerRep,knownDurations]);
+    const formatTotal=(n:number)=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
     const playQueueAt = useCallback(
       (idx: number) => {
         const queue = queueRef.current;
@@ -560,6 +587,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
           audio.onerror = () => {
             loadAttempt(attempt + 1);
           };
+          audio.onloadedmetadata=()=>{if(attempt===0&&Number.isFinite(audio.duration)&&audio.duration>0){const key=durationKey(entry.reciter.id,entry.surahNumber,entry.ayahNumber);setKnownDurations(old=>old[key]===audio.duration?old:{...old,[key]:audio.duration})}};
           audio.src = currentUrlsRef.current[attempt];
           audio.playbackRate = entry.reciter.playbackRate || 1;
           audio.play().catch(() => {
@@ -2112,7 +2140,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
           </div>
         </div>
 
-        <div dir="rtl" className="absolute top-12 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full bg-black text-white px-3 py-2 shadow-lg text-xs whitespace-nowrap"><button type="button" aria-label="اختيار القراء" onClick={()=>onToggleReciterSettings?.()}><FlowReciterSwapIcon/></button><button type="button" onClick={()=>onToggleReciterSettings?.()}>{startReciterForPlayback.nameAr}</button><button type="button" aria-label="تبديل القارئ لكل آية" aria-pressed={!!playback.rotateReciterPerAyah} onClick={toggleRotatePerAyah}><Shuffle size={16}/></button><button type="button" aria-label="تشغيل المسار" onClick={handleTogglePlayFullFlow}>{activePlayback?<Pause size={16}/>:<Play size={16}/>}</button><button type="button" aria-label="استيراد صورة" onClick={()=>{const node=nodes[nodes.length-1];if(node)openAyahPicker({mode:'add-to-group',nodeId:node.id})}}><ImagePlus size={16}/></button></div>
+        <div dir="rtl" className="absolute top-12 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full bg-black text-white px-3 py-2 shadow-lg text-xs whitespace-nowrap"><button type="button" aria-label="اختيار القراء" onClick={()=>onToggleReciterSettings?.()}><FlowReciterSwapIcon/></button><button type="button" onClick={()=>onToggleReciterSettings?.()}>{startReciterForPlayback.nameAr}</button><button type="button" aria-label="تبديل القارئ لكل آية" aria-pressed={!!playback.rotateReciterPerAyah} onClick={toggleRotatePerAyah}><Shuffle size={16}/></button><button type="button" aria-label="تشغيل المسار" onClick={handleTogglePlayFullFlow}>{activePlayback?<Pause size={16}/>:<Play size={16}/>}</button><span title="مدة التلاوة دون الأدعية والتعليمات والبسملة الإضافية؛ تقديرية حتى تُعرف مدد التسجيلات" className="tabular-nums">{estimate.unknown?'≈ ':''}{formatTotal(estimate.seconds)}</span><button type="button" aria-label="استيراد صورة" onClick={()=>{const node=nodes[nodes.length-1];if(node)openAyahPicker({mode:'add-to-group',nodeId:node.id})}}><ImagePlus size={16}/></button></div>
         {/* Transient Notice Toast */}
         {audioStatusNote && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-lg bg-[#1A1917] text-[#FAF9F6] dark:bg-[#F3EFE7] dark:text-[#141311] text-[11px] font-alexandria font-semibold shadow-lg pointer-events-none">
