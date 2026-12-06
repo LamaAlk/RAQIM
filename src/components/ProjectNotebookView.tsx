@@ -914,15 +914,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   const bgCoverStyle: React.CSSProperties | undefined = undefined;
 
   const renderDeskPageGrips = (side: NotebookPageSide) => {
-    if (!deskPagination || side !== 'right' || isClosedCover) return null;
+    if (!deskPagination || isClosedCover) return null;
     const { page, count, onTurn } = deskPagination;
     return (
-      <div className="desk-notebook-turn">
-        <DeskPageGrip direction="left" disabled={page + 1 >= count} onTurn={() => onTurn(1)}>التالي</DeskPageGrip>
-        <span aria-live="polite">{toArabicDigits(page)}–{toArabicDigits(Math.min(page+1,count))} / {toArabicDigits(count)}</span>
-        {deskPagination.onOpenSaved && <button type="button" onClick={deskPagination.onOpenSaved}>الصفحات المحفوظة</button>}
-        <DeskPageGrip direction="right" disabled={page <= 1} onTurn={() => onTurn(-1)}>السابق</DeskPageGrip>
-      </div>
+      <>
+        {side==='right'?<DeskPageGrip direction="left" className="desk-sheet-corner desk-sheet-corner-right" label="اسحبي الزاوية اليمنى السفلية لتقليب الورقة" disabled={page+1>=count} onTurn={()=>onTurn(1)}>↶</DeskPageGrip>:<DeskPageGrip direction="right" className="desk-sheet-corner desk-sheet-corner-left" label="إرجاع الورقة السابقة" disabled={page<=1} onTurn={()=>onTurn(-1)}>↷</DeskPageGrip>}
+        {side==='right'&&<div className="desk-notebook-turn"><span aria-live="polite">{toArabicDigits(page)}–{toArabicDigits(Math.min(page+1,count))} / {toArabicDigits(count)}</span>{deskPagination.onOpenSaved&&<button type="button" onClick={deskPagination.onOpenSaved}>الصفحات المحفوظة</button>}</div>}
+      </>
     );
   };
 

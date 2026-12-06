@@ -7,6 +7,7 @@ import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields, DeskLensField } from './DeskCameraFields';
 import { projectDeskSurfaces, type DeskBookContent } from '../scene/DeskSurfaceProjection';
 import topWoodUrl from '../assets/textures/table-warm-oak.webp';
+import {PAPER_DRAG_EVENT} from './DeskPageGrip';
 import { DeskPreviewBook } from './DeskPreviewBook';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
@@ -61,7 +62,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const [loading,setLoading]=useState(true);
  const cameraPanel=useRef<HTMLElement>(null);
  const [cameraPanelOpen,setCameraPanelOpen]=useState(false);
- const [cameraLocks,setCameraLocks]=useState<string[]>([]);
+ const [cameraLocks,setCameraLocks]=useState<string[]>(['rotation.z','rotation.y']);
  const toggleCameraLock=(key:string)=>setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key]);
  useEffect(()=>{runtime.current?.camera.setLocks(cameraLocks)},[cameraLocks]);
  const focusButtons=useRef<Record<string,HTMLButtonElement|null>>({});
@@ -91,7 +92,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const hostElement=host.current;
  let scene:SceneManager;
  try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement))}catch(e){finishScene('error');setError(String(e));return}
- const camera=new CameraManager(scene);
+ const camera=new CameraManager(scene);camera.setLocks(cameraLocks);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
  const onRenderSize=(event:Event)=>{
@@ -479,6 +480,12 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const initialSky=bootTask('scene: environment',syncEnvironment);
  let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
  const syncBinder=()=>binder?.apply(readParts().binderLooks);
+ const onPaperDrag=(event:Event)=>{
+  const {id,direction,progress,phase}=(event as CustomEvent<{id:string;direction:1|-1;progress:number;phase:string}>).detail;
+  const rig=id==='binder'?binder?.paper:sideBooks.get(id)?.paperRig;
+  if(phase==='cancel')rig?.cancelPreview();else if(phase==='move')rig?.previewLeaf(direction,progress);
+ };
+ window.addEventListener(PAPER_DRAG_EVENT,onPaperDrag);
  window.addEventListener('raqim-parts-change',syncBinder);
  const initialBinder=bootTask('scene: binder',()=>loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy(),notebookPaper)).then(model=>{
   if(!alive){model.dispose();return}
@@ -585,7 +592,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
   scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){finishScene();setLoading(false);reportDeskReady()}})};
  });
- return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}hostElement.removeEventListener('dragover',onModelDragOver);hostElement.removeEventListener('drop',onModelDrop);for(const object of customExtras.values()){object.removeFromParent();disposeModel(object)}customExtras.clear();alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}hostElement.removeEventListener('dragover',onModelDragOver);hostElement.removeEventListener('drop',onModelDrop);for(const object of customExtras.values()){object.removeFromParent();disposeModel(object)}customExtras.clear();alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);window.removeEventListener(PAPER_DRAG_EVENT,onPaperDrag);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -704,8 +711,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   <div ref={host} className="absolute inset-0 z-[19] touch-none bg-[#211913]" />
   {loading && !error && <div className="pointer-events-none absolute inset-0 z-30"><DeskBookLoading /></div>}
   {!loading && runtime.current && !focusMode && cameraPanelOpen && <aside ref={cameraPanel} dir="rtl" aria-label="قيم كاميرا المعاينة"
-    className="raqim-popup-glass absolute left-3 bottom-3 z-30 w-fit max-w-[calc(100%-24px)] rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
-   <button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)} className="block mr-auto px-2">×</button>
+    className="raqim-popup-glass absolute left-3 bottom-3 z-[45] w-fit max-w-[calc(100%-24px)] rounded-xl border border-[#a48768]/60 bg-[#211913]/95 p-1 text-[11px] text-[#fff1da] sm:left-14">
+   <div className="flex items-center justify-between px-2"><span>الكاميرا · الموضع والدوران</span><button type="button" aria-label="إغلاق لوحة الكاميرا" onClick={()=>setCameraPanelOpen(false)}>×</button></div>
    <svg viewBox="0 0 240 142" role="img" aria-label="محاور الكاميرا: X يمين ويسار، Y ارتفاع، H عمق" className="mx-auto block h-[60px] w-[110px] max-w-full" dir="ltr">
     <g stroke="#d8c6ad" strokeWidth=".55" opacity=".4">
      {Array.from({length:11},(_,i)=>{const t=i/10;return <g key={i}><line x1={25+95*t} y1={78-35*t} x2={120+95*t} y2={113-35*t}/><line x1={25+95*t} y1={78+35*t} x2={120+95*t} y2={43+35*t}/></g>})}
@@ -736,7 +743,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    </>}
    {!loading && runtime.current && <>
     <span className="desk-bar-sep" aria-hidden="true" />
-    <button type="button" data-tip="البعد البؤري" aria-label="البعد البؤري" onClick={()=>{setCameraPanelOpen(v=>!v)}}><Focus size={18} /></button>
+    <button type="button" data-tip="نافذة الكاميرا — المحاور والبعد البؤري" aria-label="نافذة الكاميرا" aria-expanded={cameraPanelOpen} onClick={()=>{setCameraPanelOpen(v=>!v)}}><Camera size={18} /></button>
     <details name="desk-preview-tools" className="relative">
      <summary data-tip="محطات الكاميرا" aria-label="محطات الكاميرا" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Camera size={18} /></summary>
      <div className="raqim-popup-glass desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">

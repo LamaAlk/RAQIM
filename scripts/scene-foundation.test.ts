@@ -59,3 +59,13 @@ test('full spread turn transfers one sheet right to left and reverses without ch
  rig.setPage(2,120);assert.ok(rig.turning);rig.update(performance.now()+600);
  assert.equal(rig.leftCount,1);assert.equal(rig.rightCount,59);rig.dispose();mat.dispose();
 });
+
+test('corner drag previews the flexible paper and cancels without changing page counts',()=>{
+ const mat=new THREE.MeshBasicMaterial();
+ const rig=createPhysicalPaper(mat,{hinge:0,width:1,depth:1.4,centerZ:0,baseY:0,thickness:.001});
+ rig.setPage(2,120);rig.previewLeaf(1,.5);
+ const leaf=rig.root.getObjectByName('flexible-two-sided-sheet') as THREE.Mesh;
+ assert.ok(leaf.visible);assert.equal(rig.leftCount,1);rig.cancelPreview();assert.ok(!leaf.visible);
+ rig.previewLeaf(1,.6);rig.setPage(4,120);assert.ok(rig.turning);rig.update(performance.now()+600);
+ assert.equal(rig.leftCount,2);assert.equal(rig.rightCount,58);rig.dispose();mat.dispose();
+});

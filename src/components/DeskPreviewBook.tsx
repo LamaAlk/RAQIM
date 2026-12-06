@@ -42,7 +42,7 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
       <div data-desk-turn-sheet className="relative flex min-h-0 flex-1 flex-col gap-2">
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
           {[index,index+1].filter(page=>page<end).map(page => (
-            <label key={page} className="flex min-h-0 flex-col p-1.5" style={{gridColumn:page%2?2:1,backgroundColor:book.paperColor || "#fbf5e7"}}>
+            <label key={page} className="relative flex min-h-0 flex-col p-1.5" style={{gridColumn:page%2?2:1,backgroundColor:book.paperColor || "#fbf5e7"}}>
               <textarea aria-label={`صفحة ${page + 1}`} readOnly={!update} value={book.pages[page] ?? ''}
                 style={{fontFamily:typography?.contentFontCss||'Amiri, serif',fontSize:measured,lineHeight:`${typography?.contentLineHeightPx??28}px`,position:'relative',top:-(typography?.contentTextOffsetPx??0),backgroundColor:'transparent',backgroundImage:ruling,backgroundRepeat:'repeat'}}
                 className="desk-book-sheet min-h-0 flex-1 resize-none px-1.5"
@@ -52,6 +52,7 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
                   update?.({ ...book, pages });
                 }} />
               <span className="text-center text-xs">{page + 1}</span>
+              <DeskPageGrip direction={page%2?'right':'left'} className={'desk-sheet-corner '+(page%2?'desk-sheet-corner-left':'desk-sheet-corner-right')} label={page%2?'إرجاع الورقة':'تقليب الورقة من الزاوية اليمنى السفلية'} disabled={!update||(page%2?index<=first:index+2>=end)} onTurn={()=>go(index+(page%2?-2:2))}>{page%2?'↷':'↶'}</DeskPageGrip>
             </label>
           ))}
         </div>
