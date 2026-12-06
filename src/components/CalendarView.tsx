@@ -57,15 +57,10 @@ import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
 import { generateProcedural } from '../utils/proceduralMaterials';
-import { DEFAULT_DESK_BOOKS, DeskBooks } from './DeskBooks';
+import { DEFAULT_DESK_BOOKS } from './DeskBooks';
 import { DeskBookProject, type BookScheduleItem } from './DeskBookProject';
-import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
-import { Whiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
-import { useBoardStyle } from '../utils/boardStyle';
-import { useFx } from '../utils/surfaceFx';
-import { WallSurface } from './WallSurface';
 import { getPenKind, setPenKind, PenKind } from '../utils/penKind';
 import { SAHIFA_ACTION_EVENT, SahifaBarAction } from '../utils/libraryRequest';
 import { PageRail } from './PageRail';
@@ -272,23 +267,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const boardStyle = useBoardStyle();
-  const padFx = useFx('pad');
-  // The table (wood or her material) is part of the desk: it tips and slides with the camera.
-  const renderDeskFloor = () => (
-    <>
-      <div data-part="table" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0" style={{ backgroundColor: 'var(--part-table)' }} />
-    </>
-  );
-  const boardBoxStyle: React.CSSProperties =
-    boardStyle.wPx && boardStyle.hPx
-      ? { width: boardStyle.wPx, height: boardStyle.hPx, flexShrink: 0 }
-      : {
-          width: `${boardStyle.sizePct}%`,
-          height: `${boardStyle.sizePct}%`,
-        };
-  const WALL_BOARD_INSET = `${boardStyle.marginTop ?? 100}px ${boardStyle.marginRight ?? 10}% ${boardStyle.marginBottom ?? 10}px ${boardStyle.marginLeft ?? 10}%`;
-
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -696,20 +674,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [notebookActiveTool, setNotebookActiveTool] = useState<NotebookActiveTool>('type');
   const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
   const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
-  // The desk slides sideways on wide screens only (phones keep the stacked layout).
-  // (the camera's reset below, once the screen width is known)
-  const [isWideScreen, setIsWideScreen] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
-  );
-  const phoneWorkspace=usePhoneWorkspace();
-  const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
-  const live3D = camOn && !phoneWorkspace;
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)');
-    const on = () => setIsWideScreen(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
+  // Unified 3D workspace on every screen; retain standalone functional views.
+  const camOn = ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  const live3D = camOn;
   const [calendarHovered, setCalendarHovered] = useState<boolean>(false);
   const [notebookSoundOn, setNotebookSoundOn] = useState<boolean>(true);
   const [notebookTextDir, setNotebookTextDir] = useState<'rtl' | 'ltr'>('rtl');
@@ -2134,17 +2101,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div
             data-material-surface="workspace"
             className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
-              camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
+              camOn ? 'min-h-[540px] h-[calc(100dvh-40px)] p-0 sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
             } ${
               ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
             } ${
               isDark
                 ? 'bg-[#141311] border border-[#2C2A26] sm:border-l-0'
-                : 'studio-desk-surface sm:border-l-0'
+                : 'bg-[#f5f1e7] sm:border-l-0'
             }`}
           >
-          {!camOn && renderDeskFloor()}
-          {!live3D && <div aria-hidden="true" className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]" />}
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
@@ -2180,66 +2145,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
             enabled={camOn}
-            wallNear={
-              phoneWorkspace && (
-                <WallSurface lightAngleDeg={pbrSettings.lightAngleDeg}>
-                  <div className="absolute flex items-end justify-center" style={{ inset: WALL_BOARD_INSET, containerType: 'size' }}>
-                    <div data-board-box="" style={{ ...boardBoxStyle, position: 'relative', maxWidth:'100%', maxHeight:'100%', minHeight:0, minWidth:0 }}>
-                    <Whiteboard
-                      pins
-                      listening={phoneWorkspace}
-                      lightAngleDeg={pbrSettings.lightAngleDeg}
-                      data={state.wallBoard}
-                      onChange={(wb) => onUpdateState?.((prev) => ({ ...prev, wallBoard: wb }))}
-                    />
-                    </div>
-                  </div>
-                </WallSurface>
-              )
-            }
-            farSide={!live3D && (
-              <>
-                <DeskBooks
-                  onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
-                  shelfMode={phoneWorkspace}
-                  books={state.deskBooks}
-                  isDark={isDark}
-                  soundOn={notebookSoundOn}
-                  shelved={!!state.deskBooksShelved}
-                  onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
-                  onShelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: true }))}
-                  onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
-                />
-              </>
-            )}
           >
 
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
-              {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
-              {ganttMode !== 'plan' && !live3D && (
-                <div data-part="calendar-leather"
-                  aria-hidden="true"
-                  data-material-surface="desk_pad"
-                  className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"
-                  style={
-                    {
-                      '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
-                      '--cal-y': `${calendarOffset.y}vh`,
-                      ...calFrame,
-                      transform: 'translate(var(--cal-x), var(--cal-y)) scale(1.07, 1.05)',
-                      transformOrigin: '50% 50%',
-                      // the pad under the calendar: grained leather unless she dressed it (the «اللباد» tab)
-                      backgroundColor: 'var(--part-calendar-leather)',
-                      backgroundImage: 'none',
-                      backgroundSize: `${Math.round(9 * padFx.scalePct)}px`,
-                      boxShadow:
-                        `inset 0 0 70px rgba(10,6,2,${(0.6 * padFx.edge) / 100}), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 2px 10px rgba(0,0,0,0.45), 0 18px 34px -16px rgba(0,0,0,0.65), 0 3px 6px rgba(0,0,0,0.35)`,
-                    } as React.CSSProperties
-                  }
-                />
-              )}
               <div
                 ref={(n) => {
                   (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
@@ -3020,7 +2930,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
 
               {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
-              {ganttMode !== 'plan' && (!live3D || binderSection === 'pages') && (
+              {ganttMode !== 'plan' && live3D && binderSection === 'pages' && (
                 <ProjectNotebookView
                   projectedBook={previewOpen}
                   deskPagination={previewOpen ? {
@@ -3170,7 +3080,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <PageRail label="أدوات الصحيفة" className="py-1.5">
             <DialRailButtons
               atFar={false}
-              showShelf={!live3D}
+              showShelf={false}
               shelved={!!state.deskBooksShelved}
               onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
             />
