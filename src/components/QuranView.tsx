@@ -380,36 +380,6 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
       <div className="raqim-mushaf-reader flex-1 min-w-0 w-full min-h-0 flex flex-col">
-        {!isImmersive&&<div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mb-1 text-xs">
-          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
-          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في المكتبة</button>}
-          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded border px-3 py-1 disabled:opacity-40 flex items-center gap-1" onClick={logChosen}><BookOpenCheck size={14}/> تسجيل قراءتها اليوم</button>}
-          <div role="group" aria-label="طريقة القراءة" className="flex rounded border overflow-hidden">
-            {([['read','قراءة',null],['finger','بالإصبع',<Hand key="h" size={14}/>],['voice','تسميع بالصوت',<Mic key="m" size={14}/>]] as const).map(([id,label,icon])=>
-              <button key={id} type="button" aria-pressed={mode===id} disabled={id!=='read'&&!modesAvailable}
-                onClick={()=>{tasmee.reset();setRevealed(new Set());setSelecting(false);setMode(id)}}
-                className={'px-2 py-1 flex items-center gap-1 disabled:opacity-40 '+(mode===id?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>{icon}{label}</button>)}
-          </div>
-          {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>setRevealed(new Set())}>إخفاء من جديد</button>}
-          {mode==='voice'&&(tasmee.status==='listening'
-            ?<button type="button" className="rounded bg-[#B42318] text-white px-3 py-1 flex items-center gap-1" onClick={tasmee.stop}><Square size={12}/> إنهاء التسميع</button>
-            :<button type="button" className="rounded bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311] px-3 py-1 flex items-center gap-1" disabled={!tasmeeSupported()} onClick={tasmee.start}><Mic size={14}/> {tasmee.status==='done'?'تسميع من جديد':'ابدئي التسميع'}</button>)}
-          {mode==='voice'&&<span className="rounded-full bg-[#FFF4E5] text-[#7A4A12] dark:bg-[#3A2A14] dark:text-[#F0C68A] px-2 py-0.5 text-[11px]">النسخة تحت التدريب</span>}
-          {mode==='voice'&&<span role="status" className="text-[11px]">{
-            !tasmeeSupported()?'التسميع بالصوت يعمل في Chrome وEdge وSafari.'
-            :tasmee.status==='denied'?'اسمحي للموقع باستخدام الميكروفون ثم أعيدي المحاولة.'
-            :tasmee.status==='error'?'انقطعت خدمة التعرّف على الصوت، أعيدي المحاولة.'
-            :tasmee.prompting?'القارئ يكمل عنك… أعيدي ما قاله وأكملي'
-            :tasmee.status==='listening'?'أسمعك… الكلمة التي تتأخرين فيها يتغير لونها، وبعد خمس ثوانٍ يكمل القارئ كلمتين'
-            :'الآيات مخفية وتظهر حين تقولينها'}</span>}
-          {mode!=='read'&&!modesAvailable&&<span className="text-[11px]">هذه الصفحة بلا بيانات أسطر، فالإخفاء غير متاح فيها.</span>}
-          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-expanded={showFavorites} onClick={()=>setShowFavorites(v=>!v)}><Heart size={14}/> السور المفضلة ({favoriteSurahs.length})</button>
-          {savedNotice&&<span role="status">{savedNotice}</span>}
-        </div>}
-        {!isImmersive&&showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mb-2 text-xs flex flex-wrap gap-2">
-          {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
-          {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
-        </div>}
         <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting||mode!=='read'?undefined:handleSelection} onTouchEnd={selecting||mode!=='read'?undefined:handleSelection}>
           {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
           <div className="raqim-quran-spread" style={zoom!==1?{width:zoom*100+'%',height:zoom*100+'%',margin:zoom<1?'0 auto':undefined}:undefined}>
@@ -440,6 +410,36 @@ export const QuranView: React.FC<QuranViewProps> = ({
             })}
           </div>}
         </div>
+        {!isImmersive&&showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mt-1 text-xs flex flex-wrap gap-2">
+          {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
+          {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
+        </div>}
+        {!isImmersive&&<div className="shrink-0 flex flex-wrap items-center justify-center gap-2 mt-1 text-xs">
+          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
+          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في المكتبة</button>}
+          {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded border px-3 py-1 disabled:opacity-40 flex items-center gap-1" onClick={logChosen}><BookOpenCheck size={14}/> تسجيل قراءتها اليوم</button>}
+          <div role="group" aria-label="طريقة القراءة" className="flex rounded border overflow-hidden">
+            {([['read','قراءة',null],['finger','بالإصبع',<Hand key="h" size={14}/>],['voice','تسميع بالصوت',<Mic key="m" size={14}/>]] as const).map(([id,label,icon])=>
+              <button key={id} type="button" aria-pressed={mode===id} disabled={id!=='read'&&!modesAvailable}
+                onClick={()=>{tasmee.reset();setRevealed(new Set());setSelecting(false);setMode(id)}}
+                className={'px-2 py-1 flex items-center gap-1 disabled:opacity-40 '+(mode===id?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>{icon}{label}</button>)}
+          </div>
+          {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>setRevealed(new Set())}>إخفاء من جديد</button>}
+          {mode==='voice'&&(tasmee.status==='listening'
+            ?<button type="button" className="rounded bg-[#B42318] text-white px-3 py-1 flex items-center gap-1" onClick={tasmee.stop}><Square size={12}/> إنهاء التسميع</button>
+            :<button type="button" className="rounded bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311] px-3 py-1 flex items-center gap-1" disabled={!tasmeeSupported()} onClick={tasmee.start}><Mic size={14}/> {tasmee.status==='done'?'تسميع من جديد':'ابدئي التسميع'}</button>)}
+          {mode==='voice'&&<span className="rounded-full bg-[#FFF4E5] text-[#7A4A12] dark:bg-[#3A2A14] dark:text-[#F0C68A] px-2 py-0.5 text-[11px]">النسخة تحت التدريب</span>}
+          {mode==='voice'&&<span role="status" className="text-[11px]">{
+            !tasmeeSupported()?'التسميع بالصوت يعمل في Chrome وEdge وSafari.'
+            :tasmee.status==='denied'?'اسمحي للموقع باستخدام الميكروفون ثم أعيدي المحاولة.'
+            :tasmee.status==='error'?'انقطعت خدمة التعرّف على الصوت، أعيدي المحاولة.'
+            :tasmee.prompting?'القارئ يكمل عنك… أعيدي ما قاله وأكملي'
+            :tasmee.status==='listening'?'أسمعك… الكلمة التي تتأخرين فيها يتغير لونها، وبعد خمس ثوانٍ يكمل القارئ كلمتين'
+            :'الآيات مخفية وتظهر حين تقولينها'}</span>}
+          {mode!=='read'&&!modesAvailable&&<span className="text-[11px]">هذه الصفحة بلا بيانات أسطر، فالإخفاء غير متاح فيها.</span>}
+          <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-expanded={showFavorites} onClick={()=>setShowFavorites(v=>!v)}><Heart size={14}/> السور المفضلة ({favoriteSurahs.length})</button>
+          {savedNotice&&<span role="status">{savedNotice}</span>}
+        </div>}
       </div>
 
       {isImmersive&&<button type="button" onClick={onToggleImmersive} aria-label="إظهار الأدوات" title="إظهار الأدوات" className="absolute z-30 top-1 left-1 rounded-full p-2 bg-white/90 text-black border border-neutral-200 dark:bg-neutral-900 dark:text-white"><Maximize2 size={14}/></button>}
