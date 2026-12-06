@@ -37,6 +37,8 @@ import {
 import { LibraryVerseItem } from '../data/libraryData';
 import { SURAHS_META } from '../utils/quranData';
 import { DuaRefsMark, VerseCheckMark } from './FlowMarks';
+import FlowImageImport from './FlowImageImport';
+import { ChevronDown, FolderOpen, ImagePlus } from 'lucide-react';
 import { mushafText, refsForDua, verifyVerse } from '../utils/flowVerify';
 import { createHisnNode, HISN_NODE_ID, hisnSeeded, markHisnSeeded } from '../data/hisnPath';
 import {
@@ -54,6 +56,7 @@ import {
 /** Drag payload of a verse card dropped onto a flow group. */
 export const VERSE_DRAG_MIME = 'application/x-raqim-verse';
 export interface DraggedVerse {
+  ayahEnd?: number;
   surahNumber: number;
   ayahNumber: number;
   surahName: string;
@@ -328,7 +331,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
     // Ayah picker modal state
     const [pickerTarget, setPickerTarget] = useState<AyahPickerTarget | null>(null);
     const [addingSurah,setAddingSurah]=useState(false);
-    const [pickerTab, setPickerTab] = useState<'library' | 'quran'>('library');
+    const [pickerTab, setPickerTab] = useState<'library' | 'quran' | 'import' | 'dua'>('import');
+    const [folded,setFolded]=useState<Record<string,boolean>>({});
+    const [duaDraft,setDuaDraft]=useState('');
     const [pickerSearch, setPickerSearch] = useState('');
     const [pickerSurah, setPickerSurah] = useState<number>(94);
     const [pickerAyah, setPickerAyah] = useState<number>(5);
@@ -589,7 +594,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
               include = true;
             }
             // a dua is read, not recited: it has no audio
-            if (include && item.kind !== 'dua') {
+            if (include && item.kind !== 'dua' && item.kind !== 'note') {
               orderedPairs.push({ nodeId: node.id, item });
             }
           });
@@ -913,6 +918,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
     }, [editingTitleDraft, editingTitleNodeId, onChangeFlowState]);
 
     const addVerseToNode = (verse: DraggedVerse, nodeId?: string) => {
+      const meta=SURAHS_META.find(m=>m.number===verse.surahNumber);
+      const end=verse.ayahEnd??verse.ayahNumber;
+      if(!meta||!Number.isInteger(verse.ayahNumber)||!Number.isInteger(end)||verse.ayahNumber<1||end<verse.ayahNumber||end>meta.versesCount)return;
       onChangeFlowState((prev) => {
         const target = nodeId || prev.nodes[prev.nodes.length - 1]?.id;
         if (!target) return prev;
@@ -929,9 +937,10 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       id: makeId('fi'),
                       surahNumber: verse.surahNumber,
                       ayahNumber: verse.ayahNumber,
-                      surahName: verse.surahName,
-                      text: verse.text,
-                      repetitions: 7,
+                      surahName: meta.name,
+                      ayahEnd: verse.ayahEnd,
+                      text: verse.ayahEnd!==undefined?'':verse.text,
+                      repetitions: verse.ayahEnd!==undefined?1:7,
                     },
                   ],
                 }
@@ -968,6 +977,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         n.items.forEach((it) => {
           const key = `${it.id}|${it.surahNumber}:${it.ayahNumber}-${it.ayahEnd ?? ''}|${it.text.length}`;
           if (checkingRef.current.has(key)) return;
+          if(it.kind==='note')return;
           if (it.kind === 'dua') {
             if (it.refs === undefined) {
               const refs = refsForDua(it.text);
@@ -1140,7 +1150,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
     const openAyahPicker = (target: AyahPickerTarget, seedItem?: AyahFlowItem) => {
       setPickerTarget(target);
       setPickerSearch('');
-      setPickerTab('library');
+      setPickerTab(seedItem?'library':'import');
+      setDuaDraft('');
       if (seedItem) {
         setPickerSurah(seedItem.surahNumber);
         setPickerAyah(seedItem.ayahNumber);
@@ -1510,7 +1521,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
 
                     {/* Main White Folder Face */}
                     <div
-                      className={`relative w-full h-[90px] rounded-[14px] bg-[#FFFFFF] dark:bg-[#1D1B18] border transition-all flex items-center justify-center px-10 ${
+                      className={`relative w-full h-[90px] rounded-[14px] raqim-flow-folder bg-[#FFFFFF] dark:bg-[#1D1B18] border transition-all flex items-center justify-center px-10 ${
                         isNodePlaying
                           ? 'border-[#85A5DB] dark:border-[#668BD0] shadow-[0_6px_22px_-6px_rgba(133,165,219,0.45)]'
                           : isDragging
@@ -1518,6 +1529,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                           : 'border-[#EEECE5] dark:border-[#2C2924] shadow-[0_2px_12px_rgba(22,21,19,0.035)]'
                       }`}
                     >
+                      <button type="button" title="فتح أو طي الملف" aria-expanded={!folded[node.id]} className="absolute bottom-1 left-3 p-1" onClick={()=>setFolded(prev=>({...prev,[node.id]:!prev[node.id]}))}><FolderOpen size={16}/><ChevronDown size={12} className={folded[node.id]?'rotate-[-90deg]':'inline'}/></button>
                       {/* Top-Left "+" Add Ayah Button (Exact Mockup Placement) */}
                       <button
                         type="button"
@@ -1589,6 +1601,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                     </div>
                   </div>
 
+                  {!folded[node.id]&&<>
                   {/* Top Blue Vertical Stem from Folder Card to First Ayah */}
                   <div
                     className={`w-[3.5px] h-[46px] transition-colors ${
@@ -1622,7 +1635,11 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       const repKey = `${node.id}__${item.id}`;
                       const isRepOpen = openRepBadgeKey === repKey;
                       const isDua = item.kind === 'dua';
-                      const isRun = !isDua && item.ayahEnd != null && item.ayahEnd !== item.ayahNumber;
+                      const isNote=item.kind==='note';
+                      const isWritten=isDua||isNote;
+                      const isWholeSurah=!isWritten&&item.ayahNumber===1&&(item.ayahEnd??1)===SURAHS_META.find(m=>m.number===item.surahNumber)?.versesCount;
+                      const isCover=isWholeSurah&&(item.ayahEnd??1)>15;
+                      const isRun = !isWritten && item.ayahEnd != null && item.ayahEnd !== item.ayahNumber;
 
                       return (
                         <React.Fragment key={item.id}>
@@ -1637,7 +1654,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                           )}
 
                           {/* Ayah Card Wrapper (relative for right-attached "7 X" badge) */}
-                          <div className="group/card relative w-full">
+                          <div className="group/card relative w-full raqim-flow-card">
                             {/* White Ayah Card */}
                             <div
                               className={`relative w-full min-h-[146px] rounded-[6px] bg-[#FFFFFF] dark:bg-[#1D1B18] px-4 pt-2.5 pb-2.5 flex flex-col justify-between transition-all border ${
@@ -1655,9 +1672,9 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                   {idx + 1}
                                 </span>
 
-                                {isDua ? (
+                                {isWritten ? (
                                   <span dir="rtl" className="font-alexandria text-[11px] leading-none text-[#7A766F] dark:text-[#9E978B]">
-                                    دعاء
+                                    {isNote?'تعليمات':'دعاء'}
                                   </span>
                                 ) : (
                                 <span
@@ -1668,7 +1685,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                       : 'text-[#7A766F] dark:text-[#9E978B]'
                                   }`}
                                 >
-                                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                                  {isCover?'قرآن — سورة كاملة':isWholeSurah?'سورة':'آية'}
                                 </span>
                                 )}
 
@@ -1694,7 +1711,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                       <ArrowDown className="w-2.5 h-2.5" />
                                     </button>
                                   )}
-                                  {!isDua && (
+                                  {!isWritten && (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1733,11 +1750,11 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 dir="rtl"
                                 className="my-2.5 flex items-center justify-center gap-2 px-1"
                               >
-                                {!isDua && <FlowAyahBracket
+                                {!isWritten && <FlowAyahBracket
                                   side="right"
                                   className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
                                 />}
-                                {isDua ? (
+                                {isCover?<button type="button" onClick={()=>onOpenVerseInQuran?.(item.surahNumber,1)} className="w-24 h-32 rounded-sm bg-neutral-900 text-white border-4 border-double border-white shadow-lg flex flex-col items-center justify-center gap-2 font-quran"><BookOpen size={22}/>سورة {item.surahName}</button>:isWritten ? (
                                   <p className="font-alexandria text-[14px] leading-[2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text">
                                     «{item.text}»
                                   </p>
@@ -1754,7 +1771,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                     يُجلب النص من المصحف…
                                   </p>
                                 )}
-                                {!isDua && <FlowAyahBracket
+                                {!isWritten && <FlowAyahBracket
                                   side="left"
                                   className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
                                 />}
@@ -1765,8 +1782,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 dir="ltr"
                                 className="flex items-center justify-between gap-2 pt-0.5"
                               >
-                                {isDua ? (
-                                  <DuaRefsMark refs={item.refs} />
+                                {isWritten ? (
+                                  isNote?<span className="text-xs">تعليمات</span>:<DuaRefsMark refs={item.refs} text={item.text} onChange={refs=>patchItem(node.id,item.id,{refs})}/>
                                 ) : (
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
@@ -1807,7 +1824,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                                 )}
 
                                 {/* 4 Crisp Control Icons (Exact Order: ReciterSwap | Shuffle | Repeat | Play) */}
-                                <div className="flex items-center gap-2.5">
+                                <div className={'flex items-center gap-2.5 '+(isWritten?'hidden':'')}>
                                   <button
                                     type="button"
                                     onClick={() => onToggleReciterSettings?.()}
@@ -2069,6 +2086,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                     </button>
                   </div>
 
+                  </>}
                   {/* Quiet Active Recitation Caption below Pill (only visible while playing) */}
                   {isNodePlaying && activePlayback && (
                     <div
@@ -2094,6 +2112,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
           </div>
         </div>
 
+        <div dir="rtl" className="absolute top-12 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full bg-black text-white px-3 py-2 shadow-lg text-xs whitespace-nowrap"><button type="button" aria-label="اختيار القراء" onClick={()=>onToggleReciterSettings?.()}><FlowReciterSwapIcon/></button><button type="button" onClick={()=>onToggleReciterSettings?.()}>{startReciterForPlayback.nameAr}</button><button type="button" aria-label="تبديل القارئ لكل آية" aria-pressed={!!playback.rotateReciterPerAyah} onClick={toggleRotatePerAyah}><Shuffle size={16}/></button><button type="button" aria-label="تشغيل المسار" onClick={handleTogglePlayFullFlow}>{activePlayback?<Pause size={16}/>:<Play size={16}/>}</button><button type="button" aria-label="استيراد صورة" onClick={()=>{const node=nodes[nodes.length-1];if(node)openAyahPicker({mode:'add-to-group',nodeId:node.id})}}><ImagePlus size={16}/></button></div>
         {/* Transient Notice Toast */}
         {audioStatusNote && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-lg bg-[#1A1917] text-[#FAF9F6] dark:bg-[#F3EFE7] dark:text-[#141311] text-[11px] font-alexandria font-semibold shadow-lg pointer-events-none">
@@ -2326,7 +2345,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
             >
               <div className="px-4 py-3 border-b border-[#E8E3D9] dark:border-[#2B2823] flex items-center justify-between">
                 <span className="text-xs font-alexandria font-bold text-[#161513] dark:text-[#F3EFE7]">
-                  {pickerTarget.mode === 'edit-item' ? 'تعديل الآية' : 'إضافة آية إلى المجموعة'}
+                  {pickerTarget.mode === 'edit-item' ? 'تعديل الآية' : 'استيراد وإضافة بطاقات المسار'}
                 </span>
                 <button
                   type="button"
@@ -2338,7 +2357,8 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
               </div>
 
               <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 flex-wrap">
-                <div className="inline-flex p-0.5 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] border border-[#E2DDD2] dark:border-[#2F2B26]">
+                <div className="inline-flex flex-wrap p-0.5 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] border border-[#E2DDD2] dark:border-[#2F2B26]">
+                  {pickerTarget.mode!=='edit-item'&&<><button type="button" onClick={()=>setPickerTab('import')} className="px-2 py-1 text-xs border rounded"><ImagePlus size={14} className="inline"/> صورة</button><button type="button" onClick={()=>setPickerTab('dua')} className="px-2 py-1 text-xs border rounded">دعاء</button></>}
                   <button
                     type="button"
                     onClick={() => setPickerTab('library')}
@@ -2397,7 +2417,7 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                 </div>
               </div>
 
-              {pickerTab === 'library' ? (
+              {pickerTab==='import'?<FlowImageImport onImport={(title,items)=>{const id=pickerTarget.nodeId;onChangeFlowState(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===id?{...n,title,items:[...n.items,...items]}:n)}));setFolded(prev=>({...prev,[id]:false}));setPickerTarget(null)}}/>:pickerTab==='dua'?<div className="p-4 space-y-2"><textarea className="w-full border rounded p-2" rows={5} placeholder="نص الدعاء" value={duaDraft} onChange={e=>setDuaDraft(e.target.value)}/><button type="button" disabled={!duaDraft.trim()} className="bg-black text-white rounded px-3 py-2 text-xs" onClick={()=>{const id=pickerTarget.nodeId;const item:AyahFlowItem={id:makeId('fi'),kind:'dua',text:duaDraft.trim(),surahNumber:0,ayahNumber:0,surahName:'',repetitions:pickerReps};onChangeFlowState(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===id?{...n,items:[...n.items,item]}:n)}));setPickerTarget(null)}}>إضافة الدعاء</button></div>:pickerTab === 'library' ? (
                 <div className="px-4 pb-4 flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-[#8A8275] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
