@@ -60,7 +60,8 @@ function getMushafRows(page:number,verses:VerseItem[]){
   }
   return rows;
 }
-function FittedMushafLine({children}:{children:React.ReactNode}){
+// key is listed so the type check accepts it on this local component in every React types version
+function FittedMushafLine({children}:{children:React.ReactNode;key?:React.Key}){
   const outer=useRef<HTMLDivElement>(null),inner=useRef<HTMLDivElement>(null);
   const [scale,setScale]=useState(1);
   React.useLayoutEffect(()=>{
