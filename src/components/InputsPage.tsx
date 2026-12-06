@@ -1,8 +1,12 @@
 import React from 'react';
 import { AppState, InputsSubTab } from '../types';
-import { QuranView } from './QuranView';
-import { MisbahaView } from './MisbahaView';
-import { DuasView } from './DuasView';
+
+
+
+
+const QuranView = React.lazy(() => import('./QuranView').then(m => ({ default: m.QuranView })));
+const MisbahaView = React.lazy(() => import('./MisbahaView').then(m => ({ default: m.MisbahaView })));
+const DuasView = React.lazy(() => import('./DuasView').then(m => ({ default: m.DuasView })));
 
 interface InputsPageProps {
   state: AppState;
@@ -33,6 +37,7 @@ export const InputsPage: React.FC<InputsPageProps> = ({
   return (
     <div className="flex flex-col h-full w-full bg-[#F6F4EF] dark:bg-[#141311] overflow-hidden">
       <div className="flex-1 min-h-0 overflow-hidden">
+        <React.Suspense fallback={<div role="status" className="m-auto p-4 text-center text-sm">جارٍ تحميل القسم…</div>}>
         {subTab === 'quran' ? (
           <QuranView
             state={state}
@@ -53,6 +58,7 @@ export const InputsPage: React.FC<InputsPageProps> = ({
             onOpenDhikrInMisbaha={onOpenDhikrInMisbaha}
           />
         )}
+        </React.Suspense>
       </div>
     </div>
   );
