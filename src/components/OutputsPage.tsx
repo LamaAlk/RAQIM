@@ -2,9 +2,12 @@ import React from 'react';
 import { AppState, CommunitySticker, GanttMode, OutputsSubTab } from '../types';
 import { RemoteFriendRecord, RemoteProfileDoc } from '../firebase';
 import { CalendarSticker } from '../utils/stickerStorage';
-import { StatsView, StatsViewSection } from './StatsView';
+import type { StatsViewSection } from './StatsView';
 import { CalendarView } from './CalendarView';
-import { FamilySharingView } from './FamilySharingView';
+
+
+const StatsView = React.lazy(() => import('./StatsView').then(m => ({ default: m.StatsView })));
+const FamilySharingView = React.lazy(() => import('./FamilySharingView').then(m => ({ default: m.FamilySharingView })));
 
 interface OutputsPageProps {
   state: AppState;
@@ -52,6 +55,7 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
   return (
     <div className="flex flex-col h-full w-full bg-[#F6F4EF] dark:bg-[#141311] overflow-hidden">
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <React.Suspense fallback={<div role="status" className="m-auto p-4 text-center text-sm">جارٍ تحميل القسم…</div>}>
         {subTab === 'stats' ? (
           <StatsView
             state={state}
@@ -88,6 +92,7 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
             onChangeGanttMode={onChangeSahifaMode}
           />
         )}
+        </React.Suspense>
       </div>
     </div>
   );
