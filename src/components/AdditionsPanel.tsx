@@ -1,17 +1,20 @@
 import { lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
-import { BookOpen, Bookmark, CalendarDays, Image as ImageIcon, Layers, Pencil, Plus, X, Eraser } from 'lucide-react';
-import type { DeskBook, ProjectPlan, ProjectNotebookData } from '../types';
+import { BookOpen, Bookmark, CalendarDays, Image as ImageIcon, Layers, Pencil, Plus, X, Eraser, Map } from 'lucide-react';
+import type { DeskBook, ProjectPlan, ProjectNotebookData, MapMemory } from '../types';
 import type { CalendarSticker } from '../utils/stickerStorage';
 import { PEN_KINDS, PEN_NAMES, type PenKind } from '../utils/penKind';
 import { ModelLibrary } from './ModelLibrary';
 import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
 const Book3DPreview = lazy(() => import('./Book3DPreview'));
+const MapMemories = lazy(() => import('./MapMemories'));
 
-type Tab = 'images' | 'ribbons' | 'pens' | 'calendar' | 'books' | 'models';
+type Tab = 'images' | 'ribbons' | 'pens' | 'calendar' | 'books' | 'models' | 'maps';
 type Entry = { id: string; label: string; preview?: ReactNode };
 export interface AdditionsPanelProps {
  books: DeskBook[];
+ mapMemories: MapMemory[];
+ onMapMemoriesChange: (next: MapMemory[]) => void;
  projects: ProjectPlan[];
  projectId: string;
  notebook: ProjectNotebookData;
@@ -40,6 +43,7 @@ const tabs = [
  {id:'calendar',label:'التقويم والخطط',Icon:CalendarDays},
  {id:'books',label:'الدفاتر',Icon:BookOpen},
  {id:'models',label:'المجسمات',Icon:Layers},
+ {id:'maps',label:'خريطة ذكرياتي',Icon:Map},
 ] as const;
 const shapes: Record<DeskBook['shape'], string> = { square:'مربع', portrait:'رأسي', landscape:'أفقي' };
 const field = 'min-w-0 w-full rounded border border-neutral-300 bg-white px-2 py-1 text-xs text-black disabled:opacity-50';
@@ -55,14 +59,14 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
   ...(sp.leftPhotos??[]).map(photo=>({photo,spreadId:sp.id,side:'leftPhotos' as const}))
  ]);
  const bookmarks=p.notebook.bookmarks??[];
- const entries: Record<Exclude<Tab,'models'>,Entry[]> = {
+ const entries: Record<Exclude<Tab,'models'|'maps'>,Entry[]> = {
   books:p.books.map(b=>({id:b.id,label:b.title||'دفتر '+shapes[b.shape],preview:<div className="grid h-full w-full place-items-center"><div className="rounded-sm shadow-sm border-r-4 border-black/20" style={{background:b.color,width:b.shape==='portrait'?'44%':'67%',height:b.shape==='landscape'?'44%':'72%',backgroundImage:b.coverImageUrl?'url('+JSON.stringify(b.coverImageUrl)+')':undefined,backgroundSize:'cover'}}/></div>})),
   calendar:p.projects.map(project=>({id:project.id,label:project.name,preview:<CalendarDays size={26}/>})),
   pens:PEN_KINDS.map(k=>({id:String(k),label:PEN_NAMES[k],preview:<Pencil size={25}/>})),
   ribbons:bookmarks.map(b=>({id:b.id,label:b.label||'علامة صفحة',preview:b.imageUrl?picture(b.imageUrl,b.label||'شريط'):<Bookmark fill={b.colorHex||b.color} color={b.colorHex||b.color} size={30}/>})),
   images:[...photos.map(x=>({id:'photo:'+x.spreadId+':'+x.side+':'+x.photo.id,label:x.photo.caption||'صورة',preview:picture(x.photo.dataUrl,x.photo.caption||'صورة')})),...p.stickers.map(x=>({id:'sticker:'+x.id,label:'ملصق',preview:picture(x.cutoutDataUrl||x.imageDataUrl,'ملصق')}))]
  };
- const items=tab==='models'?[]:entries[tab];
+ const items=tab==='models'||tab==='maps'?[]:entries[tab];
  const selected=items.find(x=>x.id===selection[tab])??items[0];
  const choose=(id:string)=>setSelection(old=>({...old,[tab]:id}));
  const book=p.books.find(b=>b.id===selected?.id);
@@ -91,10 +95,10 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
  };
  return <section dir="rtl" className="bg-white text-black p-2 sm:p-3 min-h-[min(470px,70dvh)]">
   <header className="flex items-center justify-between mb-5"><h2 className="text-sm font-medium">الإضافات</h2><button type="button" aria-label="إغلاق الإضافات" className="rounded p-1 hover:bg-neutral-100" onClick={p.onClose}><X size={17}/></button></header>
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(280px,44%)_minmax(0,1fr)]">
+  <div className={tab==='maps'?"grid grid-cols-1 gap-3":"grid grid-cols-1 gap-3 sm:grid-cols-[minmax(280px,44%)_minmax(0,1fr)]"}>
    <div className="min-w-0">
-    <div role="tablist" aria-label="تصنيفات الإضافات" className="flex justify-center gap-1 mb-1">{tabs.map(({id,label,Icon})=><button key={id} type="button" role="tab" aria-selected={tab===id} aria-label={label} title={label} onClick={()=>setTab(id)} className={'rounded-t-lg p-1.5 sm:p-2 '+(tab===id?'bg-neutral-100':'hover:bg-neutral-50')}><Icon size={24}/></button>)}</div>
-    {tab==='models'?<ModelLibrary compact/>:<>
+    <div role="tablist" aria-label="تصنيفات الإضافات" className="flex flex-wrap justify-center gap-1 mb-1">{tabs.map(({id,label,Icon})=><button key={id} type="button" role="tab" aria-selected={tab===id} aria-label={label} title={label} onClick={()=>setTab(id)} className={'rounded-t-lg p-1.5 sm:p-2 '+(tab===id?'bg-neutral-100':'hover:bg-neutral-50')}><Icon size={24}/></button>)}</div>
+    {tab==='maps'?<Suspense fallback={<p className="text-xs">تحميل الخريطة…</p>}><MapMemories memories={p.mapMemories} onChange={p.onMapMemoriesChange} editable={p.editable}/></Suspense>:tab==='models'?<ModelLibrary compact/>:<>
      <div className="rounded-md bg-[#e8e8e8] p-2">
       <div className="grid grid-cols-4 gap-1.5 max-h-[260px] overflow-y-auto" role="tabpanel" aria-label={tabs.find(t=>t.id===tab)?.label}>
        {Array.from({length:Math.max(12,items.length)},(_,i)=>{const item=items[i];return item?<button type="button" key={item.id} title={item.label} aria-label={item.label} aria-pressed={selected?.id===item.id} onClick={()=>choose(item.id)} className={'relative aspect-square min-w-0 overflow-hidden rounded-lg bg-[#f3f3f3] grid place-items-center border '+(selected?.id===item.id?'border-emerald-500':'border-transparent hover:border-neutral-400')}><div className="absolute inset-1 bottom-4 grid place-items-center">{item.preview}</div><span className="absolute inset-x-1 bottom-0.5 truncate text-[9px]">{item.label}</span></button>:<div key={'empty:'+i} aria-hidden="true" className="aspect-square rounded-lg bg-[#f1f1f1]"/>})}
@@ -104,9 +108,9 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
      <div className="mt-2 text-[11px]"><div className="bg-neutral-400 text-white px-2 py-1 flex justify-between gap-2"><span>{selected?.label||'تفاصيل العنصر'}</span><span>{linkedProject?.name||''}</span></div>{detail()}</div>
     </>}
    </div>
-   <div className="min-w-0 min-h-[110px] flex flex-col items-center justify-center text-center gap-3 p-3">
+   {tab!=='maps'&&<div className="min-w-0 min-h-[110px] flex flex-col items-center justify-center text-center gap-3 p-3">
     {tab==='books'&&book?<><p className="text-sm font-medium">{selected?.label}</p><Suspense fallback={<p className="text-xs text-neutral-500">تحميل معاينة الكتاب…</p>}><Book3DPreview key={book.id} book={book} onOpenDesk={()=>finish(()=>window.dispatchEvent(new CustomEvent(OPEN_DESK_BOOK_EVENT,{detail:book.id})))}/></Suspense></>:tab!=='models'&&selected&&<><div className="w-full max-w-[260px] h-[160px] sm:h-[220px] grid place-items-center">{selected.preview}</div><p className="text-sm font-medium">{selected.label}</p></>}
-   </div>
+   </div>}
   </div>
  </section>;
 }
