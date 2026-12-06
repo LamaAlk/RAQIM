@@ -50,7 +50,7 @@ function savedFocalLength() {
 const primaryNotebookIds=new Set(['notebook','binder-sample']);
 const stationIcons:Record<string,LucideIcon>={desk:LampDesk,board:Presentation,notebook:NotebookPen,calendar:CalendarDays};
 
-export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
+export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
  const [readerId,setReaderId]=useState<string|null>(null);
  const [sidePlans,setSidePlans]=useState(false);
  const readerRef=useRef(readerId);readerRef.current=readerId;
