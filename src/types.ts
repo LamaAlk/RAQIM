@@ -797,6 +797,11 @@ export interface DeskBook {
   coverImageUrl?: string;
   /** A clear vector layer over the cover. */
   coverPattern?: 'lines' | 'dots' | 'grid';
+  /** Independent paper ground and vector ruling, unrelated to the leather cover. */
+  paperPattern?: 'plain' | 'lines' | 'dots' | 'grid';
+  paperColor?: string;
+  paperInk?: string;
+  paperSpacing?: number;
   /** Which way it opens; unset = by the rule (tall → up, wide/square → left). */
   openDir?: 'up' | 'left' | 'right';
   /** Set once the old materials were taken off and the book was bound in cloth. */
