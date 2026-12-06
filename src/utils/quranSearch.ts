@@ -44,17 +44,21 @@ const surahCache = new Map<number, Array<{ ayah: number; text: string }>>();
 export const fetchSurahVerses = async (surahNumber: number) => {
   const hit = surahCache.get(surahNumber);
   if (hit) return hit;
-  const res = await fetch(
-    `https://api.quran.com/api/v4/verses/by_chapter/${surahNumber}?language=ar&fields=text_uthmani&per_page=300`
-  );
-  if (!res.ok) throw new Error(`quran ${res.status}`);
-  const data = await res.json();
-  const verses = (Array.isArray(data?.verses) ? data.verses : []).map((v: { verse_number: number | string; text_uthmani?: string }) => ({
-    ayah: Number(v.verse_number),
-    text: String(v.text_uthmani || '').trim(),
-  }));
-  if (verses.length) surahCache.set(surahNumber, verses);
-  return verses as Array<{ ayah: number; text: string }>;
+  const meta=SURAHS_META.find(s=>s.number===surahNumber);
+  if(!meta)throw Error('Invalid surah');
+  const verses=new Map<number,string>();
+  for(let n=1;n<=20;n++){
+    const res=await fetch(`https://api.quran.com/api/v4/verses/by_chapter/${surahNumber}?language=ar&fields=text_uthmani&per_page=50&page=${n}`);
+    if(!res.ok)throw Error('quran '+res.status);
+    const data=await res.json();
+    if(!Array.isArray(data.verses)||!data.verses.length)throw Error('Missing verses');
+    for(const v of data.verses){const a=Number(v.verse_number),t=String(v.text_uthmani||'').trim();if(a>=1&&a<=meta.versesCount&&t)verses.set(a,t);}
+    if(!data.pagination?.next_page)break;
+  }
+  if(verses.size!==meta.versesCount)throw Error('Incomplete surah');
+  const result=Array.from(verses,([ayah,text])=>({ayah,text})).sort((a,b)=>a.ayah-b.ayah);
+  surahCache.set(surahNumber,result);
+  return result;
 };
 
 /** The verses from one to another in a surah (the same one twice = just that verse). */
