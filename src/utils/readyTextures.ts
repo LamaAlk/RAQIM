@@ -5,16 +5,6 @@
  */
 import grain1 from '../assets/textures/grain-1.webp';
 import grain1Shade from '../assets/textures/grain-1-shade.webp';
-import felt_dark from '../assets/textures/felt-dark.webp';
-import felt_darkShade from '../assets/textures/felt-dark-shade.webp';
-import felt_light from '../assets/textures/felt-light.webp';
-import felt_lightShade from '../assets/textures/felt-light-shade.webp';
-import cork from '../assets/textures/cork.webp';
-import corkShade from '../assets/textures/cork-shade.webp';
-import fibre_1 from '../assets/textures/fibre-1.webp';
-import fibre_1Shade from '../assets/textures/fibre-1-shade.webp';
-import fibre_2 from '../assets/textures/fibre-2.webp';
-import fibre_2Shade from '../assets/textures/fibre-2-shade.webp';
 
 import cow1 from '../assets/covers/cow-1.jpg';
 import zebra from '../assets/covers/zebra.jpg';
@@ -57,11 +47,6 @@ export interface ReadyTexture {
 
 export const READY_TEXTURES: ReadyTexture[] = [
   { id: 'grain-1', label: 'جلد محبّب', url: grain1, shade: grain1Shade },
-  { id: 'felt-dark', label: 'لباد فحمي', url: felt_dark, shade: felt_darkShade },
-  { id: 'felt-light', label: 'لباد رمادي فاتح', url: felt_light, shade: felt_lightShade },
-  { id: 'cork', label: 'فلين', url: cork, shade: corkShade },
-  { id: 'fibre-1', label: 'ورق ألياف بيج', url: fibre_1, shade: fibre_1Shade },
-  { id: 'fibre-2', label: 'ورق ألياف أبيض', url: fibre_2, shade: fibre_2Shade },
 ];
 
 export const readyTextureById = (id?: string) => READY_TEXTURES.find((t) => t.id === id);
