@@ -29,12 +29,11 @@ import {
   RemoteFriendRecord,
   RemoteProfileDoc,
 } from '../firebase';
-import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
+import { buildPrayerWindowsForCity } from '../utils/cityPrayerTimes';
 
 type CalPrefsPatch =
   | Partial<CalendarStylePreferences>
   | ((prev: CalendarStylePreferences) => Partial<CalendarStylePreferences>);
-import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
 import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
 import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../utils/stickerStorage';
 import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
@@ -46,10 +45,6 @@ import {
   TactilePbrSettings,
   TactileSurfaceId,
 } from '../utils/tactilePbrEngine';
-import {
-  synthesizeCustomPairPbrTexture,
-  synthesizePbrCoverTexture,
-} from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
@@ -66,7 +61,7 @@ import { DEFAULT_DESK_BOOKS, DeskBooks } from './DeskBooks';
 import { DeskBookProject, type BookScheduleItem } from './DeskBookProject';
 import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
-import { Whiteboard, requestWhiteboard } from './Whiteboard';
+import { Whiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
@@ -138,17 +133,6 @@ interface DraftPlanTask {
 }
 
 
-const WEEKDAY_NAMES_AR = [
-  'الأحد',
-  'الإثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-];
-
-const WEEKDAY_SHORT_AR = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 const WEEKDAY_EN_SHORT = ['الأحــــــد', 'الإثنين', 'الثلاثاء', 'الأربعـــــاء', 'الخميس', 'الجمعة', 'السبت'];
 
 const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -246,7 +230,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Drag-and-drop state from bottom plan tray to calendar grid
   const [draggedPlanId, setDraggedPlanId] = useState<string | null>(null);
   const [dragOverDateStr, setDragOverDateStr] = useState<string | null>(null);
-  const [trayFilter, setTrayFilter] = useState<'waiting' | 'all'>('waiting');
 
   // Plan / Project Book Entry Gate Modal
   const [showNewPlanModal, setShowNewPlanModal] = useState<boolean>(false);
@@ -305,7 +288,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           height: `${boardStyle.sizePct}%`,
         };
   const WALL_BOARD_INSET = `${boardStyle.marginTop ?? 100}px ${boardStyle.marginRight ?? 10}% ${boardStyle.marginBottom ?? 10}px ${boardStyle.marginLeft ?? 10}%`;
-  const openBoardPanel = () => requestWhiteboard({ action: 'panel' });
 
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
@@ -341,24 +323,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [timelineSpeedMult, setTimelineSpeedMult] = useState<number>(1);
   const [localCalPrefs, setLocalCalPrefs] = useState<CalendarStylePreferences>(DEFAULT_CAL_PREFS);
 
-  // Live current-time synchronization shared 1:1 between the side timeline board and the notebook
+  // Keep the visible clock current without timers in hidden tabs.
   useEffect(() => {
-    if (timelinePlaying) {
-      const timer = window.setInterval(() => {
-        setSyncedHourDec((prev) => {
-          const next = prev + 0.03 * timelineSpeedMult;
-          return next >= 24 ? next - 24 : next;
-        });
-      }, 120);
-      return () => window.clearInterval(timer);
-    }
-    const syncRealClock = () => {
-      const d = new Date();
-      setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+    let timer: number | undefined;
+    const tick = () => {
+      if (timelinePlaying) {
+        setSyncedHourDec((prev) => (prev + 0.03 * timelineSpeedMult) % 24);
+      } else {
+        const d = new Date();
+        setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+      }
     };
-    syncRealClock();
-    const id = window.setInterval(syncRealClock, 10000);
-    return () => window.clearInterval(id);
+    const stop = () => { if (timer !== undefined) window.clearInterval(timer); timer = undefined; };
+    const syncVisibility = () => {
+      stop();
+      if (document.hidden) return;
+      if (!timelinePlaying) tick();
+      timer = window.setInterval(tick, timelinePlaying ? 120 : 10000);
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => { stop(); document.removeEventListener('visibilitychange', syncVisibility); };
   }, [timelinePlaying, timelineSpeedMult]);
 
   const rawStoredCalPrefs = onUpdateState ? state.calendarPreferences || {} : localCalPrefs;
@@ -622,11 +607,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     () => projects.filter((p) => p.isActivated !== false && !!p.startDate),
     [projects]
   );
-  const waitingProjects = useMemo(
-    () => projects.filter((p) => p.isActivated === false || !p.startDate),
-    [projects]
-  );
-  const trayProjects = trayFilter === 'waiting' ? waitingProjects : projects;
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     projects[0]?.id || 'proj_khatma_10'
@@ -652,7 +632,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const currentDecimalHour = now.getHours() + now.getMinutes() / 60;
   const nowPct = (currentDecimalHour / 24) * 100;
 
-  const analytics = useMemo(() => computeKhatmahAnalytics(state), [state]);
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, SessionRecord[]>();
@@ -714,31 +693,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setDragOverDateStr(null);
   };
 
-  const deactivatePlanToTray = (planId: string) => {
-    if (!onUpdateState) return;
-    onUpdateState((prev) => ({
-      ...prev,
-      projects: (prev.projects || []).map((proj) =>
-        proj.id === planId
-          ? {
-              ...proj,
-              isActivated: false,
-              startDate: undefined,
-              endDate: undefined,
-            }
-          : proj
-      ),
-    }));
-  };
-
-  const deletePlan = (planId: string) => {
-    if (!onUpdateState) return;
-    onUpdateState((prev) => ({
-      ...prev,
-      projects: (prev.projects || []).filter((proj) => proj.id !== planId),
-    }));
-  };
-
   const [notebookActiveTool, setNotebookActiveTool] = useState<NotebookActiveTool>('type');
   const [notebookActiveSide, setNotebookActiveSide] = useState<NotebookPageSide>('right');
   const [notebookIsClosed, setNotebookIsClosed] = useState<boolean>(false);
@@ -749,6 +703,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   const phoneWorkspace=usePhoneWorkspace();
   const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  const live3D = camOn && !phoneWorkspace;
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -877,6 +832,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const pbrFirstRunRef = useRef(true);
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (live3D) return;
     const applyMaps = () => {
       const bundle = buildTactilePbrMapBundle(pbrSettings);
       const root = document.documentElement;
@@ -895,7 +851,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
     const timer = window.setTimeout(applyMaps, 65);
     return () => window.clearTimeout(timer);
-  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution]);
+  }, [pbrSettings.grainIntensity, pbrSettings.lightAngleDeg, pbrTextureResolution, live3D]);
 
   // Dual-Engine (Three.js + Babylon.js) Physically Based Leather, Fuzz & Fur Cover Textures
   // Supports both procedural presets AND Two-Image PBR pairs (Image 1 = Color, Image 2 = Light/Shadow Normal/Alpha)
@@ -924,8 +880,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (live3D && timelineFolded) return;
     let cancelled = false;
     const run = async () => {
+      if (cancelled) return;
+      const { synthesizeCustomPairPbrTexture, synthesizePbrCoverTexture } = await import('../utils/leatherFurPbrEngines');
       if (cancelled) return;
 
       // If BOTH Image 1 (Color) AND Image 2 (Light & Shadow / Normal Map) are provided for the cover,
@@ -989,7 +948,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
     };
     const timer = window.setTimeout(() => {
-      void run();
+      void run().catch(error => { if (!cancelled) console.warn('Legacy paper texture generation:', error); });
     }, 80);
     return () => {
       cancelled = true;
@@ -1007,6 +966,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     pbrCoverEngine,
     pbrTextureResolution,
     isDark,
+    live3D,
+    timelineFolded,
   ]);
 
   const calendarDragRef = useRef<{
@@ -1240,42 +1201,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       return { ...prev, projects: list.map((p) => (p.id === projectId ? { ...p, notebook: { ...notebookOf(p), ...patch } } : p)) };
     });
     if (projectId === studioShowcaseProject.id && !selectedProject) setSelectedProjectId(studioShowcaseProject.id);
-  };
-
-  /** «تصفير التصميم»: every look back to the start — the notebook, its paper and straps, the
-   *  calendar, the timeline board, the desk and the desk books. The writing, pages, plans, saved
-   *  looks (the library) and her own pictures stay. One tap on undo brings the design back. */
-  const handleResetDesign = () => {
-    if (!window.confirm('تصفير التصميم؟ يرجع شكل الدفتر والتقويم واللوح والطاولة والكتب للأصل. الكتابة والمحفوظات تبقى، وتقدرين ترجعين بزر التراجع.')) return;
-    updateCalPrefs({
-      ...DEFAULT_CAL_PREFS,
-      savedAtelierPresets: calPrefs.savedAtelierPresets,
-      userCoverLibrary: calPrefs.userCoverLibrary,
-      alphaOverlays: {},
-      patternOverlays: {},
-    } as Partial<CalendarStylePreferences>);
-    const base = createDefaultNotebookForProject(effectiveProject, selectedDateStr);
-    handleUpdateProjectNotebook(effectiveProject.id, {
-      ...base,
-      // the notebook's own content stays
-      spreads: activeNotebook.spreads,
-      activeSpreadIndex: activeNotebook.activeSpreadIndex,
-      timelineEntriesByDate: activeNotebook.timelineEntriesByDate,
-      coverTitle: activeNotebook.coverTitle ?? base.coverTitle,
-      coverSubtitle: activeNotebook.coverSubtitle ?? base.coverSubtitle,
-      defaultStartHour: activeNotebook.defaultStartHour ?? base.defaultStartHour,
-      // straps keep their sections, lose their looks
-      bookmarks: (activeNotebook.bookmarks || []).map(
-        ({ imageUrl: _i, colorHex: _c, glossPct: _g, depthPct: _d, scalePct: _s, xPct: _x, yNudgePx: _y, ...b }) => b
-      ),
-    });
-    (Object.keys(uncompressed4kTextures) as TactileSurfaceId[]).forEach((k) => handleClear4kTexture(k));
-    onUpdateState?.((prev) => ({
-      ...prev,
-      deskBooks: prev.deskBooks?.map(
-        ({ coverPicture: _p, coverTexture: _t, coverImageUrl: _u, coverPattern: _q, ...b }) => b
-      ),
-    }));
   };
 
   const handleApplyAtelierPreset = (preset: SavedAtelierPreset) => {
@@ -1684,7 +1609,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setPlanDraftTasks([
       { tempId: `t_${Date.now()}`, title: 'توثيق وإنجاز يومي', taskType: 'text', dailyTarget: 3 },
     ]);
-    setTrayFilter('waiting');
     setShowNewPlanModal(false);
   };
 
@@ -1733,15 +1657,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     return cells;
   }, [viewYear, viewMonth, sessionsByDate, activeProjects, todayStr]);
-
-  const monthStats = useMemo(() => {
-    const activeCells = calendarGridDays.filter((c) => c.inCurrentMonth && c.sessions.length > 0);
-    const totalMonthMins = activeCells.reduce((acc, c) => acc + c.totalMinutes, 0);
-    return {
-      activeDays: activeCells.length,
-      totalMonthMins,
-    };
-  }, [calendarGridDays]);
 
   const yearlyMonths = useMemo(() => {
     return Array.from({ length: 12 }, (_, mIdx) => {
@@ -1901,98 +1816,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return { weekDays, tracks };
   }, [activeProjects, sessions]);
 
-  const dailyData = useMemo(() => {
-    const daySessions = sessions.filter((s) => s.date === selectedDateStr);
-
-    const buildTimeBars = (
-      slots: { id: string; label: string; from: string; to: string }[],
-      tone: GanttBar['tone']
-    ): GanttBar[] => {
-      const bars: GanttBar[] = [];
-      slots.forEach((s) => {
-        const startH = timeStrToDecimalHour(s.from);
-        const endH = timeStrToDecimalHour(s.to);
-        if (endH >= startH) {
-          bars.push({
-            id: s.id,
-            startPct: (startH / 24) * 100,
-            widthPct: Math.max(2, ((endH - startH) / 24) * 100),
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-        } else {
-          bars.push({
-            id: `${s.id}_a`,
-            startPct: (startH / 24) * 100,
-            widthPct: ((24 - startH) / 24) * 100,
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-          bars.push({
-            id: `${s.id}_b`,
-            startPct: 0,
-            widthPct: (endH / 24) * 100,
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-        }
-      });
-      return bars;
-    };
-
-    const tracks: GanttTrack[] = [
-      {
-        id: 'daily_prayers',
-        title: `الصلوات (${timeConfig.city})`,
-        meta: '5 × 30 د',
-        bars: timeConfig.prayerWindows.map((p) => ({
-          id: p.name,
-          startPct: (p.startHour / 24) * 100,
-          widthPct: Math.max(2.2, ((p.endHour - p.startHour) / 24) * 100),
-          fillPct: 100,
-          label: p.label.replace(' (30 د)', ''),
-          tone: 'lavender',
-        })),
-      },
-      {
-        id: 'daily_avail',
-        title: 'فترات متاحة',
-        meta: '3 فترات',
-        bars: buildTimeBars(timeConfig.availableSlots, 'mint'),
-      },
-      {
-        id: 'daily_busy',
-        title: 'فترات مشغول',
-        meta: '3 فترات',
-        bars: buildTimeBars(timeConfig.busySlots, 'blue'),
-      },
-      {
-        id: 'daily_sessions',
-        title: 'الإنجاز الفعلي',
-        meta: `${daySessions.length} جلسة`,
-        bars: daySessions.map((s) => {
-          const dt = new Date(s.startTime);
-          const startH = dt.getHours() + dt.getMinutes() / 60;
-          const durH = Math.max(0.4, (s.durationSeconds || 600) / 3600);
-          return {
-            id: s.id,
-            startPct: (startH / 24) * 100,
-            widthPct: Math.max(2.5, (durH / 24) * 100),
-            fillPct: 100,
-            label: s.title,
-            tone: s.type === 'quran' ? 'mint' : s.type === 'wird' ? 'lavender' : 'blue',
-            page: s.page,
-          };
-        }),
-      },
-    ];
-
-    return { tracks };
-  }, [timeConfig, sessions, selectedDateStr]);
-
   const planData = useMemo(() => {
     if (!selectedProject) return { days: [], tracks: [] };
     const n = Math.max(1, selectedProject.durationDays);
@@ -2149,10 +1972,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     );
   };
 
-  const ringRadius = 30;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringPct = Math.max(0, Math.min(100, Math.round(analytics.donePagesPct)));
-  const ringOffset = ringCircumference * (1 - ringPct / 100);
 
   // Every event square uses warm Atelier tones + adjustable text darkness relative to background
   const getSessionEventColors = (s: SessionRecord, idx: number): { bg: string; color: string } => {
@@ -2280,7 +2099,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className={`h-full sm:flex sm:flex-col sm:justify-end transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
             aria-hidden={timelineFolded || undefined}
           >
-          <DailyGanttTimelineRail
+          {(!timelineFolded || !isSm) && <DailyGanttTimelineRail
             project={effectiveProject}
             projects={projects}
             selectedDateStr={selectedDateStr}
@@ -2306,7 +2125,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onSelectProject={(pid) => setSelectedProjectId(pid)}
             onUpdateProjectNotebook={handleUpdateProjectNotebook}
             onOpenManualEntry={onOpenManualEntry}
-          />
+          />}
           </div>
         </div>
 
@@ -2325,10 +2144,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }`}
           >
           {!camOn && renderDeskFloor()}
-          <div
-            aria-hidden="true"
-            className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]"
-          />
+          {!live3D && <div aria-hidden="true" className="pbr-workspace-keylight pointer-events-none absolute inset-0 z-[2]" />}
 
           {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
           <DeskPan
@@ -2381,7 +2197,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 </WallSurface>
               )
             }
-            farSide={
+            farSide={!live3D && (
               <>
                 <DeskBooks
                   onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
@@ -2395,14 +2211,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onChange={(books) => onUpdateState?.((prev) => ({ ...prev, deskBooks: books }))}
                 />
               </>
-            }
+            )}
           >
 
           {ganttMode !== 'plans_tool' && (
             <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
-              {ganttMode !== 'plan' && (
+              {ganttMode !== 'plan' && !live3D && (
                 <div data-part="calendar-leather"
                   aria-hidden="true"
                   data-material-surface="desk_pad"
@@ -3204,7 +3020,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
 
               {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
-              {ganttMode !== 'plan' && (
+              {ganttMode !== 'plan' && (!live3D || binderSection === 'pages') && (
                 <ProjectNotebookView
                   projectedBook={previewOpen}
                   deskPagination={previewOpen ? {
@@ -3354,10 +3170,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <PageRail label="أدوات الصحيفة" className="py-1.5">
             <DialRailButtons
               atFar={false}
+              showShelf={!live3D}
               shelved={!!state.deskBooksShelved}
               onToggleShelf={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: !prev.deskBooksShelved }))}
             />
             <AtelierLeftRail
+          live3D={live3D}
           projects={projects}
           selectedProject={effectiveProject}
           notebook={activeNotebook}

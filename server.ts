@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import express from 'express';
-import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -14,27 +13,8 @@ async function startServer() {
     res.json({ epochMs: Date.now() });
   });
 
-  app.get('/api/standalone-html', (_req, res) => {
-    const distHtml = path.resolve(process.cwd(), 'dist', 'index.html');
-    if (fs.existsSync(distHtml)) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="index.html"');
-      res.sendFile(distHtml);
-      return;
-    }
-    res.status(404).json({ error: 'Standalone HTML build not found yet.' });
-  });
-
-  app.get('/api/offline-zip', (_req, res) => {
-    const zipPath = path.resolve(process.cwd(), 'dist', 'lama-planner-offline.zip');
-    if (fs.existsSync(zipPath)) {
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', 'attachment; filename="lama-planner-offline.zip"');
-      res.sendFile(zipPath);
-      return;
-    }
-    res.status(404).json({ error: 'Offline ZIP package not found yet.' });
-  });
+  // The published app does not expose downloadable standalone builds.
+  app.get(['/api/standalone-html', '/api/offline-zip'], (_req, res) => res.sendStatus(404));
 
   app.post('/api/extract-verses', async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;

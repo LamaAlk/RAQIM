@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bootTask} from '../utils/bootProfiler';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../assets/binder/binder.glb?url';
 import normalUrl from '../assets/binder/normal.webp';
@@ -21,8 +22,8 @@ export const binderRegionDefaults = { tint: '#ffffff', roughness: 1, metalness: 
 
 export async function loadBinderAtlas(anisotropy: number) {
   const loader = new THREE.TextureLoader();
-  const textureTasks = [colorUrl, normalUrl, surfaceUrl].map(url => loader.loadAsync(url));
-  const [asset, ...maps] = await Promise.allSettled([new GLTFLoader().loadAsync(modelUrl), ...textureTasks] as const);
+  const textureTasks = [colorUrl, normalUrl, surfaceUrl].map((url,i) => bootTask('binder: '+['color atlas','normal map','surface map'][i],()=>loader.loadAsync(url)));
+  const [asset, ...maps] = await Promise.allSettled([bootTask('binder: GLB decode',()=>new GLTFLoader().loadAsync(modelUrl)), ...textureTasks] as const);
   const textures = maps.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
   const model = asset.status === 'fulfilled' ? asset.value.scene.children[0] : undefined;
   if (!(model instanceof THREE.Mesh) || textures.length !== 3) {
@@ -53,6 +54,20 @@ export async function loadBinderAtlas(anisotropy: number) {
     });
   });
   model.material = materials;
+  // Preserve the atlas, original vertex positions and material indices. Only the
+  // explicitly labelled paper regions move into their own independently addressable mesh.
+  const paperRegions = new Set([0, 1, 2, 12, 18, 19, 20, 21, 23, 24]);
+  const paperGeometry = geometry.clone();
+  paperGeometry.clearGroups();
+  geometry.clearGroups();
+  regions.forEach(({ start, count }, index) => {
+    (paperRegions.has(index) ? paperGeometry : geometry).addGroup(start, count, index);
+  });
+  const paper = new THREE.Mesh(paperGeometry, materials);
+  paper.name = 'binder-original-paper';
+  paper.castShadow = paper.receiveShadow = true;
+  model.add(paper);
+  model.name = 'binder-original-leather';
   original.forEach(material => material.dispose());
   model.castShadow = model.receiveShadow = true;
   geometry.computeBoundingBox();
@@ -66,6 +81,7 @@ export async function loadBinderAtlas(anisotropy: number) {
   root.add(model);
   return {
     root,
+    paper,
     apply(looks: Readonly<Record<number, BinderRegionLook>> = {}) {
       materials.forEach((material, index) => {
         const look = { ...binderRegionDefaults, ...looks[index] };
@@ -78,6 +94,7 @@ export async function loadBinderAtlas(anisotropy: number) {
     dispose() {
       root.removeFromParent();
       geometry.dispose();
+      paperGeometry.dispose();
       materials.forEach(material => material.dispose());
       textures.forEach(texture => texture.dispose());
     },

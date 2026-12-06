@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {bootTask} from '../utils/bootProfiler';
 export type SurfaceKind='wood'|'leather'|'paper'|'metal'|'glass';
 export type MapKind='map'|'normalMap'|'bumpMap'|'roughnessMap'|'metalnessMap'|'displacementMap'|'aoMap';
 export type SurfaceSettings={color:string;roughness:number;metalness:number;clearcoat:number;clearcoatRoughness:number;transmission:number;thickness:number;ior:number;bumpScale:number;normalStrength:number;displacementScale:number;displacementBias:number;aoIntensity:number;repeatX:number;repeatY:number;rotation:number;mirrorX:boolean;mirrorY:boolean;flipX:boolean;flipY:boolean;offsetX:number;offsetY:number;resolution:number;surfaceAspect?:number;sheen:number};
@@ -48,7 +49,7 @@ export class MaterialManager {
  async setMap(id:string,kind:MapKind,url:string|null){
  const e=this.entry(id),version=(e.versions.get(kind)||0)+1;e.versions.set(kind,version);
  if(!url){e.maps.get(kind)?.dispose();e.maps.delete(kind);e.material[kind]=null;e.material.needsUpdate=true;return}
- const t=await this.loader.loadAsync(url);
+ const t=await bootTask('material: '+id+'/'+kind,()=>this.loader.loadAsync(url));
  if(this.entries.get(id)!==e||e.versions.get(kind)!==version){t.dispose();return}
  const limit=Math.min(this.maxTextureSize,e.settings.resolution>0?e.settings.resolution:this.maxTextureSize);
  if(limit>0&&t.image?.width&&t.image?.height){const k=Math.min(1,limit/Math.max(t.image.width,t.image.height));if(k<1){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(t.image.width*k));canvas.height=Math.max(1,Math.round(t.image.height*k));const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(t.image,0,0,canvas.width,canvas.height);(t as THREE.Texture).image=canvas}}}

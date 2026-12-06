@@ -992,7 +992,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               className="pointer-events-none absolute inset-0 z-0"
             />
           )}
-          {!hasPaperTextureMap && (
+          {!projectedBook && !hasPaperTextureMap && (
             <div
               aria-hidden="true"
               className="pbr-relief-notebook pointer-events-none absolute inset-0 z-[1]"
@@ -1366,7 +1366,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         )}
 
         {/* Procedural Heavy Tactile Matte Paper Fiber Normal/Bump Relief (suppressed when custom texture map is active) */}
-        {!hasPaperTextureMap && (
+        {!projectedBook && !hasPaperTextureMap && (
           <div
             aria-hidden="true"
             className="pbr-relief-notebook pointer-events-none absolute inset-0 z-[1]"
@@ -1620,7 +1620,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   return (
     <>
       {/* Background Stacked Closed Book (الغلاف الخلفي: 20vw × 50vh behind left edge, ~40px peek) */}
-      <button
+      {!projectedBook && <button
         type="button"
         onClick={() => {
           if (bgProject && onSelectProject) {
@@ -1658,13 +1658,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
         }`}
       >
         {/* Procedural Woven Linen/Leather Normal Map Specular Relief (suppressed when custom texture map is active) */}
-        {!hasCoverTextureMap && (
+        {!projectedBook && !hasCoverTextureMap && (
           <div
             aria-hidden="true"
             className="pbr-relief-cover absolute inset-0 pointer-events-none z-[8]"
           />
         )}
-        {!coverPbrPairActive && (
+        {!projectedBook && !coverPbrPairActive && (
           <SeamlessAlphaPbrLayer
             config={alphaOverlays?.cover}
             lightAngleDeg={lightAngleDeg}
@@ -1728,7 +1728,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             className="absolute inset-0 pointer-events-none"
           />
         )}
-      </button>
+      </button>}
 
       {/* Foreground Active Studio Book (3D .book-scene > .notebook: Open 40vw × 50vh | Closed folds right page -180° over left) */}
       <div
@@ -1841,13 +1841,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             }`}
           >
             {/* Procedural Woven Linen/Leather Specular Relief on Open Hardcover Rim */}
-            {!hasCoverTextureMap && (
+            {!projectedBook && !hasCoverTextureMap && (
               <div
                 aria-hidden="true"
                 className="pbr-relief-cover pointer-events-none absolute inset-0 z-[1]"
               />
             )}
-            {!coverPbrPairActive && (
+            {!projectedBook && !coverPbrPairActive && (
               <SeamlessAlphaPbrLayer
                 config={alphaOverlays?.cover}
                 lightAngleDeg={lightAngleDeg}
@@ -1923,13 +1923,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               className={`book-board-right right-page-inner absolute inset-0 ${coverClass} overflow-hidden flex flex-col`}
             >
               {/* Procedural Woven Linen/Leather Specular Relief on Open Hardcover Rim */}
-              {!hasCoverTextureMap && (
+              {!projectedBook && !hasCoverTextureMap && (
                 <div
                   aria-hidden="true"
                   className="pbr-relief-cover pointer-events-none absolute inset-0 z-[1]"
                 />
               )}
-              {!coverPbrPairActive && (
+              {!projectedBook && !coverPbrPairActive && (
                 <SeamlessAlphaPbrLayer
                   config={alphaOverlays?.cover}
                   lightAngleDeg={lightAngleDeg}
@@ -2016,13 +2016,13 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
               }`}
             >
               {/* Procedural Woven Linen/Leather Normal Map Specular Relief */}
-              {!hasCoverTextureMap && (
+              {!projectedBook && !hasCoverTextureMap && (
                 <div
                   aria-hidden="true"
                   className="pbr-relief-cover absolute inset-0 pointer-events-none z-[8]"
                 />
               )}
-              {!coverPbrPairActive && (
+              {!projectedBook && !coverPbrPairActive && (
                 <SeamlessAlphaPbrLayer
                   config={alphaOverlays?.cover}
                   lightAngleDeg={lightAngleDeg}

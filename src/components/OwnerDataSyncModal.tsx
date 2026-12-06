@@ -3,7 +3,6 @@ import {
   Check,
   Database,
   Download,
-  FileCode2,
   FileText,
   FolderOpen,
   FolderSync,
@@ -28,14 +27,10 @@ import {
   SyncedPhotoAsset,
 } from '../utils/raqimIndexedDb';
 import {
-  buildModularRaqimFiles,
   collectFilesFromDirectoryHandle,
   DEFAULT_LOCAL_RAQIM_PATH,
-  exportEditableRaqimFolderZip,
   MinimalDirectoryHandle,
-  writeFilesToDirectoryHandle,
 } from '../utils/exportTools';
-import { loadCalendarStickers } from '../utils/stickerStorage';
 
 interface OwnerDataSyncModalProps {
   isOpen: boolean;
@@ -184,41 +179,6 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
       // Inside cross-origin iframe, showDirectoryPicker throws SecurityError -> fallback cleanly to webkitdirectory
       setBusy(false);
       raqimFolderInputRef.current?.click();
-    }
-  };
-
-  const handleWriteOrExportModularRaqim = async () => {
-    setBusy(true);
-    setStatusMsg(null);
-    try {
-      if (connectedDir) {
-        const calendarStickers = await loadCalendarStickers();
-        const { files } = buildModularRaqimFiles({
-          state,
-          syncedBundle,
-          localLibraryStickers,
-          calendarStickers,
-          mode: 'editable_local',
-          localPath: DEFAULT_LOCAL_RAQIM_PATH,
-        });
-        await writeFilesToDirectoryHandle(connectedDir, files);
-        setStatusMsg(
-          `تمت كتابة ${files.length} ملفاً منفصلاً (index.html نظيف للصحيفة والقرآن + ملفات DAta و RaqimPhoto) داخل المجلد مباشرة`
-        );
-      } else {
-        const { fileCount } = await exportEditableRaqimFolderZip(
-          state,
-          syncedBundle,
-          localLibraryStickers
-        );
-        setStatusMsg(
-          `تم تحميل حزمة RAQIM المفتوحة (${fileCount} ملفاً منفصلاً) جاهزة لفك الضغط في ${DEFAULT_LOCAL_RAQIM_PATH}`
-        );
-      }
-    } catch {
-      setStatusMsg('تعذر إنشاء الملفات المنفصلة');
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -402,7 +362,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
               <FolderSync className="w-4 h-4 text-[#4C2868] dark:text-[#D5CFE3]" />
               <div>
                 <div className="text-xs font-bold font-alexandria">
-                  النسخة المفتوحة القابلة للتعديل (مجلد RAQIM المنفصل)
+                  استيراد بيانات مجلد RAQIM
                 </div>
                 <div className="text-[10px] opacity-75 font-mono" dir="ltr">
                   {connectedDir ? `متصل: ${connectedDir.name}` : DEFAULT_LOCAL_RAQIM_PATH}
@@ -417,7 +377,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
           </div>
 
           <p className="text-[10.5px] text-[#49494A] dark:text-[#C9C3D8] leading-relaxed">
-            ملف <span className="font-mono font-bold">index.html</span> الرئيسي يتحمل عبء التشغيل والربط والتنسيق (والصحيفة والقرآن) فقط، ويستدعي ملفات <span className="font-mono font-bold">CSV</span> المنفصلة للأدعية والأوراد والآيات من <span className="font-mono font-bold">DAta</span> والصور بصيغتها من <span className="font-mono font-bold">RaqimPhoto</span>.
+            استوردي ملفات البيانات والصور المحلية فقط. لا يتم تصدير نسخة من التطبيق.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -431,17 +391,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
               <span>ربط ومزامنة مجلد RAQIM</span>
             </button>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleWriteOrExportModularRaqim()}
-              className="h-9 px-3 rounded-xl bg-white dark:bg-[#1D1C24] border border-[#E5E5EA] dark:border-[#38383A] text-xs font-alexandria font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <FileCode2 className="w-3.5 h-3.5" />
-              <span>
-                {connectedDir ? 'كتابة الملفات المنفصلة للمجلد' : 'تحميل مجلد RAQIM بالملفات المنفصلة'}
-              </span>
-            </button>
+
           </div>
 
           <input

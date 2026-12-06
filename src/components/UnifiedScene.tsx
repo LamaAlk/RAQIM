@@ -1,5 +1,6 @@
-import {MODEL_CHANGE,listModels,modelSelection,loadModel} from '../scene/UserModelLibrary';
-import { ArrowDownToDot, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Eye, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, PencilRuler, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
+import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
+import {MODEL_CHANGE,getModel,modelSelection,loadModel} from '../scene/UserModelLibrary';
+import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
@@ -45,7 +46,6 @@ function savedFocalLength() {
 }
 
 const primaryNotebookIds=new Set(['notebook','binder-sample']);
-const cameraTapSurfaces=new Set(['table','floor','wall','board','board-frame','board-surface','calendar','timeline']);
 const stationIcons:Record<string,LucideIcon>={desk:LampDesk,board:Presentation,notebook:NotebookPen,calendar:CalendarDays};
 
 export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;content?:DeskBookContent;onBookOptions?:(id:string)=>void}){
@@ -59,7 +59,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const host=useRef<HTMLDivElement>(null);
  const [loading,setLoading]=useState(true);
  const cameraPanel=useRef<HTMLElement>(null);
- const [cameraPanelOpen,setCameraPanelOpen]=useState(true);
+ const [cameraPanelOpen,setCameraPanelOpen]=useState(false);
  const [cameraLocks,setCameraLocks]=useState<string[]>([]);
  const toggleCameraLock=(key:string)=>setCameraLocks(old=>old.includes(key)?old.filter(v=>v!==key):[...old,key]);
  useEffect(()=>{runtime.current?.camera.setLocks(cameraLocks)},[cameraLocks]);
@@ -83,11 +83,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const imageInput=useRef<HTMLInputElement>(null);
  const runtime=useRef<{scene:SceneManager;camera:CameraManager;lamps:Record<string,THREE.SpotLight>;syncSupplemental:()=>void;materials:RaqimMaterialBridge;board:BoardLayer}|null>(null);
- const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [renderSize,setRenderSize]=useState({width:0,height:0});const [view,setView]=useState<'top'|'front'|null>('top');
+ const lamps=useLamps();const [error,setError]=useState('');const [selected,setSelected]=useState('');const [renderSize,setRenderSize]=useState({width:0,height:0});
  useEffect(()=>{
  if(!host.current)return;
+ const finishScene=beginBootPhase('scene: mount to ready');
+ const hostElement=host.current;
  let scene:SceneManager;
- try{scene=new SceneManager(host.current)}catch(e){setError(String(e));return}
+ try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement))}catch(e){finishScene('error');setError(String(e));return}
  const camera=new CameraManager(scene);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
@@ -177,19 +179,20 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const syncUserModels=async()=>{
   const generation=++modelGeneration;
-  try{const records=await listModels();if(modelsDisposed||generation!==modelGeneration)return;
-   const cal=records.find(m=>m.id===modelSelection('calendar')),extra=records.find(m=>m.id===modelSelection('extra'));
-   const loaded=await Promise.allSettled([cal?loadModel(cal):Promise.resolve(undefined),extra?loadModel(extra):Promise.resolve(undefined)]);
+  try{const calId=modelSelection('calendar'),extraId=modelSelection('extra');
+   const [cal,extra]=await Promise.all([calId?getModel(calId):Promise.resolve(undefined),extraId?getModel(extraId):Promise.resolve(undefined)]);
+   if(modelsDisposed||generation!==modelGeneration)return;
+   const loaded=await Promise.allSettled([cal?bootTask('model library: calendar',()=>loadModel(cal)):Promise.resolve(undefined),extra?bootTask('model library: extra',()=>loadModel(extra)):Promise.resolve(undefined)]);
    if(modelsDisposed||generation!==modelGeneration){for(const result of loaded)if(result.status==='fulfilled'&&result.value)disposeModel(result.value);return;}
    if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);customCalendar=undefined;}
    if(customExtra){customExtra.removeFromParent();disposeModel(customExtra);customExtra=undefined;}
-   originalCalendarChildren.forEach(o=>o.visible=true);
-   if(loaded[0].status==='fulfilled'&&loaded[0].value){const model=loaded[0].value;customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.visible=false);}
+   originalCalendarChildren.forEach(o=>{if(o.parent!==calendarRoot)calendarRoot.add(o)});
+   if(loaded[0].status==='fulfilled'&&loaded[0].value){const model=loaded[0].value;customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent());}
    if(loaded[1].status==='fulfilled'&&loaded[1].value){customExtra=fitModel(loaded[1].value,1.25,.8,.6);customExtra.position.set(3.1,.13,-.35);scene.scene.add(customExtra);}
    for(const result of loaded)if(result.status==='rejected')console.warn('Model library:',result.reason);
   }catch(error){console.warn('Model library:',error)}
  };
- window.addEventListener(MODEL_CHANGE,syncUserModels);void syncUserModels();
+ window.addEventListener(MODEL_CHANGE,syncUserModels);const initialUserModels=bootTask('scene: selected user models',syncUserModels);
 
  const sideBooks = new Map<string,ReturnType<typeof deskBookModel>>();
  (contentRef.current?.books ?? []).forEach((item,index)=>{
@@ -276,19 +279,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>{setView(null);setActiveStation(null)},(id,event)=>{
-  if(id&&(!cameraTapSurfaces.has(id)))return;
-  const bounds=scene.renderer.domElement.getBoundingClientRect();
-  if(bounds.width<=0||bounds.height<=0)return;
-  const x=(event.clientX-bounds.left)/bounds.width;
-  const y=(event.clientY-bounds.top)/bounds.height;
-  if(x<0||x>1||y<0||y>1)return;
-  const next=y<=.24?'front':x>=.23&&x<=.77&&y<=.76?'top':null;
-  if(!next)return;
-  camera.tiltHead(deskCameraAngles[next]);
-  setView(next);
-  setActiveStation(null);
- },(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
+ },()=>{setActiveStation(null)},()=>{},(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.getObjectByProperty('isSpotLight',true)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
@@ -350,7 +341,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
  // The wheel walks the camera along where it looks: the view is open in every direction.
- const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setView(null);setActiveStation(null);setPreset(null)};
+ const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setActiveStation(null);setPreset(null)};
  scene.renderer.domElement.addEventListener('wheel',onWheel,{passive:false});
  camera.tiltHead(deskCameraAngles.top,true);
  let alive=true;
@@ -465,11 +456,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   });
  };
  window.addEventListener('raqim-parts-change',syncEnvironment);
- const initialSky=syncEnvironment();
+ const initialSky=bootTask('scene: environment',syncEnvironment);
  let binder:Awaited<ReturnType<typeof loadBinderAtlas>>|undefined;
  const syncBinder=()=>binder?.apply(readParts().binderLooks);
  window.addEventListener('raqim-parts-change',syncBinder);
- const initialBinder=loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy()).then(model=>{
+ const initialBinder=bootTask('scene: binder',()=>loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy())).then(model=>{
   if(!alive){model.dispose();return}
   binder=model;
   model.root.scale.setScalar(1.28);
@@ -478,14 +469,14 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   syncBinder();
  }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
- const initialTable=loadCommodeTable(
+ const initialTable=bootTask('scene: commode table',()=>loadCommodeTable(
  new THREE.Vector3(tableWidth,tableHeight+tabletopY-floorY,tableDepth),
  tabletopY,scene.renderer.capabilities.getMaxAnisotropy(),materials.get('table'),
- ).then(model=>{
+ )).then(model=>{
  if(!alive){disposeModel(model);return}
  model.position.z+=tableCenterZ;add('table',model);drawers=bindCommodeDrawers(model);imported.push(model);
  }).catch(error=>{if(alive)setError(String(error))});
- const initialTopWood=new THREE.TextureLoader().loadAsync(topWoodUrl).then(map=>{
+ const initialTopWood=bootTask('scene: oak surface',()=>new THREE.TextureLoader().loadAsync(topWoodUrl)).then(map=>{
   if(!alive){map.dispose();return}
   map.colorSpace=THREE.SRGBColorSpace;
   const aspect=(map.image.width/map.image.height)/(topWoodWidth/topWoodDepth);
@@ -499,6 +490,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const projectFrame=scene.onFrame;
  let previousBooks:DeskBookContent['books']|undefined;
  let previousReader:string|null|undefined;
+ const focusBounds=new THREE.Box3();
+ const focusPoint=new THREE.Vector3();
+ const focusLocal=new THREE.Vector3();
+ let previousBloom=NaN;
  scene.onFrame=()=>{
   topWood.visible=!!topWoodMaterial.map && defaultTableSurface;
   deskKey.visible=true;
@@ -507,12 +502,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   scene.scene.environmentIntensity=sourceEnvironmentLevel*.55;
   skyShadow.intensity=sourceShadowLevel*.55;
   const bloom=sourceBloom*.4;
-  scene.effects.setBloom(bloom>.01,bloom,.55,.9);
+  if(previousBloom!==bloom){scene.effects.setBloom(bloom>.01,bloom,.55,.9);previousBloom=bloom;}
   const current=contentRef.current;
-  const spread=current?.renderedSpread===true;
-  // One body: the ring binder stays on the desk open or closed; only what is laid on its sheet changes.
-  boundNotebook.visible=!binder;
-  if(binder)binder.root.visible=true;
   if(previousBooks!==current?.books||previousReader!==readerRef.current){
    for(const item of current?.books??[]){
     const model=sideBooks.get(item.id);
@@ -529,13 +520,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    const button=focusButtons.current[id];if(!button)continue;
    const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
    if(!object){button.style.visibility='hidden';continue;}
-   const bounds=new THREE.Box3().setFromObject(object);
-   const p=id==='board'?new THREE.Vector3(bounds.max.x-.08,bounds.max.y-.08,bounds.max.z+.02):object.localToWorld(id==='calendar'?new THREE.Vector3(.91,.067,-.70):scene.objects.has('binder-sample')?new THREE.Vector3(.54,.092,-.435):new THREE.Vector3(1.15,.11,-.62));
-   const local=p.clone().applyMatrix4(scene.camera.matrixWorldInverse);
+   if(id==='board'){focusBounds.setFromObject(object);focusPoint.set(focusBounds.max.x-.08,focusBounds.max.y-.08,focusBounds.max.z+.02);}
+   else{if(id==='calendar')focusPoint.set(.91,.067,-.70);else if(scene.objects.has('binder-sample'))focusPoint.set(.54,.092,-.435);else focusPoint.set(1.15,.11,-.62);object.localToWorld(focusPoint);}
+   const p=focusPoint;
+   const local=focusLocal.copy(p).applyMatrix4(scene.camera.matrixWorldInverse);
    p.project(scene.camera);
    const visible=local.z<0&&Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z>=-1&&p.z<=1&&(!focusRef.current||focusRef.current===id);
-   button.style.visibility=visible?'visible':'hidden';
-   if(visible){button.style.left=`${(p.x+1)*viewport.clientWidth/2}px`;button.style.top=`${(1-p.y)*viewport.clientHeight/2}px`;}
+   const visibility=visible?'visible':'hidden';
+   if(button.style.visibility!==visibility)button.style.visibility=visibility;
+   if(visible){const left=`${Math.round((p.x+1)*viewport.clientWidth/2)}px`,top=`${Math.round((1-p.y)*viewport.clientHeight/2)}px`;if(button.style.left!==left)button.style.left=left;if(button.style.top!==top)button.style.top=top;}
   }
  };
  const handleBoardRequest=(event:Event)=>{
@@ -544,22 +537,22 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const station=deskStationPresets.find(item=>item.id==='board');
   if(station)camera.recall(station.transform);
   setPreset('board');
-  setView(null);
+  
   setBoardPanel(true);
   if(action==='image')imageInput.current?.click();
   else if(action==='card')setBoardDraft({mode:'note',text:'',color:noteColors[0]});
   else if(action==='remove')boardLayer.undo();
  };
  window.addEventListener(WB_EVENT,handleBoardRequest);
- const initialMaterials=materials.setNotebookCover(cover??{});
+ const initialMaterials=bootTask('scene: material setup',()=>materials.setNotebookCover(cover??{}));
  let readyFrame=0;
- void Promise.allSettled([initialSky,initialBinder,initialTable,initialMaterials,initialTopWood]).then(results=>{
+ void Promise.allSettled([initialSky,initialBinder,initialTable,initialMaterials,initialTopWood,initialUserModels]).then(results=>{
   if(!alive)return;
   const materialLoad=results[3];
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
-  readyFrame=requestAnimationFrame(()=>{if(alive)setLoading(false)});
+  scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){finishScene();setLoading(false);reportDeskReady()}})};
  });
- return()=>{modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar)}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
@@ -573,15 +566,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    else localStorage.setItem(deskLensKey,String(next));
   } catch {}
  };
- const selectView=(next:'top'|'front')=>{
-  runtime.current?.camera.tiltHead(deskCameraAngles[next]);
-  setView(next);
+ const returnHome=()=>{
+  runtime.current?.camera.tiltHead(deskCameraAngles.top);
+  
   setActiveStation(null);
   setPreset(null);
  };
  const changeCameraAxis=(field:CameraField,axis:CameraAxis,value:number)=>{
   runtime.current?.camera.edit(field,axis,value);
-  setView(null);
+  
   setActiveStation(null);
   setPreset(null);
  };
@@ -599,7 +592,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const recallStation=(station:DeskCameraStation)=>{
   changeFocalLength(station.focalLength);
   runtime.current?.camera.recall(station.transform);
-  setView(null);
+  
   setActiveStation(station.number);
   setPreset(null);
  };
@@ -608,7 +601,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(!station)return;
   changeFocalLength(station.focalLength);
   runtime.current?.camera.recall(station.transform);
-  setView(null);
+  
   setPreset(id);
   if(id==='board')setBoardPanel(true);
  };
@@ -627,7 +620,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const distance=Math.max((size.x/2)/(tan*aspect*.76),(id==='board'?size.y:size.z)/2/(tan*.76),.9);
   r.camera.setFocalLength(lens);setFocalLength(lens);
   r.camera.recall({position:id==='board'?{x:center.x,y:center.y,z:center.z+distance}:{x:center.x,y:center.y+distance,z:center.z},rotation:{x:id==='board'?0:-90,y:0,z:0}});
-  setView(null);setPreset(id);
+  setPreset(id);
  };
  const exitFocus=()=>{const r=runtime.current,saved=previousFocus.current;previousFocus.current=null;focusRef.current=null;setFocusMode(null);if(r&&saved){r.camera.setFocalLength(saved.focal);setFocalLength(saved.focal);r.camera.recall(saved.transform);setBoardPanel(saved.boardPanel)}else setBoardPanel(false);setPreset(null)};
  useEffect(()=>{if(!focusMode)return;const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();exitFocus()}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[focusMode]);
@@ -640,7 +633,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const layouts:[BoardLayout,string][]=[['dots','نقاط'],['grid','شبكة مربعات'],['mind','خريطة ذهنية'],['wheel','عجلة'],['polar','قطبي']];
  const boardPage=boardState.pages[boardState.page];
- const soon='يصل في خطوة قادمة';
  useEffect(()=>{
   if(loading)return;
   const keydown=(event:KeyboardEvent)=>{
@@ -654,7 +646,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    event.preventDefault();
    event.stopPropagation();
    current.camera.edit(field,axis,current.scene.readTransform()[field][axis]+delta);
-   setView(null);
+   
    setActiveStation(null);
   };
   window.addEventListener('keydown',keydown,true);
@@ -697,15 +689,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   </aside>}
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
-   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{selectView('top');content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
-   <div role="group" aria-label="منظور الكاميرا" className="flex rounded-xl bg-black/20 p-0.5">
-    <button type="button" data-tip="رأسي" aria-label="رأسي" aria-pressed={view==='top'} onClick={()=>selectView('top')}><ArrowDownToDot size={18} /></button>
-    <button type="button" data-tip="أمامي" aria-label="أمامي" aria-pressed={view==='front'} onClick={()=>selectView('front')}><Eye size={18} /></button>
-   </div>
-   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex rounded-xl bg-black/20 p-0.5">
-    {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}><Icon size={18} /></button>})}
+   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
+   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex p-0.5">
+    {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>item.id==='board'&&boardPanel?setBoardPanel(false):recallPreset(item.id)}><Icon size={18} /></button>})}
    </div></>}
-   {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><button type="button" data-tip="أدوات السبورة" aria-label="أدوات السبورة" aria-pressed={boardPanel} onClick={()=>boardPanel?setBoardPanel(false):recallPreset('board')}><PencilRuler size={18} /></button></>}
    {content && <><span className="desk-bar-sep" aria-hidden="true" />
     <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
     {content.renderedSpread && notebook && <>
@@ -722,7 +709,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      <div className="raqim-popup-glass desk-preview-settings absolute bottom-full right-1/2 z-10 mb-2 grid w-64 max-w-[calc(100vw-24px)] translate-x-1/2 gap-2 rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-2 shadow-lg">
       <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
       <div role="group" aria-label="محطات جاهزة" className="grid grid-cols-3 gap-1">
-       {deskStationPresets.map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
+       {deskStationPresets.filter(item=>!["desk","board","notebook","calendar","books"].includes(item.id)).map(item=><button key={item.id} type="button" aria-pressed={preset===item.id} onClick={()=>recallPreset(item.id)}>{item.label}</button>)}
       </div>
       <button type="button" onClick={addStation}>إضافة محطة</button>
       <ul className="m-0 grid max-h-52 list-none gap-1 overflow-auto p-0">
@@ -746,13 +733,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
      <p dir="ltr" className="m-0 px-2 text-center text-xs leading-relaxed text-[#e6ceb0]">↑↓ Y · ←→ X · W/S H<br />Ctrl + ↑↓ Y° · Ctrl + ←→ X°<br />Ctrl / Alt + W/S H°</p>
      {content?.books.length ? <button type="button" onClick={()=>setReaderId((content.books.find(item=>item.id===selected)??content.books[0]).id)}>محتوى الكتب</button> : null}
      {onBookOptions && content?.books.some(item=>item.id===selected) && <button type="button" onClick={()=>onBookOptions(selected)}>خيارات الكتاب</button>}
-     <button type="button" disabled={notebook?.closed===false} onClick={()=>content?.onNotebookClosed(false)}>فتح</button>
-     <button type="button" disabled={notebook?.closed===true} onClick={()=>content?.onNotebookClosed(true)}>إغلاق</button>
-     <div className="flex items-center justify-between">
-      <button type="button" disabled={!notebook||(notebook.page<=1)} onClick={()=>stepPage(-1)}>السابق</button>
-      <span>{notebook && `صفحة ${notebook.page}`}</span>
-      <button type="button" disabled={!notebook||(notebook.page>=notebook.count)} onClick={()=>stepPage(1)}>التالي</button>
-     </div>
+     {notebook&&<span className="text-center">صفحة {notebook.page}</span>}
      {renderSize.width>0&&<span className="px-3 text-xs text-white/70">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
     </div>
    </details>
@@ -775,18 +756,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
     </div>}
    </div>
    <hr className="my-1 border-[#e4c49b]/20" />
-   <button type="button" disabled title={soon}>استورد جدول</button>
    <button type="button" aria-pressed={boardDraft?.mode==='note'} onClick={()=>setBoardDraft({mode:'note',text:'',color:noteColors[boardPage.items.length%noteColors.length]})}>أضف ملاحظة</button>
-   <button type="button" disabled title={soon}>ارسم</button>
    <button type="button" onClick={()=>imageInput.current?.click()}>صورة أو ستكر</button>
    <input ref={imageInput} type="file" accept="image/*" hidden onChange={event=>{
     const file=event.target.files?.[0];event.target.value='';
     if(file)void board.addImage(file).then(boardSaved).catch(()=>setBoardNotice('تعذّر فتح الصورة.'));
    }} />
-   <button type="button" disabled title={soon}>مكتبة المحفوظات</button>
    <button type="button" aria-pressed={boardDraft?.mode==='text'} onClick={()=>setBoardDraft({mode:'text',text:'',color:''})}>أضف نص</button>
-   <button type="button" disabled title={soon}>أضف نص من صورة</button>
-   <button type="button" disabled title={soon}>أضف نص من المكتبة</button>
    {boardDraft&&<form onSubmit={submitDraft} className="grid gap-1 rounded-lg bg-black/25 p-1.5">
     <textarea autoFocus rows={2} value={boardDraft.text} placeholder={boardDraft.mode==='note'?'نص الملاحظة':'النص'} onChange={event=>setBoardDraft({...boardDraft,text:event.target.value})}
      className="resize-none rounded-md bg-[#fff8ec] p-1.5 text-[#2b2118]" />
