@@ -121,6 +121,7 @@ function toArNum(val: number | string): string {
 }
 
 interface AtelierLeftRailProps {
+  live3D?: boolean;
   projects: ProjectPlan[];
   selectedProject: ProjectPlan | null;
   notebook: ProjectNotebookData | null;
@@ -250,6 +251,7 @@ const MarginControls: React.FC<{
 );
 
 export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
+  live3D = false,
   projects,
   selectedProject,
   notebook,
@@ -1770,6 +1772,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               {isClosedCover ? <BookOpen className="w-3.5 h-3.5" /> : <Book className="w-3.5 h-3.5" />}
             </button>
 
+            {!live3D && <>
             <button
               type="button"
               onClick={() => {
@@ -1805,6 +1808,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
+            </>}
 
 
 
