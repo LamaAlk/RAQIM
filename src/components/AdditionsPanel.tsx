@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BookOpen, Bookmark, CalendarDays, Image as ImageIcon, Layers, Pencil, Plus, X, Eraser } from 'lucide-react';
 import type { DeskBook, ProjectPlan, ProjectNotebookData } from '../types';
 import type { CalendarSticker } from '../utils/stickerStorage';
 import { PEN_KINDS, PEN_NAMES, type PenKind } from '../utils/penKind';
 import { ModelLibrary } from './ModelLibrary';
+import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
+const Book3DPreview = lazy(() => import('./Book3DPreview'));
 
 type Tab = 'images' | 'ribbons' | 'pens' | 'calendar' | 'books' | 'models';
 type Entry = { id: string; label: string; preview?: ReactNode };
@@ -19,7 +21,7 @@ export interface AdditionsPanelProps {
  onClose: () => void;
  onBookChange: (id: string, patch: Partial<DeskBook>) => void;
  onBookOptions: (id: string) => void;
- onAddBook: () => void;
+ onAddBook: () => string;
  onProjectName: (id: string, name: string) => void;
  onProjectOpen: (id: string) => void;
  onAddProject: () => void;
@@ -72,7 +74,7 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
  const pen=PEN_KINDS.find(k=>String(k)===selected?.id);
  const finish=(fn:()=>void)=>{p.onClose();fn()};
  const add=()=>{
-  if(tab==='books')p.onAddBook();
+  if(tab==='books')choose(p.onAddBook());
   else if(tab==='calendar')finish(p.onAddProject);
   else if(tab==='ribbons')finish(p.onRibbons);
   else if(tab==='images')finish(p.onAddPhoto);
@@ -103,7 +105,7 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
     </>}
    </div>
    <div className="min-w-0 min-h-[110px] flex flex-col items-center justify-center text-center gap-3 p-3">
-    {tab!=='models'&&selected&&<><div className="w-full max-w-[260px] h-[160px] sm:h-[220px] grid place-items-center">{selected.preview}</div><p className="text-sm font-medium">{selected.label}</p></>}
+    {tab==='books'&&book?<><p className="text-sm font-medium">{selected?.label}</p><Suspense fallback={<p className="text-xs text-neutral-500">تحميل معاينة الكتاب…</p>}><Book3DPreview key={book.id} book={book} onOpenDesk={()=>finish(()=>window.dispatchEvent(new CustomEvent(OPEN_DESK_BOOK_EVENT,{detail:book.id})))}/></Suspense></>:tab!=='models'&&selected&&<><div className="w-full max-w-[260px] h-[160px] sm:h-[220px] grid place-items-center">{selected.preview}</div><p className="text-sm font-medium">{selected.label}</p></>}
    </div>
   </div>
  </section>;
