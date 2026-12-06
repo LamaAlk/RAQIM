@@ -14,7 +14,7 @@ import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
 import { requestLibrarySection } from './utils/libraryRequest';
-import { TarteelMode, TarteelOverlay } from './components/TarteelOverlay';
+import type { TarteelMode } from './components/TarteelOverlay';
 import { AppLeftRail } from './components/AppLeftRail';
 import { PageRailSlotProvider } from './components/PageRail';
 import { InputsPage } from './components/InputsPage';
@@ -39,6 +39,8 @@ import {
 import {
   MinimalDirectoryHandle,
 } from './utils/exportTools';
+
+const TarteelOverlay = React.lazy(() => import('./components/TarteelOverlay').then(m => ({ default: m.TarteelOverlay })));
 
 const EMPTY_SYNCED_BUNDLE: RaqimSyncedDatasetBundle = {
   duas: [],
@@ -679,7 +681,7 @@ export default function App() {
 
       <NotificationsModal isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
 
-      <TarteelOverlay mode={tarteelMode} onClose={() => setTarteelMode(null)} />
+      {tarteelMode && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[85] grid place-items-center bg-[#141311] text-white">جارٍ تحميل معين الترتيل…</div>}><TarteelOverlay mode={tarteelMode} onClose={() => setTarteelMode(null)} /></React.Suspense>}
 
       <HallsModal
         isOpen={showHalls}
