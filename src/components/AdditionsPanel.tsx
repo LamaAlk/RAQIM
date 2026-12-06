@@ -28,6 +28,8 @@ export interface AdditionsPanelProps {
  onProjectName: (id: string, name: string) => void;
  onProjectOpen: (id: string) => void;
  onAddProject: () => void;
+ onOpenLegacyCalendar?:()=>void;
+ onOpenLegacyBinder?:()=>void;
  onNotebookPatch: (patch: Partial<ProjectNotebookData>) => void;
  onRibbons: () => void;
  onPickBrush: (kind: PenKind) => void;
@@ -60,8 +62,8 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
  ]);
  const bookmarks=p.notebook.bookmarks??[];
  const entries: Record<Exclude<Tab,'models'|'maps'>,Entry[]> = {
-  books:p.books.map(b=>({id:b.id,label:b.title||'دفتر '+shapes[b.shape],preview:<div className="grid h-full w-full place-items-center"><div className="rounded-sm shadow-sm border-r-4 border-black/20" style={{background:b.color,width:b.shape==='portrait'?'44%':'67%',height:b.shape==='landscape'?'44%':'72%',backgroundImage:b.coverImageUrl?'url('+JSON.stringify(b.coverImageUrl)+')':undefined,backgroundSize:'cover'}}/></div>})),
-  calendar:p.projects.map(project=>({id:project.id,label:project.name,preview:<CalendarDays size={26}/>})),
+  books:[{id:'legacy-binder',label:'دفتر المكتب القديم',preview:<BookOpen size={28}/>},...p.books.map(b=>({id:b.id,label:b.title||'دفتر '+shapes[b.shape],preview:<div className="grid h-full w-full place-items-center"><div className="rounded-sm shadow-sm border-r-4 border-black/20" style={{background:b.color,width:b.shape==='portrait'?'44%':'67%',height:b.shape==='landscape'?'44%':'72%',backgroundImage:b.coverImageUrl?'url('+JSON.stringify(b.coverImageUrl)+')':undefined,backgroundSize:'cover'}}/></div>}))],
+  calendar:[{id:'legacy-calendar',label:'التقويم القديم',preview:<CalendarDays size={30}/>},...p.projects.map(project=>({id:project.id,label:project.name,preview:<CalendarDays size={26}/>}))],
   pens:PEN_KINDS.map(k=>({id:String(k),label:PEN_NAMES[k],preview:<Pencil size={25}/>})),
   ribbons:bookmarks.map(b=>({id:b.id,label:b.label||'علامة صفحة',preview:b.imageUrl?picture(b.imageUrl,b.label||'شريط'):<Bookmark fill={b.colorHex||b.color} color={b.colorHex||b.color} size={30}/>})),
   images:[...photos.map(x=>({id:'photo:'+x.spreadId+':'+x.side+':'+x.photo.id,label:x.photo.caption||'صورة',preview:picture(x.photo.dataUrl,x.photo.caption||'صورة')})),...p.stickers.map(x=>({id:'sticker:'+x.id,label:'ملصق',preview:picture(x.cutoutDataUrl||x.imageDataUrl,'ملصق')}))]
@@ -85,6 +87,7 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
   else if(tab==='pens'&&pen!==undefined)finish(()=>p.onPickBrush(pen));
  };
  const detail=()=>{
+  if(selected?.id==='legacy-calendar'||selected?.id==='legacy-binder')return <><p className="p-2 text-neutral-500">محفوظ في مكتبة الإضافات فقط، ولا يوضع تلقائياً على السطح.</p><button type="button" className={action+' w-full'} onClick={()=>finish(()=>selected.id==='legacy-calendar'?p.onOpenLegacyCalendar?.():p.onOpenLegacyBinder?.())}>فتح {selected.label} في نافذة مستقلة</button></>;
   if(tab==='books'&&book)return <><div className={row}><span>اسم الدفتر</span><input aria-label="اسم الدفتر" className={field} disabled={!p.editable} value={book.title} placeholder={selected?.label} onChange={e=>p.onBookChange(book.id,{title:e.target.value})}/></div><div className={row}><span>لون الغلاف</span><input aria-label="لون الغلاف" type="color" disabled={!p.editable} value={book.color} onChange={e=>p.onBookChange(book.id,{color:e.target.value})}/></div><div className={row}><span>الشكل</span><span>{shapes[book.shape]}</span></div><div className={row}><span>عدد الأوراق</span><span>{Math.ceil(Math.max(120,book.pages.length)/2)}</span></div><div className={row}><span>عدد الصفحات</span><span>{Math.max(120,book.pages.length)}</span></div><button type="button" className={action+' mt-2 w-full'} disabled={!p.editable} onClick={()=>finish(()=>p.onBookOptions(book.id))}>إعدادات الدفتر وربط الخطط</button></>;
   if(tab==='calendar'&&project)return <><div className={row}><span>اسم الخطة</span><input aria-label="اسم الخطة" className={field} disabled={!p.editable} value={project.name} onChange={e=>p.onProjectName(project.id,e.target.value)}/></div><div className={row}><span>المدة</span><span>{project.durationDays} يوم</span></div><div className={row}><span>المهام</span><span>{project.tasks.length}</span></div><div className={row}><span>الحالة</span><span>{project.isComplete?'مكتملة':'جارية'}</span></div><button type="button" className={action+' mt-2 w-full'} onClick={()=>finish(()=>p.onProjectOpen(project.id))}>فتح الخطة</button></>;
   if(tab==='ribbons'&&ribbon)return <><div className={row}><span>الاسم</span><input aria-label="اسم الشريط" className={field} disabled={!p.editable} value={ribbon.label??''} onChange={e=>p.onNotebookPatch({bookmarks:bookmarks.map(b=>b.id===ribbon.id?{...b,label:e.target.value}:b)})}/></div><div className={row}><span>النوع</span><span>{ribbon.kind==='section'?'قسم':'صفحة'}</span></div><button type="button" className={action+' mt-2 w-full'} onClick={()=>finish(p.onRibbons)}>تعديل الأشرطة وإضافة علامة</button></>;
