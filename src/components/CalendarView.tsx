@@ -269,6 +269,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [archive,setArchive]=useState<'calendar'|'binder'|null>(null);
   const [deskPageHalf, setDeskPageHalf] = useState<0 | 1>(0);
   const [deskPlansSpread, setDeskPlansSpread] = useState(0);
   const [binderSection, setBinderSection] = useState<DeskBinderSection>('cover');
@@ -811,7 +812,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    if (live3D && timelineFolded) return;
+    if (live3D) return;
     let cancelled = false;
     const run = async () => {
       if (cancelled) return;
@@ -2109,6 +2110,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }}
             onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
             enabled={camOn}
+            archive={archive}
+            onCloseArchive={()=>setArchive(null)}
           >
 
           {ganttMode !== 'plans_tool' && (
@@ -3013,7 +3016,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onProjectName={(id, name) => onUpdateState?.(prev => ({
                     ...prev, projects: (prev.projects || []).map(project => project.id === id ? { ...project, name } : project)
                   }))}
-                  onProjectOpen={id => { setSelectedProjectId(id); setGanttMode('daily'); }}
+                  onProjectOpen={id => { setSelectedProjectId(id); setGanttMode('daily'); setArchive('calendar'); }}
+                  onOpenLegacyCalendar={()=>{setGanttMode('monthly');setArchive('calendar')}}
+                  onOpenLegacyBinder={()=>{setBinderSection('plans');setArchive('binder')}}
                   onAddProject={() => setShowNewPlanModal(true)}
                   onNotebookPatch={handlePatchActiveNotebook}
                   onRibbons={() => { openBookSection(false); window.requestAnimationFrame(() => window.requestAnimationFrame(() => requestRibbonsPanel({ left: Math.max(8, window.innerWidth - 320), top: 70 }))); }}
