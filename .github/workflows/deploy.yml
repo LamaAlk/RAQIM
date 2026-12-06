@@ -8,7 +8,7 @@ name: Build & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main", "dev", "feature/binder-paper-separation", "feature/physical-book-sheets"]
+    branches: ["main", "dev", "feature/binder-paper-separation", "feature/physical-book-sheets", "feature/additions-library"]
   workflow_dispatch:
 
 permissions:
