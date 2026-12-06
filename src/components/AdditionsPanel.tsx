@@ -94,7 +94,7 @@ export function AdditionsPanel(p: AdditionsPanelProps) {
  const card = (key: string, label: string, icon: React.ReactNode, active: boolean, present: boolean, onClick: () => void, extra?: React.ReactNode) => (
   <button key={key} type="button" onClick={onClick} aria-pressed={active}
    className={'relative flex flex-col items-center justify-center gap-1 rounded-lg border p-2 min-h-[74px] text-[11px] transition-colors ' +
-    (active ? 'border-black bg-white shadow-sm' : 'border-neutral-300 bg-white/70 hover:bg-white') + (present ? '' : ' opacity-60 border-dashed')}>
+    (active ? 'border-black bg-white shadow-sm' : present ? 'border-neutral-300 bg-white hover:bg-neutral-50' : 'border-neutral-400 border-dashed bg-neutral-50 text-neutral-500 hover:bg-white')}>
    {icon}<span className="leading-tight text-center">{label}</span>{extra}
    <span className={'absolute top-1 left-1 rounded-full px-1.5 text-[9px] ' + (present ? 'bg-[#e9f3ea] text-[#2f6b3a]' : 'bg-neutral-200 text-neutral-600')}>{present ? 'على المكتب' : 'للاستدعاء'}</span>
   </button>
