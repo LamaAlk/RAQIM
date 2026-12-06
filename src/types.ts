@@ -702,7 +702,19 @@ export interface AyahFlowState {
   playback: AyahFlowPlaybackSettings;
 }
 
+/** A private dated place and photo in the user's travel journal. */
+export interface MapMemory {
+  id: string;
+  place: string;
+  date: string;
+  note: string;
+  mapsUrl?: string;
+  embedUrl?: string;
+  photo?: string;
+}
+
 export interface AppState {
+  mapMemories?: MapMemory[];
   page: number;
   logs: Record<number, PageLog>;
   misbahas: MisbahaItem[];
