@@ -694,6 +694,7 @@ export interface AyahFlowPlaybackSettings {
   activeGroup: ReciterGroupPresetId;
   selectedReciterId: string;
   rotateReciterPerRep: boolean;
+  rotateReciterPerAyah?: boolean;
   favoriteReciterIds: string[];
 }
 
