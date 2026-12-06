@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, FolderPlus, Laptop, Search, Upload } from 'lucide-react';
 import { DUA_FONT_OPTIONS } from '../utils/pdfDuas';
@@ -35,6 +36,7 @@ export const DeviceFontMenu: React.FC<DeviceFontMenuProps> = ({
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadSavedUploadedFonts().then((rows) => {
@@ -45,7 +47,7 @@ export const DeviceFontMenu: React.FC<DeviceFontMenuProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      if (!wrapperRef.current?.contains(e.target as Node) && !popupRef.current?.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -130,15 +132,16 @@ export const DeviceFontMenu: React.FC<DeviceFontMenuProps> = ({
         }}
         data-tip={activeFontLabel}
         data-tip-pos="top"
-        aria-label={activeFontLabel}
+        aria-label={compactLabel}
+        aria-expanded={isOpen}
         className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity border border-[#C7B9A8]/50 dark:border-[#3E332A]"
       >
         <Laptop className="w-3.5 h-3.5 shrink-0" />
       </button>
 
-      {isOpen && (
-        <div
-          style={!isDark ? { color: darkenHex('#FAF7F0', 0.7) } : undefined}
+      {isOpen && createPortal(
+        <div ref={popupRef}
+          style={{position:'fixed', left:'50%', top:'50%', right:'auto', transform:'translate(-50%,-50%)', zIndex:2147483000, maxHeight:'90vh', overflowY:'auto', color:'#fff', background:'rgba(22,20,18,.85)', backdropFilter:'blur(24px)'}}
           className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 z-50 w-72 rounded-2xl bg-[#FAF7F0] dark:bg-[#241E19] border border-[#C7B9A8]/60 dark:border-[#3E332A] shadow-2xl p-2.5 space-y-2 dark:text-[#F4EFE6]"
         >
           <input
@@ -242,7 +245,7 @@ export const DeviceFontMenu: React.FC<DeviceFontMenuProps> = ({
               })
             )}
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );
