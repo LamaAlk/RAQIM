@@ -29,12 +29,11 @@ import {
   RemoteFriendRecord,
   RemoteProfileDoc,
 } from '../firebase';
-import { buildPrayerWindowsForCity, timeStrToDecimalHour } from '../utils/cityPrayerTimes';
+import { buildPrayerWindowsForCity } from '../utils/cityPrayerTimes';
 
 type CalPrefsPatch =
   | Partial<CalendarStylePreferences>
   | ((prev: CalendarStylePreferences) => Partial<CalendarStylePreferences>);
-import { computeKhatmahAnalytics } from '../utils/khatmahAnalytics';
 import { darkenHex, getPlanTheme, PASTEL_FAMILY_LIST } from '../utils/palette';
 import { CalendarSticker, loadCalendarStickers, saveCalendarStickers } from '../utils/stickerStorage';
 import { getCustomBackgroundImageStyle } from '../utils/atelierTextures';
@@ -46,10 +45,6 @@ import {
   TactilePbrSettings,
   TactileSurfaceId,
 } from '../utils/tactilePbrEngine';
-import {
-  synthesizeCustomPairPbrTexture,
-  synthesizePbrCoverTexture,
-} from '../utils/leatherFurPbrEngines';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AtelierLeftRail, Loaded4kTextureInfo } from './AtelierLeftRail';
 import { SahifaDial, DialAnchor } from './SahifaDial';
@@ -66,7 +61,7 @@ import { DEFAULT_DESK_BOOKS, DeskBooks } from './DeskBooks';
 import { DeskBookProject, type BookScheduleItem } from './DeskBookProject';
 import {usePhoneWorkspace} from './MobileShelves';
 import { DeskPan } from './DeskPan';
-import { Whiteboard, requestWhiteboard } from './Whiteboard';
+import { Whiteboard } from './Whiteboard';
 import { DialRailButtons } from './DialRailButtons';
 import { useBoardStyle } from '../utils/boardStyle';
 import { useFx } from '../utils/surfaceFx';
@@ -138,17 +133,6 @@ interface DraftPlanTask {
 }
 
 
-const WEEKDAY_NAMES_AR = [
-  'الأحد',
-  'الإثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-];
-
-const WEEKDAY_SHORT_AR = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 const WEEKDAY_EN_SHORT = ['الأحــــــد', 'الإثنين', 'الثلاثاء', 'الأربعـــــاء', 'الخميس', 'الجمعة', 'السبت'];
 
 const AR_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -246,7 +230,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Drag-and-drop state from bottom plan tray to calendar grid
   const [draggedPlanId, setDraggedPlanId] = useState<string | null>(null);
   const [dragOverDateStr, setDragOverDateStr] = useState<string | null>(null);
-  const [trayFilter, setTrayFilter] = useState<'waiting' | 'all'>('waiting');
 
   // Plan / Project Book Entry Gate Modal
   const [showNewPlanModal, setShowNewPlanModal] = useState<boolean>(false);
@@ -305,7 +288,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           height: `${boardStyle.sizePct}%`,
         };
   const WALL_BOARD_INSET = `${boardStyle.marginTop ?? 100}px ${boardStyle.marginRight ?? 10}% ${boardStyle.marginBottom ?? 10}px ${boardStyle.marginLeft ?? 10}%`;
-  const openBoardPanel = () => requestWhiteboard({ action: 'panel' });
 
   const [libraryAt, setLibraryAt] = useState<DialAnchor | null>(null);
   const [legendAt, setLegendAt] = useState<DialAnchor | null>(null);
@@ -622,11 +604,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     () => projects.filter((p) => p.isActivated !== false && !!p.startDate),
     [projects]
   );
-  const waitingProjects = useMemo(
-    () => projects.filter((p) => p.isActivated === false || !p.startDate),
-    [projects]
-  );
-  const trayProjects = trayFilter === 'waiting' ? waitingProjects : projects;
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     projects[0]?.id || 'proj_khatma_10'
@@ -652,7 +629,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const currentDecimalHour = now.getHours() + now.getMinutes() / 60;
   const nowPct = (currentDecimalHour / 24) * 100;
 
-  const analytics = useMemo(() => computeKhatmahAnalytics(state), [state]);
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, SessionRecord[]>();
@@ -712,31 +688,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setSelectedDateStr(startDateStr);
     setDraggedPlanId(null);
     setDragOverDateStr(null);
-  };
-
-  const deactivatePlanToTray = (planId: string) => {
-    if (!onUpdateState) return;
-    onUpdateState((prev) => ({
-      ...prev,
-      projects: (prev.projects || []).map((proj) =>
-        proj.id === planId
-          ? {
-              ...proj,
-              isActivated: false,
-              startDate: undefined,
-              endDate: undefined,
-            }
-          : proj
-      ),
-    }));
-  };
-
-  const deletePlan = (planId: string) => {
-    if (!onUpdateState) return;
-    onUpdateState((prev) => ({
-      ...prev,
-      projects: (prev.projects || []).filter((proj) => proj.id !== planId),
-    }));
   };
 
   const [notebookActiveTool, setNotebookActiveTool] = useState<NotebookActiveTool>('type');
@@ -930,6 +881,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     let cancelled = false;
     const run = async () => {
       if (cancelled) return;
+      const { synthesizeCustomPairPbrTexture, synthesizePbrCoverTexture } = await import('../utils/leatherFurPbrEngines');
+      if (cancelled) return;
 
       // If BOTH Image 1 (Color) AND Image 2 (Light & Shadow / Normal Map) are provided for the cover,
       // composite them natively inside Three.js / Babylon.js PBRMaterial at 1500px / 2K!
@@ -992,7 +945,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
     };
     const timer = window.setTimeout(() => {
-      void run();
+      void run().catch(error => { if (!cancelled) console.warn('Legacy paper texture generation:', error); });
     }, 80);
     return () => {
       cancelled = true;
@@ -1245,42 +1198,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       return { ...prev, projects: list.map((p) => (p.id === projectId ? { ...p, notebook: { ...notebookOf(p), ...patch } } : p)) };
     });
     if (projectId === studioShowcaseProject.id && !selectedProject) setSelectedProjectId(studioShowcaseProject.id);
-  };
-
-  /** «تصفير التصميم»: every look back to the start — the notebook, its paper and straps, the
-   *  calendar, the timeline board, the desk and the desk books. The writing, pages, plans, saved
-   *  looks (the library) and her own pictures stay. One tap on undo brings the design back. */
-  const handleResetDesign = () => {
-    if (!window.confirm('تصفير التصميم؟ يرجع شكل الدفتر والتقويم واللوح والطاولة والكتب للأصل. الكتابة والمحفوظات تبقى، وتقدرين ترجعين بزر التراجع.')) return;
-    updateCalPrefs({
-      ...DEFAULT_CAL_PREFS,
-      savedAtelierPresets: calPrefs.savedAtelierPresets,
-      userCoverLibrary: calPrefs.userCoverLibrary,
-      alphaOverlays: {},
-      patternOverlays: {},
-    } as Partial<CalendarStylePreferences>);
-    const base = createDefaultNotebookForProject(effectiveProject, selectedDateStr);
-    handleUpdateProjectNotebook(effectiveProject.id, {
-      ...base,
-      // the notebook's own content stays
-      spreads: activeNotebook.spreads,
-      activeSpreadIndex: activeNotebook.activeSpreadIndex,
-      timelineEntriesByDate: activeNotebook.timelineEntriesByDate,
-      coverTitle: activeNotebook.coverTitle ?? base.coverTitle,
-      coverSubtitle: activeNotebook.coverSubtitle ?? base.coverSubtitle,
-      defaultStartHour: activeNotebook.defaultStartHour ?? base.defaultStartHour,
-      // straps keep their sections, lose their looks
-      bookmarks: (activeNotebook.bookmarks || []).map(
-        ({ imageUrl: _i, colorHex: _c, glossPct: _g, depthPct: _d, scalePct: _s, xPct: _x, yNudgePx: _y, ...b }) => b
-      ),
-    });
-    (Object.keys(uncompressed4kTextures) as TactileSurfaceId[]).forEach((k) => handleClear4kTexture(k));
-    onUpdateState?.((prev) => ({
-      ...prev,
-      deskBooks: prev.deskBooks?.map(
-        ({ coverPicture: _p, coverTexture: _t, coverImageUrl: _u, coverPattern: _q, ...b }) => b
-      ),
-    }));
   };
 
   const handleApplyAtelierPreset = (preset: SavedAtelierPreset) => {
@@ -1689,7 +1606,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setPlanDraftTasks([
       { tempId: `t_${Date.now()}`, title: 'توثيق وإنجاز يومي', taskType: 'text', dailyTarget: 3 },
     ]);
-    setTrayFilter('waiting');
     setShowNewPlanModal(false);
   };
 
@@ -1738,15 +1654,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     return cells;
   }, [viewYear, viewMonth, sessionsByDate, activeProjects, todayStr]);
-
-  const monthStats = useMemo(() => {
-    const activeCells = calendarGridDays.filter((c) => c.inCurrentMonth && c.sessions.length > 0);
-    const totalMonthMins = activeCells.reduce((acc, c) => acc + c.totalMinutes, 0);
-    return {
-      activeDays: activeCells.length,
-      totalMonthMins,
-    };
-  }, [calendarGridDays]);
 
   const yearlyMonths = useMemo(() => {
     return Array.from({ length: 12 }, (_, mIdx) => {
@@ -1906,98 +1813,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return { weekDays, tracks };
   }, [activeProjects, sessions]);
 
-  const dailyData = useMemo(() => {
-    const daySessions = sessions.filter((s) => s.date === selectedDateStr);
-
-    const buildTimeBars = (
-      slots: { id: string; label: string; from: string; to: string }[],
-      tone: GanttBar['tone']
-    ): GanttBar[] => {
-      const bars: GanttBar[] = [];
-      slots.forEach((s) => {
-        const startH = timeStrToDecimalHour(s.from);
-        const endH = timeStrToDecimalHour(s.to);
-        if (endH >= startH) {
-          bars.push({
-            id: s.id,
-            startPct: (startH / 24) * 100,
-            widthPct: Math.max(2, ((endH - startH) / 24) * 100),
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-        } else {
-          bars.push({
-            id: `${s.id}_a`,
-            startPct: (startH / 24) * 100,
-            widthPct: ((24 - startH) / 24) * 100,
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-          bars.push({
-            id: `${s.id}_b`,
-            startPct: 0,
-            widthPct: (endH / 24) * 100,
-            fillPct: 100,
-            label: s.label,
-            tone,
-          });
-        }
-      });
-      return bars;
-    };
-
-    const tracks: GanttTrack[] = [
-      {
-        id: 'daily_prayers',
-        title: `الصلوات (${timeConfig.city})`,
-        meta: '5 × 30 د',
-        bars: timeConfig.prayerWindows.map((p) => ({
-          id: p.name,
-          startPct: (p.startHour / 24) * 100,
-          widthPct: Math.max(2.2, ((p.endHour - p.startHour) / 24) * 100),
-          fillPct: 100,
-          label: p.label.replace(' (30 د)', ''),
-          tone: 'lavender',
-        })),
-      },
-      {
-        id: 'daily_avail',
-        title: 'فترات متاحة',
-        meta: '3 فترات',
-        bars: buildTimeBars(timeConfig.availableSlots, 'mint'),
-      },
-      {
-        id: 'daily_busy',
-        title: 'فترات مشغول',
-        meta: '3 فترات',
-        bars: buildTimeBars(timeConfig.busySlots, 'blue'),
-      },
-      {
-        id: 'daily_sessions',
-        title: 'الإنجاز الفعلي',
-        meta: `${daySessions.length} جلسة`,
-        bars: daySessions.map((s) => {
-          const dt = new Date(s.startTime);
-          const startH = dt.getHours() + dt.getMinutes() / 60;
-          const durH = Math.max(0.4, (s.durationSeconds || 600) / 3600);
-          return {
-            id: s.id,
-            startPct: (startH / 24) * 100,
-            widthPct: Math.max(2.5, (durH / 24) * 100),
-            fillPct: 100,
-            label: s.title,
-            tone: s.type === 'quran' ? 'mint' : s.type === 'wird' ? 'lavender' : 'blue',
-            page: s.page,
-          };
-        }),
-      },
-    ];
-
-    return { tracks };
-  }, [timeConfig, sessions, selectedDateStr]);
-
   const planData = useMemo(() => {
     if (!selectedProject) return { days: [], tracks: [] };
     const n = Math.max(1, selectedProject.durationDays);
@@ -2154,10 +1969,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     );
   };
 
-  const ringRadius = 30;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringPct = Math.max(0, Math.min(100, Math.round(analytics.donePagesPct)));
-  const ringOffset = ringCircumference * (1 - ringPct / 100);
 
   // Every event square uses warm Atelier tones + adjustable text darkness relative to background
   const getSessionEventColors = (s: SessionRecord, idx: number): { bg: string; color: string } => {
