@@ -869,7 +869,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     : activeCoverType === 'cowhide' ? 'main-cowhide' : activeCoverType === 'zebra' ? 'zebra' : undefined;
   const previewCover = {
     colorUrl: activeCoverColorImg || readyCoverById(bundledPreviewCover)?.url,
-    normalUrl: bundledPreviewCover ? readyTextureById('fur-1')?.url : undefined,
+    normalUrl: undefined,
   };
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;

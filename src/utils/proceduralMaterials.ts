@@ -1,5 +1,5 @@
 /**
- * Materials drawn by code, so they feel real up close: fur, velvet nap (وبر) and leather.
+ * Materials drawn by code, so they feel real up close: leather, paper, wood and cloth.
  * Each one is drawn on a seamless tile (it repeats without a seam) from its colour, with its own
  * light and shade, and the same tile is used as a relief so the app's light plays over it.
  */
@@ -22,8 +22,8 @@ export type ProceduralKind =
   | 'paper_kraft'
   | 'paper_vintage';
 export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = {
-  fur: 'فرو',
-  nap: 'وبر',
+  fur: 'جلد (خامة سابقة)',
+  nap: 'جلد (خامة سابقة)',
   leather: 'جلد',
   paper: 'ورق',
   cloth: 'قماش',
@@ -42,12 +42,6 @@ export const PROCEDURAL_LABEL: Record<ProceduralKind, string> = {
 
 /** The ones offered in the materials folder: each kind in cream, mid and dark tones. */
 export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; tone: string }> = [
-  { kind: 'fur', hex: '#E9DFCB', tone: 'كريمي' },
-  { kind: 'fur', hex: '#7A5536', tone: 'بني' },
-  { kind: 'fur', hex: '#2A2522', tone: 'أسود' },
-  { kind: 'nap', hex: '#E4D8C3', tone: 'كريمي' },
-  { kind: 'nap', hex: '#8E8A84', tone: 'رمادي' },
-  { kind: 'nap', hex: '#2B2826', tone: 'أسود' },
   { kind: 'leather', hex: '#DCC8A4', tone: 'كريمي' },
   { kind: 'leather', hex: '#6B3E22', tone: 'بني' },
   { kind: 'leather', hex: '#1E1B19', tone: 'أسود' },
@@ -60,7 +54,7 @@ export const PROCEDURAL_SWATCHES: Array<{ kind: ProceduralKind; hex: string; ton
 export const proceduralId = (kind: ProceduralKind, hex: string) => `gen:${kind}:${hex}`;
 export const parseProceduralId = (id: string): { kind: ProceduralKind; hex: string } | null => {
   const m = /^gen:([a-z_]+):(#[0-9a-f]{6})$/i.exec(id);
-  if (m && !(m[1] in PROCEDURAL_LABEL)) return null;
+  if (m && (!(m[1] in PROCEDURAL_LABEL) || m[1] === 'fur' || m[1] === 'nap')) return null;
   return m ? { kind: m[1] as ProceduralKind, hex: m[2] } : null;
 };
 
@@ -102,83 +96,6 @@ const addGrain = (ctx: CanvasRenderingContext2D, _S: number, amount: number, ran
     d[i + 2] += n;
   }
   ctx.putImageData(img, 0, 0);
-};
-
-/** Fur: thousands of strands that follow a soft flow, dark at the roots, light at the tips. */
-const drawFur = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
-  ctx.fillStyle = shade(hex, -0.35);
-  ctx.fillRect(0, 0, S, S);
-  const flow = (x: number, y: number) =>
-    Math.PI / 2 + 0.55 * Math.sin((x / S) * Math.PI * 4 + Math.sin((y / S) * Math.PI * 2) * 1.6) + 0.25 * Math.sin((y / S) * Math.PI * 6);
-  ctx.lineCap = 'round';
-  const layers: Array<[number, number, number]> = [
-    [5200, -0.28, 0.55], // underfur
-    [4200, -0.05, 0.55],
-    [2600, 0.22, 0.5], // lit tips
-  ];
-  for (const [count, k, alpha] of layers) {
-    for (let i = 0; i < count; i++) {
-      const x = rand() * S;
-      const y = rand() * S;
-      const a = flow(x, y) + (rand() - 0.5) * 0.35;
-      const len = 9 + rand() * 18;
-      const bend = (rand() - 0.5) * 6;
-      const col = shade(hex, k + (rand() - 0.5) * 0.18, alpha * (0.6 + rand() * 0.4));
-      const w = 0.6 + rand() * 0.9;
-      wrap(S, x, y, len + 4, (X, Y) => {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = w;
-        ctx.beginPath();
-        ctx.moveTo(X, Y);
-        ctx.quadraticCurveTo(
-          X + Math.cos(a) * len * 0.5 + Math.cos(a + Math.PI / 2) * bend,
-          Y + Math.sin(a) * len * 0.5 + Math.sin(a + Math.PI / 2) * bend,
-          X + Math.cos(a) * len,
-          Y + Math.sin(a) * len
-        );
-        ctx.stroke();
-      });
-    }
-  }
-  addGrain(ctx, S, 10, rand);
-};
-
-/** Velvet nap (وبر): a dense short pile with a soft sheen that changes with the pile's direction. */
-const drawNap = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
-  ctx.fillStyle = hex;
-  ctx.fillRect(0, 0, S, S);
-  // where the pile lies one way it catches the light, the other way it darkens
-  for (let i = 0; i < 26; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const r = 70 + rand() * 160;
-    const light = rand() > 0.5;
-    wrap(S, x, y, r, (X, Y) => {
-      const g = ctx.createRadialGradient(X, Y, 0, X, Y, r);
-      g.addColorStop(0, shade(hex, light ? 0.2 : -0.22, 0.7));
-      g.addColorStop(1, shade(hex, 0, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(X - r, Y - r, r * 2, r * 2);
-    });
-  }
-  // the pile itself: tiny fibres, all leaning a little the same way
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 30000; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const a = Math.PI * 0.3 + (rand() - 0.5) * 0.9;
-    const len = 1.5 + rand() * 2.5;
-    const col = shade(hex, (rand() - 0.45) * 0.4, 0.35);
-    wrap(S, x, y, 4, (X, Y) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.moveTo(X, Y);
-      ctx.lineTo(X + Math.cos(a) * len, Y + Math.sin(a) * len);
-      ctx.stroke();
-    });
-  }
-  addGrain(ctx, S, 16, rand);
 };
 
 /** Leather: a pebbled grain of small raised cells, fine creases, and pores. */
@@ -490,25 +407,6 @@ const drawCarved = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand:
 };
 
 /** Short hair laid over a hide, following a gentle flow. */
-const hideHair = (ctx: CanvasRenderingContext2D, S: number, rand: () => number, count: number, alpha: number) => {
-  ctx.lineCap = 'round';
-  for (let i = 0; i < count; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const a = Math.PI / 2 + 0.4 * Math.sin((x / S) * Math.PI * 4) + (rand() - 0.5) * 0.4;
-    const len = 3 + rand() * 6;
-    const light = rand() > 0.5;
-    wrap(S, x, y, len + 2, (X, Y) => {
-      ctx.strokeStyle = light ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
-      ctx.lineWidth = 0.6;
-      ctx.beginPath();
-      ctx.moveTo(X, Y);
-      ctx.lineTo(X + Math.cos(a) * len, Y + Math.sin(a) * len);
-      ctx.stroke();
-    });
-  }
-};
-
 /** A soft, irregular blob (a cowhide patch). */
 const blob = (ctx: CanvasRenderingContext2D, X: number, Y: number, r: number, wob: number[]) => {
   ctx.beginPath();
@@ -525,7 +423,7 @@ const blob = (ctx: CanvasRenderingContext2D, X: number, Y: number, r: number, wo
   ctx.fill();
 };
 
-/** Cowhide: cream hide with large irregular patches in the colour, all under short hair. */
+/** Cowhide: cream hide with large irregular patches in the colour, without hair. */
 const drawCowhide = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
   ctx.fillStyle = '#EFE8DA';
   ctx.fillRect(0, 0, S, S);
@@ -540,7 +438,6 @@ const drawCowhide = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand
       blob(ctx, X, Y, r, wob);
     });
   }
-  hideHair(ctx, S, rand, 14000, 0.1);
   addGrain(ctx, S, 8, rand);
 };
 
@@ -567,11 +464,10 @@ const drawZebra = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: 
       ctx.fill();
     }
   }
-  hideHair(ctx, S, rand, 12000, 0.08);
   addGrain(ctx, S, 7, rand);
 };
 
-/** Tiger: a warm orange coat with tapered, broken black stripes and fine fur. */
+/** Tiger: a warm orange coat with tapered, broken black stripes without hair. */
 const drawTiger = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: () => number) => {
   ctx.fillStyle = hex;
   ctx.fillRect(0, 0, S, S);
@@ -613,7 +509,6 @@ const drawTiger = (ctx: CanvasRenderingContext2D, S: number, hex: string, rand: 
       ctx.fill();
     });
   }
-  hideHair(ctx, S, rand, 15000, 0.12);
   addGrain(ctx, S, 8, rand);
 };
 
@@ -717,9 +612,7 @@ export const generateProcedural = (kind: ProceduralKind, hex: string, size = 512
   ctx.scale(size / DESIGN, size / DESIGN);
   const S = DESIGN;
   const rand = rng(hexRgb(hex).reduce((a, v) => a * 31 + v, kind.length * 7919));
-  if (kind === 'fur') drawFur(ctx, S, hex, rand);
-  else if (kind === 'nap') drawNap(ctx, S, hex, rand);
-  else if (kind === 'paper') drawPaper(ctx, S, hex, rand);
+  if (kind === 'paper') drawPaper(ctx, S, hex, rand);
   else if (kind === 'paper_smooth') drawPaper(ctx, S, hex, rand, { ...PAPER_FINE, clouds: 40, cloud: 0.03, fibres: 1100, fibreAlpha: 0.7, flecks: 30, grain: 3 });
   else if (kind === 'paper_textured') drawPaperTextured(ctx, S, hex, rand);
   else if (kind === 'paper_kraft') drawPaper(ctx, S, hex, rand, { clouds: 90, cloud: 0.07, fibres: 7500, fibreAlpha: 2.2, fibreLen: 1.5, flecks: 420, grain: 9 });

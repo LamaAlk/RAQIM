@@ -2835,7 +2835,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             const grainIntensity = calPrefs.pbrGrainIntensity ?? 100;
             const lightAngleDeg = calPrefs.pbrLightAngleDeg ?? 45;
             const shadowDepth = calPrefs.pbrShadowDepth ?? 100;
-            const fuzzIntensity = calPrefs.pbrFuzzIntensity ?? 100;
             const coverEngine: PbrCoverEngineMode = calPrefs.pbrCoverEngine ?? 'hybrid';
             const activeLocalTex = uncompressed4kTextures?.[pbrUploadSurface];
 
@@ -2869,7 +2868,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                 {/* Engine Selector: Three+Babylon | Three.js | Babylon.js */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[10.5px]">
-                    <span className="font-alexandria font-bold">محرك الجلد والوبر والفرو</span>
+                    <span className="font-alexandria font-bold">محرك الجلد</span>
                     <span className="font-mono text-[9.5px] text-[#686259] dark:text-[#A69E91]">
                       {coverEngine === 'hybrid'
                         ? 'Three + Babylon'
@@ -2922,25 +2921,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   <p className="text-[9px] text-[#686259] dark:text-[#A69E91] leading-snug">
                     تُستمد الخشونة تلقائياً من صورة الملمس المرفوعة لكل سطح.
                   </p>
-                </div>
-
-                {/* Slider 2: كثافة الوبر والفرو (Sheen) */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10.5px]">
-                    <span className="font-alexandria font-bold">كثافة الوبر والفرو (Sheen)</span>
-                    <span className="font-mono font-bold tabular-nums">{fuzzIntensity}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={200}
-                    step={5}
-                    value={fuzzIntensity}
-                    onChange={(e) =>
-                      onUpdateCalPrefs({ pbrFuzzIntensity: Number(e.target.value) })
-                    }
-                    className="w-full accent-[#8B6F47] cursor-pointer"
-                  />
                 </div>
 
                 {/* Slider 3: زاوية الإضاءة */}
