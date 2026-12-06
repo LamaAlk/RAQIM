@@ -8,7 +8,7 @@ name: Build & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main", "dev", "feature/binder-paper-separation"]
+    branches: ["main", "dev", "feature/binder-paper-separation", "performance/full-desk-benchmark"]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,26 @@ jobs:
         run: node scripts/scene-browser-test.mjs
       - name: Build
         run: bun run build
+      - name: Build previous release for comparison
+        if: github.ref == 'refs/heads/performance/full-desk-benchmark'
+        run: |
+          git fetch --depth 1 origin 2aa53f97b1e2f94f5d5ba42457949b8466263d98
+          git worktree add --detach /tmp/raqim-before FETCH_HEAD
+          ln -s "$PWD/node_modules" /tmp/raqim-before/node_modules
+          cd /tmp/raqim-before
+          bun run build
+      - name: Benchmark full desk startup
+        if: github.ref == 'refs/heads/performance/full-desk-benchmark'
+        run: node scripts/full-desk-benchmark.mjs
+      - name: Upload full desk results
+        if: always() && github.ref == 'refs/heads/performance/full-desk-benchmark'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desk-benchmark
+          path: |
+            desk-benchmark.json
+            desk-before.png
+            desk-current.png
       - name: Keep the test build on the "preview" branch (dev only, not deployed)
         if: github.ref == 'refs/heads/dev'
         run: |
