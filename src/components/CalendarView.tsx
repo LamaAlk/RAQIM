@@ -51,6 +51,7 @@ import { SahifaDial, DialAnchor } from './SahifaDial';
 import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
+import { AdditionsPanel } from './AdditionsPanel';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
 import { readyCoverById, readyTextureById, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
@@ -3022,6 +3023,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {!visitStickers && (
               <SahifaAddBar
+                renderAdditions={close => <AdditionsPanel
+                  books={state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS}
+                  projects={projects}
+                  projectId={effectiveProject.id}
+                  notebook={activeNotebook}
+                  stickers={stickers}
+                  activeBrush={notebookActiveTool === 'draw' ? penKind : null}
+                  editable={Boolean(onUpdateState)}
+                  onClose={close}
+                  onBookChange={(id, patch) => onUpdateState?.(prev => ({
+                    ...prev, deskBooks: (prev.deskBooks?.length ? prev.deskBooks : DEFAULT_DESK_BOOKS)
+                      .map(book => book.id === id ? { ...book, ...patch } : book)
+                  }))}
+                  onBookOptions={setSelectedDeskBook}
+                  onAddBook={() => {
+                    const id = crypto.randomUUID();
+                    onUpdateState?.(prev => ({
+                      ...prev, deskBooks: [...(prev.deskBooks?.length ? prev.deskBooks : DEFAULT_DESK_BOOKS),
+                        { id, title: 'دفتر جديد', shape: 'portrait', color: '#8c765d', pages: ['', ''], clothV: 1 }]
+                    }));
+                  }}
+                  onProjectName={(id, name) => onUpdateState?.(prev => ({
+                    ...prev, projects: (prev.projects || []).map(project => project.id === id ? { ...project, name } : project)
+                  }))}
+                  onProjectOpen={id => { setSelectedProjectId(id); setGanttMode('daily'); }}
+                  onAddProject={() => setShowNewPlanModal(true)}
+                  onNotebookPatch={handlePatchActiveNotebook}
+                  onRibbons={() => { openNotebookNow(); requestRibbonsPanel({ left: Math.max(8, window.innerWidth - 320), top: 70 }); }}
+                  onPickBrush={pickBrush}
+                  onEraser={() => { openNotebookNow(); setNotebookActiveTool('eraser'); }}
+                  onAddPhoto={() => { openNotebookNow(); sahifaBarRef.current('images'); }}
+                  onAddSticker={() => sahifaBarRef.current('stickers')}
+                  onEditSticker={sticker => { setEditingSticker(sticker); setShowStickerModal(true); }}
+                />}
                 topView
                 onAgenda={() => setShowNewPlanModal(true)}
                 onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
