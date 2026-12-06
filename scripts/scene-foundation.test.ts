@@ -35,11 +35,27 @@ test('configurable geometry budget',()=>{
 });
 
 // Physical leaves: two numbered faces, one sheet, fixed hinge and arc length.
-import {paperLeafPoints,turnedSheets} from '../src/scene/PhysicalPaper';
+import {createPhysicalPaper,paperLeafPoints,turnedSheets} from '../src/scene/PhysicalPaper';
 test('one sheet advances only after its front face, and all 120 faces fit 60 leaves',()=>{
  assert.equal(turnedSheets(1),0);assert.equal(turnedSheets(2),1);assert.equal(turnedSheets(3),1);assert.equal(turnedSheets(120),60);
  const a=paperLeafPoints(1,0),b=paperLeafPoints(1,1),mid=paperLeafPoints(1,.5);
  assert.ok(Math.abs(a.at(-1)![0]-1)<1e-6);assert.ok(Math.abs(b.at(-1)![0]+1)<1e-6);
  assert.ok(mid.at(-1)![1]>.9);assert.deepEqual(mid[0],[0,0]);
  assert.ok(Math.abs(mid.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-mid[i][0],p[1]-mid[i][1]),0)-1)<1e-6);
+});
+
+test('full spread turn transfers one sheet right to left and reverses without changing total sheets',()=>{
+ const mat=new THREE.MeshBasicMaterial();
+ const rig=createPhysicalPaper(mat,{hinge:0,width:1,depth:1.4,centerZ:0,baseY:0,thickness:.001});
+ rig.setPage(2,120);assert.equal(rig.leftCount,1);assert.equal(rig.rightCount,59);
+ rig.setPage(4,120);assert.equal(rig.turning,true);
+ rig.update(performance.now()+260);
+ const leaf=rig.root.getObjectByName('flexible-two-sided-sheet') as THREE.Mesh;
+ assert.ok(leaf.visible);
+ const pos=leaf.geometry.attributes.position;
+ assert.ok(Array.from({length:pos.count},(_,i)=>pos.getY(i)).some(y=>y>.8));
+ rig.update(performance.now()+600);
+ assert.equal(rig.turning,false);assert.equal(rig.leftCount,2);assert.equal(rig.rightCount,58);assert.equal(leaf.visible,false);
+ rig.setPage(2,120);assert.ok(rig.turning);rig.update(performance.now()+600);
+ assert.equal(rig.leftCount,1);assert.equal(rig.rightCount,59);rig.dispose();mat.dispose();
 });

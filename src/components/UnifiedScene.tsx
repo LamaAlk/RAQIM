@@ -1,5 +1,5 @@
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
-import {MODEL_CHANGE,getModel,modelSelection,loadModel} from '../scene/UserModelLibrary';
+import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
 import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
@@ -172,7 +172,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  graph.get('calendar').position.set(1.24,.13,.035);
  const calendarRoot=graph.get('calendar');
  const originalCalendarChildren=[...calendarRoot.children];
- let customCalendar:THREE.Object3D|undefined,customExtra:THREE.Object3D|undefined,modelGeneration=0,modelsDisposed=false;
+ let customCalendar:THREE.Object3D|undefined,loadedCalendarId='',modelGeneration=0,modelsDisposed=false;
+ const customExtras=new Map<string,THREE.Object3D>();
  const fitModel=(model:THREE.Object3D,width:number,depth:number,height:number)=>{
   model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
   const factor=Math.min(width/Math.max(.001,size.x),depth/Math.max(.001,size.z),height/Math.max(.001,size.y));
@@ -180,19 +181,37 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  };
  const syncUserModels=async()=>{
   const generation=++modelGeneration;
-  try{const calId=modelSelection('calendar'),extraId=modelSelection('extra');
-   const [cal,extra]=await Promise.all([calId?getModel(calId):Promise.resolve(undefined),extraId?getModel(extraId):Promise.resolve(undefined)]);
-   if(modelsDisposed||generation!==modelGeneration)return;
-   const loaded=await Promise.allSettled([cal?bootTask('model library: calendar',()=>loadModel(cal)):Promise.resolve(undefined),extra?bootTask('model library: extra',()=>loadModel(extra)):Promise.resolve(undefined)]);
-   if(modelsDisposed||generation!==modelGeneration){for(const result of loaded)if(result.status==='fulfilled'&&result.value)disposeModel(result.value);return;}
-   if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);customCalendar=undefined;}
-   if(customExtra){customExtra.removeFromParent();disposeModel(customExtra);customExtra=undefined;}
-   originalCalendarChildren.forEach(o=>{if(o.parent!==calendarRoot)calendarRoot.add(o)});
-   if(loaded[0].status==='fulfilled'&&loaded[0].value){const model=loaded[0].value;customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent());}
-   if(loaded[1].status==='fulfilled'&&loaded[1].value){customExtra=fitModel(loaded[1].value,1.25,.8,.6);customExtra.position.set(3.1,.13,-.35);scene.scene.add(customExtra);}
-   for(const result of loaded)if(result.status==='rejected')console.warn('Model library:',result.reason);
+  const calId=modelSelection('calendar'),placements=modelPlacements();
+  const valid=()=>!modelsDisposed&&generation===modelGeneration;
+  try{
+   if(calId!==loadedCalendarId){
+    const record=calId?await getModel(calId):undefined;
+    const model=record?await loadModel(record):undefined;
+    if(!valid()){if(model)disposeModel(model);return}
+    if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);customCalendar=undefined}
+    originalCalendarChildren.forEach(o=>{if(o.parent!==calendarRoot)calendarRoot.add(o)});
+    if(model){customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent())}
+    loadedCalendarId=calId;
+   }
+   if(!valid())return;
+   const wanted=new Set(placements.map(p=>p.id));
+   for(const [id,object] of customExtras){if(!wanted.has(id)){object.removeFromParent();disposeModel(object);customExtras.delete(id)}}
+   for(const p of placements){
+    let object=customExtras.get(p.id);
+    if(!object){const record=await getModel(p.id);if(!record||!valid())continue;const model=await loadModel(record);if(!valid()){disposeModel(model);return}object=fitModel(model,1.25,.8,.6);scene.scene.add(object);customExtras.set(p.id,object)}
+    object.position.set(p.x,tabletopY+.003,p.z);
+   }
   }catch(error){console.warn('Model library:',error)}
  };
+ const dropRay=new THREE.Raycaster(),dropPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-tabletopY),dropPoint=new THREE.Vector3();
+ const onModelDragOver=(event:DragEvent)=>{if(event.dataTransfer?.types.includes(MODEL_DRAG_TYPE)){event.preventDefault();event.dataTransfer.dropEffect='move'}};
+ const onModelDrop=(event:DragEvent)=>{
+  const id=event.dataTransfer?.getData(MODEL_DRAG_TYPE);if(!id)return;
+  event.preventDefault();const rect=scene.renderer.domElement.getBoundingClientRect();
+  dropRay.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),scene.camera);
+  if(dropRay.ray.intersectPlane(dropPlane,dropPoint))placeModel(id,THREE.MathUtils.clamp(dropPoint.x,-tableWidth/2+.3,tableWidth/2-.3),THREE.MathUtils.clamp(dropPoint.z,tableBack+.2,tableFront-.2));
+ };
+ hostElement.addEventListener('dragover',onModelDragOver);hostElement.addEventListener('drop',onModelDrop);
  window.addEventListener(MODEL_CHANGE,syncUserModels);const initialUserModels=bootTask('scene: selected user models',syncUserModels);
 
  const sideBooks = new Map<string,ReturnType<typeof deskBookModel>>();
@@ -566,7 +585,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
   scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){finishScene();setLoading(false);reportDeskReady()}})};
  });
- return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}hostElement.removeEventListener('dragover',onModelDragOver);hostElement.removeEventListener('drop',onModelDrop);for(const object of customExtras.values()){object.removeFromParent();disposeModel(object)}customExtras.clear();alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
