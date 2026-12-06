@@ -12,7 +12,10 @@ export default defineConfig(() => {
     ],
     build: {
       cssCodeSplit: true,
-      assetsInlineLimit: 4096,
+      // Keep built-in texture URLs identical to the earlier published app.
+      // Saved material presets compare these image URLs by value. Keep large
+      // GLB/HDR files separate and preserve independent JavaScript chunks.
+      assetsInlineLimit: (filePath, content) => /\.(?:webp|png|jpe?g|gif|svg|avif)$/i.test(filePath) || content.length < 4096,
       sourcemap: false,
     },
     resolve: {
