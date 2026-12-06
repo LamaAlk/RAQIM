@@ -28,12 +28,11 @@ export class CameraManager {
   return THREE.MathUtils.lerp(tabletopFov,Math.max(tabletopFov,boardFov),progress);
  }
 
- tiltHead(degrees: number, immediate = false) {
+ tiltHead(degrees: number, immediate = false, bypassLocks = false) {
   this.manual=false;
   this.requestedTilt=THREE.MathUtils.clamp(degrees,deskCameraAngles.top,deskCameraAngles.front);
-  this.manager.moveCameraTransform(this.constrain({
-   position:{...this.position},rotation:{x:this.requestedTilt,y:0,z:0},
-  }),this.fieldOfView(),immediate);
+  const target:CameraTransform={position:{...this.position},rotation:{x:this.requestedTilt,y:0,z:0}};
+  this.manager.moveCameraTransform(bypassLocks?target:this.constrain(target),this.fieldOfView(),immediate);
  }
 
  edit(field: CameraField, axis: CameraAxis, value: number) {
