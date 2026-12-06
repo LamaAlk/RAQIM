@@ -65,8 +65,15 @@ export function DeskCameraFields({ read, onChange, unit, embedded = false, locks
   });
 
   useEffect(() => {
-    const timer = window.setInterval(refresh, 100);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    const syncVisibility = () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+      if (!document.hidden) { refresh(); timer = window.setInterval(refresh, 100); }
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => { if (timer !== undefined) window.clearInterval(timer); document.removeEventListener('visibilitychange', syncVisibility); };
   }, []);
 
   return (
@@ -110,9 +117,15 @@ export function DeskLensField({ read, manual, onChange, locked=false, onToggleLo
   useEffect(() => {
     if (manual !== null) return;
     const refresh = () => setEffective(reader.current());
-    refresh();
-    const timer = window.setInterval(refresh, 100);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    const syncVisibility = () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+      if (!document.hidden) { refresh(); timer = window.setInterval(refresh, 100); }
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => { if (timer !== undefined) window.clearInterval(timer); document.removeEventListener('visibilitychange', syncVisibility); };
   }, [manual]);
 
   return (
