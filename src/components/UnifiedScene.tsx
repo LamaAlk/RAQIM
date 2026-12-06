@@ -89,7 +89,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const finishScene=beginBootPhase('scene: mount to ready');
  const hostElement=host.current;
  let scene:SceneManager;
- try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement))}catch(e){finishScene('error');setError(String(e));return}
+ try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement,true))}catch(e){finishScene('error');setError(String(e));return}
  const camera=new CameraManager(scene);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
@@ -550,7 +550,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(!alive)return;
   const materialLoad=results[3];
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
-  scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){finishScene();setLoading(false);reportDeskReady()}})};
+  scene.onAfterRender=()=>{scene.onAfterRender=undefined;readyFrame=requestAnimationFrame(()=>{if(alive){const failed=results.some(result=>result.status==='rejected');finishScene(failed?'error':'ok');setLoading(false);reportDeskReady(failed?'error':'ok')}})};
+  scene.startRendering();
  });
  return()=>{finishScene('cancelled');scene.onAfterRender=undefined;modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
