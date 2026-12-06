@@ -18,6 +18,7 @@ export class SceneManager {
  onFrame?: () => void;
  onAfterRender?: () => void;
  private firstRender = true;
+ private renderingDeferred = false;
  private observer: ResizeObserver;
  private frame = 0;
  private disposed = false;
@@ -56,14 +57,17 @@ export class SceneManager {
  private contextLost=false;
  private failed=false;
  private onVisibility=()=>{this.previous=0;if(document.hidden){cancelAnimationFrame(this.frame);this.frame=0}else this.schedule()};
- private schedule(){if(!this.disposed&&!this.contextLost&&!this.failed&&!document.hidden&&!this.frame)this.frame=requestAnimationFrame(this.tick)}
+ private schedule(){if(!this.disposed&&!this.contextLost&&!this.failed&&!this.renderingDeferred&&!document.hidden&&!this.frame)this.frame=requestAnimationFrame(this.tick)}
  private report(error:unknown){this.host.dispatchEvent(new CustomEvent('raqim:scene-error',{detail:String(error),bubbles:true}))}
  resume(){if(this.disposed)return;this.failed=false;this.previous=0;this.schedule()}
  unregister(id:string){if(this.disposed)return false;const root=this.objects.get(id);if(!root)return false;root.traverse(o=>{const key=o.userData.sceneId;if(this.objects.get(key)===o)this.objects.delete(key);delete o.userData.sceneId});root.removeFromParent();return true}
 
  private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.frame=0;this.previous=0};
  private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.schedule()};
- constructor(readonly host:HTMLElement){
+ /** Start only when the final desk assets are ready; no hidden placeholder renders. */
+ startRendering(){if(this.disposed)return;this.renderingDeferred=false;this.previous=0;this.schedule()}
+ constructor(readonly host:HTMLElement,deferFirstRender=false){
+  this.renderingDeferred=deferFirstRender;
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
   this.renderer.setPixelRatio(window.devicePixelRatio || 1);
   this.renderer.shadowMap.enabled=true;
@@ -166,7 +170,7 @@ export class SceneManager {
  }
  private tick=(time:number)=>{
   this.frame=0;
-  if(this.disposed||this.contextLost||document.hidden||this.failed)return;
+  if(this.disposed||this.contextLost||document.hidden||this.failed||this.renderingDeferred)return;
   const dt=this.previous?Math.min(.1,(time-this.previous)/1000):0;this.previous=time;
   if(this.destination){
    const d=this.destination,k=1-Math.exp(-7*dt);
