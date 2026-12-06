@@ -1,3 +1,4 @@
+import { ProfilePhoto, ProfilePhotoEditor, GoogleEmailLink } from './ProfilePhoto';
 /**
  * Account window: reserve a code / sign in, friends (add by code or barcode picture),
  * and privacy (sahifa, gifts, per-plan follow / details / posts).
@@ -608,6 +609,8 @@ const MyAccountPanel: React.FC<{ isDark: boolean; onSignedOut: () => void }> = (
 
       <UserBarcodeCard code={profile.code} name={profile.name} isDark={isDark} />
 
+      <Card><ProfilePhotoEditor uid={profile.uid} name={profile.name}/></Card>
+      {!session.isAdmin && <Card><GoogleEmailLink/></Card>}
       <RecoveryContactCard />
 
       <Card>
@@ -835,7 +838,7 @@ const FriendsPanel: React.FC<{ onVisit: (uid: string) => void }> = ({ onVisit })
           <div className="space-y-1.5">
             {session.friends.map((f) => (
               <div key={f.uid} className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F4EF] dark:bg-[#191816] px-3 py-2">
-                <NameWithCode name={f.name} code={f.code} onClick={() => onVisit(f.uid)} />
+                <div className="flex items-center gap-2 min-w-0"><ProfilePhoto uid={f.uid} name={f.name}/><NameWithCode name={f.name} code={f.code} onClick={() => onVisit(f.uid)} /></div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
