@@ -3,7 +3,8 @@ import { DeskPageGrip } from './DeskPageGrip';
 import type { DeskBook, CalendarStylePreferences } from '../types';
 import { BOOK_PAGE_COUNT, BOOK_SECTION_PAGES } from '../utils/deskBookPages';
 
-export function DeskPreviewBook({ book, planning, onSection, update, close, typography }: {
+export function DeskPreviewBook({ book, planning, onSection, update, close, typography, standalone=false }: {
+  standalone?:boolean;
   book: DeskBook;
   planning: boolean;
   onSection: (plans: boolean) => void;
@@ -29,8 +30,8 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
   };
 
   return (
-    <section data-desk-projected="side-book" data-desk-object={book.id} dir="rtl" aria-label={book.title || 'دفتر جانبي'}
-      className="absolute flex h-[340px] w-[510px] flex-col gap-2 p-2 text-[16px] text-[#3d2d25]">
+    <section data-desk-projected={standalone?undefined:"side-book"} data-desk-object={standalone?undefined:book.id} dir="rtl" aria-label={book.title || 'دفتر جانبي'}
+      className={"absolute flex flex-col gap-2 p-2 text-[16px] text-[#3d2d25] "+(standalone?"inset-0":"h-[340px] w-[510px]")}>
       <div className="flex items-center justify-between gap-2 rounded bg-[#f8efdf]/95 px-2 py-1">
         <strong>{book.title || 'دفتر المكتب'}</strong>
         <button type="button" aria-pressed={!planning} onClick={() => onSection(false)}>الصفحات</button>
