@@ -1347,7 +1347,6 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
         const endX = child.x + CARD_WIDTH / 2;
         const endY = child.y + 12;
 
-        const dy = Math.max(44, Math.abs(endY - startY) * 0.5);
         const midY=startY+(endY-startY)/2;
         const d = `M ${startX} ${startY} V ${midY} H ${endX} V ${endY}`;
 
@@ -2479,12 +2478,12 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       <input
                         type="number"
                         min={1}
-                        max={selectedSurahMeta.ayahs}
+                        max={selectedSurahMeta.versesCount}
                         value={pickerAyah}
                         onChange={(e) => {
                           const aNum = Math.max(
                             1,
-                            Math.min(selectedSurahMeta.ayahs, Number(e.target.value) || 1)
+                            Math.min(selectedSurahMeta.versesCount, Number(e.target.value) || 1)
                           );
                           setPickerAyah(aNum);
                           fetchQuranAyahText(pickerSurah, aNum);
