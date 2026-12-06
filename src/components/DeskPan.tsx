@@ -23,7 +23,7 @@ export function DeskPan({ enabled, previewCover, previewSection, onPreviewChange
   return (
     <div data-desk-surface="true" data-desk-projection="3d" data-desk-section={previewSection}
       className="absolute inset-0 z-[3] overflow-hidden">
-      <UnifiedScene content={previewContent} onBookOptions={onBookOptions} cover={previewCover} />
+      <UnifiedScene key={previewContent?.books.map(book=>book.id).join('|')??''} content={previewContent} onBookOptions={onBookOptions} cover={previewCover} />
       <div className="pointer-events-none invisible absolute inset-0 z-20">
         {children}
       </div>
