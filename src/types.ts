@@ -666,7 +666,9 @@ export interface AyahFlowItem {
   /** A run of verses: ayahNumber … ayahEnd recited together as one repetition. */
   ayahEnd?: number;
   /** 'dua': a written supplication — no surah, no audio. Missing = a verse. */
-  kind?: 'ayah' | 'dua';
+  kind?: 'ayah' | 'dua' | 'note';
+  /** Original extracted wording when imported from a picture. */
+  importedText?: string;
   /** A dua's sources (each opens a search for it). */
   refs?: DuaReference[];
   /** A verse's text checked against the mushaf: true = matches, false = differs, missing = not checked yet. */
