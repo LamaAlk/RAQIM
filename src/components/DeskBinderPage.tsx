@@ -32,9 +32,9 @@ export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, 
       <div className="desk-binder-strap">
         <PlansStrap active={false} closed={true} colorHex="#9e1530" onPull={onNotebookPlans} />
       </div>
-      <div data-desk-turn-sheet className="relative flex min-h-0 flex-1 flex-col" style={{touchAction:'pan-y'}} onPointerDown={e=>{if(!(e.target as HTMLElement).closest('button,input,textarea,a'))swipe.current={x:e.clientX,y:e.clientY}}} onPointerUp={e=>{const start=swipe.current;swipe.current=null;if(!start||e.clientX-start.x<35||Math.abs(e.clientY-start.y)>Math.abs(e.clientX-start.x)*.65)return;const sheet=e.currentTarget;const animation=sheet.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(180deg)'}],{duration:480,easing:'ease-in-out'});sheet.style.transformOrigin='right center';animation.onfinish=()=>{sheet.style.removeProperty('transform-origin');onOpenPages()}}} onPointerCancel={()=>{swipe.current=null}}> 
+      <div data-desk-turn-sheet className="relative flex min-h-0 flex-1 flex-col" style={{touchAction:'pan-y'}} onPointerDown={e=>{if(!(e.target as HTMLElement).closest('button,input,textarea,a'))swipe.current={x:e.clientX,y:e.clientY}}} onPointerUp={e=>{const start=swipe.current;swipe.current=null;if(!start||start.x-e.clientX<35||Math.abs(e.clientY-start.y)>Math.abs(e.clientX-start.x)*.65)return;onOpenPages()}} onPointerCancel={()=>{swipe.current=null}}> 
         {section === 'cover' ? (
-          <DeskPageGrip direction="right" className="mt-auto self-center rounded bg-[#292218]/90 px-4 py-2 text-lg font-semibold text-[#fff2d8]" onTurn={onOpenPages}>
+          <DeskPageGrip direction="left" className="mt-auto self-center rounded bg-[#292218]/90 px-4 py-2 text-lg font-semibold text-[#fff2d8]" onTurn={onOpenPages}>
             فتح دفتر المكتب
           </DeskPageGrip>
         ) : <>
@@ -43,7 +43,7 @@ export function DeskBinderPage({ section, onSection, plans, activePlan, onPlan, 
               aria-pressed={section === 'plans'} onClick={() => onSection('plans')}>الخطط</button>
             <button type="button" className="rounded px-2 py-1 aria-pressed:bg-[#e4d1ae]"
               aria-pressed={section === 'daily'} onClick={() => onSection('daily')}>الأحداث اليومية</button>
-            <DeskPageGrip direction="right" onTurn={onOpenPages} className="rounded px-2 py-1">فتح الصفحات</DeskPageGrip>
+            <DeskPageGrip direction="left" onTurn={onOpenPages} className="rounded px-2 py-1">فتح الصفحات</DeskPageGrip>
           </div>
           <div className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain raqim-notebook-content" style={{fontFamily:family,fontSize:size,lineHeight:`${typography?.contentLineHeightPx??28}px`,position:"relative",top:-(typography?.contentTextOffsetPx??0)}}>
             {section === 'plans' && (plans.length ? plans.map(plan => (

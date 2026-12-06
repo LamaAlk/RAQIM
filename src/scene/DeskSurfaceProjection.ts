@@ -104,10 +104,17 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
       // The desk notebook keeps one body: once the ring binder is on the desk, the opened pages are laid on its
       // own sheet, one page of the spread at a time (the right page first, as an Arabic book reads).
       const binderHost = surface.id === 'notebook' && scene.objects.has('binder-sample');
-      if (binderHost) surface = surfaces.find(item => item.id === 'binder')!;
+      if (binderHost) {
+        const base = surfaces.find(item => item.id === 'binder')!;
+        const left = element.dataset.deskPageSide === 'left';
+        const physical = scene.objects.get('binder-sample')?.userData.paperSurface;
+        surface = {...base,left:base.left-(left?base.width:0),height:physical?.[left?'left':'right']??base.height};
+        element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
+      }
       element.toggleAttribute('data-desk-binder-host', binderHost);
       const object = scene.objects.get('objectId' in surface ? surface.objectId : element.dataset.deskObject ?? '');
       if (!element || !object) continue;
+      if(surface.id==='side-book')element.toggleAttribute('data-physical-paper-moving',!!object.userData.paperTurning);
       const offsetWidth = binderHost ? element.offsetWidth / 2 : element.offsetWidth, { offsetHeight } = element;
       if (binderHost) {
         const side = element.dataset.deskPageSide;

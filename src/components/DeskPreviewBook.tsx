@@ -54,9 +54,9 @@ export function DeskPreviewBook({ book, planning, onSection, update, close, typo
           ))}
         </div>
         <div className="flex items-center justify-between rounded bg-[#f8efdf]/95 px-2 py-1">
-          <DeskPageGrip direction="left" disabled={start <= first || !update} onTurn={() => go(start - 2)}>السابق</DeskPageGrip>
+          <DeskPageGrip direction="right" disabled={start <= first || !update} onTurn={() => go(start - 2)}>السابق</DeskPageGrip>
           <span>{planning ? 'الخطط · ٦١–١٢٠' : 'مسطّرة · ١–٦٠'}</span>
-          <DeskPageGrip direction="right" disabled={start + 2 >= end || !update} onTurn={() => go(start + 2)}>التالي</DeskPageGrip>
+          <DeskPageGrip direction="left" disabled={start + 2 >= end || !update} onTurn={() => go(start + 2)}>التالي</DeskPageGrip>
         </div>
       </div>
     </section>
