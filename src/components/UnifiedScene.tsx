@@ -183,8 +183,8 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
    if(modelsDisposed||generation!==modelGeneration){for(const result of loaded)if(result.status==='fulfilled'&&result.value)disposeModel(result.value);return;}
    if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);customCalendar=undefined;}
    if(customExtra){customExtra.removeFromParent();disposeModel(customExtra);customExtra=undefined;}
-   originalCalendarChildren.forEach(o=>o.visible=true);
-   if(loaded[0].status==='fulfilled'&&loaded[0].value){const model=loaded[0].value;customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.visible=false);}
+   originalCalendarChildren.forEach(o=>{if(o.parent!==calendarRoot)calendarRoot.add(o)});
+   if(loaded[0].status==='fulfilled'&&loaded[0].value){const model=loaded[0].value;customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent());}
    if(loaded[1].status==='fulfilled'&&loaded[1].value){customExtra=fitModel(loaded[1].value,1.25,.8,.6);customExtra.position.set(3.1,.13,-.35);scene.scene.add(customExtra);}
    for(const result of loaded)if(result.status==='rejected')console.warn('Model library:',result.reason);
   }catch(error){console.warn('Model library:',error)}
@@ -511,7 +511,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const current=contentRef.current;
   const spread=current?.renderedSpread===true;
   // One body: the ring binder stays on the desk open or closed; only what is laid on its sheet changes.
-  boundNotebook.visible=!binder;
   if(binder)binder.root.visible=true;
   if(previousBooks!==current?.books||previousReader!==readerRef.current){
    for(const item of current?.books??[]){
@@ -559,7 +558,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   if(materialLoad.status==='rejected')setError(String(materialLoad.reason));
   readyFrame=requestAnimationFrame(()=>{if(alive)setLoading(false)});
  });
- return()=>{modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar)}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
+ return()=>{modelsDisposed=true;modelGeneration++;window.removeEventListener(MODEL_CHANGE,syncUserModels);if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);originalCalendarChildren.forEach(o=>calendarRoot.add(o))}if(customExtra){customExtra.removeFromParent();disposeModel(customExtra)}alive=false;scene.renderer.domElement.removeEventListener('wheel',onWheel);boardLayer.dispose();cancelAnimationFrame(readyFrame);for(const track of liftTracks.values())cancelAnimationFrame(track.frame);drawers?.dispose();window.removeEventListener('raqim-parts-change',syncSupplemental);window.removeEventListener('raqim-parts-change',syncEnvironment);scene.scene.environment=null;scene.scene.background=null;environment?.dispose();background?.dispose();sourceSky?.dispose();skyShadow.shadow.dispose();skyShadow.dispose();daylight.dispose();deskKey.shadow.dispose();deskKey.dispose();deskFill.dispose();window.removeEventListener('raqim-parts-change',syncBinder);binder?.dispose();for(const model of imported){model.removeFromParent();disposeModel(model)}runtime.current=null;scene.host.removeEventListener('raqim:scene-error',onSceneError);scene.host.removeEventListener('raqim:render-size',onRenderSize);interaction.dispose();for(const model of sideBooks.values())model.dispose();window.removeEventListener(WB_EVENT,handleBoardRequest);for(const source of Object.values(lampSources)){source.shadow.dispose();source.dispose()}stopProjecting?.();scene.onFrame=undefined;topWoodMaterial.map?.dispose();materials.dispose();scene.dispose()};
  },[]);
  const coverColorUrl=cover?.colorUrl,coverNormalUrl=cover?.normalUrl;
  useEffect(()=>{void runtime.current?.materials.setNotebookCover({colorUrl:coverColorUrl,normalUrl:coverNormalUrl}).catch(e=>setError(String(e)))},[coverColorUrl,coverNormalUrl]);
