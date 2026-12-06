@@ -1,3 +1,4 @@
+import { ModelLibrary } from './ModelLibrary';
 import { SkyLightControls } from './SkyLightControls';
 import { StudioLightEditor } from './StudioLightEditor';
 import { WindowLightControls } from './WindowLightControls';
@@ -617,6 +618,7 @@ const SceneStudioBody: React.FC<{
 
               {tab === 'addons' && (
                 <>
+                  <ModelLibrary />
                   {part.surface ? (
                     <Card>
                       <Row label="إزالة خلفية (الصورة والملمس)">
