@@ -166,7 +166,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const handle = await picker({ mode: 'readwrite' });
+      const handle = await picker({ mode: 'read' });
       onDirectoryConnected(handle);
       const { dataFiles, photoFiles } = await collectFilesFromDirectoryHandle(handle);
       await handleImportWholeRaqimFiles([...dataFiles, ...photoFiles]);
