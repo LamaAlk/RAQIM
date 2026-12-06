@@ -37,9 +37,7 @@ import {
   RaqimSyncedDatasetBundle,
 } from './utils/raqimIndexedDb';
 import {
-  exportEditableMainHtml,
   MinimalDirectoryHandle,
-  prepareForGitHubZip,
 } from './utils/exportTools';
 
 const EMPTY_SYNCED_BUNDLE: RaqimSyncedDatasetBundle = {
@@ -276,39 +274,6 @@ export default function App() {
       setOwnerNotice((cur) => (cur === msg ? null : cur));
     }, 3500);
   }, []);
-
-  const handlePrepareForGitHub = async () => {
-    try {
-      const { fileCount, mediaCount } = await prepareForGitHubZip(
-        state,
-        syncedBundle,
-        localLibraryStickers
-      );
-      showNotice(
-        `تم تجهيز حزمة GitHub النظيفة (${fileCount} ملف نشط و ${mediaCount} صورة مستخدمة)`
-      );
-    } catch {
-      showNotice('تعذر تجهيز حزمة GitHub');
-    }
-  };
-
-  const handleExportAsHtml = async () => {
-    try {
-      const { wroteToDirectory } = await exportEditableMainHtml(
-        state,
-        syncedBundle,
-        localLibraryStickers,
-        connectedRaqimDir
-      );
-      showNotice(
-        wroteToDirectory
-          ? 'تم تحديث ملف index.html النظيف وملفات الأقسام المنفصلة في مجلد RAQIM'
-          : 'تم تصدير ملف index.html النظيف (الصحيفة والقرآن مع ربط ملفات الأقسام المنفصلة)'
-      );
-    } catch {
-      showNotice('تعذر تصدير ملف HTML');
-    }
-  };
 
   const mergedLibraryStickers = useMemo(
     () => [...localLibraryStickers].sort((a, b) => b.createdAt - a.createdAt),
@@ -640,8 +605,6 @@ export default function App() {
           perspective={perspective}
           onChangePerspective={handleChangePerspective}
           onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
-          onPrepareForGitHub={() => void handlePrepareForGitHub()}
-          onExportAsHtml={() => void handleExportAsHtml()}
           onJumpToBookmark={handleJumpToBookmark}
           onToggleTheme={handleToggleTheme}
           onSelectInputs={(sub) => {
