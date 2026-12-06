@@ -112,7 +112,7 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
       }
       element.toggleAttribute('data-desk-binder-host', binderHost);
       const object = scene.objects.get(surface.objectId ?? element.dataset.deskObject ?? '');
-      if (!object||!object.visible||!object.parent?.visible){element.removeAttribute('data-desk-projection-visible');element.removeAttribute('data-desk-lit');continue;}
+      if (!object) continue;
       if(surface.id==='side-book'){
         const physical=object.userData.paperSurface;
         element.toggleAttribute('data-physical-paper-moving',!!physical?.turning);
@@ -146,7 +146,7 @@ export function projectDeskSurfaces(scene: SceneManager, desk: HTMLElement) {
           element.toggleAttribute('data-desk-lit', surface.id !== 'book-ribbon' && background !== 'transparent' && !/,\s*0\)$/.test(background));
           element.setAttribute('data-desk-lit-checked', '');
         }
-        if(scene.renderer.shadowMap.enabled)light(element, object, surface);else element.removeAttribute('data-desk-lit');
+        light(element, object, surface);
       }
       mounted.add(element);
     }
