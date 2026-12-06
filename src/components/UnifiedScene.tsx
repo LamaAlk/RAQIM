@@ -102,7 +102,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const finishScene=beginBootPhase('scene: mount to ready');
  const hostElement=host.current;
  let scene:SceneManager;
- try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement))}catch(e){finishScene('error');setError(String(e));return}
+ try{scene=bootSync('scene: create renderer',()=>new SceneManager(hostElement,true))}catch(e){finishScene('error');setError(String(e));return}
  const camera=new CameraManager(scene);camera.setLocks(cameraLocks);
  const onSceneError=(event:Event)=>setError(String((event as CustomEvent).detail));
  scene.host.addEventListener('raqim:scene-error',onSceneError);
@@ -165,15 +165,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  boardLayer.onChange=state=>setBoardState({...state});
  add('board-content',boardLayer.group);
  // Old fixtures are not constructed in this scene.
- const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
- const boundNotebook=notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'),false);
- boundNotebook.scale.set(1.25,1,.93);
- add('notebook',boundNotebook);
+ // The old books and calendar are library entries, not scene meshes.
  graph.get('notebook').visible=false;
- graph.get('notebook').position.set(-1.12,.111,.32);
- graph.get('notebook').rotation.y=.075;
- add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
- graph.get('calendar').position.set(1.24,.13,.035);
+ graph.get('calendar').visible=false;
  const calendarRoot=graph.get('calendar');
  calendarRoot.visible=false;
  const originalCalendarChildren=[...calendarRoot.children];
@@ -184,9 +178,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   const factor=Math.min(width/Math.max(.001,size.x),depth/Math.max(.001,size.z),height/Math.max(.001,size.y));
   const wrapper=new THREE.Group();wrapper.add(model);wrapper.scale.setScalar(factor);model.position.sub(center);model.position.y+=size.y/2;return wrapper;
  };
+ const explicitlyPlaced=new Set<string>();
  const syncUserModels=async()=>{
   const generation=++modelGeneration;
-  const calId='',placements=modelPlacements();
+  const calId='',placements=modelPlacements().filter(p=>explicitlyPlaced.has(p.id));
   const valid=()=>!modelsDisposed&&generation===modelGeneration;
   try{
    if(calId!==loadedCalendarId){
@@ -203,7 +198,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    for(const [id,object] of customExtras){if(!wanted.has(id)){object.removeFromParent();disposeModel(object);customExtras.delete(id)}}
    for(const p of placements){
     let object=customExtras.get(p.id);
-    if(!object){const record=await getModel(p.id);if(!record||!valid())continue;const model=await loadModel(record);if(!valid()){disposeModel(model);return}object=fitModel(model,1.25,.8,.6);scene.scene.add(object);customExtras.set(p.id,object)}
+    if(!object){const record=await getModel(p.id);if(!record||!valid())continue;const model=await loadModel(record);if(!valid()){disposeModel(model);return}object=fitModel(model,1.25,.8,.6);object.traverse(node=>{if(node instanceof THREE.Mesh){const old=Array.isArray(node.material)?node.material:[node.material];node.material=old.map(m=>flat((m as THREE.MeshStandardMaterial).color?.getStyle()||'#cccccc'));if(node.material.length===1)node.material=node.material[0];for(const m of old)m.dispose();node.castShadow=false;node.receiveShadow=false}});scene.scene.add(object);customExtras.set(p.id,object)}
     object.position.set(p.x,tabletopY+.003,p.z);
    }
   }catch(error){console.warn('Model library:',error)}
@@ -214,22 +209,15 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   const id=event.dataTransfer?.getData(MODEL_DRAG_TYPE);if(!id)return;
   event.preventDefault();const rect=scene.renderer.domElement.getBoundingClientRect();
   dropRay.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),scene.camera);
-  if(dropRay.ray.intersectPlane(dropPlane,dropPoint))placeModel(id,THREE.MathUtils.clamp(dropPoint.x,-tableWidth/2+.3,tableWidth/2-.3),THREE.MathUtils.clamp(dropPoint.z,tableBack+.2,tableFront-.2));
+  if(dropRay.ray.intersectPlane(dropPlane,dropPoint)){explicitlyPlaced.add(id);placeModel(id,THREE.MathUtils.clamp(dropPoint.x,-tableWidth/2+.3,tableWidth/2-.3),THREE.MathUtils.clamp(dropPoint.z,tableBack+.2,tableFront-.2));}
  };
  hostElement.addEventListener('dragover',onModelDragOver);hostElement.addEventListener('drop',onModelDrop);
  window.addEventListener(MODEL_CHANGE,syncUserModels);const initialUserModels=bootTask('scene: selected user models',syncUserModels);
 
  const sideBooks = new Map<string,ReturnType<typeof deskBookModel>>();
  graph.get('books').visible=false;
- (contentRef.current?.books ?? []).forEach((item,index)=>{
-  const model=deskBookModel(item,index,notebookPaper,materials.get('notebook-binding'));
-  scene.register(item.id,model.root,'books');
-  sideBooks.set(item.id,model);
- });
- add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
- graph.get('timeline').position.set(3.8,.14,1.18);
  graph.get('timeline').visible=false;
- const movable=['timeline'];
+ const movable:string[]=[];
  const storageKey='raqim.webgl.positions.v2';
  try{
  const current=localStorage.getItem(storageKey);
@@ -551,12 +539,12 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
     {deskStationPresets.filter(item=>item.id==='desk'||item.id==='board').map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>item.id==='board'&&boardPanel?setBoardPanel(false):recallPreset(item.id)}><Icon size={18} /></button>})}
    </div></>}
    {content && <><span className="desk-bar-sep" aria-hidden="true" />
-    <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
-    {content.renderedSpread && notebook && <>
+    <button hidden type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
+    {false && content.renderedSpread && notebook && <>
      <button type="button" data-tip="الصفحة السابقة" aria-label="الصفحة السابقة" disabled={notebook.page<=1} onClick={()=>stepPage(-1)}><ChevronRight size={18} /></button>
      <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.page+1>=notebook.count} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
     </>}
-    <button type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
+    <button hidden type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
    </>}
    {!loading && runtime.current && <>
     <span className="desk-bar-sep" aria-hidden="true" />
