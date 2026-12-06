@@ -125,6 +125,6 @@ export default function Book3DPreview({book,onOpenDesk}:{book:DeskBook;onOpenDes
    <button type="button" aria-label="الرجوع إلى أول صفحة" title="الرجوع إلى أول صفحة" className={button} disabled={turning||spread===0} onClick={()=>{cancel();setSpread(0)}}><RotateCcw size={14}/></button>
   </div>
   <p className="text-[10px] text-neutral-600 text-center">اسحبي الورقة من اليمين إلى اليسار أو بالعكس. المعاينة لا تغيّر موضع القراءة المحفوظ.</p>
-  <button type="button" className={button+' w-full text-xs'} onClick={onOpenDesk}>فتح الكتاب على المكتب للكتابة وتقليب الصفحات</button>
+  <button type="button" className={button+' w-full text-xs'} onClick={onOpenDesk}>فتح الكتاب في نافذة مستقلة للكتابة</button>
  </div>;
 }
