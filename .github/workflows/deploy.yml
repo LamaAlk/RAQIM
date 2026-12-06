@@ -8,7 +8,7 @@ name: Build & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main", "dev"]
+    branches: ["main", "dev", "feature/binder-paper-separation"]
   workflow_dispatch:
 
 permissions:
@@ -49,12 +49,12 @@ jobs:
       - name: Keep the test build on the "preview" branch (dev only, not deployed)
         if: github.ref == 'refs/heads/dev'
         run: |
-          mkdir -p /tmp/preview && cp dist/index.html /tmp/preview/index.html
+          mkdir -p /tmp/preview && cp -a dist/. /tmp/preview/
           cd /tmp/preview
           git init -q -b preview
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add index.html
+          git add -A
           git commit -q -m "Test build of dev ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview
       - name: Ask main to redeploy with this build under /dev/
@@ -72,8 +72,8 @@ jobs:
           if git ls-remote --exit-code origin preview >/dev/null 2>&1; then
             git fetch -q --depth 1 origin preview
             mkdir -p dist/dev
-            git show FETCH_HEAD:index.html > dist/dev/index.html
-            cp -r dist/icons dist/dev/ 2>/dev/null || true
+            git archive FETCH_HEAD | tar -x -C dist/dev
+            cp -rn dist/icons dist/dev/ 2>/dev/null || true
             sed 's/"name": "RAQIM | lama"/"name": "RAQIM | lama — تعديل"/' dist/manifest.webmanifest > dist/dev/manifest.webmanifest || true
             # mark it clearly as the editing version (appended, so the app's own code is never touched)
             cat >> dist/dev/index.html <<'MARK'
