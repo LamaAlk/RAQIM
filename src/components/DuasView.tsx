@@ -38,6 +38,8 @@ import { DeviceFontMenu } from './DeviceFontMenu';
 import { AlphaOverlayControl, SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
 import { AyahFlowCanvas, AyahFlowCanvasHandle } from './AyahFlowCanvas';
 import { VerseCardsPanel } from './VerseCardsPanel';
+import type { DraggedVerse } from './AyahFlowCanvas';
+import { fetchVerseRun } from '../utils/quranSearch';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
 import { PageRail } from './PageRail';
 import { LIBRARY_SECTION_EVENT, LibrarySectionRequest, takePendingLibrarySection } from '../utils/libraryRequest';
@@ -1405,6 +1407,18 @@ export const DuasView: React.FC<DuasViewProps> = ({
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
   ];
 
+  const saveQuranFavorite=async(v:DraggedVerse)=>{
+    const run=await fetchVerseRun(v.surahNumber,v.ayahNumber,v.ayahEnd??v.ayahNumber);
+    if(run.length!==(v.ayahEnd??v.ayahNumber)-v.ayahNumber+1)throw Error('Incomplete Quran text');
+    const items:LibraryVerseItem[]=await Promise.all(run.map(async hit=>({
+      id:'quran-saved-'+hit.surahNumber+':'+hit.ayahNumber,
+      groupNumber:99,groupLabel:'آياتي المحفوظة',text:hit.text,surahRef:hit.surahName+': '+hit.ayahNumber,surahNumber:hit.surahNumber,ayahNumber:hit.ayahNumber,surahName:hit.surahName,
+      pageNumber:await fetchVersePageNumber(hit.surahNumber,hit.ayahNumber).catch(()=>undefined)||getApproximateVersePage(hit.surahNumber,hit.ayahNumber)
+    })));
+    onUpdateState(prev=>{const old=prev.customLibraryVerses||[];const ids=new Set(items.map(i=>i.id));return {...prev,customLibraryVerses:[...items,...old.filter(i=>!ids.has(i.id))],libraryFavoriteIds:[...new Set([...(prev.libraryFavoriteIds||[]),...ids])]}});
+  };
+  const toggleSavedSurah=(number:number)=>onUpdateState(prev=>({...prev,favoriteSurahs:(prev.favoriteSurahs||[]).includes(number)?(prev.favoriteSurahs||[]).filter(n=>n!==number):[...(prev.favoriteSurahs||[]),number]}));
+  const toggleSavedVerse=(id:string)=>onUpdateState(prev=>{const old=prev.libraryFavoriteIds||[];const saved=id.startsWith('quran-saved-');return {...prev,libraryFavoriteIds:old.includes(id)||saved?old.filter(x=>x!==id):[...old,id],customLibraryVerses:saved?(prev.customLibraryVerses||[]).filter(v=>v.id!==id):prev.customLibraryVerses}});
   const verseToCustomDua = (v: LibraryVerseItem): CustomDuaItem => ({
     id: v.id,
     title: v.surahRef || v.groupLabel,
@@ -1455,6 +1469,11 @@ export const DuasView: React.FC<DuasViewProps> = ({
           <div className="relative flex-1 min-w-0 min-h-0 max-w-[50%]">
             <VerseCardsPanel
               verses={allVerseItems}
+              favoriteSurahs={state.favoriteSurahs||[]}
+              favoriteIds={state.libraryFavoriteIds||[]}
+              onToggleSurah={toggleSavedSurah}
+              onSaveVerse={saveQuranFavorite}
+              onToggleSavedVerse={toggleSavedVerse}
               onAdd={(v) => flowCanvasRef.current?.addVerseToNode(v)}
               onOpenClassicView={() => {
                 stopVerseAudio();
@@ -2010,10 +2029,11 @@ export const DuasView: React.FC<DuasViewProps> = ({
               </section>
               <section className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3 space-y-2">
                 <h3 className="font-semibold text-sm">آياتي المحفوظة</h3>
-                {!(state.customLibraryVerses||[]).some(v=>v.id.startsWith('quran-saved-'))&&<p className="text-xs text-neutral-500">حددي عدة آيات من المصحف ثم احفظيها.</p>}
-                {(state.customLibraryVerses||[]).filter(v=>v.id.startsWith('quran-saved-')).map(v=><div key={v.id} className="border-b py-2 flex items-center gap-2"><button type="button" className="flex-1 text-right" onClick={()=>onJumpToPage(v.pageNumber||1,v.surahNumber+':'+v.ayahNumber)}><p className="font-quran leading-loose text-base">{v.text}</p><small>{v.surahRef}</small></button><button type="button" aria-label="حذف الآية المحفوظة" onClick={()=>onUpdateState(prev=>({...prev,customLibraryVerses:(prev.customLibraryVerses||[]).filter(x=>x.id!==v.id),libraryFavoriteIds:(prev.libraryFavoriteIds||[]).filter(id=>id!==v.id)}))}><Trash2 size={16}/></button></div>)}
+                {!allVerseItems.some(v=>v.id.startsWith('quran-saved-')||favoriteIdSet.has(v.id))&&<p className="text-xs text-neutral-500">حددي عدة آيات من المصحف ثم احفظيها.</p>}
+                {allVerseItems.filter(v=>v.id.startsWith('quran-saved-')||favoriteIdSet.has(v.id)).map(v=><div key={v.id} className="border-b py-2 flex items-center gap-2"><button type="button" className="flex-1 text-right" onClick={()=>onJumpToPage(v.pageNumber||1,v.surahNumber+':'+v.ayahNumber)}><p className="font-quran leading-loose text-base">{v.text}</p><small>{v.surahRef}</small></button><button type="button" aria-label="حذف الآية المحفوظة" onClick={()=>onUpdateState(prev=>({...prev,customLibraryVerses:(prev.customLibraryVerses||[]).filter(x=>x.id!==v.id),libraryFavoriteIds:(prev.libraryFavoriteIds||[]).filter(id=>id!==v.id)}))}><Trash2 size={16}/></button></div>)}
               </section>
 
+              <section className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-3 space-y-2"><h3 className="font-semibold text-sm">الأدعية المحفوظة</h3>{!duas.some(d=>d.isFavorite)&&<p className="text-xs text-neutral-500">اضغطي على القلب بجوار الدعاء في المكتبة.</p>}{duas.filter(d=>d.isFavorite).map(d=><div key={d.id} className="border-b py-2 flex gap-2"><div className="flex-1"><strong className="text-xs">{d.title}</strong><p className="font-quran leading-loose">{d.text}</p></div><button type="button" aria-label="إزالة من مفضلة الأدعية" onClick={()=>handleToggleFavorite(d.id)}><Heart size={16} fill="currentColor"/></button></div>)}</section>
               <button
                 type="button"
                 onClick={() => setLibrarySection('ayah_flow')}
