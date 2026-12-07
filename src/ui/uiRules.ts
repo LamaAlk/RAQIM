@@ -46,8 +46,13 @@ const windowName = (win: Element): string => {
   const known = win.getAttribute('data-ui-win');
   if (known) return known;
   if (lastRailLabel && performance.now() - lastRailAt < 2500) return lastRailLabel;
-  const heading = win.querySelector('h1,h2,h3,h4,span,p');
-  return stable(heading?.textContent || '') || 'نافذة';
+  // the first heading whose words do not change (a month or a page number would)
+  for (const h of win.querySelectorAll('h1,h2,h3,h4,span,p')) {
+    if (h.closest('button')) continue;
+    const t = stable(h.textContent || '');
+    if (t.length > 1 && !/[0-9٠-٩]/.test(t)) return t;
+  }
+  return 'نافذة';
 };
 
 /** The blocks of a window: step through single wrappers, then each child that holds a button. */
