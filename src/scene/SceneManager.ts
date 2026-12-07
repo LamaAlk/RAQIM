@@ -68,6 +68,9 @@ export class SceneManager {
   this.renderer.setPixelRatio(window.devicePixelRatio || 1);
   this.renderer.shadowMap.enabled=true;
   this.renderer.shadowMap.type=THREE.PCFShadowMap;
+  // Shadows are kept as a snapshot and redrawn only when a light or a shadow-casting body changes.
+  this.renderer.shadowMap.autoUpdate=false;
+  this.renderer.shadowMap.needsUpdate=true;
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;
   this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
   this.camera.position.set(0,4,6);
@@ -204,6 +207,7 @@ export class SceneManager {
   try {
    this.onFrame?.();
    if(this.shadowCheck++%30===0)this.fitShadowBudget();
+   this.refreshShadowSnapshot();
    const updated=sample?performance.now():0;
    this.effects.render();
    if(sample)recordFrame(updated-started,performance.now()-updated,this.renderer.info);
@@ -215,6 +219,27 @@ export class SceneManager {
 /** Every shadow-casting light adds a texture unit to each lit material. On a GPU with 16 units the
   *  richest materials (the commode table, the calendar leather) fail to compile and render black once
   *  too many lamps cast shadows, so only the strongest few keep their shadow; the rest still light. */
+/** The desk only moves in set ways (camera stations, a lamp switched, a page turned, a body moved),
+  *  so the shadow maps are a snapshot: each frame a cheap fingerprint of every shadow-casting light and
+  *  body is compared, and the shadows are redrawn only when it changes. Moving the camera alone
+  *  redraws nothing. */
+ private shadowPrint=NaN;
+ private refreshShadowSnapshot(){
+  let print=0,k=1;
+  const add=(v:number)=>{print+=v*k;k=k*1.000173+.731;if(k>1e4)k=1.37};
+  this.scene.traverse(o=>{
+   if(o instanceof THREE.Light){
+    if(!o.castShadow&&!(o as THREE.Light&{isAmbientLight?:boolean}).isAmbientLight){add(o.visible?1:0);return}
+    add(o.visible?3:2);add(o.intensity);o.matrixWorld.elements.forEach(add);
+    const target=(o as THREE.SpotLight).target;if(target)target.matrixWorld.elements.forEach(add);
+    if(o instanceof THREE.SpotLight){add(o.angle);add(o.distance);add(o.penumbra)}
+    return;
+   }
+   if((o as THREE.Mesh).isMesh&&o.castShadow){add(o.visible?5:4);o.matrixWorld.elements.forEach(add);
+    const g=(o as THREE.Mesh).geometry;add(g.id);const pos=g.attributes.position as THREE.BufferAttribute|undefined;add(pos?.version??0)}
+  });
+  if(print!==this.shadowPrint){this.shadowPrint=print;this.renderer.shadowMap.needsUpdate=true}
+ }
  private shadowCheck=0;
  private fitShadowBudget(){
   const budget=Math.max(2,this.renderer.capabilities.maxTextures-11);
