@@ -58,7 +58,7 @@ export function loadSavedState(): AppState {
       saveState(freshState);
       return freshState;
     }
-    const parsed = sanitizeStateEmails(JSON.parse(raw));
+    const parsed = withFont(sanitizeStateEmails(JSON.parse(raw)));
     const todayIso = new Date().toISOString().split('T')[0];
 
     const sanitized: AppState = {
@@ -148,9 +148,43 @@ export function resetToTemplateState(): AppState {
   return fresh;
 }
 
+/**
+ * The uploaded content font (a data URL of a few megabytes) is kept under its own key and written
+ * only when it changes, instead of being re-serialised with the whole state on every edit.
+ */
+const FONT_KEY = 'RAQIM_CUSTOM_FONT_DATA_V1';
+let lastSavedFont: string | null | undefined;
+
+function withoutFont(state: AppState): AppState {
+  const prefs = state.calendarPreferences;
+  const font = prefs?.customFontDataUrl ?? null;
+  if (font !== lastSavedFont) {
+    try {
+      if (font) localStorage.setItem(FONT_KEY, font);
+      else localStorage.removeItem(FONT_KEY);
+      lastSavedFont = font;
+    } catch (err) {
+      console.error('Error saving the custom font:', err);
+      return state; // could not store it apart: keep it inside the state
+    }
+  }
+  if (!prefs || !font) return state;
+  const { customFontDataUrl: _font, ...rest } = prefs;
+  return { ...state, calendarPreferences: rest as typeof prefs };
+}
+
+function withFont(parsed: any): any {
+  const prefs = parsed?.calendarPreferences;
+  if (!prefs || prefs.customFontDataUrl || !prefs.customFontName) return parsed;
+  const font = localStorage.getItem(FONT_KEY);
+  if (!font) return parsed;
+  lastSavedFont = font;
+  return { ...parsed, calendarPreferences: { ...prefs, customFontDataUrl: font } };
+}
+
 export function saveState(state: AppState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStateEmails(state)));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStateEmails(withoutFont(state))));
   } catch (err) {
     console.error('Error saving state to localStorage:', err);
   }

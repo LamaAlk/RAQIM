@@ -35,7 +35,7 @@ import {
 } from './cloud';
 import { allows, buildSahifaView, planSharingOf, shrinkStickersForView } from './sahifaViews';
 import { freshStateWithLibrary, mergePublicLibrary, newPublicStickers, parseSharedLibrary } from './library';
-import { backupDeviceData } from '../utils/deviceBackup';
+import { backupDeviceData, pruneDeviceBackups } from '../utils/deviceBackup';
 import { CommunitySticker } from '../types';
 
 export type SyncStatus = 'local' | 'loading' | 'synced' | 'saving' | 'error';
@@ -162,6 +162,11 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
 
   // True once the account's data has been loaded into the app; only then do we upload.
   const hydratedUidRef = useRef<string | null>(null);
+  // Clear the pile of old safety copies once per app start (keeps the newest few).
+  useEffect(() => {
+    const t = window.setTimeout(() => void pruneDeviceBackups(), 8000);
+    return () => window.clearTimeout(t);
+  }, []);
   const stateRef = useRef(state);
   stateRef.current = state;
   const profileRef = useRef(profile);
@@ -256,7 +261,7 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
         nextAccountStartsFresh = false;
         if (stateJson || startFresh) {
           // Keep a safety copy of whatever was on this device before replacing it.
-          await backupDeviceData(stateRef.current, stateJson ? 'sign-in' : 'new-account');
+          await backupDeviceData(stateRef.current, stateJson ? 'sign-in' : 'new-account', user.uid);
         }
         if (stateJson) {
           const loaded = JSON.parse(stateJson) as AppState;
