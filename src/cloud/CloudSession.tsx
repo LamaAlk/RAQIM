@@ -35,6 +35,8 @@ import {
 } from './cloud';
 import { allows, buildSahifaView, planSharingOf, shrinkStickersForView } from './sahifaViews';
 import { freshStateWithLibrary, mergePublicLibrary, newPublicStickers, parseSharedLibrary } from './library';
+import { lookFromLibrary } from './publicLookBoot';
+import { startLookPublisher, wearLookState } from './publicLook';
 import { backupDeviceData, pruneDeviceBackups } from '../utils/deviceBackup';
 import { CommunitySticker } from '../types';
 
@@ -316,10 +318,33 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Guests also receive the public lists and notebook styles.
+  // Guests also receive the public lists and notebook styles, and the look of the admin's desk
+  // (calendar / notebook look, theme, app font) — a visitor sees what the admin sees.
   useEffect(() => {
-    if (guest && !user) void receivePublicLibrary();
+    if (!(guest && !user)) return;
+    void receivePublicLibrary();
+    void (async () => {
+      const look = lookFromLibrary(await loadSharedLibrary().catch(() => null));
+      if (look?.state) onPatchState((prev) => wearLookState(prev, look.state!));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, user, receivePublicLibrary]);
+
+  // The admin: every change to the look of her desk is published for visitors.
+  const isAdmin = isAdminUser(user);
+  const lookPublisherRef = useRef<ReturnType<typeof startLookPublisher> | null>(null);
+  useEffect(() => {
+    if (!isAdmin) return;
+    const publisher = startLookPublisher(() => stateRef.current);
+    lookPublisherRef.current = publisher;
+    return () => {
+      publisher.stop();
+      lookPublisherRef.current = null;
+    };
+  }, [isAdmin]);
+  useEffect(() => {
+    lookPublisherRef.current?.stateChanged();
+  }, [state.calendarPreferences, state.theme, state.appFontFamily, state.appFontScale]);
 
   const flushNow = useCallback(async () => {
     if (!user || hydratedUidRef.current !== user.uid) return;
