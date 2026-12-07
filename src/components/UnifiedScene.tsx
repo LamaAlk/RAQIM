@@ -16,8 +16,7 @@ import { loadStudioSky } from '../scene/CustomStudioSky';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { STUDIO_LIGHTING, skyLightDefaults } from '../scene/StudioLighting';
 import { bindCommodeDrawers, loadCommodeTable } from '../scene/CommodeTable';
-import type { loadBinderAtlas } from '../scene/BinderAtlas';
-const BINDER_REGION_SELECT='raqim:binder-region-select';
+import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts, writeParts } from '../utils/partsStore';
 import React,{useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
@@ -29,8 +28,10 @@ import {solid,framedBoard} from '../scene/GeometryFactory';
 import {RaqimMaterialBridge,type PreviewCover} from '../scene/RaqimMaterialBridge';
 import {InteractionManager} from '../scene/InteractionManager';
 import {disposeModel} from '../scene/OpenModels';
-import type { deskBookModel } from '../scene/DeskBooks3D';
+import { deskBookModel } from '../scene/DeskBooks3D';
 import { WB_EVENT, type WhiteboardRequest } from './Whiteboard';
+import {notebookModel} from '../scene/NotebookModel';
+import {calendarModel} from '../scene/DeskModels';
 import {lampModel} from '../scene/LampModels';
 import {stickyNote} from '../scene/StickyNotes';
 import {BoardLayer,noteColors,readBoardState,type BoardLayout,type BoardState} from '../scene/BoardLayer';
@@ -62,7 +63,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    if(!contentRef.current?.books.some(book=>book.id===id))return;
    setSidePlans(false);setReaderId(id);setSelected(id);
    runtime.current?.camera.tiltHead(deskCameraAngles.top);
-   setPreset(null);setActiveStation(null);setFocusMode(null);focusRef.current=null;
+   setPreset(null);setActiveStation(null);setFocusMode(null);
   };
   window.addEventListener(OPEN_DESK_BOOK_EVENT,open);
   return()=>window.removeEventListener(OPEN_DESK_BOOK_EVENT,open);
@@ -174,9 +175,14 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  boardLamp.userData.sceneId='lamp-board';
  cornerLamp.userData.sceneId='lamp-floor';
  notebookLamp.userData.sceneId='lamp-desk';
- // Archive legacy desk items: no model or texture allocation on startup.
- graph.get('notebook').visible=false;
- graph.get('calendar').visible=false;
+ const notebookCover=materials.get('notebook-cover'),notebookPaper=materials.get('notebook-paper');
+ const boundNotebook=notebookModel(notebookCover,notebookPaper,materials.get('notebook-binding'),false);
+ boundNotebook.scale.set(1.25,1,.93);
+ add('notebook',boundNotebook);
+ graph.get('notebook').position.set(-1.12,.111,.32);
+ graph.get('notebook').rotation.y=.075;
+ add('calendar',calendarModel(materials.get('calendar-paper'),materials.get('calendar-leather')));
+ graph.get('calendar').position.set(1.24,.13,.035);
  const calendarRoot=graph.get('calendar');
  const originalCalendarChildren=[...calendarRoot.children];
  let customCalendar:THREE.Object3D|undefined,loadedCalendarId='',modelGeneration=0,modelsDisposed=false;
@@ -188,7 +194,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  };
  const syncUserModels=async()=>{
   const generation=++modelGeneration;
-  const calId='',placements=modelPlacements();
+  const calId=modelSelection('calendar'),placements=modelPlacements();
   const valid=()=>!modelsDisposed&&generation===modelGeneration;
   try{
    if(calId!==loadedCalendarId){
@@ -222,7 +228,11 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  window.addEventListener(MODEL_CHANGE,syncUserModels);const initialUserModels=bootTask('scene: selected user models',syncUserModels);
 
  const sideBooks = new Map<string,ReturnType<typeof deskBookModel>>();
- graph.get('books').visible=false;
+ (contentRef.current?.books ?? []).forEach((item,index)=>{
+  const model=deskBookModel(item,index,notebookPaper,materials.get('notebook-binding'));
+  scene.register(item.id,model.root,'books');
+  sideBooks.set(item.id,model);
+ });
  add('timeline',solid({width:2.2,height:.04,depth:.65},materials.get('calendar-paper')));
  graph.get('timeline').position.set(3.8,.14,1.18);
  const movable=['timeline'];
@@ -489,7 +499,14 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  };
  window.addEventListener(PAPER_DRAG_EVENT,onPaperDrag);
  window.addEventListener('raqim-parts-change',syncBinder);
- const initialBinder=Promise.resolve();
+ const initialBinder=bootTask('scene: binder',()=>loadBinderAtlas(scene.renderer.capabilities.getMaxAnisotropy(),notebookPaper)).then(model=>{
+  if(!alive){model.dispose();return}
+  binder=model;
+  model.root.scale.setScalar(1.28);
+  scene.register('binder-sample',model.root,'notebook');
+  boundNotebook.visible=false;
+  syncBinder();
+ }).catch(error=>{if(alive)setError(String(error))});
  const imported:THREE.Object3D[]=[];
  const initialTable=bootTask('scene: commode table',()=>loadCommodeTable(
  new THREE.Vector3(tableWidth,tableHeight+tabletopY-floorY,tableDepth),
@@ -554,7 +571,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   for(const id of ['board','notebook','calendar'] as const){
    const button=focusButtons.current[id];if(!button)continue;
    const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
-   if(!object||!object.visible||id!=='board'){button.style.visibility='hidden';continue;}
+   if(!object){button.style.visibility='hidden';continue;}
    if(id==='board'){focusBounds.setFromObject(object);focusPoint.set(focusBounds.max.x-.08,focusBounds.max.y-.08,focusBounds.max.z+.02);}
    else{if(id==='calendar')focusPoint.set(.91,.067,-.70);else if(scene.objects.has('binder-sample'))focusPoint.set(.54,.092,-.435);else focusPoint.set(1.15,.11,-.62);object.localToWorld(focusPoint);}
    const p=focusPoint;
@@ -733,17 +750,17 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
   {focusMode&&<button type="button" onClick={exitFocus} className="absolute left-3 top-3 z-[60] flex items-center gap-1 rounded-lg bg-[#211913]/90 px-3 py-2 text-xs font-normal text-[#fff1da] shadow" aria-label="الرجوع إلى المكتب"><Minimize2 size={16}/> الرجوع إلى المكتب</button>}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
-   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();setReaderId(null)}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
+   {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
    {!loading && runtime.current && <><span className="desk-bar-sep" aria-hidden="true" /><div role="group" aria-label="محطات الكاميرا الجاهزة" className="flex p-0.5">
-    {deskStationPresets.filter(item=>item.id==='desk'||item.id==='board').map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>item.id==='board'&&boardPanel?setBoardPanel(false):recallPreset(item.id)}><Icon size={18} /></button>})}
+    {deskStationPresets.slice(0,4).map(item=>{const Icon=stationIcons[item.id]??Camera;return <button key={item.id} type="button" data-tip={item.label} aria-label={item.label} aria-pressed={preset===item.id} onClick={()=>item.id==='board'&&boardPanel?setBoardPanel(false):recallPreset(item.id)}><Icon size={18} /></button>})}
    </div></>}
    {content && <><span className="desk-bar-sep" aria-hidden="true" />
-    <button hidden type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
-    {false && content.renderedSpread && notebook && <>
+    <button type="button" data-tip="صفحات الدفتر" aria-label="صفحات الدفتر" onClick={()=>{content.onNotebookPages()}}><BookOpen size={18} /></button>
+    {content.renderedSpread && notebook && <>
      <button type="button" data-tip="الصفحة السابقة" aria-label="الصفحة السابقة" disabled={notebook.page<=1} onClick={()=>stepPage(-1)}><ChevronRight size={18} /></button>
      <button type="button" data-tip="الصفحة التالية" aria-label="الصفحة التالية" disabled={notebook.page+1>=notebook.count} onClick={()=>stepPage(1)}><ChevronLeft size={18} /></button>
     </>}
-    <button hidden type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
+    <button type="button" data-tip="كتب المكتب" aria-label="كتب المكتب" onClick={()=>{recallPreset('books');setReaderId(null)}}><Library size={18} /></button>
    </>}
    {!loading && runtime.current && <>
     <span className="desk-bar-sep" aria-hidden="true" />
@@ -833,8 +850,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    {content?.books.map(item=><button key={item.id} type="button" className="desk-plans-ribbon absolute"
     data-desk-projected="book-ribbon" data-desk-object={item.id} aria-label={`خطط ${item.title||bookTitles[item.shape]}`}
     onClick={()=>{setReaderId(item.id);setSidePlans(true)}}>الخطط</button>)}
+   {reader&&content&&<DeskPreviewBook book={reader} planning={sidePlans} onSection={changeSideSection}
+    update={content.onBookChange} typography={content.typography} close={()=>setReaderId(null)} />}
   </div>
-  {reader&&content&&<div className="absolute inset-0 z-[70] grid place-items-center bg-black/20" onClick={()=>setReaderId(null)}><div className="relative w-[min(92vw,560px)] h-[min(82vh,430px)] bg-white rounded-lg overflow-hidden" onClick={e=>e.stopPropagation()}><DeskPreviewBook standalone book={reader} planning={sidePlans} onSection={changeSideSection} update={content.onBookChange} typography={content.typography} close={()=>setReaderId(null)}/></div></div>}
   {error&&<div role="alert" className="absolute left-3 top-28 z-30 text-white">{error}</div>}
   {selected&&<div className="pointer-events-none absolute bottom-[4.5rem] z-30 left-1/2 max-w-[calc(100%-280px)] -translate-x-1/2 truncate text-white">{selected==='binder-sample'?'دفتر المكتب':content?.books.find(item=>item.id===selected)?.title|| (selected.startsWith('desk-drawer-')?`درج ${selected.slice(-1)}`:selected)}</div>}
  </div>;
