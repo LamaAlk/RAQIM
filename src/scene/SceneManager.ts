@@ -203,6 +203,7 @@ export class SceneManager {
   const finishFirst=this.firstRender?beginBootPhase('scene: first render submission'):undefined;
   try {
    this.onFrame?.();
+   if(this.shadowCheck++%30===0)this.fitShadowBudget();
    const updated=sample?performance.now():0;
    this.effects.render();
    if(sample)recordFrame(updated-started,performance.now()-updated,this.renderer.info);
@@ -211,5 +212,23 @@ export class SceneManager {
   } catch(error){finishFirst?.('error');this.failed=true;this.report(error);return}
   this.schedule();
  };
+/** Every shadow-casting light adds a texture unit to each lit material. On a GPU with 16 units the
+  *  richest materials (the commode table, the calendar leather) fail to compile and render black once
+  *  too many lamps cast shadows, so only the strongest few keep their shadow; the rest still light. */
+ private shadowCheck=0;
+ private fitShadowBudget(){
+  const budget=Math.max(2,this.renderer.capabilities.maxTextures-11);
+  const casters:THREE.Light[]=[];
+  this.scene.traverse(o=>{
+   if(!(o instanceof THREE.SpotLight||o instanceof THREE.PointLight||o instanceof THREE.DirectionalLight))return;
+   if(o.userData.wantsShadow===undefined)o.userData.wantsShadow=o.castShadow;
+   if(!o.userData.wantsShadow)return;
+   let shown=o.intensity>0;
+   for(let n:THREE.Object3D|null=o;n&&shown;n=n.parent)if(!n.visible)shown=false;
+   if(shown)casters.push(o);else if(o.castShadow)o.castShadow=false;
+  });
+  casters.sort((a,b)=>Number(b instanceof THREE.DirectionalLight)-Number(a instanceof THREE.DirectionalLight)||b.intensity-a.intensity);
+  casters.forEach((light,i)=>{const keep=i<budget;if(light.castShadow!==keep)light.castShadow=keep});
+ }
  dispose(){if(this.disposed)return;this.disposed=true;this.onAfterRender=undefined;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
