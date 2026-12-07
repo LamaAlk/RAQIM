@@ -1,0 +1,380 @@
+[
+ {
+  "name": "",
+  "type": "Scene",
+  "depth": 0,
+  "meshes": 129
+ },
+ {
+  "name": "room",
+  "type": "Group",
+  "depth": 1,
+  "meshes": 122
+ },
+ {
+  "name": "floor",
+  "type": "Group",
+  "depth": 2,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 3,
+  "meshes": 1
+ },
+ {
+  "name": "wall",
+  "type": "Group",
+  "depth": 2,
+  "meshes": 15
+ },
+ {
+  "name": "board",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 9
+ },
+ {
+  "name": "board-frame",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 5
+ },
+ {
+  "name": "board-surface",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 4
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 3,
+  "meshes": 1
+ },
+ {
+  "name": "lamp-board",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 5
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 2
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 4,
+  "meshes": 0
+ },
+ {
+  "name": "table",
+  "type": "Group",
+  "depth": 2,
+  "meshes": 106
+ },
+ {
+  "name": "calendar",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 3
+ },
+ {
+  "name": "",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 3
+ },
+ {
+  "name": "notebook",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 17
+ },
+ {
+  "name": "binder-sample",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 2
+ },
+ {
+  "name": "books",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 57
+ },
+ {
+  "name": "desk-square",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 19
+ },
+ {
+  "name": "desk-portrait",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 19
+ },
+ {
+  "name": "desk-landscape",
+  "type": "Group",
+  "depth": 4,
+  "meshes": 19
+ },
+ {
+  "name": "timeline",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "lamp-floor",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 12
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 4,
+  "meshes": 0
+ },
+ {
+  "name": "lamp-desk",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 10
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 1
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 4,
+  "meshes": 0
+ },
+ {
+  "name": "sticky-note",
+  "type": "Mesh",
+  "depth": 3,
+  "meshes": 1
+ },
+ {
+  "name": "sticky-note",
+  "type": "Mesh",
+  "depth": 3,
+  "meshes": 1
+ },
+ {
+  "name": "chinese_commode_table",
+  "type": "Group",
+  "depth": 3,
+  "meshes": 4
+ },
+ {
+  "name": "chinese_commode",
+  "type": "Mesh",
+  "depth": 4,
+  "meshes": 4
+ },
+ {
+  "name": "lights",
+  "type": "Group",
+  "depth": 2,
+  "meshes": 0
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 1,
+  "meshes": 0
+ },
+ {
+  "name": "sky-directional-shadow",
+  "type": "DirectionalLight",
+  "depth": 1,
+  "meshes": 0
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 1,
+  "meshes": 0
+ },
+ {
+  "name": "",
+  "type": "DirectionalLight",
+  "depth": 1,
+  "meshes": 0
+ },
+ {
+  "name": "",
+  "type": "Object3D",
+  "depth": 1,
+  "meshes": 0
+ },
+ {
+  "name": "",
+  "type": "HemisphereLight",
+  "depth": 1,
+  "meshes": 0
+ }
+]
