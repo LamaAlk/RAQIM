@@ -26,13 +26,15 @@ const savable = (t: unknown): boolean => {
   );
 };
 
-export async function exportSceneGlb(): Promise<{ ok: boolean; bytes?: number; error?: string }> {
+/** The scene as .glb bytes (shared by the admin button and the build-time export). */
+export async function sceneGlbData(): Promise<ArrayBuffer> {
   const m = active;
-  if (!m) return { ok: false, error: 'المشهد ثلاثي الأبعاد غير مفتوح' };
+  if (!m) throw Error('المشهد ثلاثي الأبعاد غير مفتوح');
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const restore: Array<() => void> = [];
   const hidden: THREE.Object3D[] = [];
   m.scene.traverse((o) => {
+    if (!o.name && typeof o.userData.sceneId === 'string') o.name = o.userData.sceneId;
     // helpers and screen-space bits are not part of the room
     if ((o as THREE.Object3D & { isHelper?: boolean }).isHelper || o.type.endsWith('Helper') || o instanceof THREE.Sprite) {
       if (o.visible) {
@@ -66,11 +68,22 @@ export async function exportSceneGlb(): Promise<{ ok: boolean; bytes?: number; e
     cam.name = 'cam_current_view';
     m.scene.add(cam);
     restore.push(() => m.scene.remove(cam));
-    const data = (await new GLTFExporter().parseAsync(m.scene, {
+    return (await new GLTFExporter().parseAsync(m.scene, {
       binary: true,
       onlyVisible: true,
       maxTextureSize: 2048,
     })) as ArrayBuffer;
+  } finally {
+    restore.reverse().forEach((f) => f());
+    hidden.forEach((o) => (o.visible = true));
+    m.scene.background = bg;
+    m.scene.environment = env;
+  }
+}
+
+export async function exportSceneGlb(): Promise<{ ok: boolean; bytes?: number; error?: string }> {
+  try {
+    const data = await sceneGlbData();
     const blob = new Blob([data], { type: 'model/gltf-binary' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -83,15 +96,41 @@ export async function exportSceneGlb(): Promise<{ ok: boolean; bytes?: number; e
     return { ok: true, bytes: data.byteLength };
   } catch (e) {
     return { ok: false, error: String(e) };
-  } finally {
-    restore.reverse().forEach((f) => f());
-    hidden.forEach((o) => (o.visible = true));
-    m.scene.background = bg;
-    m.scene.environment = env;
   }
 }
 
 if (typeof window !== 'undefined') {
+  // build-time export (scripts/export-scene.mjs opens the site with ?export-scene)
+  if (location.search.includes('export-scene')) {
+    const w = window as unknown as Record<string, unknown>;
+    w.__raqimSceneReady = () => {
+      let meshes = 0;
+      active?.scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.visible) meshes++;
+      });
+      return meshes;
+    };
+    w.__raqimSceneGlbBase64 = async () => {
+      const bytes = new Uint8Array(await sceneGlbData());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    };
+    w.__raqimSceneOutline = () => {
+      const out: Array<{ name: string; type: string; depth: number; meshes: number }> = [];
+      const walk = (o: THREE.Object3D, depth: number) => {
+        if (!o.visible) return;
+        let meshes = 0;
+        o.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh && c.visible) meshes++;
+        });
+        out.push({ name: o.name || o.userData.sceneId || '', type: o.type, depth, meshes });
+        if (depth < 4) o.children.forEach((c) => walk(c, depth + 1));
+      };
+      if (active) walk(active.scene, 0);
+      return out;
+    };
+  }
   window.addEventListener(EXPORT_GLB_EVENT, () => {
     void exportSceneGlb().then((r) => {
       if (!r.ok) window.alert('تعذّر التصدير: ' + r.error);

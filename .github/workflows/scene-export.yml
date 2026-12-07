@@ -1,0 +1,28 @@
+# Builds the site, opens it headless and saves the desk scene as a .glb for Blender
+# (pushed to branch scene-export-out). Runs only from branch scene-export.
+name: Export desk scene for Blender
+on:
+  push:
+    branches: ["scene-export"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run build
+      - run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - run: node scripts/export-scene.mjs
+      - name: Push the result to branch scene-export-out
+        run: |
+          cd out
+          git init -q -b scene-export-out
+          git config user.name "raqim-export" && git config user.email "export@users.noreply.github.com"
+          git add -A && git commit -q -m "Desk scene export ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" scene-export-out
