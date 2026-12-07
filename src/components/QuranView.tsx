@@ -33,7 +33,8 @@ function getMushafRows(page:number,verses:VerseItem[]){
     if(!pageWords.length)return null;
     for(const word of pageWords){
       const line=Number(word.line_number);
-      const label=word.char_type_name==='end'?'۞'+toArIndic(verse.verse_number):word.text_qpc_hafs||word.text_uthmani||word.text||'';
+      // The Madinah font draws the ayah number inside its own single ornamented circle: no mark is added.
+      const label=word.char_type_name==='end'?(word.text_qpc_hafs||toArIndic(verse.verse_number)):word.text_qpc_hafs||word.text_uthmani||word.text||'';
       if(!Number.isInteger(line)||line<1||line>count||!label||/[\uE000-\uF8FF]/.test(label))return null;
       const list=lines.get(line)||[];list.push({word,verse,label});lines.set(line,list);
     }
@@ -278,7 +279,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const tasmee=useTasmee(spreadWords);
 
   // a new spread starts hidden again
-  useEffect(()=>{setRevealed(new Set());tasmee.reset();setShowReport(false)},[page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{setRevealed(new Set());fingerFrontier.current=null;tasmee.reset();setShowReport(false)},[page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wordClass=(key:string)=>{
     if(mode==='finger')return revealed.has(key)?'raqim-word':'raqim-word is-hidden';
@@ -286,7 +287,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
     return '';
   };
 
-  /** Finger mode: the finger rests under a line, so look just above it; touching a word shows it and the next one. */
+  /** Finger mode: the first touch picks where to start; after that words appear one at a time, in
+   *  order and only forward — a word shows only when it is the next one after the last shown, so
+   *  skipping ahead or going back reveals nothing. The finger rests under a line, so look just above it. */
+  const fingerFrontier=useRef<number|null>(null);
   const revealAt=(x:number,y:number)=>{
     const lineHeight=containerRef.current?.querySelector<HTMLElement>('.raqim-mushaf-line')?.offsetHeight||28;
     for(const dy of [lineHeight*.55,lineHeight*.2,lineHeight*.9]){
@@ -294,9 +298,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
       const key=el?.dataset.wkey;
       const index=key!=null?wordIndex.get(key):undefined;
       if(index==null)continue;
-      const next=spreadWords[index+1]?.key;
-      if(revealed.has(key!)&&(!next||revealed.has(next)))return;
-      setRevealed(old=>{const s2=new Set(old);s2.add(key!);if(next)s2.add(next);return s2});
+      const frontier=fingerFrontier.current;
+      if(frontier!=null&&index!==frontier+1)return; // only the very next word
+      fingerFrontier.current=index;
+      setRevealed(old=>{const s2=new Set(old);s2.add(key!);return s2});
       return;
     }
   };
@@ -421,10 +426,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
           <div role="group" aria-label="طريقة القراءة" className="flex rounded border overflow-hidden">
             {([['read','قراءة',null],['finger','بالإصبع',<Hand key="h" size={14}/>],['voice','تسميع بالصوت',<Mic key="m" size={14}/>]] as const).map(([id,label,icon])=>
               <button key={id} type="button" aria-pressed={mode===id} disabled={id!=='read'&&!modesAvailable}
-                onClick={()=>{tasmee.reset();setRevealed(new Set());setSelecting(false);setMode(id)}}
+                onClick={()=>{tasmee.reset();setRevealed(new Set());fingerFrontier.current=null;setSelecting(false);setMode(id)}}
                 className={'px-2 py-1 flex items-center gap-1 disabled:opacity-40 '+(mode===id?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>{icon}{label}</button>)}
           </div>
-          {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>setRevealed(new Set())}>إخفاء من جديد</button>}
+          {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>{setRevealed(new Set());fingerFrontier.current=null}}>إخفاء من جديد</button>}
           {mode==='voice'&&(tasmee.status==='listening'
             ?<button type="button" className="rounded bg-[#B42318] text-white px-3 py-1 flex items-center gap-1" onClick={tasmee.stop}><Square size={12}/> إنهاء التسميع</button>
             :<button type="button" className="rounded bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311] px-3 py-1 flex items-center gap-1" disabled={!tasmeeSupported()} onClick={tasmee.start}><Mic size={14}/> {tasmee.status==='done'?'تسميع من جديد':'ابدئي التسميع'}</button>)}
