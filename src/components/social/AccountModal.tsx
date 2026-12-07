@@ -51,6 +51,7 @@ import {
   normalizeCode,
 } from '../../utils/userCodeAuth';
 import { UserBarcodeCard } from '../UserBarcodeCard';
+import { GoogleEmailLink, GoogleSignInButton } from './GoogleLink';
 import { Btn, Card, Modal, NameWithCode, Notice, PrivacyPicker, SectionTitle, Tabs, TextField } from './ui';
 
 type Section = 'account' | 'friends' | 'privacy';
@@ -286,6 +287,7 @@ export const SignInPanel: React.FC<{ welcome?: boolean; startWithLogin?: boolean
         </form>
       </Card>
       )}
+      {mode === 'login' && <GoogleSignInButton className="mx-auto" onError={(m) => setError(m)} />}
       <button
         type="button"
         onClick={() => {
@@ -591,6 +593,8 @@ const MyAccountPanel: React.FC<{ isDark: boolean; onSignedOut: () => void }> = (
           {session.isAdmin && ' · حساب المشرفة'}
         </div>
       </Card>
+
+      {!session.isAdmin && <Card><GoogleEmailLink /></Card>}
 
       <Card>
         <TextField label="الاسم" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />

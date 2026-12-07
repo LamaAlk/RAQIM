@@ -359,6 +359,36 @@ export async function loginWithCode(code: string, password: string): Promise<voi
   check(await sb().auth.signInWithPassword({ email: codeToEmail(clean), password }));
 }
 
+// ── Google (Gmail): a verified Google identity linked to an existing code account ──
+// The account and its uid stay the same. Google-only sign-ups stay blocked by guard_signup, so the
+// Google button signs in only accounts that linked Google first.
+const returnToApp = () => window.location.origin + window.location.pathname;
+export async function linkGoogleEmail(): Promise<void> {
+  const { data, error } = await sb().auth.getUser();
+  if (error || !data.user) throw new CloudError('auth', 'سجلي الدخول بالكود أولاً.');
+  if (isAdminUser({ uid: data.user.id, email: data.user.email || '' } as CloudUser)) throw new CloudError('admin', 'ربط حساب المشرفة غير متاح.');
+  const res = await sb().auth.linkIdentity({ provider: 'google', options: { redirectTo: returnToApp(), queryParams: { prompt: 'select_account' } } });
+  if (res.error) throw new CloudError('google', res.error.message);
+}
+export async function loginWithGoogleEmail(): Promise<void> {
+  const res = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnToApp(), queryParams: { prompt: 'select_account' } } });
+  if (res.error) throw new CloudError('google', res.error.message);
+}
+export async function linkedGoogleEmail(): Promise<string> {
+  const res = await sb().auth.getUserIdentities();
+  if (res.error) return '';
+  const identity = res.data?.identities?.find((item: { provider: string }) => item.provider === 'google');
+  const email = identity?.identity_data?.email;
+  return typeof email === 'string' ? email : '';
+}
+export async function unlinkGoogleEmail(): Promise<void> {
+  const res = await sb().auth.getUserIdentities();
+  const identity = res.data?.identities?.find((item: { provider: string }) => item.provider === 'google');
+  if (!identity) return;
+  const out = await sb().auth.unlinkIdentity(identity);
+  if (out.error) throw new CloudError('google', out.error.message);
+}
+
 /** Admin sign-in ("admin" + password). Creates her code and profile on first sign-in. */
 export async function loginAsAdmin(loginName: string, password: string, nameIfNew = 'لمى'): Promise<void> {
   if (loginName.trim().toLowerCase() !== ADMIN_LOGIN_NAME) {

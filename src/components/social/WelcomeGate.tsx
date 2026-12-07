@@ -18,6 +18,7 @@ import {
 import { markNextAccountFresh, useCloudSession } from '../../cloud/CloudSession';
 import { generateRandomUserCode, normalizeCode } from '../../utils/userCodeAuth';
 import { ForgotPasswordPanel } from './AccountModal';
+import { GoogleSignInButton } from './GoogleLink';
 import frameUrl from '../../assets/brand/welcome-frame.webp';
 
 const GREEN = '#1E5A2A';
@@ -429,6 +430,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
           >
             {loginMode === 'admin' ? 'Sign in with a code' : 'Sign in as admin'}
           </button>
+          {loginMode !== 'admin' && <GoogleSignInButton onError={(m) => setLoginError(m)} />}
           {deviceHasData && (
             <p className="px-3 text-[11px] text-[#7A3A12] dark:text-[#E2B985]">
               على هذا الجهاز بيانات سابقة. إذا كانت لك فادخل بحسابك لتُحفظ فيه.
