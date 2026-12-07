@@ -4,7 +4,7 @@ name: Build & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main", "fur-materials", "feature/binder-paper-separation", "feature/physical-book-sheets", "feature/full-open-book-spreads"]
+    branches: ["main", "feature/binder-paper-separation", "feature/physical-book-sheets", "feature/full-open-book-spreads"]
   workflow_dispatch:
 
 permissions:
