@@ -3,15 +3,15 @@
  * (signing in to another account, or a new account starting clean).
  * Kept in its own IndexedDB database so it is never overwritten by the app.
  *
- * Only the newest few are kept: a copy was once taken on every app start while signed in, and they
- * piled up to hundreds of megabytes on a device.
+ * There is ONE copy, and every new copy replaces it: a copy was once added on every app start while
+ * signed in, and they piled up to hundreds of megabytes on a device.
  */
 import { AppState } from '../types';
 import { CalendarSticker, loadCalendarStickers } from './stickerStorage';
 
 const DB = 'RAQIM_DEVICE_BACKUPS';
 const STORE = 'backups';
-const KEEP = 5;
+const SLOT = 'backup_latest';
 const LAST_UID = 'RAQIM_BACKUP_LAST_UID_V1';
 
 function open(): Promise<IDBDatabase> {
@@ -23,7 +23,7 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-/** Deletes all but the newest KEEP copies. */
+/** Removes every copy except the single replaced one. */
 export async function pruneDeviceBackups(): Promise<void> {
   try {
     const db = await open();
@@ -32,8 +32,11 @@ export async function pruneDeviceBackups(): Promise<void> {
       const store = tx.objectStore(STORE);
       const req = store.getAllKeys();
       req.onsuccess = () => {
-        const keys = (req.result as string[]).slice().sort(); // backup_<time>: oldest first
-        for (const key of keys.slice(0, Math.max(0, keys.length - KEEP))) store.delete(key);
+        // Everything but the single replaced slot is an old pile-up copy (until the slot exists, the
+        // newest old copy stays as the one safety copy).
+        const keys = (req.result as string[]).slice().sort();
+        const keep = keys.includes(SLOT) ? SLOT : keys[keys.length - 1];
+        for (const key of keys) if (key !== keep) store.delete(key);
       };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -56,7 +59,7 @@ export async function backupDeviceData(state: AppState, reason: string, uid?: st
     const db = await open();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put({ id: `backup_${Date.now()}`, reason, savedAt: Date.now(), state, stickers });
+      tx.objectStore(STORE).put({ id: SLOT, reason, savedAt: Date.now(), state, stickers }); // replaces the previous copy
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

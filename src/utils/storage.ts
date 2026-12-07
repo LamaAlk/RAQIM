@@ -155,22 +155,30 @@ export function resetToTemplateState(): AppState {
 const FONT_KEY = 'RAQIM_CUSTOM_FONT_DATA_V1';
 let lastSavedFont: string | null | undefined;
 
-function withoutFont(state: AppState): AppState {
+const stateJson = (state: AppState) => JSON.stringify(sanitizeStateEmails(state));
+
+/** Saves the state without the font first (frees room in storage), then the font on its own. */
+function saveWithFontApart(state: AppState) {
   const prefs = state.calendarPreferences;
   const font = prefs?.customFontDataUrl ?? null;
-  if (font !== lastSavedFont) {
-    try {
-      if (font) localStorage.setItem(FONT_KEY, font);
-      else localStorage.removeItem(FONT_KEY);
-      lastSavedFont = font;
-    } catch (err) {
-      console.error('Error saving the custom font:', err);
-      return state; // could not store it apart: keep it inside the state
+  if (!prefs || !font) {
+    localStorage.setItem(STORAGE_KEY, stateJson(state));
+    if (lastSavedFont !== null) {
+      localStorage.removeItem(FONT_KEY);
+      lastSavedFont = null;
     }
+    return;
   }
-  if (!prefs || !font) return state;
   const { customFontDataUrl: _font, ...rest } = prefs;
-  return { ...state, calendarPreferences: rest as typeof prefs };
+  localStorage.setItem(STORAGE_KEY, stateJson({ ...state, calendarPreferences: rest as typeof prefs }));
+  if (font === lastSavedFont) return;
+  try {
+    localStorage.setItem(FONT_KEY, font); // replaces the previous font, never adds a copy
+    lastSavedFont = font;
+  } catch (err) {
+    console.error('Error saving the custom font apart; keeping it inside the state:', err);
+    localStorage.setItem(STORAGE_KEY, stateJson(state));
+  }
 }
 
 function withFont(parsed: any): any {
@@ -184,7 +192,7 @@ function withFont(parsed: any): any {
 
 export function saveState(state: AppState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStateEmails(withoutFont(state))));
+    saveWithFontApart(state);
   } catch (err) {
     console.error('Error saving state to localStorage:', err);
   }
