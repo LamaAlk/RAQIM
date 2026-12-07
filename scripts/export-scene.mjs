@@ -19,12 +19,13 @@ try {
     last = n;
   }
   await fs.mkdir('out', { recursive: true });
-  await page.screenshot({ path: 'out/view.png' });
   const outline = await page.evaluate(() => window.__raqimSceneOutline());
   await fs.writeFile('out/outline.json', JSON.stringify(outline, null, 1));
-  const b64 = await page.evaluate(() => window.__raqimSceneGlbBase64());
+  const b64 = await page.evaluate(() => window.__raqimSceneGlbBase64(), null, { timeout: 0 });
   await fs.writeFile('out/raqim-desk.glb', Buffer.from(b64, 'base64'));
   console.log('glb bytes', Buffer.from(b64, 'base64').length);
+  // a picture of the view, if the software renderer manages one in time
+  await page.screenshot({ path: 'out/view.png', timeout: 120000 }).catch((e) => console.log('no picture:', String(e).slice(0, 80)));
 } finally {
   await browser?.close();
   server.httpServer.close();
