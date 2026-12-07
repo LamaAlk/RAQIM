@@ -52,7 +52,7 @@ import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
 import { AdditionsPanel } from './AdditionsPanel';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
-import { readyCoverById, readyTextureById, requestMaterials } from '../utils/readyTextures';
+import { readyCoverById, readyTextureById, reliefNormal, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
 import { ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { USER_LIBRARY_MAX, compressPicture } from '../utils/compressPicture';
@@ -799,9 +799,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     uncompressed4kTextures.cover?.url || activeProjectRef?.notebook?.coverCustomImageUrl;
   const bundledPreviewCover = activeCoverType === 'fawn' ? 'deer'
     : activeCoverType === 'cowhide' ? 'main-cowhide' : activeCoverType === 'zebra' ? 'zebra' : undefined;
+  const nb = activeProjectRef?.notebook;
+  const customCoverRelief =
+    nb?.coverCustomImageUrl && !uncompressed4kTextures.cover?.url && nb.coverReliefKey === nb.coverCustomImageUrl.length
+      ? reliefNormal(nb.coverReliefId)
+      : undefined;
   const previewCover = {
     colorUrl: activeCoverColorImg || readyCoverById(bundledPreviewCover)?.url,
-    normalUrl: undefined,
+    // «طبقة التضاريس»: the ready cover's normal map, so light falls on each hair
+    normalUrl: activeCoverColorImg ? customCoverRelief : reliefNormal(readyCoverById(bundledPreviewCover)?.relief),
   };
   const activeCoverLightMapImg = calPrefs.alphaOverlays?.cover?.imageUrl;
   const activeCoverLightMapIntensity = calPrefs.alphaOverlays?.cover?.intensity ?? 95;

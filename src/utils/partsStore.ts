@@ -85,6 +85,8 @@ export interface PartLook {
   repeatPattern?: { angle?: number; turn?: number; flipX?: boolean; flipY?: boolean; mirror?: boolean; overlap?: number; taper?: number; offset?: number };
   /** a texture read as shading, multiplied over the colour/picture */
   bump?: string;
+  /** relief layer (normal map id from READY relief maps) that a ready cover brought with it */
+  relief?: string;
   reliefDepth?: number;
   sheen?: number;
   rough?: number; // 0..100 grain

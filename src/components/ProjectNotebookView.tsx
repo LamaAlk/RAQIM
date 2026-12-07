@@ -2,7 +2,7 @@ import { useContentFont, fittedTextHeight } from '../utils/contentTypography';
 import { DeskPageGrip } from './DeskPageGrip';
 import { BOOK_SECTION_PAGES, BOOK_WRITING_SPREADS } from '../utils/deskBookPages';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import mainCowhide from '../assets/covers/main-cowhide.png';
+import mainCowhide from '../assets/covers/main-cowhide.webp';
 import { PlansStrap } from './PlansStrap';
 import { RibbonsPanel } from './RibbonsPanel';
 import { NotebookCoverItems } from './NotebookCoverItems';

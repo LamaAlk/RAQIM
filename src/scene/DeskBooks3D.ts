@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { DeskBook } from '../types';
 import { solid } from './GeometryFactory';
 import { notebookModel, notebookPaperRig } from './NotebookModel';
-import { readyCoverById, readyTextureById } from '../utils/readyTextures';
+import { readyCoverById, readyTextureById, reliefNormal } from '../utils/readyTextures';
 
 const sizes = { square: [.72, .51], portrait: [.57, .77], landscape: [.87, .42] } as const;
 
@@ -27,14 +27,16 @@ export function deskBookModel(book: DeskBook, slot: number, paper: THREE.Materia
   root.add(closed, open);
   open.visible = false;
   const loader = new THREE.TextureLoader();
-  const sources = { map: '', bumpMap: '' };
+  const sources = { map: '', bumpMap: '', normalMap: '' };
   let disposed = false;
   function applyLook(next: DeskBook) {
     const image = next.coverImageUrl || readyCoverById(next.coverPicture)?.url || '';
     const texture = readyTextureById(next.coverTexture)?.shade || '';
+    // a ready cover brings its relief layer (normal map) unless a texture is laid over it
+    const relief = !next.coverImageUrl && !texture ? reliefNormal(readyCoverById(next.coverPicture)?.relief) || '' : '';
     cover.color.set(cover.map && sources.map === image ? '#ffffff' : next.color);
-    for (const key of ['map', 'bumpMap'] as const) {
-      const source = key === 'map' ? image : texture;
+    for (const key of ['map', 'bumpMap', 'normalMap'] as const) {
+      const source = key === 'map' ? image : key === 'bumpMap' ? texture : relief;
       if (sources[key] === source) continue;
       sources[key] = source;
       cover[key]?.dispose();
@@ -57,6 +59,6 @@ export function deskBookModel(book: DeskBook, slot: number, paper: THREE.Materia
   return {
     root, applyLook, paperRig:notebookPaperRig(open),
     setOpen(value: boolean) { closed.visible = !value; open.visible = value; },
-    dispose() { notebookPaperRig(open).dispose(); disposed = true; cover.map?.dispose(); cover.bumpMap?.dispose(); },
+    dispose() { notebookPaperRig(open).dispose(); disposed = true; cover.map?.dispose(); cover.bumpMap?.dispose(); cover.normalMap?.dispose(); },
   };
 }

@@ -6,23 +6,63 @@
 import grain1 from '../assets/textures/grain-1.webp';
 import grain1Shade from '../assets/textures/grain-1-shade.webp';
 
-import cow1 from '../assets/covers/cow-1.jpg';
-import zebra from '../assets/covers/zebra.jpg';
-import cow2 from '../assets/covers/cow-2.jpg';
+import cow1 from '../assets/covers/cow-1.webp';
+import zebra from '../assets/covers/zebra.webp';
+import cow2 from '../assets/covers/cow-2.webp';
 import deer from '../assets/covers/deer.jpg';
-import cowhide from '../assets/covers/cowhide.jpg';
+import cowhide from '../assets/covers/cowhide.webp';
 import tricolor from '../assets/covers/tricolor.jpg';
-import mainCowhide from '../assets/covers/main-cowhide.png';
+import mainCowhide from '../assets/covers/main-cowhide.webp';
+import plushBrown from '../assets/covers/plush-brown.webp';
+import cowCaramel from '../assets/covers/cow-caramel.webp';
+import dalmatianPlush from '../assets/covers/dalmatian-plush.webp';
+import fawnPlush from '../assets/covers/fawn-plush.webp';
+import python from '../assets/covers/python.webp';
+import cowBlack from '../assets/covers/cow-black.webp';
+import cowBlackSpine from '../assets/covers/cow-black-spine.webp';
+import ponyPrint from '../assets/covers/pony-print.webp';
 
-/** Ready-made cover pictures (from Lama). */
-export const READY_COVERS: Array<{ id: string; label: string; url: string }> = [
-  { id: 'main-cowhide', label: 'جلد بقري أبيض وبني', url: mainCowhide },
-  { id: 'cow-1', label: 'بقري بني', url: cow1 },
-  { id: 'zebra', label: 'حمار وحشي', url: zebra },
-  { id: 'cow-2', label: 'بقري غامق', url: cow2 },
-  { id: 'deer', label: 'غزال', url: deer },
-  { id: 'cowhide', label: 'جلد بقري', url: cowhide },
-  { id: 'tricolor', label: 'بقري ثلاثي', url: tricolor },
+import furShortN from '../assets/relief/fur-short-normal.webp';
+import furMediumN from '../assets/relief/fur-medium-normal.webp';
+import furLong1N from '../assets/relief/fur-long-1-normal.webp';
+import furLong2N from '../assets/relief/fur-long-2-normal.webp';
+import furLong3N from '../assets/relief/fur-long-3-normal.webp';
+import pythonN from '../assets/relief/python-normal.webp';
+import furStrandsH from '../assets/relief/fur-strands-height.webp';
+
+/**
+ * «طبقة التضاريس»: a normal map (each pixel's height turned into a direction, so the light falls on
+ * every hair and scale) that a ready cover brings with it. From Lama, except the python one, drawn
+ * here from the picture's own light and dark.
+ */
+export type ReliefId = 'fur-short' | 'fur-medium' | 'fur-long-1' | 'fur-long-2' | 'fur-long-3' | 'python';
+export const RELIEF_MAPS: Record<ReliefId, { label: string; normal: string }> = {
+  'fur-short': { label: 'شعر قصير', normal: furShortN },
+  'fur-medium': { label: 'شعر متوسط', normal: furMediumN },
+  'fur-long-1': { label: 'شعر طويل ١', normal: furLong1N },
+  'fur-long-2': { label: 'شعر طويل ٢', normal: furLong2N },
+  'fur-long-3': { label: 'شعر طويل ٣', normal: furLong3N },
+  python: { label: 'حراشف', normal: pythonN },
+};
+export const reliefNormal = (id?: string) => (id && id in RELIEF_MAPS ? RELIEF_MAPS[id as ReliefId].normal : undefined);
+
+/** Ready-made cover pictures (from Lama), each with its relief layer. Shared by every user (bundled). */
+export const READY_COVERS: Array<{ id: string; label: string; url: string; relief?: ReliefId }> = [
+  { id: 'main-cowhide', label: 'جلد بقري أبيض وبني', url: mainCowhide, relief: 'fur-short' },
+  { id: 'cow-1', label: 'بقري بني', url: cow1, relief: 'fur-short' },
+  { id: 'zebra', label: 'حمار وحشي', url: zebra, relief: 'fur-short' },
+  { id: 'cow-2', label: 'بقري غامق', url: cow2, relief: 'fur-short' },
+  { id: 'deer', label: 'غزال', url: deer, relief: 'fur-short' },
+  { id: 'cowhide', label: 'جلد بقري', url: cowhide, relief: 'fur-short' },
+  { id: 'tricolor', label: 'بقري ثلاثي', url: tricolor, relief: 'fur-short' },
+  { id: 'cow-black', label: 'بقري أسود', url: cowBlack, relief: 'fur-short' },
+  { id: 'cow-black-spine', label: 'بقري أسود بخط الظهر', url: cowBlackSpine, relief: 'fur-short' },
+  { id: 'pony-print', label: 'بقري مطبوع', url: ponyPrint, relief: 'fur-short' },
+  { id: 'cow-caramel', label: 'بقري كراميل', url: cowCaramel, relief: 'fur-medium' },
+  { id: 'plush-brown', label: 'فرو بقري بني', url: plushBrown, relief: 'fur-long-1' },
+  { id: 'fawn-plush', label: 'فرو مرقّط بيج', url: fawnPlush, relief: 'fur-long-2' },
+  { id: 'dalmatian-plush', label: 'فرو دلماسي', url: dalmatianPlush, relief: 'fur-long-3' },
+  { id: 'python', label: 'جلد ثعبان', url: python, relief: 'python' },
 ];
 export const readyCoverById = (id?: string) => READY_COVERS.find((c) => c.id === id);
 
@@ -47,6 +87,7 @@ export interface ReadyTexture {
 
 export const READY_TEXTURES: ReadyTexture[] = [
   { id: 'grain-1', label: 'جلد محبّب', url: grain1, shade: grain1Shade },
+  { id: 'fur-strands', label: 'خصل شعر', url: furStrandsH, shade: furStrandsH },
 ];
 
 export const readyTextureById = (id?: string) => READY_TEXTURES.find((t) => t.id === id);

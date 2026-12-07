@@ -286,6 +286,10 @@ export interface ProjectNotebookData {
   fontSizePx?: number;
   // Custom background images with scale & fit
   coverCustomImageUrl?: string;
+  /** relief layer (normal map) of the ready cover now worn, and the length of that cover's data URL
+   *  (the relief applies only while that same picture is the cover) */
+  coverReliefId?: string;
+  coverReliefKey?: number;
   coverImageScalePct?: number; // 25..220
   coverImageFit?: 'cover' | 'contain' | 'repeat';
   paperCustomImageUrl?: string;

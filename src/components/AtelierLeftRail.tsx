@@ -561,7 +561,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     }
     if (r.action === 'ready-cover') {
       const c = readyCoverById(r.coverId);
-      if (c) void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d }));
+      if (c) void urlToDataUrl(c.url).then((d) => commitCoverChange({ coverCustomImageUrl: d, coverReliefId: c.relief, coverReliefKey: d.length }));
       return;
     }
     if (r.action === 'drop') {
@@ -606,12 +606,12 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       }
       if (r.item.kind === 'cover') {
         const own = (calPrefs.userCoverLibrary || []).find((x) => x.id === r.item.id);
-        const c = own ? { url: own.url } : readyCoverById(r.item.id);
+        const c: { url: string; relief?: string } | undefined = own ? { url: own.url } : readyCoverById(r.item.id);
         if (!c) return;
         void (own ? Promise.resolve(own.url) : urlToDataUrl(c.url)).then((d) => {
           const part = partForTarget[t];
-          if (part) writeLook(part, { img: d, scale: 100, sharp: 105 });
-          if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d });
+          if (part) writeLook(part, { img: d, scale: 100, sharp: 105, ...(c.relief ? { relief: c.relief, rough: 83 } : {}) });
+          if (t === 'cover') commitCoverChange({ coverCustomImageUrl: d, coverReliefId: c.relief, coverReliefKey: c.relief ? d.length : undefined });
           else getTargetBgConfig(t).setImage(d);
         });
       } else {
