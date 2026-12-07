@@ -363,11 +363,11 @@ export async function loginWithCode(code: string, password: string): Promise<voi
 // The account and its uid stay the same. Google-only sign-ups stay blocked by guard_signup, so the
 // Google button signs in only accounts that linked Google first.
 const returnToApp = () => window.location.origin + window.location.pathname;
-export async function linkGoogleEmail(): Promise<void> {
+export async function linkGoogleEmail(hint?: string): Promise<void> {
   const { data, error } = await sb().auth.getUser();
   if (error || !data.user) throw new CloudError('auth', 'سجلي الدخول بالكود أولاً.');
   if (isAdminUser({ uid: data.user.id, email: data.user.email || '' } as CloudUser)) throw new CloudError('admin', 'ربط حساب المشرفة غير متاح.');
-  const res = await sb().auth.linkIdentity({ provider: 'google', options: { redirectTo: returnToApp(), queryParams: { prompt: 'select_account' } } });
+  const res = await sb().auth.linkIdentity({ provider: 'google', options: { redirectTo: returnToApp(), queryParams: hint ? { prompt: 'select_account', login_hint: hint } : { prompt: 'select_account' } } });
   if (res.error) throw new CloudError('google', res.error.message);
 }
 export async function loginWithGoogleEmail(): Promise<void> {
@@ -448,6 +448,20 @@ export async function repairMissingProfile(): Promise<CloudProfile | null> {
     }
     if (email.endsWith(`@${CODE_EMAIL_DOMAIN}`) && isValidUserCode(local)) {
       return await createMyProfile(data.user.id, local, name.slice(0, 40));
+    }
+    // signed up with Gmail: a new account with a generated code (tried again if the code is taken)
+    if ((data.user.app_metadata as { provider?: string } | null)?.provider === 'google') {
+      const meta = (data.user.user_metadata || {}) as { full_name?: string; name?: string };
+      const gname = String(meta.full_name || meta.name || email.split('@')[0] || 'رقيم').trim().slice(0, 40) || 'رقيم';
+      for (let tries = 0; tries < 5; tries++) {
+        try {
+          const prof = await createMyProfile(data.user.id, generateRandomUserCode(), gname);
+          try { localStorage.setItem('RAQIM_NEW_GOOGLE_ACCOUNT_V1', data.user.id); } catch { /* storage blocked */ }
+          return prof;
+        } catch {
+          /* the code was taken (or a moment's error): try another */
+        }
+      }
     }
   } catch {
     // fall through to signing out

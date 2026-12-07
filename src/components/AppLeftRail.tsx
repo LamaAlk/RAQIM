@@ -336,6 +336,14 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
               >
                 <button type="button" aria-label="إغلاق الإعدادات" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>setShowSettingsMenu(false)}>×</button>
                 <MenuItem
+                  icon={<BookOpen className="w-3.5 h-3.5" />}
+                  label="دليل الاستخدام"
+                  onClick={() => {
+                    window.dispatchEvent(new Event('raqim:open-tour'));
+                    setShowSettingsMenu(false);
+                  }}
+                />
+                <MenuItem
                   icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
                   label="الإعدادات العامة والخطوط"
                   onClick={() => {
