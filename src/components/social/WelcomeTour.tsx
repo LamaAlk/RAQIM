@@ -14,6 +14,10 @@ import markLibrary from '../../assets/brand/nav/mark-library.svg';
 import nameSahifa from '../../assets/brand/nav/name-sahifa.svg';
 import nameMarqum from '../../assets/brand/nav/name-marqum.svg';
 import nameLibrary from '../../assets/brand/nav/name-library.svg';
+import slide3 from '../../assets/brand/tour-3-library.webp';
+
+/** Pages Lama designed as whole images: shown exactly as they are, with only the pills and the dash live. */
+const SLIDES: Record<number, string> = { 3: slide3 };
 
 export const FRAME_W = 1986;
 export const FRAME_H = 1404;
@@ -130,18 +134,22 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [page, onPage, onClose]);
-  const intro = page >= 2 && page <= 4 ? INTROS[page - 2] : null;
+  const slide = SLIDES[page];
+  const intro = !slide && page >= 2 && page <= 4 ? INTROS[page - 2] : null;
   const guide = page === 5;
   return <div className="relative h-full w-full" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
     onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - touch.current; if (Math.abs(d) > 40) onPage(Math.max(1, Math.min(TOUR_PAGES, page + (d > 0 ? 1 : -1)))); }}>
+    {slide && <img src={slide} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" style={{ filter: 'drop-shadow(0 18px 40px rgba(0,0,0,0.25))' }} />}
+    {!slide && <>
     {/* card: grey with the white panel on the left, as on the frame */}
     <div className="absolute inset-0 overflow-hidden bg-[#F2F2F2]" style={{ borderRadius: '4cqw', boxShadow: '0 18px 40px rgba(0,0,0,.25)' }}>
       <div className="absolute bg-white" style={{ ...box(0, 0, 1027, 1404), borderTopRightRadius: '5cqw', borderBottomRightRadius: '5cqw' }} />
     </div>
 
     {TOP_MARKS.map((m) => <span key={m.id} className="absolute" style={box(...m.box)}><Mark src={m.src} style={{ width: '100%', height: '100%' }} /></span>)}
+    </>}
     <button type="button" aria-label="إغلاق ودخول رقيم" onClick={onClose} className="absolute cursor-pointer rounded hover:bg-black/5" style={box(1862, 36, 1916, 88)}>
-      <span className="absolute left-[10%] right-[10%] top-1/2 -translate-y-1/2 rounded-sm" style={{ height: '0.32cqw', background: GREEN }} />
+      {!slide && <span className="absolute left-[10%] right-[10%] top-1/2 -translate-y-1/2 rounded-sm" style={{ height: '0.32cqw', background: GREEN }} />}
     </button>
 
     {intro && <>
@@ -179,10 +187,10 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
       </div>
     </>}
 
-    <button type="button" disabled={page >= TOUR_PAGES} aria-label="التالي" onClick={() => onPage(page + 1)}
+    {!slide && <button type="button" disabled={page >= TOUR_PAGES} aria-label="التالي" onClick={() => onPage(page + 1)}
       className="absolute cursor-pointer rounded-full font-alexandria font-semibold text-white disabled:opacity-30" style={{ ...box(1560, 1320, 1830, 1384), background: GREEN, fontSize: '1.25cqw' }}>
       {page >= TOUR_PAGES ? 'انتهى الدليل' : 'التالي'}
-    </button>
+    </button>}
     {page >= TOUR_PAGES && <button type="button" onClick={onClose} className="absolute cursor-pointer rounded-full border font-alexandria font-semibold"
       style={{ ...box(1260, 1320, 1530, 1384), borderColor: GREEN, color: GREEN, fontSize: '1.25cqw' }}>ادخلي رقيم</button>}
     <Pills page={page} onPage={onPage} />
