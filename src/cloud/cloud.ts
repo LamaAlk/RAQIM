@@ -915,3 +915,140 @@ export async function compressImageDataUrl(
 }
 
 export async function flowImportToken():Promise<string>{const {data,error}=await sb().auth.getSession();if(error||!data.session)throw Error('سجلي الدخول بالكود لاستيراد الصور، أو الصقي النص يدوياً.');return data.session.access_token;}
+
+// ─────────────────────────────────────────────────────────────── shared summaries and notebooks
+// Tables and policies: supabase/shared_docs.sql (run once).
+
+export type SharedDocKind = 'summary' | 'notebook';
+export type SharedDocRole = 'owner' | 'edit' | 'view';
+export interface SharedDocMeta {
+  id: string;
+  owner: string;
+  kind: SharedDocKind;
+  title: string;
+  pdfPath: string | null;
+  pdfName: string | null;
+  updatedAt: string;
+  role: SharedDocRole;
+}
+export interface SharedDocMember { uid: string; code: string; name: string; role: 'edit' | 'view' }
+export type SharedDocData = Record<string, unknown>;
+
+const docMeta = (row: any, role: SharedDocRole): SharedDocMeta => ({
+  id: row.id, owner: row.owner, kind: row.kind, title: row.title || '', pdfPath: row.pdf_path ?? null,
+  pdfName: row.pdf_name ?? null, updatedAt: row.updated_at, role,
+});
+
+function docsError(error: { message?: string; code?: string } | null): never {
+  const missing = error?.code === '42P01' || /shared_docs|shared_doc_merge/.test(error?.message || '');
+  throw new CloudError(missing ? 'not_set_up' : 'failed',
+    missing ? 'ميزة المشاركة تحتاج تشغيل ملف supabase/shared_docs.sql مرة واحدة في Supabase.' : (error?.message || 'تعذّر الاتصال.'));
+}
+
+async function myUid(): Promise<string> {
+  const { data } = await sb().auth.getUser();
+  if (!data.user) throw new CloudError('signed_out', 'سجلي الدخول بحسابك لاستخدام المشاركة.');
+  return data.user.id;
+}
+
+/** Docs I own and docs friends shared with me, newest first. */
+export async function listSharedDocs(): Promise<SharedDocMeta[]> {
+  const uid = await myUid();
+  const cols = 'id,owner,kind,title,pdf_path,pdf_name,updated_at';
+  const own = await sb().from('shared_docs').select(cols).eq('owner', uid).order('updated_at', { ascending: false });
+  if (own.error) docsError(own.error);
+  const mem = await sb().from('shared_doc_members').select('doc_id,role').eq('uid', uid);
+  if (mem.error) docsError(mem.error);
+  const roles = new Map((mem.data || []).map((m: any) => [m.doc_id as string, m.role as 'edit' | 'view']));
+  let shared: SharedDocMeta[] = [];
+  if (roles.size) {
+    const res = await sb().from('shared_docs').select(cols).in('id', [...roles.keys()]);
+    if (res.error) docsError(res.error);
+    shared = (res.data || []).map((row: any) => docMeta(row, (roles.get(row.id) as SharedDocRole | undefined) || "view"));
+  }
+  return [...(own.data || []).map((row: any) => docMeta(row, 'owner')), ...shared]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function createSharedDoc(kind: SharedDocKind, title: string, data: SharedDocData): Promise<SharedDocMeta> {
+  const uid = await myUid();
+  const res = await sb().from('shared_docs').insert({ owner: uid, kind, title: title.slice(0, 120), data }).select('id,owner,kind,title,pdf_path,pdf_name,updated_at').single();
+  if (res.error) docsError(res.error);
+  return docMeta(res.data, 'owner');
+}
+
+export async function loadSharedDoc(id: string): Promise<{ meta: SharedDocMeta; data: SharedDocData }> {
+  const uid = await myUid();
+  const res = await sb().from('shared_docs').select('*').eq('id', id).single();
+  if (res.error) docsError(res.error);
+  let role: SharedDocRole = 'owner';
+  if (res.data.owner !== uid) {
+    const m = await sb().from('shared_doc_members').select('role').eq('doc_id', id).eq('uid', uid).maybeSingle();
+    role = (m.data?.role as 'edit' | 'view') || 'view';
+  }
+  return { meta: docMeta(res.data, role), data: (res.data.data as SharedDocData) || {} };
+}
+
+/** Merges a change (maps are merged key by key on the server, so people don't overwrite each other). */
+export async function mergeSharedDoc(id: string, patch: SharedDocData): Promise<void> {
+  const res = await sb().rpc('shared_doc_merge', { p_doc: id, p_patch: patch });
+  if (res.error) docsError(res.error);
+}
+
+export async function renameSharedDoc(id: string, title: string): Promise<void> {
+  const res = await sb().from('shared_docs').update({ title: title.slice(0, 120) }).eq('id', id);
+  if (res.error) docsError(res.error);
+}
+
+export async function deleteSharedDoc(meta: SharedDocMeta): Promise<void> {
+  if (meta.pdfPath) await sb().storage.from('shared-pdfs').remove([meta.pdfPath]).catch(() => undefined);
+  const res = await sb().from('shared_docs').delete().eq('id', meta.id);
+  if (res.error) docsError(res.error);
+}
+
+/** Calls back with the doc's data whenever someone else saves it. Returns the stop function. */
+export function watchSharedDoc(id: string, onData: (data: SharedDocData, by: string | null) => void): () => void {
+  const channel = sb()
+    .channel('shared-doc-' + id)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'shared_docs', filter: 'id=eq.' + id },
+      (payload: any) => onData((payload.new?.data as SharedDocData) || {}, payload.new?.updated_by ?? null))
+    .subscribe();
+  return () => { void sb().removeChannel(channel); };
+}
+
+export async function currentUid(): Promise<string | null> {
+  const { data } = await sb().auth.getUser();
+  return data.user?.id ?? null;
+}
+
+export async function listDocMembers(id: string): Promise<SharedDocMember[]> {
+  const res = await sb().from('shared_doc_members').select('uid,code,name,role').eq('doc_id', id).order('added_at');
+  if (res.error) docsError(res.error);
+  return (res.data || []) as SharedDocMember[];
+}
+
+export async function setDocMember(id: string, friend: { uid: string; code: string; name: string }, role: 'edit' | 'view'): Promise<void> {
+  const res = await sb().from('shared_doc_members').upsert({ doc_id: id, uid: friend.uid, code: friend.code, name: friend.name, role });
+  if (res.error) docsError(res.error);
+}
+
+export async function removeDocMember(id: string, uid: string): Promise<void> {
+  const res = await sb().from('shared_doc_members').delete().eq('doc_id', id).eq('uid', uid);
+  if (res.error) docsError(res.error);
+}
+
+/** Uploads the summary's PDF (replaces any earlier one) and records it on the doc. */
+export async function uploadDocPdf(id: string, file: File): Promise<string> {
+  const path = `${id}/document.pdf`;
+  const up = await sb().storage.from('shared-pdfs').upload(path, file, { upsert: true, contentType: 'application/pdf' });
+  if (up.error) docsError(up.error);
+  const res = await sb().from('shared_docs').update({ pdf_path: path, pdf_name: file.name.slice(0, 120) }).eq('id', id);
+  if (res.error) docsError(res.error);
+  return path;
+}
+
+export async function downloadDocPdf(path: string): Promise<ArrayBuffer> {
+  const res = await sb().storage.from('shared-pdfs').download(path);
+  if (res.error || !res.data) docsError(res.error as any);
+  return await res.data.arrayBuffer();
+}
