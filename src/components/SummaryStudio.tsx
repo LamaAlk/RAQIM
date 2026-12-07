@@ -140,11 +140,11 @@ export function SummaryStudio({ docId, onClose }: { docId: string; onClose: () =
     } catch (e) { setPdfBusy(e instanceof Error ? e.message : String(e)); }
   };
 
-  const pages = useMemo(() => Object.entries(doc.pages).filter(([, p]) => p).sort((a, b) => a[1]!.order - b[1]!.order).map(([id]) => id), [doc.pages]);
+  const pages = useMemo(() => (Object.entries(doc.pages) as [string, Page][]).filter((e): e is [string, NonNullable<Page>] => !!e[1]).sort((a, b) => a[1].order - b[1].order).map(([id]) => id), [doc.pages]);
   const targetPage = activePage && pages.includes(activePage) ? activePage : pages[pages.length - 1];
   const addPage = () => {
     const id = uid();
-    change({ pages: { [id]: { order: (pages.length ? Math.max(...pages.map((p) => doc.pages[p]!.order)) : 0) + 1 } } });
+    change({ pages: { [id]: { order: (pages.length ? Math.max(...pages.map((p) => (doc.pages[p] as NonNullable<Page>).order)) : 0) + 1 } } });
     setActivePage(id);
   };
   const addImage = async (src: string, page = targetPage) => {
@@ -223,8 +223,8 @@ export function SummaryStudio({ docId, onClose }: { docId: string; onClose: () =
             tool={canEdit ? tool : 'hand'} color={color} doc={doc} change={change} canEdit={canEdit}
             onDelete={pages.length > 1 && canEdit ? () => {
               const patch: any = { pages: { [id]: null }, items: {}, strokes: {} };
-              for (const [k, v] of Object.entries(doc.items)) if (v?.page === id) patch.items[k] = null;
-              for (const [k, v] of Object.entries(doc.strokes)) if (v?.target === 'nb' && v.page === id) patch.strokes[k] = null;
+              for (const [k, v] of Object.entries(doc.items) as [string, Item][]) if (v?.page === id) patch.items[k] = null;
+              for (const [k, v] of Object.entries(doc.strokes) as [string, Stroke][]) if (v?.target === 'nb' && v.page === id) patch.strokes[k] = null;
               change(patch);
             } : undefined} />)}
           {canEdit && <button type="button" onClick={addPage} className="mx-auto mt-2 flex items-center gap-1 rounded-xl bg-[#211d19] px-4 py-2 text-sm font-bold text-white"><Plus size={16} /> صفحة جديدة</button>}
@@ -264,7 +264,7 @@ function StrokeLayer({ list, live, color, ratio, erasing, onErase }: { list: [st
 }
 
 function PdfSheet({ pdf, n, tool, color, strokes, onStroke, onErase, onCrop }: {
-  pdf: PdfDoc; n: number; tool: Tool; color: string; strokes: Doc['strokes'];
+  key?: React.Key; pdf: PdfDoc; n: number; tool: Tool; color: string; strokes: Doc['strokes'];
   onStroke: (s: NonNullable<Stroke>) => void; onErase: (id: string) => void; onCrop: (src: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -301,7 +301,7 @@ function PdfSheet({ pdf, n, tool, color, strokes, onStroke, onErase, onCrop }: {
       setSel(null);
     },
   } : {};
-  const list = Object.entries(strokes).filter((e): e is [string, NonNullable<Stroke>] => !!e[1] && e[1].target === 'pdf' && e[1].page === page);
+  const list = (Object.entries(strokes) as [string, Stroke][]).filter((e): e is [string, NonNullable<Stroke>] => !!e[1] && e[1].target === 'pdf' && e[1].page === page);
   return <div ref={box} className="relative mx-auto mb-3 w-full max-w-[900px] bg-white shadow" style={{ aspectRatio: `1 / ${ratio}`, touchAction: tool === 'hand' ? 'auto' : 'none', cursor: tool === 'select' ? 'crosshair' : undefined }}
     {...handlers} {...selHandlers}>
     <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-label={'صفحة ' + n} />
@@ -312,13 +312,13 @@ function PdfSheet({ pdf, n, tool, color, strokes, onStroke, onErase, onCrop }: {
 }
 
 function NotebookSheet({ id, index, active, onActivate, tool, color, doc, change, canEdit, onDelete }: {
-  id: string; index: number; active: boolean; onActivate: () => void; tool: Tool; color: string; doc: Doc;
+  key?: React.Key; id: string; index: number; active: boolean; onActivate: () => void; tool: Tool; color: string; doc: Doc;
   change: (p: Partial<Record<keyof Doc, unknown>>) => void; canEdit: boolean; onDelete?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { live, handlers } = useDraw(tool === 'pen', (pts) => change({ strokes: { [uid()]: { target: 'nb', page: id, color, width: 3, pts } } }));
-  const items = Object.entries(doc.items).filter((e): e is [string, NonNullable<Item>] => !!e[1] && e[1].page === id);
-  const strokes = Object.entries(doc.strokes).filter((e): e is [string, NonNullable<Stroke>] => !!e[1] && e[1].target === 'nb' && e[1].page === id);
+  const items = (Object.entries(doc.items) as [string, Item][]).filter((e): e is [string, NonNullable<Item>] => !!e[1] && e[1].page === id);
+  const strokes = (Object.entries(doc.strokes) as [string, Stroke][]).filter((e): e is [string, NonNullable<Stroke>] => !!e[1] && e[1].target === 'nb' && e[1].page === id);
   const drag = useRef<{ id: string; mode: 'move' | 'size'; x: number; y: number; item: NonNullable<Item> } | null>(null);
   const [moving, setMoving] = useState<{ id: string; item: NonNullable<Item> } | null>(null);
   const startDrag = (e: React.PointerEvent, itemId: string, item: NonNullable<Item>, mode: 'move' | 'size') => {
