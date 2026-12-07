@@ -36,6 +36,7 @@ import {
 import { allows, buildSahifaView, planSharingOf, shrinkStickersForView } from './sahifaViews';
 import { freshStateWithLibrary, mergePublicLibrary, newPublicStickers, parseSharedLibrary } from './library';
 import { lookFromLibrary } from './publicLookBoot';
+import { setUiRole } from '../ui/uiRules';
 import { startLookPublisher, wearLookState } from './publicLook';
 import { backupDeviceData, pruneDeviceBackups } from '../utils/deviceBackup';
 import { CommunitySticker } from '../types';
@@ -332,6 +333,9 @@ export const CloudSessionProvider: React.FC<ProviderProps> = ({
 
   // The admin: every change to the look of her desk is published for visitors.
   const isAdmin = isAdminUser(user);
+  useEffect(() => {
+    if (authReady) setUiRole(isAdmin ? 'admin' : user ? 'member' : 'guest');
+  }, [authReady, isAdmin, user]);
   const lookPublisherRef = useRef<ReturnType<typeof startLookPublisher> | null>(null);
   useEffect(() => {
     if (!isAdmin) return;

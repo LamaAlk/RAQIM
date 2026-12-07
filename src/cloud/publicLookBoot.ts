@@ -37,6 +37,7 @@ export const LOOK_KEYS = [
   'raqim.board.layout',
   'RAQIM_PEN_KIND_V1',
   'raqim.desk.hidden.v1',
+  'RAQIM_UI_RULES_V1', // who sees which button, panel and tool («وضع تحرير الأدوات»)
 ] as const;
 
 /** The panorama the admin imported for the studio sky, made small enough to publish. */

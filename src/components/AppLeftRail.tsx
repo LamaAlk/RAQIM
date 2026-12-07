@@ -27,12 +27,14 @@ import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
 import { useCloudSession } from '../cloud/CloudSession';
+import { setUiEdit } from '../ui/uiRules';
+import { UiEditBar } from './UiEditBar';
 import { FlagGlyph } from './social/ui';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
 import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
 import { DEDICATION } from './social/WelcomeGate';
 import { DeskCornerButtons } from './DeskCornerButtons';
-import { MonitorSmartphone, Users } from 'lucide-react';
+import { Flag, MonitorSmartphone, Users } from 'lucide-react';
 import { SharedDocsHub, OPEN_SHARED_DOCS_EVENT } from './SharedDocsHub';
 import { InstallGuide } from './InstallGuide';
 import { installGuideSeen, installPlatform } from '../utils/installApp';
@@ -268,6 +270,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
       {docsOpen && <SharedDocsHub onClose={() => setDocsOpen(false)} />}
+      {session.isAdmin && <UiEditBar />}
       <SceneStudio open={studioOpen} lightingRequest={studioLightingRequest} onClose={() => setStudioOpen(false)} />
       <InstallGuide open={showInstallHint} onClose={() => setShowInstallHint(false)} />
       
@@ -410,6 +413,14 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 {session.isAdmin && (
                   <>
                 <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
+                <MenuItem
+                  icon={<Flag className="w-3.5 h-3.5" />}
+                  label="وضع تحرير الأدوات"
+                  onClick={() => {
+                    setUiEdit(true);
+                    setShowSettingsMenu(false);
+                  }}
+                />
                 <MenuItem
                   icon={<Palette className="w-3.5 h-3.5" />}
                   label="ستديو"
