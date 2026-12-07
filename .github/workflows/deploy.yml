@@ -1,4 +1,5 @@
-# Published site: main → https://lamaalk.github.io/RAQIM/ (the only published copy).
+# Published site: main → https://lamaalk.github.io/raqim-site/ (built file only; this source repo is meant to be private).
+# With secret SITE_TOKEN the build goes straight to LamaAlk/raqim-site; without it, to branch site-build here.
 # Every publish to main is also kept as a git tag "published-YYYYMMDD-HHMM".
 name: Build & Deploy to GitHub Pages
 
@@ -41,6 +42,22 @@ jobs:
         run: node scripts/scene-browser-test.mjs
       - name: Build
         run: bun run build
+      - name: Copy the built site to the public repo raqim-site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/site && cp -r dist/. /tmp/site/ && cp LICENSE /tmp/site/LICENSE.txt && touch /tmp/site/.nojekyll
+          cd /tmp/site
+          git init -q -b main
+          git config user.name "raqim-deploy" && git config user.email "deploy@users.noreply.github.com"
+          git add -A && git commit -q -m "RAQIM build ${GITHUB_SHA::7}"
+          if [ -n "$SITE_TOKEN" ]; then
+            git push -q --force "https://x-access-token:${SITE_TOKEN}@github.com/LamaAlk/raqim-site.git" main
+          else
+            git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main:site-build
+          fi
       - name: Tag this publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
