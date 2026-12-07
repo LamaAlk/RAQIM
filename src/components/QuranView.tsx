@@ -33,7 +33,8 @@ function getMushafRows(page:number,verses:VerseItem[]){
     if(!pageWords.length)return null;
     for(const word of pageWords){
       const line=Number(word.line_number);
-      const label=word.char_type_name==='end'?'۞'+toArIndic(verse.verse_number):word.text_qpc_hafs||word.text_uthmani||word.text||'';
+      // The Madinah font draws the ayah number inside its own single ornamented circle: no mark is added.
+      const label=word.char_type_name==='end'?(word.text_qpc_hafs||toArIndic(verse.verse_number)):word.text_qpc_hafs||word.text_uthmani||word.text||'';
       if(!Number.isInteger(line)||line<1||line>count||!label||/[\uE000-\uF8FF]/.test(label))return null;
       const list=lines.get(line)||[];list.push({word,verse,label});lines.set(line,list);
     }
