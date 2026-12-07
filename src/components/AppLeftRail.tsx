@@ -34,7 +34,7 @@ import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '.
 import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
 import { DEDICATION } from './social/WelcomeGate';
 import { DeskCornerButtons } from './DeskCornerButtons';
-import { Flag, MonitorSmartphone, Users } from 'lucide-react';
+import { Box, Flag, MonitorSmartphone, Users } from 'lucide-react';
 import { SharedDocsHub, OPEN_SHARED_DOCS_EVENT } from './SharedDocsHub';
 import { InstallGuide } from './InstallGuide';
 import { installGuideSeen, installPlatform } from '../utils/installApp';
@@ -413,6 +413,14 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 {session.isAdmin && (
                   <>
                 <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
+                <MenuItem
+                  icon={<Box className="w-3.5 h-3.5" />}
+                  label="تصدير المشهد لبليندر"
+                  onClick={() => {
+                    window.dispatchEvent(new Event('raqim:export-glb'));
+                    setShowSettingsMenu(false);
+                  }}
+                />
                 <MenuItem
                   icon={<Flag className="w-3.5 h-3.5" />}
                   label="وضع تحرير الأدوات"

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RenderEffects } from './RenderEffects';
 import {beginBootPhase, recordFrame, wantsFrameSamples} from '../utils/bootProfiler';
+import {setActiveSceneForExport} from './exportGlb';
 
 export const deskDepthScale = (step:number) => 1.13 ** -THREE.MathUtils.clamp(step,-2,2);
 
@@ -64,6 +65,7 @@ export class SceneManager {
  private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.frame=0;this.previous=0};
  private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.schedule()};
  constructor(readonly host:HTMLElement){
+  setActiveSceneForExport(this);
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
   this.renderer.setPixelRatio(window.devicePixelRatio || 1);
   this.renderer.shadowMap.enabled=true;
@@ -255,5 +257,5 @@ export class SceneManager {
   casters.sort((a,b)=>Number(b instanceof THREE.DirectionalLight)-Number(a instanceof THREE.DirectionalLight)||b.intensity-a.intensity);
   casters.forEach((light,i)=>{const keep=i<budget;if(light.castShadow!==keep)light.castShadow=keep});
  }
- dispose(){if(this.disposed)return;this.disposed=true;this.onAfterRender=undefined;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){if(this.disposed)return;this.disposed=true;setActiveSceneForExport(null);this.onAfterRender=undefined;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
 }
