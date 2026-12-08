@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEFAULT_PART_LOOKS, readParts, type PartLook } from '../utils/partsStore';
+import { readParts, type PartLook } from '../utils/partsStore';
 
 const woodProjection = /* glsl */ `
 uniform sampler2D woodColorMap;
@@ -24,13 +24,8 @@ vec4 sampleWood(sampler2D tex, mat3 uvTransform, vec3 weights) {
 `;
 
 export function commodeWoodSources(look: PartLook) {
-  const defaults = DEFAULT_PART_LOOKS.table!;
-  const color = !!(look.img || (look.mat && look.mat !== 'none')) && (
-    look.img !== defaults.img || look.scale !== defaults.scale ||
-    JSON.stringify(look.repeatPattern) !== JSON.stringify(defaults.repeatPattern) ||
-    look.brightness !== undefined || look.contrast !== undefined || look.saturation !== undefined
-  );
-  return { color, height: !!look.bump && (color || look.bump !== defaults.bump || look.reliefDepth !== defaults.reliefDepth) };
+  // the table has no wood of its own any more: whatever is chosen in the studio is always projected onto it
+  return { color: !!(look.img || (look.mat && look.mat !== 'none')), height: !!look.bump };
 }
 
 /** Coordinates are captured in the table's rest pose so its grain travels with each drawer. */
@@ -50,7 +45,8 @@ export function projectCommodeWood(mesh: THREE.Mesh) {
   mesh.geometry.setAttribute('woodNormal', new THREE.BufferAttribute(woodNormals, 3));
 }
 
-export function bindCommodeWood(material: THREE.MeshStandardMaterial, editable: THREE.MeshPhysicalMaterial, fallback: THREE.Texture) {
+export function bindCommodeWood(material: THREE.MeshStandardMaterial, editable: THREE.MeshPhysicalMaterial) {
+  const fallback: THREE.Texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); fallback.needsUpdate = true;
   const uniforms = {
     woodColorMap: { value: fallback },
     woodHeightMap: { value: fallback },
@@ -105,7 +101,7 @@ export function bindCommodeWood(material: THREE.MeshStandardMaterial, editable: 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${woodProjection}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float woodMask = 1.0 - smoothstep(0.10, 0.40, texture2D(metalnessMap, vMetalnessMapUv).b);
+        float woodMask = 1.0;
         vec3 woodWeights = pow(abs(normalize(vWoodNormal)), vec3(5.0));
         woodWeights /= max(dot(woodWeights, vec3(1.0)), 0.0001);
         vec3 grain = diffuseColor.rgb;

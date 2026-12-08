@@ -2,52 +2,30 @@ import * as THREE from 'three';
 import {bootTask} from '../utils/bootProfiler';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../assets/commode/model.glb?url';
-import colorUrl from '../assets/commode/color.webp';
-import normalUrl from '../assets/commode/normal.webp';
-import surfaceUrl from '../assets/commode/surface.webp';
 import { disposeModel } from './OpenModels';
 import { bindCommodeWood, projectCommodeWood } from './CommodeWood';
 
-export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, anisotropy: number, wood: THREE.MeshPhysicalMaterial) {
-  const loader = new THREE.TextureLoader();
-  const [asset, ...maps] = await Promise.allSettled([
-    bootTask('table: GLB decode',()=>new GLTFLoader().loadAsync(modelUrl)),
-    ...[colorUrl, normalUrl, surfaceUrl].map((url,i) => bootTask('table: '+['color map','normal map','surface map'][i],()=>loader.loadAsync(url))),
-  ] as const);
-  const textures = maps.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-  const root = asset.status === 'fulfilled' ? asset.value.scene : undefined;
-  if (!root || textures.length !== 3) {
-    if (root) disposeModel(root);
-    textures.forEach(texture => texture.dispose());
-    throw Error('تعذّر تحميل طاولة الخزانة أو خرائطها');
-  }
+export async function loadCommodeTable(size: THREE.Vector3, tabletopY: number, _anisotropy: number, wood: THREE.MeshPhysicalMaterial) {
+  // The model's own wood maps (color / normal / surface) were removed at Lama's request: the table wears
+  // only the wood chosen in the studio (looks.table, projected by CommodeWood).
+  const asset = await bootTask('table: GLB decode', () => new GLTFLoader().loadAsync(modelUrl)).catch(() => undefined);
+  const root = asset?.scene;
+  if (!root) throw Error('تعذّر تحميل طاولة الخزانة');
 
   const bounds = new THREE.Box3().setFromObject(root);
   const originalSize = bounds.getSize(new THREE.Vector3());
   if (Math.min(originalSize.x, originalSize.y, originalSize.z) <= 0) {
     disposeModel(root);
-    textures.forEach(texture => texture.dispose());
     throw Error('أبعاد مجسم الطاولة غير صالحة');
   }
 
-  const [color, normal, surface] = textures;
-  color.colorSpace = THREE.SRGBColorSpace;
-  for (const map of textures) {
-    map.flipY = false;
-    map.anisotropy = Math.min(8, anisotropy);
-    map.needsUpdate = true;
-  }
-
-  const material = new THREE.MeshStandardMaterial({
-    map: color, normalMap: normal, roughnessMap: surface, metalnessMap: surface,
-    roughness: 1, metalness: 1,
-  });
+  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .62, metalness: 0 });
   root.name = 'chinese_commode_table';
   root.scale.copy(size).divide(originalSize);
   root.position.copy(bounds.getCenter(new THREE.Vector3()).multiply(root.scale)).negate();
   root.position.y += tabletopY - size.y * .5;
   root.updateMatrixWorld(true);
-  bindCommodeWood(material, wood, color);
+  bindCommodeWood(material, wood);
 
   const originals = new Set<THREE.Material>();
   root.traverse(object => {
