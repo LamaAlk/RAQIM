@@ -4,7 +4,6 @@ import { RemoteFriendRecord, RemoteProfileDoc } from '../firebase';
 import { CalendarSticker } from '../utils/stickerStorage';
 import { StatsView, StatsViewSection } from './StatsView';
 import { CalendarView } from './CalendarView';
-import { SahifaHost } from './SahifaHost';
 import { FamilySharingView } from './FamilySharingView';
 
 interface OutputsPageProps {
@@ -69,7 +68,6 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
             onJumpToPage={onJumpToPage}
           />
         ) : (
-          <SahifaHost>
           <CalendarView
             state={state}
             onUpdateState={onUpdateState}
@@ -89,7 +87,6 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
             ganttMode={sahifaMode}
             onChangeGanttMode={onChangeSahifaMode}
           />
-          </SahifaHost>
         )}
       </div>
     </div>
