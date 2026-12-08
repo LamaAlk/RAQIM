@@ -73,7 +73,7 @@ for (const L of rig) {
 scene.add(new THREE.HemisphereLight(0xffe9d2, 0x2a1d14, .35));
 
 const pct = document.getElementById('pct');
-const gltf = await new GLTFLoader().loadAsync('./desk.glb', e => { if (e.total) pct.textContent = Math.min(100, Math.round(e.loaded / e.total * 100)) + '٪'; });
+const gltf = await new GLTFLoader().loadAsync('./desk.glb?v=2', e => { if (e.total) pct.textContent = Math.min(100, Math.round(e.loaded / e.total * 100)) + '٪'; });
 const world = gltf.scene; scene.add(world);
 world.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.map) o.material.map.anisotropy = 8; } });
 document.getElementById('load').classList.add('done');
