@@ -1,15 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
-  COVER, DEFAULT_PARAMS, PAPER_ITEMS, PATTERN_ITEMS, applyCover, applyPattern, applyProduct, autoSpine, calc, exportSettings,
-  importSettings, linesSpec, type BookParams, type Product,
+  COVER, DEFAULT_PARAMS, PAPER_ITEMS, PATTERN_ITEMS, applyCover, applyPattern, applyProduct, autoSpine, calc,
+  linesSpec, type BookParams, type Product,
 } from '../bookDesigner/engine';
+import { newBookId, parseDocument, serialize, toDocument, type BookDocument, type Report } from '../bookDesigner/materialSchema';
 import { BookView } from '../bookDesigner/BookView';
 
 /* «تصميم الكتب»: Lama's Blender add-on as a RAQIM page. Same settings, same rules (bookDesigner/engine.ts),
  * same panels, and the settings copy back and forth with the add-on as JSON. */
 
 const STORE = 'raqim.book-designer.v1';
+const DOC_STORE = 'raqim.book-designer.doc';   // this book's id, material slots, construction, motion (raqim-book/2)
+function loadDoc(): Partial<BookDocument> & { bookId: string } {
+  try { const d = JSON.parse(localStorage.getItem(DOC_STORE) || 'null'); if (d?.bookId) return d; } catch { /* a new book */ }
+  return { bookId: newBookId() };
+}
+/** what an import could not keep, in a sentence */
+const reportText = (r: Report) => [
+  r.migratedFrom ? `نُقلت من ${r.migratedFrom}` : '',
+  r.missing.length ? `ما وصلت (بقيت كما هي): ${r.missing.map(k => k.replace(/^params\./, '')).join('، ')}` : '',
+  r.invalid.length ? `قيم مرفوضة: ${r.invalid.join('، ')}` : '',
+].filter(Boolean).join(' · ');
 const MOTION: (keyof BookParams)[] = ['open', 'flap_open', 'zip_open', 'page_pos', 'f_spine', 'f_mid', 'f_corner', 'pdyn'];
 
 const hex = (c: [number, number, number]) => '#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
@@ -53,7 +65,7 @@ export function BookDesignerPage({ onClose }: { onClose?: () => void }) {
   const [p, setP] = useState<BookParams>(load);
   const [notice, setNotice] = useState('');
   const [playing, setPlaying] = useState(false);
-  const host = useRef<HTMLDivElement>(null), view = useRef<BookView | null>(null), play = useRef(0), framed = useRef('');
+  const host = useRef<HTMLDivElement>(null), view = useRef<BookView | null>(null), play = useRef(0), framed = useRef(''), doc = useRef(loadDoc());
   const G = useMemo(() => (p.product === 'BOOK' ? calc(p) : null), [p]);
   const spec = useMemo(() => linesSpec(p), [p]);
   const shape = useMemo(() => JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => !MOTION.includes(k as keyof BookParams)))), [p]);
@@ -93,13 +105,19 @@ export function BookDesignerPage({ onClose }: { onClose?: () => void }) {
   }
 
   async function copySettings() {
-    const text = JSON.stringify(exportSettings(p), null, 1);
+    const text = serialize(toDocument(p, doc.current.bookId, doc.current));
     try { await navigator.clipboard.writeText(text); setNotice('نُسخت الإعدادات وأسطر الكتابة — الصقيها في بليندر بـ «استيراد من الويب».'); }
-    catch { download(new Blob([text], { type: 'application/json' }), 'raqim-book.json'); }
+    catch { download(new Blob([text], { type: "application/json" }), "raqim-book.json"); }
+    try { localStorage.setItem(DOC_STORE, text); } catch { /* storage full */ }
   }
   async function pasteSettings() {
-    try { const text = await navigator.clipboard.readText(); setP(q => importSettings(q, JSON.parse(text))); setNotice('قُرئت الإعدادات.'); }
-    catch { setNotice('الحافظة ما فيها إعدادات.'); }
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch { setNotice('الحافظة ما فيها إعدادات.'); return; }
+    let raw: unknown; try { raw = JSON.parse(text); } catch { setNotice('الحافظة ما فيها إعدادات.'); return; }
+    const r = parseDocument(raw, p);
+    if (r.doc) { doc.current = r.doc; try { localStorage.setItem(DOC_STORE, serialize(r.doc)); } catch { /* storage full */ } }
+    setP(r.params);
+    const why = reportText(r.report); setNotice('قُرئت الإعدادات.' + (why ? ' ' + why : ''));
   }
   function download(blob: Blob, name: string) {
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; a.click();

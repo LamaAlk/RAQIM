@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  LC, NV, PAPER, ZIPC, holeZ, linesSpec, poseCover, poseLeaves, poseZip, buildState,
+  LC, NV, PAPER, ZIPC, holeZ, linesSpec, poseCover, poseLeaves, poseZip, buildState, coverHalfHeights,
   type BookParams, type BookState, type Vec3,
 } from './engine';
 
@@ -12,30 +12,66 @@ const toThree = (q: Vec3, out: THREE.Vector3) => out.set(q[0], q[1], -q[2]);
 const rgb = (c: [number, number, number]) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
 
 /** A grid of rows × cols points given a thickness: two faces offset along the surface normal plus the four rims.
- *  This is the add-on's Solidify modifier (offset 0, even thickness). */
-class SolidGrid {
+ *  This is the add-on's Solidify modifier (offset 0, even thickness).
+ *  Rest-state UVs, fixed through every pose:
+ *   uv  (channel 0) artwork: u = rest arc length ÷ the whole cover's length, v = rest height ÷ cover height,
+ *       so unevenly spaced columns (spine arcs, rounded corners) never stretch the image;
+ *   uv1 (channel 1) physical: centimetres, for grain/relief tiles that keep their size on any book size.
+ *  Three material groups: the outer face, the inner face (lining) and the rim, each with its own vertices,
+ *  so a rim gets its own sharp normals and its UVs run along the edge (length × thickness). */
+export type GridRest = { S: number[]; Z: number[][]; height: number };
+export class SolidGrid {
   readonly geometry = new THREE.BufferGeometry();
   private readonly mid: THREE.BufferGeometry;
   private readonly position: THREE.BufferAttribute;
-  constructor(private readonly rows: number, private readonly cols: number, public thickness: number) {
+  private readonly rimSrc: number[] = [];        // for each rim vertex: the face vertex it copies
+  private outerFace: 0 | 1 | -1 = -1;
+  constructor(private readonly rows: number, private readonly cols: number, public thickness: number, rest?: GridRest) {
     const n = rows * cols;
     this.mid = new THREE.BufferGeometry();
     this.mid.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     this.mid.setIndex(gridIndex(rows, cols, 0, false));
-    this.position = new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3);
+    // rims: the four boundary chains, each copied twice (face A side and face B side)
+    const chains: number[][] = [
+      Array.from({ length: cols }, (_, i) => i),                              // row 0
+      Array.from({ length: cols }, (_, i) => (rows - 1) * cols + i),          // last row
+      Array.from({ length: rows }, (_, j) => j * cols),                       // column 0 (the front's free edge)
+      Array.from({ length: rows }, (_, j) => j * cols + cols - 1),            // last column
+    ];
+    const rimStart = 2 * n; let rimCount = 0;
+    for (const ch of chains) { for (const k of ch) this.rimSrc.push(k); for (const k of ch) this.rimSrc.push(k + n); rimCount += 2 * ch.length; }
+    const total = rimStart + rimCount;
+    this.position = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
     this.geometry.setAttribute('position', this.position);
-    const uv = new Float32Array(n * 2 * 2);
+    const uv = new Float32Array(total * 2), uv1 = new Float32Array(total * 2);
+    const L = rest ? rest.S[cols - 1] || 1 : 1, H = rest?.height || 1;
+    const at = (j: number, i: number): [number, number, number, number] => rest
+      ? [rest.S[i] / L, .5 + rest.Z[j][i] / H, rest.S[i], rest.Z[j][i]]
+      : [i / (cols - 1), 1 - j / (rows - 1), i, j];
     for (let s = 0; s < 2; s++) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const k = (s * n + j * cols + i) * 2; uv[k] = i / (cols - 1); uv[k + 1] = 1 - j / (rows - 1);
+      const k = (s * n + j * cols + i) * 2, q = at(j, i); uv[k] = q[0]; uv[k + 1] = q[1]; uv1[k] = q[2]; uv1[k + 1] = q[3];
+    }
+    // rim uv: artwork from its boundary point; physical = (length along the edge, across the thickness)
+    let r = rimStart;
+    for (const ch of chains) {
+      const len: number[] = [0];
+      for (let c = 1; c < ch.length; c++) { const [, , x0, z0] = at(Math.floor(ch[c - 1] / cols), ch[c - 1] % cols), [, , x1, z1] = at(Math.floor(ch[c] / cols), ch[c] % cols); len.push(len[c - 1] + Math.hypot(x1 - x0, z1 - z0)); }
+      for (let side = 0; side < 2; side++) ch.forEach((k, c) => { const q = at(Math.floor(k / cols), k % cols); uv[r * 2] = q[0]; uv[r * 2 + 1] = q[1]; uv1[r * 2] = len[c]; uv1[r * 2 + 1] = side * thickness; r++; });
     }
     this.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const index = [...gridIndex(rows, cols, 0, false), ...gridIndex(rows, cols, n, true)];
-    const rim = (a: number, b: number) => { index.push(a, b, b + n, a, b + n, a + n); };
-    for (let i = 0; i < cols - 1; i++) { rim(i + 1, i); rim((rows - 1) * cols + i, (rows - 1) * cols + i + 1); }
-    for (let j = 0; j < rows - 1; j++) { rim(j * cols, (j + 1) * cols); rim((j + 1) * cols + cols - 1, j * cols + cols - 1); }
-    this.geometry.setIndex(index);
+    this.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    const faceA = gridIndex(rows, cols, 0, false), faceB = gridIndex(rows, cols, n, true), rim: number[] = [];
+    r = rimStart;
+    chains.forEach((ch, c) => {
+      const m = ch.length, flip = c === 0 || c === 3;      // winding so every rim faces outward
+      for (let q = 0; q < m - 1; q++) { const a = r + q, b = a + 1, a2 = r + m + q, b2 = a2 + 1; if (flip) rim.push(b, a, a2, b, a2, b2); else rim.push(a, b, b2, a, b2, a2); }
+      r += 2 * m;
+    });
+    this.geometry.setIndex([...faceA, ...faceB, ...rim]);
+    this.geometry.addGroup(0, faceA.length, 0); this.geometry.addGroup(faceA.length, faceB.length, 1); this.geometry.addGroup(faceA.length + faceB.length, rim.length, 2);
+    this.geometry.userData.raqimSlots = ['outer', 'inner', 'rim'];
   }
-  update(points: Vec3[]) {
+  update(points: Vec3[], backColumn = -1) {
     const mid = this.mid.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
     points.forEach((q, i) => { toThree(q, v); mid.setXYZ(i, v.x, v.y, v.z); });
     mid.needsUpdate = true; this.mid.computeVertexNormals();
@@ -44,6 +80,13 @@ class SolidGrid {
       const x = mid.getX(i), y = mid.getY(i), z = mid.getZ(i), nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i);
       this.position.setXYZ(i, x + nx * h, y + ny * h, z + nz * h);
       this.position.setXYZ(i + n, x - nx * h, y - ny * h, z - nz * h);
+    }
+    this.rimSrc.forEach((k, r) => this.position.setXYZ(2 * n + r, this.position.getX(k), this.position.getY(k), this.position.getZ(k)));
+    // which face is the outside: the one under the back panel (it lies on the table). Decided once.
+    if (this.outerFace < 0 && backColumn >= 0) {
+      const k = Math.floor(this.rows / 2) * this.cols + backColumn;
+      this.outerFace = this.position.getY(k) <= this.position.getY(k + n) ? 0 : 1;
+      const [ga, gb] = this.geometry.groups; ga.materialIndex = this.outerFace === 0 ? 0 : 1; gb.materialIndex = this.outerFace === 0 ? 1 : 0;
     }
     this.position.needsUpdate = true;
     this.geometry.computeVertexNormals(); this.geometry.computeBoundingSphere();
@@ -62,7 +105,7 @@ function gridIndex(rows: number, cols: number, base: number, flip: boolean) {
 
 /** Page image = paper colour + the writing lines, drawn from linesSpec (so drawing and data never disagree).
  *  Punched holes are cut out (transparent). */
-export function pageTexture(p: BookParams) {
+export function pageTexture(p: BookParams, st?: BookState) {
   const L = linesSpec(p), [Wp, Hp] = L.page_cm, ppc = 40, w = Math.round(Wp * ppc), h = Math.round(Hp * ppc);
   const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
   const g = canvas.getContext('2d')!;
@@ -83,6 +126,18 @@ export function pageTexture(p: BookParams) {
     const s = L.spacing_cm, r = Math.max(1, Math.round(ppc * .05)); g.fillStyle = css(p.line_color);
     for (let y = L.top_cm + s; y < Hp - L.bottom_cm; y += s) for (let x = s / 2; x < Wp; x += s) g.fillRect(x * ppc - r, y * ppc - r, 2 * r + 1, 2 * r + 1);
   }
+  // a rounded cover rounds the sheets' free-edge corners too, so no sheet corner shows past the cover's curve
+  if (st?.kind === 'book' && st.cornerR > 0) {
+    const G = st.G!, inset = Math.min(G.panelW - (st.x0 + st.W), (G.coverH - st.Hh) / 2), rp = Math.max(0, st.cornerR - Math.max(0, inset)) * ppc;
+    if (rp > 1) {
+      g.globalCompositeOperation = 'destination-out';
+      for (const [cy, sy] of [[rp, 1], [h - rp, -1]] as const) {
+        g.beginPath(); g.moveTo(w, cy - sy * rp); g.lineTo(w, sy > 0 ? 0 : h); g.lineTo(w - rp, sy > 0 ? 0 : h);
+        g.arc(w - rp, cy, rp, sy > 0 ? -Math.PI / 2 : Math.PI / 2, 0, sy < 0); g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
   const nh = p.product === 'BOOK' ? p.ring_holes : 0;
   if (nh) {
     g.globalCompositeOperation = 'destination-out';
@@ -94,7 +149,7 @@ export function pageTexture(p: BookParams) {
 }
 
 type Built = {
-  st: BookState; group: THREE.Group; cover?: SolidGrid; sheets: THREE.BufferGeometry; elastic?: THREE.Object3D;
+  st: BookState; group: THREE.Group; cover?: SolidGrid; backColumn?: number; sheets: THREE.BufferGeometry; elastic?: THREE.Object3D;
   zip?: { lower: THREE.Mesh; upper: THREE.Mesh; teeth: THREE.Mesh[]; slider: THREE.Mesh; metal: THREE.Material };
   dispose: () => void;
 };
@@ -108,7 +163,11 @@ export class BookView {
   private frame = 0;
   private readonly observer: ResizeObserver;
   coverTexture: THREE.Texture | null = null;
+  // three slots on the cover: outside (takes the cover image), lining, rim; each can get its own finish
   private readonly coverMaterial = new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide });
+  private readonly liningMaterial = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide });
+  private readonly rimMaterial = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide });
+  private flat: [number, number] = [1, 1];   // the flat cover's rest size (cm), for fitting the image without stretching
   private readonly paperMaterial = new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide, alphaTest: .5 });
 
   constructor(private readonly host: HTMLElement) {
@@ -142,7 +201,17 @@ export class BookView {
 
   setCoverTexture(texture: THREE.Texture | null) {
     this.coverTexture?.dispose(); this.coverTexture = texture;
-    this.coverMaterial.map = texture; this.coverMaterial.needsUpdate = true;
+    this.coverMaterial.map = texture; this.fitCover(); this.coverMaterial.needsUpdate = true;
+  }
+
+  /** the image covers the flat cover at its own aspect ratio, centred (no stretching) */
+  private fitCover() {
+    const t = this.coverTexture, img = t?.image as { width?: number; height?: number } | undefined;
+    if (!t || !img?.width || !img.height) return;
+    const ia = img.width / img.height, ca = this.flat[0] / this.flat[1];
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    if (ia > ca) t.repeat.set(ca / ia, 1); else t.repeat.set(1, ia / ca);
+    t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2); t.needsUpdate = true;
   }
 
   /** «ولّد»: rebuild every part from the settings, then pose it. */
@@ -151,13 +220,19 @@ export class BookView {
     this.built?.dispose();
     const st = buildState(p), group = new THREE.Group(), disposers: (() => void)[] = [];
     this.coverMaterial.color = this.coverTexture ? new THREE.Color('#ffffff') : rgb(p.cover_color);
-    const page = pageTexture(p); this.paperMaterial.map?.dispose(); this.paperMaterial.map = page; this.paperMaterial.needsUpdate = true;
+    this.liningMaterial.color = rgb(p.cover_color); this.rimMaterial.color = rgb(p.cover_color);
+    const page = pageTexture(p, st); this.paperMaterial.map?.dispose(); this.paperMaterial.map = page; this.paperMaterial.needsUpdate = true;
     const metalOf = (c: [number, number, number], rough = .3) => { const m = new THREE.MeshStandardMaterial({ color: rgb(c), metalness: .9, roughness: rough }); disposers.push(() => m.dispose()); return m; };
     const built: Built = { st, group, sheets: new THREE.BufferGeometry(), dispose: () => { group.removeFromParent(); group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); disposers.forEach(d => d()); } };
     if (st.kind === 'book') {
       const G = st.G!;
-      built.cover = new SolidGrid(NV, st.P.length, G.t);
-      const cover = new THREE.Mesh(built.cover.geometry, this.coverMaterial); cover.castShadow = cover.receiveShadow = true; group.add(cover);
+      const half = coverHalfHeights(st);
+      const Z = Array.from({ length: NV }, (_, j) => half.map(hh => (1 - 2 * j / (NV - 1)) * hh));
+      built.cover = new SolidGrid(NV, st.P.length, G.t, { S: st.S, Z, height: G.coverH });
+      this.flat = [st.S[st.S.length - 1], G.coverH]; this.fitCover();
+      const i0 = st.P.findIndex(q => Math.abs(q[0]) < 1e-6 && Math.abs(q[1]) < 1e-6);
+      built.backColumn = Math.round((i0 + st.T.lastIndexOf('back')) / 2);
+      const cover = new THREE.Mesh(built.cover.geometry, [this.coverMaterial, this.liningMaterial, this.rimMaterial]); cover.castShadow = cover.receiveShadow = true; group.add(cover);
       if (st.holes) { // one D-ring through each punched hole, riveted in the back panel
         const wire = metalOf([.75, .75, .77], .25), Dw = st.ringR, hx = st.x0 + .7, y0 = G.t / 2, y1 = st.yb + st.Tb + .25, rc = Dw / 2, xl = hx - Dw;
         const path: [number, number][] = [[hx, y0], [hx, y1 - rc]];
@@ -224,7 +299,7 @@ export class BookView {
     const st = b.st, v = new THREE.Vector3();
     let openOk = true;
     if (st.kind === 'book' && b.cover) {
-      const c = poseCover(p, st); b.cover.update(c.points); openOk = c.open > .97;
+      const c = poseCover(p, st); b.cover.update(c.points, b.backColumn ?? -1); openOk = c.open > .97;
       if (b.elastic) b.elastic.visible = c.open <= .02;
       if (b.zip) {
         const z = poseZip(p, st, c.rows);
@@ -262,7 +337,7 @@ export class BookView {
 
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect(); (this.controls as unknown as { dispose?: () => void }).dispose?.();
-    this.built?.dispose(); this.coverMaterial.dispose(); this.paperMaterial.map?.dispose(); this.paperMaterial.dispose();
+    this.built?.dispose(); this.coverMaterial.dispose(); this.liningMaterial.dispose(); this.rimMaterial.dispose(); this.paperMaterial.map?.dispose(); this.paperMaterial.dispose();
     this.coverTexture?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

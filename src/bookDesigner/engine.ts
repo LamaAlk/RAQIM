@@ -201,7 +201,51 @@ export type BookState = {
   kind: 'book' | 'pad'; n: number; W: number; Hh: number; Tb: number; c: number; ce: number; sx: number;
   G?: Geometry; P: Pt[]; T: string[]; NF: number; holes: number; yb: number; x0: number; xk?: number[]; ringR: number;
   t: number; gut: number;
+  /** rest arc length (cm) of every path column, from the front's free edge; constant through any pose */
+  S: number[];
+  /** cover corner radius (cm) at the two free ends of the path (0 = square corners) */
+  cornerR: number;
 };
+
+/* ---------------------------- rest-state UVs and corners ---------------------------------- */
+/** cumulative arc length along a polyline (cm) */
+export function arcLengths(points: Pt[]) {
+  const s = new Float64Array(points.length);
+  for (let i = 1; i < points.length; i++) s[i] = s[i - 1] + dist(points[i - 1], points[i]);
+  return s;
+}
+/** how far a corner of radius r pulls a row in, at distance d (cm) from the free edge */
+export function cornerInsetCm(d: number, r: number) {
+  if (r <= 0 || d >= r) return 0;
+  const y = Math.max(0, d);
+  return r - Math.sqrt(Math.max(0, r * r - (r - y) ** 2));
+}
+/** «مرونة زوايا الدفتر» is geometry: the radius of the exposed cover corners.
+ *  0–100 % of half the smaller panel side (legacy saved percentages keep their meaning). */
+export function coverCornerRadius(p: BookParams, G: Geometry) {
+  return .5 * Math.min(G.panelW, G.coverH) * clamp(p.cover_round, 0, 100) / 100;
+}
+/** add columns near the two free ends of the path (the front's edge and the path's last run) so a rounded corner
+ *  has columns to follow: m even steps inside the radius, the rest of the front panel keeps its even spacing.
+ *  Only straight runs are split, so the rest shape (and the paper block fitted to it) does not change. */
+function refineEnds(P: Pt[], T: string[], NF: number, r: number, m = 8): [Pt[], string[]] {
+  if (r <= 0) return [P, T];
+  const along = (a: Pt, b: Pt, d: number): Pt => { const l = dist(a, b); return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; };
+  // the front panel: P[0] (free edge) … P[NF] (where the spine begins), a straight run
+  const a = P[0], b = P[NF], L = dist(a, b), rf = Math.min(r, L * .5);
+  const rest = Math.max(1, Math.round((L - rf) / (L / NF)));
+  const front: Pt[] = [a];
+  for (let k = 1; k <= m; k++) front.push(along(a, b, rf * k / m));
+  for (let k = 1; k < rest; k++) front.push(along(a, b, rf + (L - rf) * k / rest));
+  let Q = [...front, ...P.slice(NF)], U = [...front.map(() => 'front'), ...T.slice(NF)];
+  // the path's last straight run (the back panel, or the flap's last piece)
+  const n = Q.length, c = Q[n - 1], e = Q[n - 2], lc = dist(c, e), rb = Math.min(r, lc * .5);
+  if (rb > 1e-3) {
+    const tail: Pt[] = []; for (let k = m; k >= 1; k--) tail.push(along(c, e, rb * k / m));
+    const tag = U[n - 1]; Q = [...Q.slice(0, -1), ...tail, c]; U = [...U.slice(0, -1), ...tail.map(() => tag), tag];
+  }
+  return [Q, U];
+}
 
 /** Paper block under gravity on the back panel. Pressed at the spine (binding / zipper), with air between the
  *  sheets toward the fore-edge, so it is thinner at the spine (c per sheet) than at the edge (ce per sheet).
@@ -272,18 +316,21 @@ export function buildState(p: BookParams): BookState {
     const a = P[0], b = P[1];
     P = [a, ...Array.from({ length: NF - 1 }, (_, s) => [a[0] + (b[0] - a[0]) * (s + 1) / NF, a[1] + (b[1] - a[1]) * (s + 1) / NF] as Pt), ...P.slice(1)];
     T = [...Array(NF).fill('front'), ...T.slice(1)];
+    const cornerR = coverCornerRadius(p, G);
+    [P, T] = refineEnds(P, T, NF, cornerR);
+    const nf = T.filter(t => t === 'front').length;     // front columns (more near a rounded corner)
     const n = Math.max(1, Math.min(p.pages, 100));
     const W = Math.min(G.Wp, G.panelW - .3), Hh = Math.min(G.Hp, G.coverH - .4);
     const roof = (G.F > 0 ? G.hf - .04 : G.yEnd) - .04;
     const Tb = Math.max(.02, Math.min(G.Tb, roof - G.t));
-    const st: BookState = { kind: 'book', n, W, Hh, Tb, c: Tb / n, ce: Tb / n, sx: p.direction === 'rtl' ? -1 : 1, G, P, T, NF, holes: p.ring_holes, yb: G.t, x0: .05, ringR: .8, t: G.t, gut: 0 };
+    const st: BookState = { kind: 'book', n, W, Hh, Tb, c: Tb / n, ce: Tb / n, sx: p.direction === 'rtl' ? -1 : 1, G, P, T, NF: nf, holes: p.ring_holes, yb: G.t, x0: .05, ringR: .8, t: G.t, gut: 0, S: Array.from(arcLengths(P)), cornerR };
     fitBlock(st);
     return st;
   }
   const [Wp, Hp] = PAPER[p.paper];
   const t = p.product === 'CAL' ? .2 : 0;
   const n = Math.max(1, Math.min(p.pages, 100)), Tb = p.pages * PTYPE[p.paper_type] / 10;
-  return { kind: 'pad', n, W: Hp, Hh: Wp, Tb, c: Tb / n, ce: Tb / n, t, sx: 1, P: [], T: [], NF: 0, holes: 0, yb: t, x0: 0, ringR: 0, gut: 0 };
+  return { kind: 'pad', n, W: Hp, Hh: Wp, Tb, c: Tb / n, ce: Tb / n, t, sx: 1, P: [], T: [], NF: 0, holes: 0, yb: t, x0: 0, ringR: 0, gut: 0, S: [], cornerR: 0 };
 }
 
 // ---------------------------- pose -----------------------------------------
@@ -300,13 +347,15 @@ export function poseCover(p: BookParams, st: BookState): CoverPose {
   const qOut = G.out ? p.flap_open : 0;
   const qIn = G.inside ? clamp((o - .06) / .94, 0, 1) ** 1.5 : 0; // inside extension follows the cover
   const i0 = P.findIndex(pt => Math.abs(pt[0]) < 1e-6 && Math.abs(pt[1]) < 1e-6);
-  const ib = T.findIndex(tg => tg === 'back');
+  const ib = T.lastIndexOf('back');
   const heads = (seq: Pt[]) => seq.slice(0, -1).map((q, k) => Math.atan2(seq[k + 1][1] - q[1], seq[k + 1][0] - q[0]));
   const unwrap = (h: number[]) => { for (let k = 1; k < h.length; k++) { while (h[k] - h[k - 1] > Math.PI) h[k] -= 2 * Math.PI; while (h[k] - h[k - 1] < -Math.PI) h[k] += 2 * Math.PI; } return h; };
   const fwd = P.slice(0, i0 + 1).reverse(); // (0,0) → spine → front end
   const hF = unwrap(heads(fwd)), seg = fwd.slice(0, -1).map((q, k) => dist(q, fwd[k + 1]));
   const back = P.slice(i0), hB = unwrap(heads(back)), sB = back.slice(0, -1).map((q, k) => dist(q, back[k + 1]));
   const NF = st.NF, nsp = hF.length - NF; // spine segments first, then the front panel's NF segments
+  // u along the front panel by rest length (equal to (k + .5) / NF when the columns are even)
+  const fLen = seg.slice(nsp).reduce((a, b) => a + b, 0); const uF: number[] = []; { let acc = 0; for (let k = nsp; k < hF.length; k++) { uF.push((acc + seg[k] / 2) / fLen); acc += seg[k]; } }
   const rows: Pt[][] = [];
   for (let j = 0; j < NV; j++) {
     const v = j / (NV - 1);
@@ -314,7 +363,7 @@ export function poseCover(p: BookParams, st: BookState): CoverPose {
     for (let k = 0; k < hF.length; k++) {
       let pu: number;
       if (k < nsp) pu = p1; // the spine relaxes with the hinge
-      else { const u = (k - nsp + .5) / NF; pu = clamp(o + bell * .45 * (flexAt(p, u, v) - p.f_spine), 0, 1); }
+      else { const u = uF[k - nsp]; pu = clamp(o + bell * .45 * (flexAt(p, u, v) - p.f_spine), 0, 1); }
       const th = hF[k] + (Math.PI - hF[k]) * pu;
       x += Math.cos(th) * seg[k]; y += Math.sin(th) * seg[k]; ptsF.push([x, y]);
     }
@@ -327,13 +376,19 @@ export function poseCover(p: BookParams, st: BookState): CoverPose {
     }
     rows.push([...ptsF.reverse(), ...ptsB]); // same order as P
   }
-  const points: Vec3[] = [];
+  const points: Vec3[] = [], half = coverHalfHeights(st);
   for (let j = 0; j < NV; j++) {
-    const z = (.5 - j / (NV - 1)) * G.coverH;
-    for (const [cx, cy] of rows[j]) points.push([st.sx * cx, cy + t / 2, z]);
+    const f = 1 - 2 * j / (NV - 1);
+    rows[j].forEach(([cx, cy], i) => points.push([st.sx * cx, cy + t / 2, f * half[i]]));
   }
   st.gut = o * o * (3 - 2 * o);
   return { rows, points, open: o };
+}
+
+/** half the cover height at every path column: the rounded corners pull the rows in near the free ends */
+export function coverHalfHeights(st: BookState) {
+  const H = st.G!.coverH / 2, S = st.S, L = S[S.length - 1], r = st.cornerR;
+  return S.map(s => H - Math.max(cornerInsetCm(s, r), cornerInsetCm(L - s, r)));
 }
 
 /** One sheet's grid (NV rows × LC columns), in the add-on's (x, y) per row. */
@@ -416,17 +471,27 @@ export function poseLeaves(p: BookParams, st: BookState, openOk: boolean): Vec3[
 export function poseZip(p: BookParams, st: BookState, rows: Pt[][]) {
   const G = st.G!, t = G.t, sx = st.sx;
   const H2 = G.coverH / 2 - .15, X1 = G.panelW - .1;
-  const path: Pt[] = [
+  // follows the cover's rounded corners (radius less the margin), so the tape never leaves the cover
+  const rc = Math.min(Math.max(0, st.cornerR - .12), H2, X1 - .3);
+  const path: Pt[] = rc <= 1e-3 ? [
     ...Array.from({ length: 25 }, (_, s) => [.3 + (X1 - .3) * s / 24, -H2] as Pt),
     ...Array.from({ length: 15 }, (_, s) => [X1, -H2 + 2 * H2 * (s + 1) / 16] as Pt),
     ...Array.from({ length: 25 }, (_, s) => [X1 - (X1 - .3) * s / 24, H2] as Pt),
+  ] : [
+    ...Array.from({ length: 21 }, (_, s) => [.3 + (X1 - rc - .3) * s / 20, -H2] as Pt),
+    ...Array.from({ length: 8 }, (_, s) => { const a = -Math.PI / 2 + Math.PI / 2 * (s + 1) / 8; return [X1 - rc + rc * Math.cos(a), -H2 + rc + rc * Math.sin(a)] as Pt; }),
+    ...Array.from({ length: 7 }, (_, s) => [X1, -H2 + rc + (2 * H2 - 2 * rc) * (s + 1) / 8] as Pt),
+    ...Array.from({ length: 8 }, (_, s) => { const a = Math.PI / 2 * s / 8; return [X1 - rc + rc * Math.cos(a), H2 - rc + rc * Math.sin(a)] as Pt; }),
+    ...Array.from({ length: 21 }, (_, s) => [X1 - rc - (X1 - rc - .3) * s / 20, H2] as Pt),
   ];
   const und = (x: number) => G.h + (G.yEnd - G.h) * clamp(x / Math.max(.01, G.panelW), 0, 1);
   const loTop: Vec3[] = path.map(([x, y]) => [x, y, (t + und(x)) / 2]);
-  const NF = st.NF, PW = G.panelW, CH = G.coverH;
+  const NF = st.NF, PW = G.panelW, CH = G.coverH, Sf = st.S.slice(0, NF + 1);
   const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   const front = (x: number, y: number) => {
-    const cc = clamp(NF * (1 - x / PW), 0, NF - 1e-6), i = Math.floor(cc), fc = cc - i;
+    // column by rest length from the free edge (the front panel's columns may be uneven near a rounded corner)
+    const sx_ = clamp(PW - x, 0, Sf[NF] - 1e-6); let i = 0; while (i < NF - 1 && Sf[i + 1] <= sx_) i++;
+    const fc = (sx_ - Sf[i]) / Math.max(1e-9, Sf[i + 1] - Sf[i]);
     const jf = clamp((.5 - y / CH) * (NV - 1), 0, NV - 1 - 1e-6), j = Math.floor(jf), fj = jf - j;
     const R0 = rows[j], R1 = rows[j + 1];
     const pA = lerp(lerp(R0[i], R0[i + 1], fc), lerp(R1[i], R1[i + 1], fc), fj);
