@@ -70,6 +70,29 @@ const BEFORE = 'RAQIM_LOOK_BEFORE_PUBLIC_V1';
 /** Set when a new look was written into storage after the app had started (picked up on next open). */
 export const LOOK_PENDING_EVENT = 'raqim:public-look-pending';
 
+/** The published look is several megabytes: its cached copy lives in IndexedDB, not localStorage.
+ *  In localStorage it alone filled the 5 MB quota, after which no save of the app state succeeded. */
+const kv = (mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest) => new Promise<unknown>((resolve, reject) => {
+  const open = indexedDB.open('RAQIM_LOOK_CACHE', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('kv');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result, request = act(db.transaction('kv', mode).objectStore('kv'));
+    request.onsuccess = () => { resolve(request.result); db.close(); };
+    request.onerror = () => { reject(request.error); db.close(); };
+  };
+});
+async function readCachedLook(): Promise<PublicLook | null> {
+  try {
+    const legacy = localStorage.getItem(CACHE); // move an older copy out of localStorage
+    if (legacy) { localStorage.removeItem(CACHE); await kv('readwrite', s => s.put(legacy, CACHE)).catch(() => {}); return JSON.parse(legacy); }
+  } catch { /* fall through to IndexedDB */ }
+  try {
+    const raw = await kv('readonly', s => s.get(CACHE));
+    return typeof raw === 'string' ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
 const read = (key: string) => {
   try {
     return localStorage.getItem(key);
@@ -215,22 +238,13 @@ export async function applyLook(look: PublicLook): Promise<boolean> {
  * A newer look found later is written to storage and worn on the next open.
  */
 export async function bootPublicLook(): Promise<void> {
-  let cached: PublicLook | null = null;
-  try {
-    cached = JSON.parse(read(CACHE) || 'null');
-  } catch {
-    cached = null;
-  }
+  const cached = await readCachedLook();
   if (cached) await applyLook(cached).catch(() => false);
 
   const refresh = async (timeoutMs: number) => {
     const look = lookFromLibrary(await fetchSharedLibraryRaw(timeoutMs));
     if (!look || look.publishedAt === cached?.publishedAt) return false;
-    try {
-      localStorage.setItem(CACHE, JSON.stringify(look));
-    } catch {
-      /* too big to cache: applied this time only */
-    }
+    await kv('readwrite', s => s.put(JSON.stringify(look), CACHE)).catch(() => { /* not cached: applied this time only */ });
     return applyLook(look);
   };
 
