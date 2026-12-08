@@ -63,7 +63,7 @@
  * - «الإضافة»: everything added so far, each one editable, and new items (books, notes, photos).
  *   A cover's material has three layers: light response (a curve and its black-to-white ramp),
  *   relief (white high, black low; contrast and sharpness) and colour. Paper: a ready material
- *   (BlenderKit «Translucent Paper») with a layer of writing lines, also on the main notebook.
+ *   (BlenderKit «Translucent Paper») with a layer of writing lines. The main notebook is never touched.
  * - Camera stations: ready views and her own saved ones.
  * Everything she edits is kept in IndexedDB on this device (never localStorage: that one is RAQIM's). */
 import * as THREE from 'three';
@@ -278,7 +278,7 @@ async function buildCover(mat, st) {
 
 // ── paper: the ready material (Translucent Paper) + a layer of writing lines ──
 const paperColorImg = await imageOf('./paper_color.webp'), paperNormal = tile('./paper_normal.webp', 1, 1, false), paperRough = tile('./paper_rough.webp', 1, 1, false);
-const DEFAULT_PAPER = () => ({ src: null, lines: { style: 'lined', count: 24, color: '#8fb0c8', margin: .1, top: .1 }, onMain: true });
+const DEFAULT_PAPER = () => ({ src: null, lines: { style: 'lined', count: 24, color: '#8fb0c8', margin: .1, top: .1 } });
 const paperMaterial = new THREE.MeshStandardMaterial({ roughnessMap: paperRough, normalMap: paperNormal, roughness: 1 });
 const edgeMaterialMap = { value: null };
 paperMaterial.onBeforeCompile = sh => { // lines only on the faces that look up (the page), plain paper on the edges
@@ -302,11 +302,7 @@ async function buildPaper(st) {
   world.traverse(o => {
     if (!o.isMesh) return;
     if (/_Pages(_c\d+)?$/.test(o.name)) o.material = paperMaterial;
-    if (/^binder_notebook/.test(o.name) || under(o, /^binder_notebook/)) { // the main notebook's inner pages
-      const ms = Array.isArray(o.material) ? o.material : [o.material];
-      ms.forEach((m, k) => { if (!m || !/inner_(left|right)/.test(m.name)) return; if (!o.userData.innerOriginal) o.userData.innerOriginal = {}; o.userData.innerOriginal[k] ??= m;
-        const use = st.onMain ? Object.assign(m.clone(), { map }) : o.userData.innerOriginal[k]; if (Array.isArray(o.material)) o.material[k] = use; else o.material = use; });
-    }
+    // the main notebook (binder_notebook) is never touched (Lama)
   });
 }
 
@@ -451,7 +447,6 @@ function paperEditor() {
   const st = saved.paper ||= DEFAULT_PAPER(); const rebuild = () => { buildPaper(st); save(); };
   const style = el('select', {}, ...[['lined', 'مسطّر'], ['grid', 'مربعات'], ['dots', 'نقاط'], ['blank', 'سادة']].map(([v, t]) => el('option', { value: v }, t))); style.value = st.lines.style; style.onchange = () => { st.lines.style = style.value; rebuild(); };
   const col = el('input', { type: 'color', value: st.lines.color }); col.oninput = () => { st.lines.color = col.value; rebuild(); };
-  const main = el('input', { type: 'checkbox' }); main.checked = st.onMain; main.onchange = () => { st.onMain = main.checked; rebuild(); };
   return el('div', {},
     el('div', { class: 'layer' }, el('b', {}, '١. الخامة الجاهزة'), el('p', { class: 'note' }, 'مبدئياً «Translucent Paper» من بلندر كيت.'),
       fileInput('خامة أخرى', url => { st.src = url; rebuild(); }), el('button', { class: 'act', onclick: () => { st.src = null; rebuild(); } }, 'Translucent Paper')),
@@ -460,8 +455,7 @@ function paperEditor() {
       slider('عدد الأسطر', st.lines.count, 4, 60, 1, v => { st.lines.count = v; rebuild(); }),
       slider('هامش علوي', st.lines.top, 0, .3, .01, v => { st.lines.top = v; rebuild(); }),
       slider('الهامش الجانبي', st.lines.margin, 0, .3, .01, v => { st.lines.margin = v; rebuild(); }),
-      el('label', { class: 'row' }, el('span', {}, 'لون الخط'), col, el('span')),
-      el('label', { class: 'row' }, el('span', {}, 'على الدفتر الرئيسي'), main, el('span'))));
+      el('label', { class: 'row' }, el('span', {}, 'لون الخط'), col, el('span'))));
 }
 
 // ── restore what she added and edited ────────────────────────────────────
