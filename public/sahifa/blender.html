@@ -652,7 +652,7 @@ camera.position.set(...READY[0].pos); controls.target.set(...READY[0].at); drawS
 // Light really bounces, shadows soften with distance, the lamps light the room: it refines sample by sample
 // while nothing moves, and the normal view comes back the moment anything moves.
 const photoBtn = document.getElementById('photoBtn'), ptNote = document.getElementById('ptNote');
-const photo = { on: false, tracer: null, dirty: true, still: 0, lastCam: new THREE.Matrix4(), busy: false, light: -1 };
+const photo = { on: false, tracer: null, dirty: true, still: 0, lastPos: new THREE.Vector3(), lastQ: new THREE.Quaternion(), busy: false, light: -1 };
 photoBtn.onclick = async () => {
   photo.on = !photo.on; photoBtn.setAttribute('aria-pressed', String(photo.on)); photo.dirty = true; photo.still = 0;
   ptNote.style.display = photo.on ? 'block' : 'none';
@@ -667,10 +667,14 @@ photoBtn.onclick = async () => {
     photo.busy = false;
   }
 };
-const somethingMoves = () => tween || drag || pull || items.some(b => b.openTo !== undefined || b.vy) || charms.some(c => Math.abs(c.vel) > .02);
+const somethingMoves = () => tween || drag || pull || items.some(b => b.openTo !== undefined || Math.abs(b.vy) > .01) || charms.some(c => Math.abs(c.vel) > .05);
 function renderPhoto(dt) {
   if (!photo.on || !photo.tracer) return false;
-  if (!photo.lastCam.equals(camera.matrixWorld) || somethingMoves()) { photo.lastCam.copy(camera.matrixWorld); photo.still = 0; if (somethingMoves()) photo.dirty = true; return false; }
+  // the orbit's damping never quite stops: a camera that moved less than ~0.1 mm counts as still
+  const camMoved = camera.position.distanceTo(photo.lastPos) > 2e-4 || camera.quaternion.angleTo(photo.lastQ) > 2e-4;
+  photo.lastPos.copy(camera.position); photo.lastQ.copy(camera.quaternion);
+  const moving = somethingMoves();
+  if (camMoved || moving) { photo.still = 0; if (moving) photo.dirty = true; return false; }
   if (photo.light !== lightVersion) { photo.light = lightVersion; photo.dirty = true; }
   photo.still += dt; if (photo.still < .5) return false;
   if (photo.dirty) { ptNote.textContent = 'يحسب الضوء…'; photo.tracer.setScene(scene, camera); photo.dirty = false; }
