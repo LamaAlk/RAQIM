@@ -88,6 +88,7 @@ import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=2';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
 import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=3';
 import { scanStiffness } from './stiffness.js?v=1';
+import { layerRectangularPageBlock } from './physical-paper.js?v=1';
 import { mountStudio } from './material-studio/studio-ui.mjs?v=1';
 import { createBookMaterialAdapter, createInspectionLights } from './material-studio/scene-bridge.mjs?v=1';
 import { loadRecipe, saveRecipe } from './material-studio/asset-store.mjs?v=1';
@@ -292,6 +293,14 @@ woodMaterial.onBeforeCompile = sh => {
 world.traverse(o => { if (o.isMesh && under(o, /^chinese_commode/)) o.material = woodMaterial; });
 // book materials by class (leather, polished leather, velvet, fabric, gold), on top of the imported PBR
 const materialReport = upgradeMaterials(world);
+const paperGeometryReport = [];
+world.traverse(o => {
+  if (!o.isMesh || isProtected(o) || !/^SB[1-5]_Pages$/.test(o.name)) return;
+  const g = layerRectangularPageBlock(o);
+  if (g) { o.geometry = g; paperGeometryReport.push({name:o.name,...g.userData.raqimPaper}); }
+  else paperGeometryReport.push({name:o.name,representation:'preserved-authored-geometry'});
+});
+console.table(paperGeometryReport);
 const stiffnessReport = scanStiffness(world);   // authored page/cover stiffness (RGB mask + hinge frames from Blender)
 if (stiffnessReport.problems.length) console.info('[RAQIM] stiffness:', stiffnessReport.problems.map(p => `${p.name}: ${p.problem}`).join(' | '));
 // the photo mode re-reads the scene after any material, texture or geometry edit (set once the tracer exists)
@@ -528,6 +537,8 @@ Object.assign(paperMaterial, { metalness: 0, ior: 1.46, specularIntensity: .35, 
 // the page block's sides are their own material slot (split by face direction), so both renderers see them
 const stackMaterial = new THREE.MeshPhysicalMaterial({ roughnessMap: paperRough, normalMap: paperNormal, normalScale: new THREE.Vector2(.3, .3), roughness: 1 });
 pageStack(stackMaterial);
+// Physical leaves already have real rims and seams: no extra procedural stripe shader.
+const physicalEdgeMaterial = new THREE.MeshPhysicalMaterial({ roughness: .96, metalness: 0, specularIntensity: .22, color: '#f5eee3' });
 // a single, turnable sheet (authored in Blender with raqim_part = "page"): the same paper, thin, light shows through
 const sheetMaterial = paperMaterial.clone(); thinSheet(sheetMaterial);
 /** printed ruling that looks printed: thin ink with soft edges, soaked unevenly into the paper's fibres
@@ -575,7 +586,7 @@ async function buildPaper(st) {
     if (!o.isMesh || isProtected(o)) return;     // the main notebook (binder_notebook) is never touched (Lama)
     if (/_Pages(_c\d+)?$/.test(o.name)) {          // a page slot customised in «خامات الكتاب» keeps its own material
       splitPageBlock(o.geometry); const own = o.userData.studioBound || new Set(), m = Array.isArray(o.material) ? [...o.material] : [];
-      o.material = [own.has(0) ? m[0] : paperMaterial, own.has(1) ? m[1] : stackMaterial];
+      o.material = [own.has(0) ? m[0] : paperMaterial, own.has(1) ? m[1] : (o.geometry.userData.raqimPaper ? physicalEdgeMaterial : stackMaterial)];
     }
     else if (o.userData.raqim_part === 'page') o.material = sheetMaterial;
   });

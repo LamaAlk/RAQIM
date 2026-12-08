@@ -149,6 +149,7 @@ export function profile(G: Geometry): [Pt[], string[]] {
 }
 
 export function flexAt(p: BookParams, u: number, v: number) {
+  if (p.cover_type === 'board' || p.cover_type === 'cloth') return 0;
   const s = p.f_spine, m = p.f_mid, c = p.f_corner;
   const r = Math.min(1, u / .65), e = r * r * (3 - 2 * r); let f = s + (m - s) * e;
   const w = Math.min(1, u * (1 - v) * 1.35); f += (c - m) * w * w * (3 - 2 * w);
@@ -312,14 +313,14 @@ function fitBlock(st: BookState) {
 export function buildState(p: BookParams): BookState {
   if (p.product === 'BOOK') {
     const G = calc(p); let [P, T] = profile(G);
-    const NF = 14; // the front panel is split so it can bend
+    const NF = 26; // physical cover topology: sufficient even for a square rigid board
     const a = P[0], b = P[1];
     P = [a, ...Array.from({ length: NF - 1 }, (_, s) => [a[0] + (b[0] - a[0]) * (s + 1) / NF, a[1] + (b[1] - a[1]) * (s + 1) / NF] as Pt), ...P.slice(1)];
     T = [...Array(NF).fill('front'), ...T.slice(1)];
     const cornerR = coverCornerRadius(p, G);
     [P, T] = refineEnds(P, T, NF, cornerR);
     const nf = T.filter(t => t === 'front').length;     // front columns (more near a rounded corner)
-    const n = Math.max(1, Math.min(p.pages, 100));
+    const n = Math.max(1, Math.min(Math.round(p.pages), 400));
     const W = Math.min(G.Wp, G.panelW - .3), Hh = Math.min(G.Hp, G.coverH - .4);
     const roof = (G.F > 0 ? G.hf - .04 : G.yEnd) - .04;
     const Tb = Math.max(.02, Math.min(G.Tb, roof - G.t));
@@ -329,7 +330,7 @@ export function buildState(p: BookParams): BookState {
   }
   const [Wp, Hp] = PAPER[p.paper];
   const t = p.product === 'CAL' ? .2 : 0;
-  const n = Math.max(1, Math.min(p.pages, 100)), Tb = p.pages * PTYPE[p.paper_type] / 10;
+  const n = Math.max(1, Math.min(Math.round(p.pages), 400)), Tb = p.pages * PTYPE[p.paper_type] / 10;
   return { kind: 'pad', n, W: Hp, Hh: Wp, Tb, c: Tb / n, ce: Tb / n, t, sx: 1, P: [], T: [], NF: 0, holes: 0, yb: t, x0: 0, ringR: 0, gut: 0, S: [], cornerR: 0 };
 }
 
@@ -363,7 +364,7 @@ export function poseCover(p: BookParams, st: BookState): CoverPose {
     for (let k = 0; k < hF.length; k++) {
       let pu: number;
       if (k < nsp) pu = p1; // the spine relaxes with the hinge
-      else { const u = uF[k - nsp]; pu = clamp(o + bell * .45 * (flexAt(p, u, v) - p.f_spine), 0, 1); }
+      else { const u = uF[k - nsp]; pu = (p.cover_type === 'board' || p.cover_type === 'cloth') ? o : clamp(o + bell * .45 * (flexAt(p, u, v) - p.f_spine), 0, 1); }
       const th = hF[k] + (Math.PI - hF[k]) * pu;
       x += Math.cos(th) * seg[k]; y += Math.sin(th) * seg[k]; ptsF.push([x, y]);
     }
@@ -445,9 +446,16 @@ function leafPoints(p: BookParams, st: BookState, i: number, P_: number, bell: n
   return out;
 }
 
+/** Geometric radius of the exposed sheet corners, inside the rounded cover. */
+export function paperCornerRadius(st: BookState) {
+  if (st.kind !== 'book' || !st.G) return 0;
+  const inset = Math.max(0, Math.min(st.G.panelW - (st.x0 + st.W), (st.G.coverH - st.Hh) / 2));
+  return clamp(st.cornerR - inset, 0, Math.min(st.W, st.Hh / 2) * .95);
+}
+
 /** Every sheet's grid for the current page position. Sheets are returned bottom (index 0) to top. */
 export function poseLeaves(p: BookParams, st: BookState, openOk: boolean): Vec3[][] {
-  const n = st.n, Hh = st.Hh;
+  const n = st.n, Hh = st.Hh, radius = paperCornerRadius(st);
   const pos = openOk ? p.page_pos * n : 0;
   const k = Math.floor(pos), f = pos - k; // k sheets already turned, sheet k turning by f
   const sheets: Vec3[][] = Array(n);
@@ -459,8 +467,12 @@ export function poseLeaves(p: BookParams, st: BookState, openOk: boolean): Vec3[
     const rows = leafPoints(p, st, i, P_, b, 1);
     const pts: Vec3[] = [];
     rows.forEach((row, j) => {
-      const z = (.5 - j / (NV - 1)) * Hh;
-      for (const [x, y] of row) pts.push(st.kind === 'book' ? [st.sx * x, y, z] : [z, y, -x]); // top hinge for pads
+      for (let k = 0; k < row.length; k++) {
+        const [x, y] = row[k];
+        const half = Hh / 2 - cornerInsetCm(st.W * (1 - k / (LC - 1)), radius);
+        const z = (1 - 2 * j / (NV - 1)) * half;
+        pts.push(st.kind === 'book' ? [st.sx * x, y, z] : [z, y, -x]);
+      }
     });
     sheets[i] = pts;
   }

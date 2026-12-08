@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PaperLayers } from './PaperLayers';
 import {
   LC, NV, PAPER, ZIPC, holeZ, linesSpec, poseCover, poseLeaves, poseZip, buildState, coverHalfHeights,
   type BookParams, type BookState, type Vec3,
@@ -126,18 +127,7 @@ export function pageTexture(p: BookParams, st?: BookState) {
     const s = L.spacing_cm, r = Math.max(1, Math.round(ppc * .05)); g.fillStyle = css(p.line_color);
     for (let y = L.top_cm + s; y < Hp - L.bottom_cm; y += s) for (let x = s / 2; x < Wp; x += s) g.fillRect(x * ppc - r, y * ppc - r, 2 * r + 1, 2 * r + 1);
   }
-  // a rounded cover rounds the sheets' free-edge corners too, so no sheet corner shows past the cover's curve
-  if (st?.kind === 'book' && st.cornerR > 0) {
-    const G = st.G!, inset = Math.min(G.panelW - (st.x0 + st.W), (G.coverH - st.Hh) / 2), rp = Math.max(0, st.cornerR - Math.max(0, inset)) * ppc;
-    if (rp > 1) {
-      g.globalCompositeOperation = 'destination-out';
-      for (const [cy, sy] of [[rp, 1], [h - rp, -1]] as const) {
-        g.beginPath(); g.moveTo(w, cy - sy * rp); g.lineTo(w, sy > 0 ? 0 : h); g.lineTo(w - rp, sy > 0 ? 0 : h);
-        g.arc(w - rp, cy, rp, sy > 0 ? -Math.PI / 2 : Math.PI / 2, 0, sy < 0); g.closePath(); g.fill();
-      }
-      g.globalCompositeOperation = 'source-over';
-    }
-  }
+  // The sheet corners are actual geometry now; alpha is reserved for punched holes.
   const nh = p.product === 'BOOK' ? p.ring_holes : 0;
   if (nh) {
     g.globalCompositeOperation = 'destination-out';
@@ -149,7 +139,7 @@ export function pageTexture(p: BookParams, st?: BookState) {
 }
 
 type Built = {
-  st: BookState; group: THREE.Group; cover?: SolidGrid; backColumn?: number; sheets: THREE.BufferGeometry; elastic?: THREE.Object3D;
+  st: BookState; group: THREE.Group; cover?: SolidGrid; backColumn?: number; sheets: PaperLayers[]; elastic?: THREE.Object3D;
   zip?: { lower: THREE.Mesh; upper: THREE.Mesh; teeth: THREE.Mesh[]; slider: THREE.Mesh; metal: THREE.Material };
   dispose: () => void;
 };
@@ -164,11 +154,12 @@ export class BookView {
   private readonly observer: ResizeObserver;
   coverTexture: THREE.Texture | null = null;
   // three slots on the cover: outside (takes the cover image), lining, rim; each can get its own finish
-  private readonly coverMaterial = new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide });
+  private readonly coverMaterial = new THREE.MeshPhysicalMaterial({ roughness: .76, metalness: 0, clearcoat: 0, specularIntensity: .32, side: THREE.DoubleSide });
   private readonly liningMaterial = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide });
   private readonly rimMaterial = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide });
   private flat: [number, number] = [1, 1];   // the flat cover's rest size (cm), for fitting the image without stretching
-  private readonly paperMaterial = new THREE.MeshStandardMaterial({ roughness: .9, side: THREE.DoubleSide, alphaTest: .5 });
+  private readonly paperMaterial = new THREE.MeshPhysicalMaterial({ roughness: .94, metalness: 0, specularIntensity: .22, side: THREE.DoubleSide, alphaTest: .5 });
+  private readonly paperEdgeMaterial = new THREE.MeshPhysicalMaterial({ roughness: .98, metalness: 0, specularIntensity: .16, side: THREE.DoubleSide });
 
   constructor(private readonly host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -178,11 +169,11 @@ export class BookView {
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
     this.scene.background = new THREE.Color('#ece6dc');
-    this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a68, 1.1));
-    const key = new THREE.DirectionalLight(0xfff1de, 2.4); key.position.set(-30, 60, 40); key.castShadow = true;
+    this.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7a68, .65));
+    const key = new THREE.DirectionalLight(0xfff1de, 1.65); key.position.set(-30, 60, 40); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 200 });
     key.shadow.bias = -.0004; this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0xdfe8ff, .6); rim.position.set(40, 20, -40); this.scene.add(rim);
+    const rim = new THREE.DirectionalLight(0xdfe8ff, .35); rim.position.set(40, 20, -40); this.scene.add(rim);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .18 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -.01; floor.receiveShadow = true; this.scene.add(floor);
     this.camera.position.set(-28, 42, 46);
@@ -221,9 +212,11 @@ export class BookView {
     const st = buildState(p), group = new THREE.Group(), disposers: (() => void)[] = [];
     this.coverMaterial.color = this.coverTexture ? new THREE.Color('#ffffff') : rgb(p.cover_color);
     this.liningMaterial.color = rgb(p.cover_color); this.rimMaterial.color = rgb(p.cover_color);
+    this.coverMaterial.roughness = p.cover_type === 'board' || p.cover_type === 'paper' ? .88 : p.cover_type === 'cloth' ? .92 : .76;
     const page = pageTexture(p, st); this.paperMaterial.map?.dispose(); this.paperMaterial.map = page; this.paperMaterial.needsUpdate = true;
+    this.paperEdgeMaterial.color.copy(rgb(p.paper_color)).multiplyScalar(.92);
     const metalOf = (c: [number, number, number], rough = .3) => { const m = new THREE.MeshStandardMaterial({ color: rgb(c), metalness: .9, roughness: rough }); disposers.push(() => m.dispose()); return m; };
-    const built: Built = { st, group, sheets: new THREE.BufferGeometry(), dispose: () => { group.removeFromParent(); group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); disposers.forEach(d => d()); } };
+    const built: Built = { st, group, sheets: [], dispose: () => { group.removeFromParent(); group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); disposers.forEach(d => d()); } };
     if (st.kind === 'book') {
       const G = st.G!;
       const half = coverHalfHeights(st);
@@ -277,16 +270,12 @@ export class BookView {
         }
       }
     }
-    // sheets: one geometry, NV × LC per sheet
-    const n = st.n, per = NV * LC;
-    built.sheets.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * per * 3), 3));
-    const uv = new Float32Array(n * per * 2), index: number[] = [];
-    for (let s = 0; s < n; s++) {
-      for (let j = 0; j < NV; j++) for (let i = 0; i < LC; i++) { const k = (s * per + j * LC + i) * 2; uv[k] = i / (LC - 1); uv[k + 1] = 1 - j / (NV - 1); }
-      index.push(...gridIndex(NV, LC, s * per, false));
-    }
-    built.sheets.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); built.sheets.setIndex(index);
-    const sheets = new THREE.Mesh(built.sheets, this.paperMaterial); sheets.castShadow = sheets.receiveShadow = true; group.add(sheets);
+    // Every requested sheet is a closed thin solid; only the turning sheet needs the full grid.
+    const n = st.n, thickness = Math.max(.000001, Math.min(st.c, st.ce) * .82);
+    const mats = [this.paperMaterial, this.paperEdgeMaterial];
+    if (n > 1) built.sheets.push(new PaperLayers(n - 1, 5, 16, st.W, st.Hh, thickness, mats));
+    built.sheets.push(new PaperLayers(1, NV, LC, st.W, st.Hh, thickness, mats));
+    for (const batch of built.sheets) group.add(batch.mesh);
     this.scene.add(group);
     this.built = built;
     this.pose(p);
@@ -296,7 +285,7 @@ export class BookView {
   /** Re-pose for the motion values (open, zipper, flap, page position). */
   pose(p: BookParams) {
     const b = this.built; if (!b) return;
-    const st = b.st, v = new THREE.Vector3();
+    const st = b.st;
     let openOk = true;
     if (st.kind === 'book' && b.cover) {
       const c = poseCover(p, st); b.cover.update(c.points, b.backColumn ?? -1); openOk = c.open > .97;
@@ -312,16 +301,17 @@ export class BookView {
         toThree(z.slider, b.zip.slider.position);
       }
     }
-    const leaves = poseLeaves(p, st, openOk), pos = b.sheets.attributes.position as THREE.BufferAttribute, per = NV * LC;
-    leaves.forEach((pts, s) => pts.forEach((q, i) => { toThree(q, v); pos.setXYZ(s * per + i, v.x, v.y, v.z); }));
-    pos.needsUpdate = true; b.sheets.computeVertexNormals(); b.sheets.computeBoundingSphere();
+    const leaves = poseLeaves(p, st, openOk);
+    const active = Math.max(0, st.n - 1 - Math.floor((openOk ? p.page_pos : 0) * st.n));
+    if (st.n > 1) b.sheets[0].update(leaves, Array.from({ length: st.n }, (_, i) => i).filter(i => i !== active));
+    b.sheets[b.sheets.length - 1].update(leaves, [active]);
   }
 
   private frameBook() {
     const box = new THREE.Box3().setFromObject(this.built!.group), size = box.getSize(new THREE.Vector3()).length();
     const center = box.getCenter(new THREE.Vector3());
     this.controls.target.copy(center);
-    const dir = new THREE.Vector3(-.45, .75, .8).normalize();
+    const dir = new THREE.Vector3(-.50, .90, 1.0).normalize();
     this.camera.position.copy(center).addScaledVector(dir, Math.max(20, size * 1.6));
   }
 
@@ -337,7 +327,7 @@ export class BookView {
 
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect(); (this.controls as unknown as { dispose?: () => void }).dispose?.();
-    this.built?.dispose(); this.coverMaterial.dispose(); this.liningMaterial.dispose(); this.rimMaterial.dispose(); this.paperMaterial.map?.dispose(); this.paperMaterial.dispose();
+    this.built?.dispose(); this.coverMaterial.dispose(); this.liningMaterial.dispose(); this.rimMaterial.dispose(); this.paperMaterial.map?.dispose(); this.paperMaterial.dispose(); this.paperEdgeMaterial.dispose();
     this.coverTexture?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
