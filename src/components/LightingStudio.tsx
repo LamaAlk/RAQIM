@@ -7,9 +7,11 @@ import {useCloudSession} from '../cloud/CloudSession';
 export type Lamp = {id:string; x:number; y:number; size:number; power:number; dark:number; color:string; shape:'desk'|'floor'|'bulb'; on:boolean; beam?:'cone'|'spot'|'diffuse'|'strip'|'ring'; body?:string; mask?:string; angle?:number; spread?:number; beamX?:number; beamY?:number; beamHeight?:number; tiltH?:number; tiltV?:number; blend?:React.CSSProperties['mixBlendMode']; layerOpacity?:number; glow?:number; glowRadius?:number; glowColor?:string; engine?:'layer'|'physical'; z?:number; gloss?:number; contrast?:number; fill?:number; penumbra?:number; hiddenBody?:boolean};
 const KEY='raqim_lighting_v1', EVT='raqim:lighting';
 const defaults:Lamp[]=[{id:'desk',x:78,y:22,size:100,power:100,dark:35,color:'#ffd49a',shape:'desk',on:true},{id:'floor',x:15,y:35,size:100,power:100,dark:35,color:'#ffe2b5',shape:'floor',on:false}];
-let lamps:Lamp[]=defaults;
-try {const v=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(v)) lamps=v;}catch{}
-function setLamps(v:Lamp[]){lamps=v;try{localStorage.setItem(KEY,JSON.stringify(v));}catch{} window.dispatchEvent(new Event(EVT));}
+/** The room's lamp layer is fixed (Lama, Dec 2026): her «الاستديو المحايد» as it lit her screenshot of 8 Dec.
+ *  Saved, shared and edited lamp lists are no longer read or written. */
+const FIXED_LAMPS:Lamp[]=[{id:'neutral',x:50,y:30,size:100,power:75,dark:10,color:'#ffffff',shape:'desk',on:true,engine:'layer',beam:'diffuse',spread:190,beamHeight:110,glow:8,glowRadius:36,gloss:20,contrast:100,fill:60,penumbra:70,hiddenBody:true}];
+let lamps:Lamp[]=FIXED_LAMPS;
+function setLamps(_v:Lamp[]){/* fixed lighting */}
 export function useLamps(){const [v,set]=useState(lamps);useEffect(()=>{const f=()=>set(lamps);window.addEventListener(EVT,f);return()=>window.removeEventListener(EVT,f)},[]);return v;}
 type Preset={name:string; lamps:Lamp[]};
 const readyLamp=(id:string,p:Partial<Lamp>):Lamp=>({...defaults[0],id,engine:'layer',beam:'spot',spread:100,beamHeight:110,glow:8,glowRadius:36,gloss:35,contrast:110,fill:15,penumbra:70,...p});

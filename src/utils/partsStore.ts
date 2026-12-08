@@ -149,6 +149,13 @@ const KEY = 'raqim_parts_v1';
 const EVT = 'raqim-parts-change';
 
 let cache: PartsState | null = null;
+/** The room's lighting is fixed (Lama, Dec 2026): the light of her screenshot of 8 Dec — the golden window sky at
+ *  111 % with its sky fully behind, and the board, floor and desk lamps on. Saved or written values are overridden. */
+export const FIXED_LIGHTING: Partial<PartsState> = {
+  studioLighting: 'window-golden', customStudioSky: undefined, studioBeams: {}, studioBackground: true,
+  studioLightColor: undefined, studioExposure: 111, studioSkyOpacity: 100, windowLight: undefined,
+  lampOverrides: { board: true, desk: true, floor: true }, supplementalLighting: undefined,
+};
 export const readParts = (): PartsState => {
   if (cache) return cache;
   try {
@@ -163,6 +170,7 @@ export const readParts = (): PartsState => {
     ...dropOldDefaults(cache.looks),
   };
   if (cache.booksFrame && !cache.frames?.books) cache.frames = { ...cache.frames, books: cache.booksFrame };
+  Object.assign(cache, FIXED_LIGHTING);
   return cache;
 };
 
@@ -411,7 +419,7 @@ export const applyParts = (s: PartsState = readParts()) => {
 export const applyPartColors = applyParts;
 
 export const writeParts = (patch: Partial<PartsState>): boolean => {
-  const next = { ...readParts(), ...patch };
+  const next = { ...readParts(), ...patch, ...FIXED_LIGHTING };
   cache = next;
   let saved = true;
   try {

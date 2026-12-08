@@ -240,7 +240,6 @@ export const SceneStudio: React.FC<{ open: boolean; onClose: () => void; lightin
   const [sel, setSel] = useState<PartKey>('notebook-cover');
   const [tab, setTab] = useState<StudioTab>('texture');
   const [sizeSel, setSizeSel] = useState<SizeItemId>('notebook');
-  useEffect(() => { if (lightingRequest) setTab('lightedit'); }, [lightingRequest]);
   // picking a part at the top also picks its element in «الأحجام»
   useEffect(() => setSizeSel(sizeItemForPart(sel)), [sel]);
   useEffect(() => {
@@ -416,8 +415,6 @@ const SceneStudioBody: React.FC<{
                   ['texture', 'الخامات'],
                   ['libraries', 'المكتبات'],
                   ['decoration', 'الزينة'],
-                  ['lighting', 'الضوء'],
-                  ['lightedit', 'تحرير الاستديو الضوئي'],
                   
                   ['sizes', 'الحجم'],
                   ['motion', 'التحريك'],
@@ -674,23 +671,6 @@ const SceneStudioBody: React.FC<{
                   onPick={id => saved(writeLook(sel, { mat: id, img: undefined }))}
                 />
               </Card>}
-              {tab === 'lightedit' && <StudioLightEditor />}
-              {tab === 'lighting' && <>
-                <Card title="الإضاءة الأساسية">
-                  <SkyLightControls />
-                </Card>
-                <Card title="ضوء النافذة">
-                  <WindowLightControls />
-                </Card>
-                <Card title="إضاءة إضافية">
-                  <label className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" checked={parts.supplementalLighting === true}
-                      onChange={event => writeParts({ supplementalLighting: event.target.checked, lampOverrides: {} })} />
-                    تفعيل اللمبات وضوء الشباك في المشهد الثلاثي
-                  </label>
-                </Card>
-                <LightingStudio />
-              </>}
                {tab === 'bookdesign' && <BookDesignStudio key="design" />}
                {tab === 'decoration' && <BookDesignStudio key="decoration" decoration />}
               {tab === 'sizes' && <><select className="border rounded p-2" value={lampSel?'lamp:'+lampSel:sizeSel} onChange={e=>{const v=e.target.value;if(v.startsWith('lamp:'))setLampSel(v.slice(5));else{setLampSel('');setSizeSel(v as SizeItemId)}}}>{SIZE_ITEMS.map(i=><option key={i.id} value={i.id}>{i.label}</option>)}{lamps.map((l,i)=><option key={l.id} value={'lamp:'+l.id}>مصباح {i+1}</option>)}</select>{lampSel?<LightingStudio mode="sizes" selectedId={lampSel}/>:<>{SIZE_ITEMS.find(i=>i.id===sizeSel)?.frame&&<FrameCard frame={SIZE_ITEMS.find(i=>i.id===sizeSel)!.frame!} view={SIZE_ITEMS.find(i=>i.id===sizeSel)!.view}/>}<SizesPanel live={live} sel={sizeSel} onSel={setSizeSel}/></>}</>}

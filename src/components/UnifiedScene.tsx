@@ -4,7 +4,6 @@ import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeMode
 import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { DEFAULT_WINDOW_SKY, WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
-import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields, DeskLensField } from './DeskCameraFields';
 import { projectDeskSurfaces, type DeskBookContent } from '../scene/DeskSurfaceProjection';
 import topWoodUrl from '../assets/textures/table-warm-oak.webp';
@@ -31,6 +30,7 @@ import { deskBookModel } from '../scene/DeskBooks3D';
 import { WB_EVENT, type WhiteboardRequest } from './Whiteboard';
 import {notebookModel} from '../scene/NotebookModel';
 import {calendarModel} from '../scene/DeskModels';
+import {DeskStick} from './DeskStick';
 import {lampModel} from '../scene/LampModels';
 import {stickyNote} from '../scene/StickyNotes';
 import {BoardLayer,noteColors,readBoardState,type BoardLayout,type BoardState} from '../scene/BoardLayer';
@@ -311,7 +311,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    raisedBook=previous===target?null:target;
    if(raisedBook)animateBook(raisedBook,true);
   },
- },()=>{setActiveStation(null)},()=>{},(dx,dy)=>{if(focusRef.current)return;camera.dragDeskView(dx,dy);setPreset(null)});
+ },()=>{setActiveStation(null)},()=>{},()=>{/* the camera moves only from the stick (DeskStick), not from dragging anywhere */});
  const lampSources=Object.fromEntries([['window',windowLight],['board',boardLamp.getObjectByProperty('isSpotLight',true)],['floor',cornerLamp.children.find(o=>o instanceof THREE.SpotLight)],['desk',notebookLamp.children.find(o=>o instanceof THREE.SpotLight)]]) as Record<string,THREE.SpotLight>;
  // Scale the fixture above its base while retaining the old light target in world space.
  lampSources.floor.target.position.divideScalar(cornerLampScale);
@@ -370,18 +370,19 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  for(const [color,x,z,turn,seed] of [['#f6d860',.35,.95,.22,5],['#f5a3b5',-2.6,.85,-.15,6]] as const){
   const note=stickyNote(color,.4,.035,seed);note.rotation.set(-Math.PI/2,0,turn);note.position.set(x,tabletopY+.006,z);add('table',note);
  }
- // The frame of the scene: whatever the tilt, nothing past the table's sides, at most 10 px before its front edge
+ // The frame of the scene: whatever the tilt, nothing past the table's sides, at most a tenth of the picture before its front edge
  // and 10 px above the board. Measured from the built meshes so it follows the desk and board sizes.
  scene.scene.updateMatrixWorld(true);
  {
   const deskBox=new THREE.Box3().setFromObject(tabletopBounds),boardBox=new THREE.Box3().setFromObject(graph.get('board')),wallBox=new THREE.Box3().setFromObject(wall);
-  scene.viewLimits={minX:deskBox.min.x,maxX:deskBox.max.x,deskY:deskBox.max.y,frontZ:deskBox.max.z,backZ:deskBox.min.z,top:boardBox.max.y,wallZ:boardBox.max.z,sideZ:wallBox.max.z,frontPx:10,topPx:10,
+  scene.viewLimits={minX:deskBox.min.x,maxX:deskBox.max.x,deskY:deskBox.max.y,frontZ:deskBox.max.z,backZ:deskBox.min.z,top:boardBox.max.y,wallZ:boardBox.max.z,sideZ:wallBox.max.z,frontPx:0,frontShare:.1,topPx:10,maxY:4.3,maxZ:3.6,maxPitch:-5,
    magnets:['board','notebook','calendar'].map(id=>new THREE.Box3().setFromObject(graph.get(id)).getCenter(new THREE.Vector3()).x)};
  }
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
  // The wheel walks the camera along where it looks: the view is open in every direction.
- const onWheel=(event:WheelEvent)=>{event.preventDefault();if(focusRef.current)return;camera.dolly(-event.deltaY*.004);setActiveStation(null);setPreset(null)};
+ // the wheel no longer moves the camera: movement comes only from the stick
+ const onWheel=(event:WheelEvent)=>{event.preventDefault()};
  scene.renderer.domElement.addEventListener('wheel',onWheel,{passive:false});
  camera.tiltHead(deskCameraAngles.top,true);
  let alive=true;
@@ -755,6 +756,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    {cameraLocks.length>0&&<div className="flex flex-wrap gap-1">{cameraLocks.map(key=><button type="button" key={key} onClick={()=>toggleCameraLock(key)} className="rounded border px-1">{key==='lens'?'البعد البؤري':key.replace('position.','موضع ').replace('rotation.','دوران ').replace(/z$/,'H').toUpperCase()} ×</button>)}</div>}
   </aside>}
   {!loading&&([["board","السبورة"],["notebook","الدفتر"],["calendar","التقويم"]] as const).map(([id,label])=><button key={id} ref={el=>{focusButtons.current[id]=el}} type="button" aria-label={focusMode===id?`خروج من تحرير ${label}`:`تكبير ${label} للتحرير`} title={focusMode===id?'خروج من التحرير':`تكبير ${label}`} style={{visibility:'hidden'}} className="absolute z-[35] flex h-8 w-8 -translate-x-full items-center justify-center rounded-md bg-[#211913]/80 text-white shadow" onClick={()=>focusMode===id?exitFocus():enterFocus(id)}>{focusMode===id?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>)}
+  {!loading&&!focusMode&&<DeskStick onSteer={(x,y,forward,dt)=>{const r=runtime.current;if(!r)return;r.scene.steering=true;r.camera.stick(x,y,forward,dt);setPreset(null);setActiveStation(null)}} onRelease={()=>{if(runtime.current)runtime.current.scene.steering=false}} />}
   {focusMode&&<button type="button" onClick={exitFocus} className="absolute left-3 top-3 z-[60] flex items-center gap-1 rounded-lg bg-[#211913]/90 px-3 py-2 text-xs font-normal text-[#fff1da] shadow" aria-label="الرجوع إلى المكتب"><Minimize2 size={16}/> الرجوع إلى المكتب</button>}
   <div hidden={!!focusMode} dir="rtl" aria-label="أدوات معاينة المكتب" className={`${focusMode?'!hidden':''} desk-preview-controls frost-dark absolute right-[22px] z-30 flex w-[40px] min-w-[40px] flex-col items-center gap-0.5 rounded-[22px] px-0.5 py-2 text-[13px] text-[#fbefdd]`}>
    {content && <><button type="button" data-tip="الرئيسية — دفتر المكتب والتقويم" aria-label="الرئيسية" onClick={()=>{returnHome();content.onBinderOpen()}}><Home size={18} /></button><span className="desk-bar-sep" aria-hidden="true" /></>}
@@ -803,13 +805,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
      {onBookOptions && content?.books.some(item=>item.id===selected) && <button type="button" onClick={()=>onBookOptions(selected)}>خيارات الكتاب</button>}
      {notebook&&<span className="text-center">صفحة {notebook.page}</span>}
      {renderSize.width>0&&<span className="px-3 text-xs text-white/70">دقة الرسم <bdi>{renderSize.width} × {renderSize.height}</bdi></span>}
-    </div>
-   </details>
-   <details name="desk-preview-tools" className="relative">
-    <summary data-tip="الضوء" aria-label="الضوء" className="cursor-pointer rounded-lg px-[10px] py-[7px]"><Sun size={18} /></summary>
-    <div className="raqim-popup-glass absolute bottom-full left-0 z-10 mb-2 max-h-[calc(100dvh-130px)] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-[#e4c49b]/25 bg-[#211913] p-3 shadow-lg">
-      <button type="button" aria-label="إغلاق النافذة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={event=>{const panel=event.currentTarget.closest('details');if(panel)panel.open=false}}>×</button>
-     <SkyLightControls />
     </div>
    </details>
   </div>

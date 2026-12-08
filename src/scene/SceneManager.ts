@@ -128,6 +128,8 @@ export class SceneManager {
  viewPose(){return {position:this.camera.position.clone(),target:this.target.clone(),fov:this.camera.fov}}
  /** The frame the camera must stay inside (see ViewLimits.ts); null turns it off. */
  viewLimits:ViewLimits|null=null;
+ /** True while the stick is held: the magnets wait until it is let go. */
+ steering=false;
  releaseCamera(){this.frameSurface=null;this.destination=null}
  moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45,options:{immediate?:boolean;orbit?:boolean}={}){
   if(this.disposed)return;
@@ -208,7 +210,7 @@ export class SceneManager {
   if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
   if(this.viewLimits&&!this.frameSurface){
    const distance=Math.max(.01,this.target.distanceTo(this.camera.position));
-   const el=this.renderer.domElement,pulled=!this.destination&&magnetize(this.camera,this.viewLimits);
+   const el=this.renderer.domElement,pulled=!this.destination&&!this.steering&&magnetize(this.camera,this.viewLimits);
    if(keepInsideView(this.camera,this.viewLimits,el.clientWidth,el.clientHeight)||pulled){
     this.target.copy(this.camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion),distance);
     const d=this.destination;

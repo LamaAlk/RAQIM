@@ -1,4 +1,3 @@
-import { LightingPresetMenu } from './LightingStudio';
 import { SceneStudio } from './SceneStudio';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -459,35 +458,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         <button type="button" className={BTN} title="الملخصات والمشاركة" aria-label="الملخصات والمشاركة" data-tip="الملخصات والمشاركة — PDF ودفتر مع صديقاتك" onClick={()=>setDocsOpen(true)}><Users className="w-4 h-4"/></button>
         {session.isAdmin && <button type="button" className={BTN} title="الاستديو" aria-label="الاستديو" onClick={()=>setStudioOpen(true)}><Palette className="w-4 h-4"/></button>}
         <button type="button" className={BTN} title="خط المحتوى" aria-label="خط المحتوى" onClick={()=>{if(activePageName==='صحيفة')window.dispatchEvent(new Event('raqim:content-font'));else onOpenSettings()}}><Type className="w-4 h-4"/></button>
-        {/* room light: five choices (four moods and none) */}
-        <div className="relative mt-0.5">
-          <button
-            type="button"
-            onClick={() => setShowLightMenu((v) => !v)}
-            data-tip="إضاءة الغرفة"
-            data-tip-pos="right"
-            aria-label="إضاءة الغرفة"
-            aria-expanded={showLightMenu}
-            className={`${BTN} ${showLightMenu ? '!bg-[#1A1917] !text-[#F6D58E] dark:!bg-[#C5A572] dark:!text-[#141311] !border-transparent' : ''}`}
-          >
-            <Lightbulb className="w-3 h-3" />
-          </button>
-          {showLightMenu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowLightMenu(false)} aria-hidden="true" />
-              <div
-                dir="rtl"
-                role="menu"
-                aria-label="إضاءة الغرفة"
-                className="raqim-popup-glass absolute top-0 left-[calc(100%+10px)] z-50 w-64 rounded-xl bg-[#FAF9F6] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-1.5 text-[#1A1917] dark:text-[#F3EFE7]"
-              >
-                <button type="button" aria-label="إغلاق الإضاءة" className="sticky top-0 z-10 ms-auto flex h-7 w-7 items-center justify-center rounded-md text-lg" onClick={()=>setShowLightMenu(false)}>×</button>
-                <LightingPresetMenu />
-                <button type="button" onClick={()=>{setShowLightMenu(false);setStudioLightingRequest(n=>n+1);setStudioOpen(true)}}>فتح الاستديو الضوئي</button>
-              </div>
-            </>
-          )}
-        </div>
+        {/* room light: fixed (no lighting menu) */}
 
         <Divider />
 

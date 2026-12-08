@@ -78,6 +78,21 @@ export class CameraManager {
   this.fitViewport();
  }
 
+ /** The stick (DeskStick): x slides the camera sideways, y tips the head up or down, `forward` walks along the view.
+  *  Values are −1…1, applied for `dt` seconds. */
+ stick(x:number,y:number,forward:number,dt:number){
+  const camera=this.manager.camera;
+  this.manager.releaseCamera();
+  if(!this.locks.has('position.x'))camera.position.x+=x*2.4*dt;
+  const look=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+  if(!this.locks.has('rotation.x'))look.x=THREE.MathUtils.clamp(look.x-y*1.2*dt,-Math.PI/2+.01,Math.PI/2-.01);
+  look.z=0;camera.quaternion.setFromEuler(look);
+  if(forward){const move=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).multiplyScalar(forward*2.6*dt);for(const axis of ['x','y','z'] as const)if(this.locks.has(`position.${axis}`))move[axis]=0;camera.position.add(move);}
+  camera.updateMatrixWorld(true);
+  this.manual=true;
+  this.requestedTilt=this.manager.readTransform().rotation.x;
+ }
+
  /** Walk the camera forward (positive) or back along where it looks. */
  dolly(amount: number) {
   const camera=this.manager.camera;

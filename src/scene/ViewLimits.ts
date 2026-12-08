@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** The frame of the desk scene, in Lama's rule (Dec 2026): the camera may tilt and move as it likes, but
  *  - nothing past the left or right edge of the table shows,
- *  - at most `frontPx` screen pixels show past the table's front edge,
+ *  - at most a tenth of the picture (`frontShare`) shows past the table's front edge,
  *  - at most `topPx` screen pixels show above the top of the board.
  *  Bounds are world units, margins are CSS pixels. `magnets` are the x centres of the desk's elements:
  *  the camera is drawn to the nearest one when it comes close, and to looking straight ahead. */
@@ -12,6 +12,10 @@ export type ViewLimits = {
  /** top of the board, the board's front plane, and the wall's front plane (where the side edges rise) */
  top: number; wallZ: number; sideZ: number;
  frontPx: number; topPx: number;
+ /** extra room before the front edge as a share of the picture's height (Lama: a tenth) */
+ frontShare: number;
+ /** the farthest the camera may stand (Lama's pose: H 3.6, Y 4.3) and how far up it may look (degrees, −45 + 40) */
+ maxY: number; maxZ: number; maxPitch: number;
  magnets: number[];
 };
 
@@ -45,7 +49,7 @@ export function overflow(camera: THREE.PerspectiveCamera, L: ViewLimits, W: numb
   const top = project(x, L.top, L.wallZ);
   if (top && top.x >= 0 && top.x <= W) out.top = Math.max(out.top, top.y - L.topPx);
   const front = project(x, L.deskY, L.frontZ);
-  if (front && front.x >= 0 && front.x <= W) out.front = Math.max(out.front, H - front.y - L.frontPx);
+  if (front && front.x >= 0 && front.x <= W) out.front = Math.max(out.front, H - front.y - L.frontPx - L.frontShare * H);
  }
  return out;
 }
@@ -93,6 +97,11 @@ function pass(camera: THREE.PerspectiveCamera, L: ViewLimits, W: number, H: numb
  *  Returns true when it changed anything. */
 export function keepInsideView(camera: THREE.PerspectiveCamera, L: ViewLimits, W: number, H: number) {
  let changed = false;
+ if (camera.position.y > L.maxY) { camera.position.y = L.maxY; changed = true; }
+ if (camera.position.z > L.maxZ) { camera.position.z = L.maxZ; changed = true; }
+ const look = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'), cap = THREE.MathUtils.degToRad(L.maxPitch);
+ if (look.x > cap) { look.x = cap; look.z = 0; camera.quaternion.setFromEuler(look); changed = true; }
+ if (changed) camera.updateMatrixWorld(true);
  for (let i = 0; i < 6 && pass(camera, L, W, H); i++) changed = true;
  return changed;
 }

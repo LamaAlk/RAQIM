@@ -12,14 +12,8 @@ export const AMBIENT_LIGHTS: { id: AmbientId; n: number; label: string; hint: st
 const KEY = 'RAQIM_AMBIENT_V1';
 const EVT = 'raqim:ambient';
 
-export const getAmbient = (): AmbientId => {
-  try {
-    const v = localStorage.getItem(KEY) as AmbientId | null;
-    return AMBIENT_LIGHTS.some((a) => a.id === v) ? (v as AmbientId) : 'none';
-  } catch {
-    return 'none';
-  }
-};
+/** The room's lighting is fixed (see FIXED_LIGHTING in partsStore): no added ambient mood. */
+export const getAmbient = (): AmbientId => 'none';
 export const setAmbient = (id: AmbientId) => {
   try {
     localStorage.setItem(KEY, id);
