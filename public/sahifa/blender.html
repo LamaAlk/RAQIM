@@ -290,17 +290,58 @@ const texLoader = new THREE.TextureLoader();
 const tile = (url, rx, ry, srgb = true) => { const t = texLoader.load(url); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
 const cork = new THREE.MeshStandardMaterial({ map: tile('./cork.webp', 9, 4), roughness: .92 });
 world.traverse(o => { if (o.isMesh && under(o, /^board_surface$/)) o.material = cork; });
-const TILE = 2.2;
-const woodMaterial = new THREE.MeshStandardMaterial({ map: tile('./wood.webp', 1, 1), color: '#f0ebe4', roughness: .78, metalness: 0 });
-woodMaterial.onBeforeCompile = sh => {
-  sh.uniforms.woodTile = { value: 1 / TILE };
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
-    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float woodTile; varying vec3 vWp; varying vec3 vWn;')
-    .replace('#include <map_fragment>', `vec3 wb = pow(abs(normalize(vWn)), vec3(4.0)); wb /= (wb.x + wb.y + wb.z);
-      diffuseColor *= texture2D(map, vWp.zy * woodTile) * wb.x + texture2D(map, vWp.xz * woodTile) * wb.y + texture2D(map, vWp.xy * woodTile) * wb.z;`);
-};
-world.traverse(o => { if (o.isMesh && under(o, /^chinese_commode/)) o.material = woodMaterial; });
+// the desk: her approved wood (wood.webp) as a physical material on real geometry UVs (no shader projection).
+// Audit first: only the desk's own wood slot ('chinese_commode', one slot per desk mesh: body + 3 drawers) is
+// replaced, by material name, never by ancestor alone. UVs are written into the geometry once at load: the top
+// planar (grain along the desk's length), the front/back and the ends each along their own face. No normal map is
+// invented (none authentic exists for this texture); roughness .64, a faint low clearcoat, anisotropic mipmaps.
+const WOOD_TILE_CM = 44;   // one texture tile = 44 cm (the size she approved; a 21 cm book spans half a tile)
+function deskWoodAudit(desk) {
+  const rows = [];
+  desk.traverse(o => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m, slot) => rows.push({ mesh: o.name, slot, material: m?.name, uv: !!o.geometry.getAttribute('uv'), map: !!m?.map, normal: !!m?.normalMap, roughnessMap: !!m?.roughnessMap }));
+  });
+  return rows;
+}
+/** per-face planar UVs in centimetres / tile, from world space (static desk only), written into the geometry */
+function woodFaceUV(mesh, tileCM, unitsPerMeter = 5) {
+  if (mesh.isSkinnedMesh || Object.keys(mesh.geometry.morphAttributes).length) throw Error('Static desk surface only');
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  const pos = g.getAttribute('position'), uv = new Float32Array(pos.count * 2), cmPerUnit = 100 / unitsPerMeter;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(pos, i + 1).applyMatrix4(mesh.matrixWorld); c.fromBufferAttribute(pos, i + 2).applyMatrix4(mesh.matrixWorld);
+    n.subVectors(b, a).cross(c.clone().sub(a)); const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    for (const [k, p] of [[0, a], [1, b], [2, c]]) {
+      let u, v;
+      if (ay >= ax && ay >= az) { u = p.x; v = p.z; }        // top / underside: grain along the desk (x)
+      else if (az >= ax) { u = p.x; v = p.y; }               // front / back: grain along x
+      else { u = p.z; v = p.y; }                             // ends: grain along their own length (z)
+      uv[(i + k) * 2] = u * cmPerUnit / tileCM; uv[(i + k) * 2 + 1] = v * cmPerUnit / tileCM;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.deleteAttribute('tangent');   // old tangents do not match the new UVs (no normal map uses them now)
+  return g;
+}
+const woodAlbedo = texLoader.load('./wood.webp'); woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
+woodAlbedo.anisotropy = renderer.capabilities.getMaxAnisotropy(); woodAlbedo.generateMipmaps = true; woodAlbedo.minFilter = THREE.LinearMipmapLinearFilter;
+const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: woodAlbedo, color: '#f0ebe4', roughness: .78,   // her matte finish (2373786)
+  metalness: 0, ior: 1.47, specularIntensity: .36, clearcoat: .025, clearcoatRoughness: .65 });
+const deskRoot = world.getObjectByName('chinese_commode');
+const deskAudit = deskRoot ? deskWoodAudit(deskRoot) : [];
+const deskWoodSlots = [];
+deskRoot?.traverse(o => {
+  if (!o.isMesh) return;
+  const m = Array.isArray(o.material) ? o.material : [o.material];
+  if (m.length !== 1 || m[0]?.name !== 'chinese_commode') return;   // other slots (hardware, glass…) keep their authored material
+  o.userData.authored = { material: o.material, geometry: o.geometry };   // exact restore for A/B
+  o.geometry = woodFaceUV(o, WOOD_TILE_CM); o.material = woodMaterial; deskWoodSlots.push(o.name);
+});
+console.info('[RAQIM] desk wood:', deskWoodSlots.length, 'slot(s) replaced of', deskAudit.length, deskAudit);
 // book materials by class (leather, polished leather, velvet, fabric, gold), on top of the imported PBR
 const materialReport = upgradeMaterials(world);
 const paperGeometryReport = [];
