@@ -147,7 +147,7 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
     },
     {
       id: 'more',
-      label: 'إضافات',
+      label: 'تصميم الكتب',
       items: [
         { id: 'image', label: 'صورة جديدة', Icon: ImageIcon, run: (at) => p.onImage(at) },
         { id: 'sticker', label: 'ستيكر جديد', Icon: Sticker, run: (at) => p.onSticker(at) },
@@ -209,8 +209,8 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
             data-sahifa-dial=""
             role={current.id==='more'?'dialog':'menu'}
             aria-label={current.label}
-            className={current.id==='more'? "fixed z-[80] w-[min(720px,calc(100vw_-_16px))] max-h-[calc(100dvh_-_24px)] overflow-y-auto rounded-xl bg-white border border-neutral-800 shadow-xl":"fixed z-[60] -translate-x-1/2 w-[236px] max-h-[75vh] overflow-y-auto rounded-2xl bg-[#F5F2ED] dark:bg-[#1C1A17] border border-[#D1D1D1]/55 dark:border-[#C5A572]/25 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35)] py-1.5"}
-            style={current.id==='more'?{right:8,top:Math.max(8,Math.min(open.top,window.innerHeight-520))}:{left:open.left,top:open.top}}
+            className={current.id==='more'? "fixed inset-0 z-[90]":"fixed z-[60] -translate-x-1/2 w-[236px] max-h-[75vh] overflow-y-auto rounded-2xl bg-[#F5F2ED] dark:bg-[#1C1A17] border border-[#D1D1D1]/55 dark:border-[#C5A572]/25 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35)] py-1.5"}
+            style={current.id==='more'?undefined:{left:open.left,top:open.top}}
           >
             {current.id==='more'?p.renderAdditions(()=>setOpen(null)):current.items.map((it) => (
               <React.Fragment key={it.id}>

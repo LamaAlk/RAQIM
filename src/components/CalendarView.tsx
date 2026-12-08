@@ -50,7 +50,7 @@ import { SahifaDial, DialAnchor } from './SahifaDial';
 import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
-import { AdditionsPanel } from './AdditionsPanel';
+import { BookDesignerPage } from './BookDesignerPage';
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
 import { readyCoverById, readyTextureById, reliefNormal, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
@@ -3021,45 +3021,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {!visitStickers && (
               <SahifaAddBar
-                renderAdditions={close => <AdditionsPanel
-                  books={state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS}
-                  mapMemories={state.mapMemories || []}
-                  onMapMemoriesChange={mapMemories => onUpdateState?.(prev => ({ ...prev, mapMemories }))}
-                  projects={projects}
-                  projectId={effectiveProject.id}
-                  notebook={activeNotebook}
-                  stickers={stickers}
-                  activeBrush={notebookActiveTool === 'draw' ? penKind : null}
-                  editable={Boolean(onUpdateState)}
-                  onClose={close}
-                  onBookChange={(id, patch) => onUpdateState?.(prev => ({
-                    ...prev, deskBooks: (prev.deskBooks?.length ? prev.deskBooks : DEFAULT_DESK_BOOKS)
-                      .map(book => book.id === id ? { ...book, ...patch } : book)
-                  }))}
-                  onBookOptions={setSelectedDeskBook}
-                  onAddBook={() => {
-                    const id = crypto.randomUUID();
-                    onUpdateState?.(prev => ({
-                      ...prev, deskBooks: [...(prev.deskBooks?.length ? prev.deskBooks : DEFAULT_DESK_BOOKS),
-                        { id, title: 'دفتر جديد', shape: 'portrait', color: '#8c765d', pages: ['', ''], clothV: 1 }]
-                    }));
-                    return id;
-                  }}
-                  onProjectName={(id, name) => onUpdateState?.(prev => ({
-                    ...prev, projects: (prev.projects || []).map(project => project.id === id ? { ...project, name } : project)
-                  }))}
-                  onProjectOpen={id => { setSelectedProjectId(id); setGanttMode('daily'); setArchive('calendar'); }}
-                  onOpenLegacyCalendar={()=>{setGanttMode('monthly');setArchive('calendar')}}
-                  onOpenLegacyBinder={()=>{setBinderSection('plans');setArchive('binder')}}
-                  onAddProject={() => setShowNewPlanModal(true)}
-                  onNotebookPatch={handlePatchActiveNotebook}
-                  onRibbons={() => { openBookSection(false); window.requestAnimationFrame(() => window.requestAnimationFrame(() => requestRibbonsPanel({ left: Math.max(8, window.innerWidth - 320), top: 70 }))); }}
-                  onPickBrush={kind => { openBookSection(false); pickBrush(kind); }}
-                  onEraser={() => { openBookSection(false); setNotebookActiveTool('eraser'); }}
-                  onAddPhoto={() => { openBookSection(false); sahifaBarRef.current('images'); }}
-                  onAddSticker={() => sahifaBarRef.current('stickers')}
-                  onEditSticker={sticker => { setEditingSticker(sticker); setShowStickerModal(true); }}
-                />}
+                renderAdditions={close => <BookDesignerPage onClose={close} />}
                 topView
                 onAgenda={() => setShowNewPlanModal(true)}
                 onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
