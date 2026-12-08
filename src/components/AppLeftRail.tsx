@@ -12,7 +12,6 @@ import {
   CalendarDays,
   Database,
   Eye,
-  Lightbulb,
   Moon,
   Plus,
   Shield,
@@ -183,9 +182,8 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
     return () => window.removeEventListener(OPEN_SHARED_DOCS_EVENT, open);
   }, []);
   const [studioOpen, setStudioOpen] = useState(false); // the studio is the admin's (the dev copy is gone)
-  const [studioLightingRequest, setStudioLightingRequest] = useState(0);
+  const studioLightingRequest = 0;
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
-  const [showLightMenu, setShowLightMenu] = useState<boolean>(false);
   const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
   const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
   const [clickSound, setClickSound] = useState<boolean>(() => isClickSoundOn());

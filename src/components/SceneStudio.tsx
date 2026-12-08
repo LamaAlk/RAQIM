@@ -1,7 +1,4 @@
 import { ModelLibrary } from './ModelLibrary';
-import { SkyLightControls } from './SkyLightControls';
-import { StudioLightEditor } from './StudioLightEditor';
-import { WindowLightControls } from './WindowLightControls';
 import { BinderAtlasEditor } from './BinderAtlasEditor';
 import { BookDesignStudio } from './BookDesignStudio';
 import React, { useEffect, useMemo, useState } from 'react';

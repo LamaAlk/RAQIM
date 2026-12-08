@@ -149,45 +149,68 @@ export function resetToTemplateState(): AppState {
 }
 
 /**
- * The uploaded content font (a data URL of a few megabytes) is kept under its own key and written
- * only when it changes, instead of being re-serialised with the whole state on every edit.
+ * The uploaded content font (a data URL of a few megabytes) lives in IndexedDB, never in localStorage:
+ * at 4 MB it filled the browser's 5 MB localStorage quota, after which every save of the app state
+ * failed (QuotaExceededError) and edits were lost. It is written only when it changes; at start-up the
+ * state loads without it and `raqim:custom-font` hands it over as soon as IndexedDB answers.
+ * An older copy still in localStorage is used once and moved.
  */
 const FONT_KEY = 'RAQIM_CUSTOM_FONT_DATA_V1';
+export const CUSTOM_FONT_EVENT = 'raqim:custom-font';
 let lastSavedFont: string | null | undefined;
+/** The font read from IndexedDB, kept for a listener that mounts after it arrived. */
+export let pendingCustomFont: string | null = null;
+
+const fontDb = () => new Promise<IDBDatabase>((resolve, reject) => {
+  const open = indexedDB.open('RAQIM_FONT_STORE', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('kv');
+  open.onsuccess = () => resolve(open.result);
+  open.onerror = () => reject(open.error);
+});
+async function fontStore(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest) {
+  const db = await fontDb();
+  try {
+    return await new Promise<unknown>((resolve, reject) => {
+      const request = act(db.transaction('kv', mode).objectStore('kv'));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally { db.close(); }
+}
+const putFont = (font: string | null) =>
+  fontStore('readwrite', store => (font ? store.put(font, FONT_KEY) : store.delete(FONT_KEY)))
+    .catch(err => console.error('Error saving the custom font to IndexedDB:', err));
 
 const stateJson = (state: AppState) => JSON.stringify(sanitizeStateEmails(state));
 
-/** Saves the state without the font first (frees room in storage), then the font on its own. */
+/** Saves the state without the font (localStorage); the font goes to IndexedDB only when it changed. */
 function saveWithFontApart(state: AppState) {
   const prefs = state.calendarPreferences;
   const font = prefs?.customFontDataUrl ?? null;
-  if (!prefs || !font) {
-    localStorage.setItem(STORAGE_KEY, stateJson(state));
-    if (lastSavedFont !== null) {
-      localStorage.removeItem(FONT_KEY);
-      lastSavedFont = null;
-    }
-    return;
-  }
-  const { customFontDataUrl: _font, ...rest } = prefs;
-  localStorage.setItem(STORAGE_KEY, stateJson({ ...state, calendarPreferences: rest as typeof prefs }));
-  if (font === lastSavedFont) return;
-  try {
-    localStorage.setItem(FONT_KEY, font); // replaces the previous font, never adds a copy
-    lastSavedFont = font;
-  } catch (err) {
-    console.error('Error saving the custom font apart; keeping it inside the state:', err);
-    localStorage.setItem(STORAGE_KEY, stateJson(state));
-  }
+  if (prefs && font) {
+    const { customFontDataUrl: _font, ...rest } = prefs;
+    localStorage.setItem(STORAGE_KEY, stateJson({ ...state, calendarPreferences: rest as typeof prefs }));
+  } else localStorage.setItem(STORAGE_KEY, stateJson(state));
+  if (font === lastSavedFont || (font === null && lastSavedFont === undefined && prefs?.customFontName)) return;
+  lastSavedFont = font;
+  void putFont(font);
 }
 
 function withFont(parsed: any): any {
   const prefs = parsed?.calendarPreferences;
   if (!prefs || prefs.customFontDataUrl || !prefs.customFontName) return parsed;
-  const font = localStorage.getItem(FONT_KEY);
-  if (!font) return parsed;
-  lastSavedFont = font;
-  return { ...parsed, calendarPreferences: { ...prefs, customFontDataUrl: font } };
+  const legacy = localStorage.getItem(FONT_KEY);
+  if (legacy) { // move the old copy out of localStorage
+    lastSavedFont = legacy;
+    void putFont(legacy).then(() => localStorage.removeItem(FONT_KEY));
+    return { ...parsed, calendarPreferences: { ...prefs, customFontDataUrl: legacy } };
+  }
+  void fontStore('readonly', store => store.get(FONT_KEY)).then(font => {
+    if (typeof font !== 'string') return;
+    lastSavedFont = font; pendingCustomFont = font;
+    window.dispatchEvent(new CustomEvent(CUSTOM_FONT_EVENT, { detail: font }));
+  }).catch(err => console.error('Error reading the custom font from IndexedDB:', err));
+  return parsed;
 }
 
 export function saveState(state: AppState): void {

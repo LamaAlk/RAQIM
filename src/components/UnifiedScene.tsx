@@ -1,7 +1,7 @@
 import { OPEN_DESK_BOOK_EVENT } from '../utils/deskBookPages';
 import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootProfiler';
 import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
-import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
 import { DEFAULT_WINDOW_SKY, WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { DeskCameraFields, DeskLensField } from './DeskCameraFields';

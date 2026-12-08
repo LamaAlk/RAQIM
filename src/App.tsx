@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { UNDO_EVENT, UNDO_STATE_EVENT } from './utils/undo';
 import { ActiveTab, AppState, CommunitySticker, GanttMode, InputsSubTab, OutputsSubTab } from './types';
-import { loadSavedState, saveState } from './utils/storage';
+import { CUSTOM_FONT_EVENT, loadSavedState, pendingCustomFont, saveState } from './utils/storage';
 import { createEmptyTemplateState } from './utils/sampleWeekData';
 import {
   CalendarSticker,
@@ -62,6 +62,18 @@ const PERSPECTIVE_STORAGE_KEY = 'RAQIM_VIEW_PERSPECTIVE_V1';
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadSavedState());
+  // the uploaded content font arrives from IndexedDB a moment after start-up (utils/storage.ts)
+  useEffect(() => {
+    const take = (event: Event | null) => {
+      const font = event ? (event as CustomEvent<string>).detail : pendingCustomFont;
+      if (!font) return;
+      setState(prev => prev.calendarPreferences && !prev.calendarPreferences.customFontDataUrl
+        ? { ...prev, calendarPreferences: { ...prev.calendarPreferences, customFontDataUrl: font } } : prev);
+    };
+    window.addEventListener(CUSTOM_FONT_EVENT, take);
+    take(null);
+    return () => window.removeEventListener(CUSTOM_FONT_EVENT, take);
+  }, []);
   const [perspective, setPerspective] = useState<ViewPerspective>(() => {
     try {
       return localStorage.getItem(PERSPECTIVE_STORAGE_KEY) === 'new_user' ? 'new_user' : 'lama';

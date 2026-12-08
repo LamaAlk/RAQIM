@@ -1,6 +1,6 @@
 import {setAmbient} from '../utils/ambientLight';
 import * as THREE from 'three';
-import { applyStudioBeam, type StudioBeam } from '../scene/StudioBeam';
+import { type StudioBeam } from '../scene/StudioBeam';
 import React, {useEffect,useState,useRef} from 'react';
 import {loadSharedLibrary,publishSharedLibrary} from '../cloud/cloud';
 import {useCloudSession} from '../cloud/CloudSession';
