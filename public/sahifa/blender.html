@@ -51,10 +51,11 @@
 <div id="load">جارٍ تحميل المكتب من بليندر… <span id="pct"></span></div>
 <div id="bar" class="glass" role="toolbar" aria-label="الأدوات">
   <button type="button" id="addBtn" aria-pressed="false">الإضافة</button>
+  <span id="lightBtns" role="group" aria-label="الإضاءة" style="display:flex;gap:2px"></span>
 </div>
 <nav id="stations" class="glass" aria-label="محطات الكاميرا"></nav>
 <aside id="panel" class="glass" aria-label="الإضافة"></aside>
-<div id="hint">اضغطي الكتاب الذي فوق ليفتح · اسحبي أي شيء لتسحبيه من الكومة · اسحبي المكان الفارغ لتدوير المنظر</div>
+<div id="hint">اضغطي الكتاب الذي فوق ليفتح · اسحبي أي شيء لتسحبيه من الكومة · المسي الزينة لتهتز · اسحبي المكان الفارغ لتدوير المنظر</div>
 <script type="module">
 /* Sahifa from Blender (RAQIM_Sahifa_Blender.blend → desk.glb).
  * - The desk world from Blender with five book types in the BlenderKit leathers (baked to textures),
@@ -70,6 +71,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=1';
+import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
 
 // ── storage (IndexedDB) ───────────────────────────────────────────────────
 const db = (mode, act) => new Promise((resolve, reject) => {
@@ -97,7 +100,7 @@ controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.
 // ── light: the desk look (golden window from the front-left, the three lamps lit) ──
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
-scene.add(new THREE.HemisphereLight(0xfff1de, 0x3a2a1e, .55));
+const hemi = new THREE.HemisphereLight(0xfff1de, 0x3a2a1e, .55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc888, 3.4);
 sun.position.set(-7, 6.5, 6.5); sun.target.position.set(.5, 1, -.3);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -120,10 +123,23 @@ const lamp = (name, color, power, dist, down) => {
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 3, .7, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
   l.position.copy(p).add(new THREE.Vector3(0, -.05, .05)); // no shadows from the lamps: one shadow light (the window) keeps the page light
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
-  scene.add(l);
+  scene.add(l); return l;
 };
-lamp('desk_diffuser', 0xffd49a, 9, 9, false);
-lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
+const deskLamp = lamp('desk_diffuser', 0xffd49a, 9, 9, false);
+const boardLamp = lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
+/** her light studios from Blender: the desk look, «شباك الصباح» and «ليل المصباح» (deeper shadows, less ambient) */
+const LIGHTS = {
+  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .55], env: .42, desk: 9, board: 7, exposure: 1.05 },
+  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.1, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .22], env: .2, desk: 3, board: 3, exposure: 1.0 },
+  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .1], env: .08, desk: 26, board: 11, exposure: 1.15 },
+};
+function applyLight(key) {
+  const L = LIGHTS[key] || LIGHTS.desk;
+  sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(...L.sun[2]);
+  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
+  scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure;
+  if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
+}
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
 
 // ── her cork on the board and her wood on the table: small tiles with faded seams ──
@@ -263,7 +279,8 @@ async function buildCover(mat, st) {
   if (!originals.has(mat)) originals.set(mat, mat.map?.image || null);
   const colorImg = st.color.src ? await imageOf(st.color.src).catch(() => originals.get(mat)) : originals.get(mat);
   const reliefImg = st.relief.src ? await imageOf(st.relief.src).catch(() => colorImg) : colorImg;
-  const color = colorImg ? drawSource(colorImg) : canvasOf();
+  // the photo keeps its proportions: the largest centred square of it, never stretched
+  const color = colorImg ? (() => { const c = canvasOf(), w = colorImg.width, h = colorImg.height, k = Math.min(w, h); c.getContext('2d').drawImage(colorImg, (w - k) / 2, (h - k) / 2, k, k, 0, 0, SIZE, SIZE); return c; })() : canvasOf();
   // relief: luminance → contrast → sharpness → the light curve → normals and gloss
   const R = reliefImg ? drawSource(reliefImg) : canvasOf();
   const px = R.getContext('2d').getImageData(0, 0, SIZE, SIZE).data, N = SIZE * SIZE, h = new Float32Array(N);
@@ -280,9 +297,9 @@ async function buildCover(mat, st) {
     const rough = Math.max(.12, 1 - h[y * SIZE + x] * st.light.gloss) * 255; rd.data[i] = rd.data[i + 1] = rd.data[i + 2] = rough; rd.data[i + 3] = 255;
   }
   nc.getContext('2d').putImageData(nd, 0, 0); rc.getContext('2d').putImageData(rd, 0, 0);
-  const tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(st.relief.repeat, st.relief.repeat); t.anisotropy = 8; t.flipY = false; return t; };
+  const tex = (cv, srgb, rep = st.relief.repeat) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.flipY = false; return t; };
   for (const key of ['map', 'normalMap', 'roughnessMap']) mat[key]?.dispose?.();
-  mat.map = tex(color, true); mat.normalMap = tex(nc, false); mat.roughnessMap = tex(rc, false);
+  mat.map = tex(color, true, st.color.repeat ?? st.relief.repeat); mat.normalMap = tex(nc, false); mat.roughnessMap = tex(rc, false);
   mat.roughness = 1; mat.metalness = 0; mat.normalScale = new THREE.Vector2(1, 1); mat.color = new THREE.Color(st.color.tint); mat.needsUpdate = true;
 }
 
@@ -358,6 +375,7 @@ const READY = [
   { name: 'السبورة', pos: [0, 2.5, 4.6], at: [0, 2.35, -1.3] },
   { name: 'الدفتر', pos: [-1.1, 3.3, 1.4], at: [-1.1, .95, -.3] },
   { name: 'من فوق', pos: [0, 7.2, .9], at: [0, .9, 0] },
+  { name: 'الزينة', pos: [0, 3.05, 2.3], at: [0, 2.95, -1.3] },
 ];
 let tween = null;
 function goTo(s) { tween = { t: 0, p0: camera.position.clone(), a0: controls.target.clone(), p1: new THREE.Vector3(...s.pos), a1: new THREE.Vector3(...s.at) }; }
@@ -417,6 +435,32 @@ function coverEditor(b) {
   const mat = coverMaterial(b.root), key = b.id; const st = saved.materials[key] ||= (PRESETS[key] || DEFAULT_COVER)();
   let busy = 0; const rebuild = () => { clearTimeout(busy); busy = setTimeout(async () => { await buildCover(mat, st); save(); }, 120); };
   const box = el('div');
+  // the material library from Blender: pick one, and only its allowed settings stay editable
+  const lib = el('div', { class: 'list' });
+  for (const entry of LIBRARY) {
+    const sw = el('span', { class: 'sw' }); sw.style.backgroundImage = `url(${swatchURL(entry)})`;
+    if (entry.tint) sw.style.backgroundColor = entry.tint, sw.style.backgroundBlendMode = 'multiply';
+    lib.append(el('button', { 'aria-pressed': String(st.lib === entry.id), title: entry.name, onclick: () => { saved.materials[key] = libraryState(entry, DEFAULT_COVER); save(); buildCover(mat, saved.materials[key]); drawPanel(); } }, sw, entry.name));
+  }
+  lib.append(el('button', { 'aria-pressed': String(!st.lib), onclick: () => { saved.materials[key] = (PRESETS[key] || DEFAULT_COVER)(); save(); buildCover(mat, saved.materials[key]); drawPanel(); } }, el('span', { class: 'sw' }), 'بدون (حرّة)'));
+  box.append(el('div', { class: 'layer' }, el('b', {}, 'مكتبة الخامات'), lib));
+  if (st.lock === 'photo') {          // photo materials: the photo settings and the relief size only
+    box.append(el('div', { class: 'layer' }, el('b', {}, 'إعدادات الصورة'),
+      fileInput('صورة أخرى', url => { st.color.src = url; rebuild(); }),
+      slider('حجم الصورة', 1 / (st.color.repeat || 1), .25, 2, .01, v => { st.color.repeat = 1 / v; rebuild(); })),
+      el('div', { class: 'layer' }, el('b', {}, 'حجم التضاريس'),
+      slider('أصغر ← → أكبر', 1 / st.relief.repeat, .05, 1.5, .01, v => { st.relief.repeat = 1 / v; rebuild(); })));
+    if (!b.id.startsWith('book')) box.append(removeButton(b));
+    rebuild(); return box;
+  }
+  if (st.lock === 'color') {          // crocodile leathers: the colour and the scale only
+    const pick = el('input', { type: 'color', value: st.color.tint }); pick.oninput = () => { st.color.tint = pick.value; mat.color.set(pick.value); save(); };
+    box.append(el('div', { class: 'layer' }, el('b', {}, 'اللون والحجم'),
+      el('label', { class: 'row' }, el('span', {}, 'اللون'), pick, el('span')),
+      slider('التصغير والتكبير', 1 / st.relief.repeat, .1, 2, .01, v => { st.relief.repeat = 1 / v; st.color.repeat = 1 / v; rebuild(); })));
+    if (!b.id.startsWith('book')) box.append(removeButton(b));
+    rebuild(); return box;
+  }
   // 1. light response: a curve over the relief, and its black-to-white ramp
   const cv = el('canvas', { class: 'curve', width: 300, height: 150 }), ramp = el('canvas', { class: 'ramp', width: 300, height: 16 });
   const draw = () => {
@@ -477,6 +521,41 @@ for (const rec of saved.items) {
 }
 for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
+
+// ── her light studios ────────────────────────────────────────────────────
+const lightBtns = document.getElementById('lightBtns');
+const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'desk') === k), onclick: () => { saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
+applyLight(saved.light || 'desk'); drawLights();
+
+// ── the charms («الزينة»): hung on the cork board, gel physics ────────────
+let charms = [];
+try {
+  const board = world.getObjectByName('board_surface');
+  const built = await buildCharms('./charms.json?v=1');
+  if (board) hangOnBoard(built.group, built.charms, board);
+  scene.add(built.group); charms = built.charms;
+} catch (e) { console.warn('charms', e); }
+const charmOf = o => { for (let n = o; n; n = n.parent) { const c = charms.find(x => x.root === n); if (c) return c; } return null; };
+let pull = null, lastNudge = 0;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!charms.length) return; setRay(e);
+  const h = ray.intersectObjects(charms.map(c => c.root), true)[0]; if (!h) return;
+  const c = charmOf(h.object); if (!c) return;
+  e.stopImmediatePropagation(); controls.enabled = false;
+  const side = h.point.x - c.root.getWorldPosition(new THREE.Vector3()).x;
+  flick(c, side > 0 ? -1.6 : 1.6);
+  pull = { c, x: e.clientX, id: e.pointerId }; renderer.domElement.setPointerCapture(e.pointerId);
+}, { capture: true });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (pull && e.pointerId === pull.id) { flick(pull.c, (e.clientX - pull.x) * .02); pull.x = e.clientX; e.stopImmediatePropagation(); return; }
+  if (!charms.length || e.buttons || performance.now() - lastNudge < 120) return;
+  setRay(e); const h = ray.intersectObjects(charms.map(c => c.root), true)[0];
+  if (h) { const c = charmOf(h.object); if (c) { flick(c, (e.movementX || 0) * .015); lastNudge = performance.now(); } }
+}, { capture: true });
+const endPull = e => { if (pull && e.pointerId === pull.id) { pull = null; controls.enabled = true; e.stopImmediatePropagation(); } };
+renderer.domElement.addEventListener('pointerup', endPull, { capture: true });
+renderer.domElement.addEventListener('pointercancel', endPull, { capture: true });
+
 document.getElementById('load').classList.add('done');
 
 // ── view ─────────────────────────────────────────────────────────────────
@@ -487,7 +566,7 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
-  mixer.update(dt); settle(dt); controls.update(); renderer.render(scene, camera);
+  mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update(); renderer.render(scene, camera);
 });
 </script>
 </body>
