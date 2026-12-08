@@ -89,6 +89,7 @@ import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
 import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=3';
 import { scanStiffness } from './stiffness.js?v=1';
 import { layerRectangularPageBlock } from './physical-paper.js?v=1';
+import { rebuildCaseBound, auditBook } from './bookGeometry.js?v=1';
 import { mountStudio } from './material-studio/studio-ui.mjs?v=1';
 import { createBookMaterialAdapter, createInspectionLights } from './material-studio/scene-bridge.mjs?v=1';
 import { loadRecipe, saveRecipe } from './material-studio/asset-store.mjs?v=1';
@@ -193,6 +194,15 @@ beam.renderOrder = 10; scene.add(beam);
 const pct = document.getElementById('pct');
 const gltf = await new GLTFLoader().loadAsync('./desk.glb?v=2', e => { if (e.total) pct.textContent = Math.min(100, Math.round(e.loaded / e.total * 100)) + '٪'; });
 const world = gltf.scene; scene.add(world);
+// «بنية الكتاب»: desk.glb's SB books are 8-vertex boxes (a flat-shaded bevel); rebuild each body as a case-bound book
+// (rounded board edges, hinge groove, arched spine, rounded-and-backed text block) in the same frames and boxes
+const bookGeometryReport = {};
+for (let i = 1; i <= 5; i++) {
+  const g = n => world.getObjectByName(`SB${i}_${n}`);
+  const r = rebuildCaseBound({ front: g('Front'), back: g('Back'), spine: g('Spine'), pages: g('Pages') }, { skipPages: true });   // the pages: her physical leaves (physical-paper.js), one shell per sheet
+  if (r) bookGeometryReport[`SB${i}`] = r;
+}
+console.info('[RAQIM] book geometry:', Object.entries(bookGeometryReport).map(([k, r]) => `${k} ${r.totalBefore}→${r.totalAfter} tris`).join(' | '));
 world.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m?.map) m.map.anisotropy = 8; } });
 world.updateMatrixWorld(true);
 { // the window's shadow covers the desk and the board only: a tight box, sharp shadows
