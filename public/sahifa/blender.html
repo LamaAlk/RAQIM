@@ -238,8 +238,8 @@ function applyLight(key) {
   keySpot.castShadow = !!L.key; sun.castShadow = L.sun[1] > .05;
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   if (gradePass) { gradePass.uniforms.uAmount.value = L.grade || .35; bloom.strength = L.grade ? .22 : .12; }
-  if (typeof refreshProbe === 'function') refreshProbe();
   if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
+  if (typeof refreshProbe === 'function') refreshProbe();
 }
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
 
