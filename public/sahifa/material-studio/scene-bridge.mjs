@@ -13,7 +13,8 @@ export function createBookMaterialAdapter({targets,renderer,camera,unitsPerMeter
   const each=Math.max(1,Math.floor(budget/Math.max(1,targets.length)));bindings.forEach((b,i)=>{if(!b.current)return;try{const f=makeFurCards({surface:b.mesh,materialIndex:targets[i].materialIndex??null,bundle:b.current,unitsPerMeter,projectedPx:projectedPx(b.mesh),selected:true,quality:q,maxCards:each,seed:143+i});if(f)fur.push(f);}catch(e){onWarning(e.message);}});invalidate('geometry');}
  return {async apply(recipe){const id=++revision;const q=quality();
   // all targets are built first; only if every one succeeded are they swapped in together (no half-applied edit)
-  const staged=await Promise.allSettled(bindings.map(b=>b.stage(recipe,q==='high'?2048:1024)));
+  // full resolution on every quality tier: the render quality drops effects, never the material's own detail
+  const staged=await Promise.allSettled(bindings.map(b=>b.stage(recipe,renderer.capabilities.maxTextureSize)));
   const failed=staged.find(s=>s.status==='rejected');
   if(failed||disposed||id!==revision){for(const s of staged)if(s.status==='fulfilled')s.value.discard();if(failed)throw failed.reason;return;}
   clearFur();const result=staged.map(s=>s.value.commit());active=recipe;for(const r of result)for(const w of r?.warnings||[])onWarning(w);rebuildFur();invalidate('materials');return result;},

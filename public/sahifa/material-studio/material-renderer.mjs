@@ -71,7 +71,9 @@ export function patchPaper(mat,recipe){
  mat.customProgramCacheKey=()=> 'raqim-paper-thin-v4';mat.needsUpdate=true;return true;
 }
 export async function createMaterial(raw,options){
- const recipe=sanitizeRecipe(raw);const opts={flipY:false,maxSize:1024,maxAnisotropy:4,thinSheet:false,...options};
+ // No resolution cap of our own: every map is used at the resolution it was uploaded at. The only bound is the
+ // GPU's own maximum texture size (a texture larger than that cannot exist), passed in by the host.
+ const recipe=sanitizeRecipe(raw);const opts={flipY:false,maxSize:16384,maxAnisotropy:4,thinSheet:false,...options};
  if(!(opts.widthCM>0&&opts.heightCM>0))throw Error('Physical dimensions in cm required');
  const mat=new THREE.MeshPhysicalMaterial({side:opts.thinSheet?THREE.DoubleSide:THREE.FrontSide});const textures=[],sources={},warnings=[];
  try{
@@ -106,9 +108,9 @@ export function createSlotBinding({mesh,materialIndex=null,dimensions,thinSheet=
  const set=m=>{useStudioUV?.(m!==original);if(materialIndex===null)mesh.material=m;else{const a=[...mesh.material];a[materialIndex]=m;mesh.material=a;}};
  // stage: build the new material without touching the scene; commit() swaps it in synchronously (all slots of an
  // edit commit together or not at all), discard() drops it. A newer stage makes an older one stale.
- async function stage(recipe,maxSize=1024){
+ async function stage(recipe,maxSize=16384){
   const version=++revision;const next=await createMaterial(recipe,{...dimensions,thinSheet,flipY,maxSize,maxAnisotropy});
   return {bundle:next,stale:()=>closed||version!==revision,commit(){if(closed||version!==revision){next.dispose();return null;}const old=current;set(next.material);current=next;old?.dispose();onChange('materials');return next;},discard(){next.dispose();}};
  }
- return {mesh,original,get current(){return current;},stage,async apply(recipe,maxSize=1024){const s=await stage(recipe,maxSize);return s.commit();},preview(raw){if(!current)return;const r=sanitizeRecipe(raw);if(r.family!==current.recipe.family)return;applyScalars(current.material,r,{hasRoughness:!!current.material.roughnessMap});const u=current.material.userData.paperUniforms;if(u){u.amount.value=r.props.transmission;u.thickness.value=r.props.thicknessMM;}onChange('materials');},reset(){revision++;set(original);current?.dispose();current=null;onChange('materials');},dispose(){closed=true;this.reset();}};
+ return {mesh,original,get current(){return current;},stage,async apply(recipe,maxSize=16384){const s=await stage(recipe,maxSize);return s.commit();},preview(raw){if(!current)return;const r=sanitizeRecipe(raw);if(r.family!==current.recipe.family)return;applyScalars(current.material,r,{hasRoughness:!!current.material.roughnessMap});const u=current.material.userData.paperUniforms;if(u){u.amount.value=r.props.transmission;u.thickness.value=r.props.thicknessMM;}onChange('materials');},reset(){revision++;set(original);current?.dispose();current=null;onChange('materials');},dispose(){closed=true;this.reset();}};
 }

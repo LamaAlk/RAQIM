@@ -408,7 +408,10 @@ function settle(dt) {
 }
 
 // ── material layers (covers) ──────────────────────────────────────────────
-const SIZE = QUALITY === 'high' ? 1024 : 512;   // editable close-up covers: 1024 on capable GPUs, 512 on integrated ones
+// no resolution cap on her materials: images keep the size they were uploaded at; only the GPU's own maximum
+// texture size bounds them (a texture larger than that cannot exist on the device)
+const SIZE = 1024, MAX_TEX = renderer.capabilities.maxTextureSize;
+const fitTex = (w, h) => { const k = Math.min(1, MAX_TEX / Math.max(w, h)); return [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))]; };
 const canvasOf = (w = SIZE, h = SIZE) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const imageOf = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 const drawSource = (src, w = SIZE, h = SIZE) => { const c = canvasOf(w, h); c.getContext('2d').drawImage(src, 0, 0, w, h); return c; };
@@ -461,22 +464,25 @@ async function buildCover(mat, st) {
   const colorImg = st.color.src ? await imageOf(st.color.src).catch(() => originals.get(mat)) : originals.get(mat);
   const reliefImg = st.relief.src ? await imageOf(st.relief.src).catch(() => colorImg) : colorImg;
   if (gen !== mat.userData.gen) return;
-  // the photo keeps its proportions: the largest centred square of it, never stretched
-  const color = colorImg ? (() => { const c = canvasOf(), w = colorImg.width, h = colorImg.height, k = Math.min(w, h); c.getContext('2d').drawImage(colorImg, (w - k) / 2, (h - k) / 2, k, k, 0, 0, SIZE, SIZE); return c; })() : canvasOf();
-  // relief: luminance → contrast → sharpness → the light curve → normals and gloss
-  const R = reliefImg ? drawSource(reliefImg) : canvasOf();
-  const px = R.getContext('2d').getImageData(0, 0, SIZE, SIZE).data, N = SIZE * SIZE, h = new Float32Array(N);
+  // the photo keeps its proportions: the largest centred square of it, never stretched — at its own resolution
+  const color = colorImg ? (() => { const w = colorImg.width, h = colorImg.height, k = Math.min(w, h), [S] = fitTex(k, k), c = canvasOf(S, S); c.getContext('2d').drawImage(colorImg, (w - k) / 2, (h - k) / 2, k, k, 0, 0, S, S); return c; })() : canvasOf();
+  // relief: luminance → contrast → sharpness → the light curve → normals and gloss, at the relief image's own size
+  const [RW, RH] = reliefImg ? fitTex(reliefImg.width, reliefImg.height) : [SIZE, SIZE];
+  const R = reliefImg ? drawSource(reliefImg, RW, RH) : canvasOf(RW, RH);
+  const px = R.getContext('2d').getImageData(0, 0, RW, RH).data, N = RW * RH, h = new Float32Array(N);
+  const idx = (x, y) => ((y + RH) % RH) * RW + ((x + RW) % RW);
   for (let i = 0; i < N; i++) h[i] = (px[i * 4] * .2126 + px[i * 4 + 1] * .7152 + px[i * 4 + 2] * .0722) / 255;
   const c = st.relief.contrast; for (let i = 0; i < N; i++) h[i] = Math.min(1, Math.max(0, (h[i] - .5) * c + .5));
-  if (st.relief.sharp > 0) { const b = new Float32Array(N); for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += h[((y + dy + SIZE) % SIZE) * SIZE + ((x + dx + SIZE) % SIZE)]; b[y * SIZE + x] = s / 9; } for (let i = 0; i < N; i++) h[i] = Math.min(1, Math.max(0, h[i] + st.relief.sharp * (h[i] - b[i]))); }
+  if (st.relief.sharp > 0) { const b = new Float32Array(N); for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += h[idx(x + dx, y + dy)]; b[y * RW + x] = s / 9; } for (let i = 0; i < N; i++) h[i] = Math.min(1, Math.max(0, h[i] + st.relief.sharp * (h[i] - b[i]))); }
   const lut = curveLUT(st.light.points); for (let i = 0; i < N; i++) h[i] = lut[Math.round(h[i] * 255)];
-  const nc = canvasOf(), nd = nc.getContext('2d').createImageData(SIZE, SIZE), rc = canvasOf(), rd = rc.getContext('2d').createImageData(SIZE, SIZE), k = st.relief.strength;
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    const at = (dx, dy) => h[((y + dy + SIZE) % SIZE) * SIZE + ((x + dx + SIZE) % SIZE)];
+  // the slope per pixel shrinks as the image gets larger; scaling the strength by its size keeps the same relief
+  const nc = canvasOf(RW, RH), nd = nc.getContext('2d').createImageData(RW, RH), rc = canvasOf(RW, RH), rd = rc.getContext('2d').createImageData(RW, RH), k = st.relief.strength * Math.max(RW, RH) / 1024;
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+    const at = (dx, dy) => h[idx(x + dx, y + dy)];
     const gx = (at(1, -1) + 2 * at(1, 0) + at(1, 1)) - (at(-1, -1) + 2 * at(-1, 0) + at(-1, 1)), gy = (at(-1, 1) + 2 * at(0, 1) + at(1, 1)) - (at(-1, -1) + 2 * at(0, -1) + at(1, -1));
     let nx = -gx * k, ny = gy * k, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-    const i = (y * SIZE + x) * 4; nd.data[i] = (nx * .5 + .5) * 255; nd.data[i + 1] = (ny * .5 + .5) * 255; nd.data[i + 2] = (nz * .5 + .5) * 255; nd.data[i + 3] = 255;
-    const rough = Math.max(.12, 1 - h[y * SIZE + x] * st.light.gloss) * 255; rd.data[i] = rd.data[i + 1] = rd.data[i + 2] = rough; rd.data[i + 3] = 255;
+    const i = (y * RW + x) * 4; nd.data[i] = (nx * .5 + .5) * 255; nd.data[i + 1] = (ny * .5 + .5) * 255; nd.data[i + 2] = (nz * .5 + .5) * 255; nd.data[i + 3] = 255;
+    const rough = Math.max(.12, 1 - h[y * RW + x] * st.light.gloss) * 255; rd.data[i] = rd.data[i + 1] = rd.data[i + 2] = rough; rd.data[i + 3] = 255;
   }
   nc.getContext('2d').putImageData(nd, 0, 0); rc.getContext('2d').putImageData(rd, 0, 0);
   const tex = (cv, srgb, rep = st.relief.repeat) => { const t = new THREE.CanvasTexture(cv); owned.set(t, 0); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.flipY = false; return t; };
@@ -532,10 +538,11 @@ function inkLines(g, W, H, L) {
 }
 async function buildPaper(st) {
   const base = st.src ? await imageOf(st.src) : paperColorImg;
-  const W = 2048, H = 2048, c = drawSource(base, W, H), g = c.getContext('2d');
+  // the page at least 2048 px for crisp printed lines, and at her paper photo's own resolution when it is larger
+  const S = Math.min(MAX_TEX, Math.max(2048, base?.width || 0, base?.height || 0)), W = S, H = S, c = drawSource(base, W, H), g = c.getContext('2d');
   // a notebook page: warm off-white, the fibre texture kept but quieter
   g.globalCompositeOperation = 'soft-light'; g.fillStyle = '#f6f0e4'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
-  const edge = new THREE.CanvasTexture(drawSource(c, 1024, 1024)); edge.colorSpace = THREE.SRGBColorSpace; edge.flipY = false;
+  const edge = new THREE.CanvasTexture(drawSource(c, W, H)); edge.colorSpace = THREE.SRGBColorSpace; edge.flipY = false;
   inkLines(g, W, H, st.lines);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
   paperMaterial.map?.dispose(); stackMaterial.map?.dispose();      // both created here, owned by the paper editor
