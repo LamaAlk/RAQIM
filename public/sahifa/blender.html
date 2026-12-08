@@ -167,6 +167,16 @@ for (let i = 1; i <= 5; i++) {
   const root = world.getObjectByName(`SB${i}_Book`); if (!root) continue;
   register(root, { clip: gltf.animations.find(a => a.name === `SB${i}_Open`), extras: [world.getObjectByName(`SB${i}_Elastic`)].filter(Boolean), id: `book${i}`, label: BOOK_NAMES[i], type: i });
 }
+// her cowhide-fur photo albums (11 × 19.5 cm, elastic cord to a stitched leather tab, dark 6-hole pages), built in RAQIM_World
+const ALBUMS = [['Album_Zebra', 'album-zebra', 'ألبوم الحمار الوحشي', 2.3, -.4], ['Album_Cowhide', 'album-cowhide', 'ألبوم جلد البقر', 2.25, .62]];
+const albumsGltf = await new GLTFLoader().loadAsync('./albums.glb?v=1').catch(() => null);
+for (const [name, id, label, x, z] of ALBUMS) {
+  const src = albumsGltf?.scene.getObjectByName(name); if (!src) continue;
+  const root = new THREE.Group(); root.name = id; src.position.set(0, 0, 0); root.add(src);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.map) o.material.map.anisotropy = 8; } });
+  root.position.set(x, 1.4, z); root.rotation.y = Math.PI / 2; world.add(root);
+  register(root, { kind: 'album', id, label });
+}
 function footprint(b) {
   const c = new THREE.Vector3(b.cx, b.base, b.cz).applyMatrix4(b.root.matrixWorld);
   const a = b.root.rotation.y; return { x: c.x, z: c.z, axes: [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]], half: [b.hw, b.hd] };
@@ -337,7 +347,7 @@ async function addPhoto(src, at, id) {
 }
 const freeSpot = () => ({ x: .6 + Math.random() * 2.2, z: -.1 + Math.random() * .8 });
 function rememberPlace(b) {
-  const rec = saved.items.find(x => x.id === b.id) || (b.id?.startsWith('book') ? (saved.items.push({ id: b.id, kind: 'base' }), saved.items[saved.items.length - 1]) : null);
+  const rec = saved.items.find(x => x.id === b.id) || (/^(book|album)/.test(b.id || '') ? (saved.items.push({ id: b.id, kind: 'base' }), saved.items[saved.items.length - 1]) : null);
   if (!rec) return; rec.x = b.root.position.x; rec.z = b.root.position.z; rec.r = b.root.rotation.y; save();
 }
 
