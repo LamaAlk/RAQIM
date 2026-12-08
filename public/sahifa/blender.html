@@ -167,7 +167,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.minDistance = .6; controls.maxDistance = 14;
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.minDistance = .3; controls.maxDistance = 14;
 
 // ── light: the desk look (golden window from the front-left, the three lamps lit) ──
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -680,16 +680,84 @@ function rememberPlace(b) {
 }
 
 // ── camera stations ───────────────────────────────────────────────────────
+// Each ready station frames a measured subject (its bounding box) at a set elevation, not fixed coordinates; the
+// lights never change with the station. Elevation is above the horizon (roll stays 0): books 36°, reading 58°,
+// overhead 76° (not 90°, so a slight tilt stays possible).
+function frameSubject(box, cam, { azimuthDeg = 30, elevationDeg = 36, fov = 34, fill = .78 } = {}) {
+  if (box.isEmpty()) throw Error('Empty camera target');
+  const target = box.getCenter(new THREE.Vector3());
+  const a = THREE.MathUtils.degToRad(azimuthDeg), e = THREE.MathUtils.degToRad(elevationDeg);
+  const direction = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize();
+  const up = new THREE.Vector3().crossVectors(direction, right).normalize();
+  const tv = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * fill;
+  const th = tv * cam.aspect;
+  let distance = .2;
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    const q = new THREE.Vector3(x, y, z).sub(target);
+    distance = Math.max(distance, q.dot(direction) + Math.abs(q.dot(right)) / th, q.dot(direction) + Math.abs(q.dot(up)) / tv, q.dot(direction) + cam.near + .02);
+  }
+  return { at: target.toArray(), pos: target.clone().addScaledVector(direction, distance).toArray(), fov };
+}
+function boxForBooks(books) {
+  const box = new THREE.Box3();
+  for (const b of books) { b.root.updateWorldMatrix(true, true); box.union(new THREE.Box3().setFromObject(b.root, true)); }
+  return box;
+}
+const boxOf = (...names) => { const box = new THREE.Box3(); for (const n of names) { const o = world.getObjectByName(n); if (o) box.union(new THREE.Box3().setFromObject(o, true)); } return box; };
+/** the desk top as a subject: the desk's top slab plus everything standing on it */
+function deskTopBox() {
+  const d = boxOf('chinese_commode'); if (d.isEmpty()) return d;
+  const top = new THREE.Box3(new THREE.Vector3(d.min.x, d.max.y - .05, d.min.z), d.max.clone());
+  for (const b of items) top.union(new THREE.Box3().setFromObject(b.root, true));
+  return top;
+}
+const stackBooks = () => { const sb = items.filter(b => b.kind === 'book' && /^book[1-5]$/.test(b.id)); return sb.length ? sb : items.filter(b => b.kind === 'book'); };
 const READY = [
-  { name: 'المكتب', pos: [3.6, 3.4, 4.2], at: [1.2, 1.0, .1] },
-  { name: 'الكتب', pos: [2.9, 2.2, 1.9], at: [1.55, 1.05, .35] },
-  { name: 'السبورة', pos: [0, 2.5, 4.6], at: [0, 2.35, -1.3] },
-  { name: 'الدفتر', pos: [-1.1, 3.3, 1.4], at: [-1.1, .95, -.3] },
-  { name: 'من فوق', pos: [0, 7.2, .9], at: [0, .9, 0] },
-  { name: 'الزينة', pos: [0, 3.05, 2.3], at: [0, 2.95, -1.3] },
+  { name: 'المكتب', frame: () => frameSubject(deskTopBox(), camera, { azimuthDeg: 28, elevationDeg: 40, fov: 38, fill: .9 }) },
+  { name: 'الكتب', frame: () => frameSubject(boxForBooks(selected?.kind === 'book' ? [selected] : stackBooks()), camera, { azimuthDeg: 25, elevationDeg: 36, fov: 34, fill: .78 }) },
+  { name: 'السبورة', frame: () => frameSubject(boxOf('board_surface', 'board_frame_top', 'board_frame_bottom', 'board_frame_left', 'board_frame_right'), camera, { azimuthDeg: 0, elevationDeg: 6, fov: 34, fill: .86 }) },
+  { name: 'الدفتر', frame: () => frameSubject(boxOf('binder_notebook'), camera, { azimuthDeg: 10, elevationDeg: 58, fov: 34, fill: .82 }) },
+  { name: 'من فوق', frame: () => frameSubject(deskTopBox(), camera, { azimuthDeg: 0, elevationDeg: 76, fov: 36, fill: .86 }) },
+  { name: 'الزينة', frame: () => { const box = new THREE.Box3(); for (const c of charms) box.union(new THREE.Box3().setFromObject(c.root, true)); return frameSubject(box.isEmpty() ? boxOf('board_surface') : box, camera, { azimuthDeg: 0, elevationDeg: 8, fov: 34, fill: .8 }); } },
 ];
-let tween = null;
-function goTo(s) { tween = { t: 0, p0: camera.position.clone(), a0: controls.target.clone(), p1: new THREE.Vector3(...s.pos), a1: new THREE.Vector3(...s.at) }; }
+/** a station's view now: ready stations are measured each time (the stack moves, the aspect changes) */
+const viewOf = s => (s.frame ? s.frame() : { pos: s.pos, at: s.at, fov: s.fov ?? camera.fov });
+const FREE = { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI * .49, minDistance: .3, maxDistance: 14 };
+function relaxBounds() { Object.assign(controls, FREE); if ('maxTargetRadius' in controls) controls.maxTargetRadius = Infinity; }
+/** orbit limits around the station's own offset (yaw/pitch relative to it, a dolly range, a small target radius) */
+function stationBounds(v, { yawDeg = 20, pitchDeg = 12, dolly = [.8, 1.25] } = {}) {
+  const offset = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.at));
+  const sph = new THREE.Spherical().setFromVector3(offset);
+  const rad = THREE.MathUtils.degToRad, wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
+  controls.minAzimuthAngle = wrap(sph.theta - rad(yawDeg));
+  controls.maxAzimuthAngle = wrap(sph.theta + rad(yawDeg));
+  controls.minPolarAngle = Math.max(.08, sph.phi - rad(pitchDeg));
+  controls.maxPolarAngle = Math.min(Math.PI * .49, sph.phi + rad(pitchDeg));
+  controls.minDistance = sph.radius * dolly[0];
+  controls.maxDistance = sph.radius * dolly[1];
+  controls.cursor?.set(...v.at);
+  if ('maxTargetRadius' in controls) controls.maxTargetRadius = sph.radius * .09;
+}
+let tween = null, activeStation = null;
+function goTo(s, { instant = false } = {}) {
+  activeStation = s; const v = viewOf(s);
+  relaxBounds();   // the old station's limits must not fight the move
+  if (instant) { camera.position.set(...v.pos); controls.target.set(...v.at); camera.fov = v.fov; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); stationBounds(v); controls.update(); return; }
+  tween = { t: 0, p0: camera.position.clone(), a0: controls.target.clone(), f0: camera.fov, p1: new THREE.Vector3(...v.pos), a1: new THREE.Vector3(...v.at), f1: v.fov, v };
+}
+function stepTween(dt) {   // ~800 ms smoothstep on position, target and lens; the new limits only at the end
+  if (!tween) return;
+  tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t);
+  camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k);
+  camera.fov = THREE.MathUtils.lerp(tween.f0, tween.f1, k); camera.updateProjectionMatrix(); camera.up.set(0, 1, 0);
+  if (tween.t >= 1) { const v = tween.v; tween = null; stationBounds(v); controls.update(); }
+}
+// an intentional gesture cancels a running transition (and leaves the orbit free, not locked to a half-way view)
+controls.addEventListener('start', () => { if (tween) { tween = null; relaxBounds(); } });
+// refit the ready station on aspect changes (iPad portrait ↔ landscape), without a tween
+let lastAspect = 0;
+function refitOnAspect() { if (Math.abs(camera.aspect - lastAspect) < 1e-3) return; lastAspect = camera.aspect; if (activeStation?.frame && !tween) goTo(activeStation, { instant: true }); }
 function drawStations(active) {
   const nav = document.getElementById('stations'); nav.innerHTML = '';
   const row = (s, i, own) => { const d = document.createElement('div'); d.className = 'st';
@@ -700,8 +768,10 @@ function drawStations(active) {
   const hr = document.createElement('hr'); nav.append(hr);
   saved.stations.forEach((s, i) => row(s, i, true));
   const add = document.createElement('button'); add.className = 'go'; add.textContent = '＋ حفظ المنظر';
-  add.onclick = () => { saved.stations.push({ name: `محطة ${saved.stations.length + 1}`, pos: camera.position.toArray(), at: controls.target.toArray() }); save(); drawStations(); };
-  nav.append(add);
+  add.onclick = () => { saved.stations.push({ name: `محطة ${saved.stations.length + 1}`, pos: camera.position.toArray(), at: controls.target.toArray(), fov: camera.fov }); save(); drawStations(); };
+  const reset = document.createElement('button'); reset.className = 'go'; reset.textContent = '↺ إعادة الإطار'; reset.title = 'إعادة تأطير المحطة الحالية';
+  reset.onclick = () => goTo(activeStation || READY[0]);
+  nav.append(add, reset);
 }
 
 // ── «الإضافة» panel ───────────────────────────────────────────────────────
@@ -1081,7 +1151,7 @@ renderer.domElement.addEventListener('pointercancel', endPull, { capture: true }
 document.getElementById('load').classList.add('done');
 
 // ── view ─────────────────────────────────────────────────────────────────
-camera.position.set(...READY[0].pos); controls.target.set(...READY[0].at); drawStations(READY[0]);
+goTo(READY[0], { instant: true }); drawStations(READY[0]);
 // ── «تصوير واقعي»: a path tracer (three-gpu-pathtracer) when the view is still ──
 // Light really bounces, shadows soften with distance, the lamps light the room: it refines sample by sample
 // while nothing moves, and the normal view comes back the moment anything moves.
@@ -1235,7 +1305,7 @@ function setInspection(on, redraw = true) {
   if (redraw) drawPanel();
 }
 document.getElementById('inspectBtn').onclick = () => setInspection(!inspect.on);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); refitOnAspect(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 // ── 12: render on demand, adaptive resolution, and a measurements panel (key P) ──
@@ -1266,7 +1336,7 @@ document.body.append(stats);
 addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P' || e.key === 'ح') stats.style.display = stats.style.display === 'none' ? 'block' : 'none'; });
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
-  if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
+  stepTween(dt);
   stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt); controls.update();
   bookCharmsAwake = false; for (const c of bookCharms.values()) if (stepCharm(c, dt, { raycastDown })) bookCharmsAwake = true;
   // nothing moving and no input for 1.5 s: draw only twice a second (picks up late texture updates)
