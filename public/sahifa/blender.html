@@ -160,7 +160,7 @@ const PCSS = `float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float sh
     renderer.shadowMap.type = THREE.BasicShadowMap;
   } else renderer.shadowMap.type = THREE.PCFShadowMap;
 }
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;   // AgX, as in her Blender
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .95;   // AgX, as in her Blender
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 200);
@@ -228,17 +228,17 @@ const deskLamp = lamp('desk_diffuser', 0xffd49a, 9, 9, true);
 const boardLamp = lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
 /** her light studios from Blender: the desk look, «شباك الصباح» and «ليل المصباح» (deeper shadows, less ambient) */
 const LIGHTS = {
-  ref: { name: 'إضاءة المرجع', sun: [0xffc888, 0, [-7, 6.5, 6.5]], hemi: [0xffe2c0, 0x120c08, 0], env: .5, desk: 8, board: 5, exposure: 1.35, key: 30, grade: 1 },
-  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .08], env: .7, desk: 12, board: 8, exposure: 1.3 },
-  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.3, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .05], env: .6, desk: 4, board: 3, exposure: 1.2 },
-  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .02], env: .55, desk: 30, board: 12, exposure: 1.4 },
+  ref: { name: 'إضاءة المرجع', sun: [0xffe0bc, 0, [-7, 6.5, 6.5]], hemi: [0xffe2c0, 0x120c08, .025], env: .30, desk: 4, board: 2, exposure: .95, key: 18, grade: .55, bloom: { strength: .10, radius: .42, threshold: 2.0 } },
+  desk: { name: 'إضاءة المكتب', sun: [0xffe2c0, 1.5, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .06], env: .40, desk: 5, board: 3, exposure: 1.0 },
+  morning: { name: 'شباك الصباح', sun: [0xfff4e8, 2.0, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .06], env: .42, desk: 2, board: 1.5, exposure: 1.0 },
+  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .12, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .015], env: .22, desk: 16, board: 4, exposure: .95, grade: .5, bloom: { strength: .12, radius: .45, threshold: 2.0 } },
   // «وهج دافئ»: an editorial product look. A warm directional key from the right, a weak warm fill, a back rim
   // that separates silhouettes, the lamps as practical glow, the environment only as support, and bloom that
   // starts above the brightest paper so only lamp diffusers and metal highlights glow.
   // a pool of warm key light on the desk (the spot), a soft warm directional from the right for long shadows,
   // little ambient so the room falls into warm darkness, a back rim for silhouettes
-  editorialWarm: { name: 'وهج دافئ', sun: [0xffd2a1, 1.15, [2.6, 3.4, 1.4]], hemi: [0xfff1dc, 0x3a2415, .06], env: .38, desk: 12, board: 3, exposure: 1.18, key: 24,
-    fill: [0xffe7c9, .22, [-1.8, 1.8, 2.4]], rim: [0xffbf87, .32, [-2.0, 3.6, -1.2]], bloom: { strength: .2, radius: .55, threshold: 1.8 }, grade: .75 },
+  editorialWarm: { name: 'وهج دافئ', sun: [0xffdfbd, .45, [2.6, 3.4, 1.4]], hemi: [0xfff1dc, 0x3a2415, .025], env: .25, desk: 5, board: 1.5, exposure: .95, key: 17,
+    fill: [0xfff1df, .10, [-1.8, 1.8, 2.4]], rim: [0xffd7ad, .22, [-2.0, 3.6, -1.2]], bloom: { strength: .10, radius: .45, threshold: 2.0 }, grade: .45 },
 };
 // fill and rim lights: off in every preset but the editorial one (no shadows: they shape, they do not cast)
 const fillLight = new THREE.DirectionalLight(0xffe7c9, 0), rimLight = new THREE.DirectionalLight(0xffbf87, 0);
@@ -257,8 +257,8 @@ function applyLight(key) {
   keySpot.castShadow = !!L.key; sun.castShadow = L.sun[1] > .05;
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   if (gradePass) {
-    gradePass.uniforms.uAmount.value = L.grade || .35;
-    const B = L.bloom || { strength: L.grade ? .22 : .12, radius: .35, threshold: 1.6 };
+    gradePass.uniforms.uAmount.value = L.grade ?? .25;
+    const B = L.bloom || { strength: .06, radius: .35, threshold: 2.0 };
     bloom.strength = B.strength; bloom.radius = B.radius; bloom.threshold = B.threshold;
     bloom.enabled = Q.bloom || (!!L.bloom && QUALITY !== 'low');   // the warm look keeps its glow on mid devices; low ones skip it
   }
@@ -280,7 +280,7 @@ const tile = (url, rx, ry, srgb = true) => { const t = texLoader.load(url); if (
 const cork = new THREE.MeshStandardMaterial({ map: tile('./cork.webp', 9, 4), roughness: .92 });
 world.traverse(o => { if (o.isMesh && under(o, /^board_surface$/)) o.material = cork; });
 const TILE = 2.2;
-const woodMaterial = new THREE.MeshStandardMaterial({ map: tile('./wood.webp', 1, 1), roughness: .55 });
+const woodMaterial = new THREE.MeshStandardMaterial({ map: tile('./wood.webp', 1, 1), color: '#f0ebe4', roughness: .78, metalness: 0 });
 woodMaterial.onBeforeCompile = sh => {
   sh.uniforms.woodTile = { value: 1 / TILE };
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
@@ -977,7 +977,7 @@ function refreshProbe() {
 
 // ── her light studios ────────────────────────────────────────────────────
 const lightBtns = document.getElementById('lightBtns');
-const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'ref') === k), onclick: () => { saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
+const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'ref') === k), onclick: () => { if (inspect.on) setInspection(false, false); saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
 drawLights();   // the light itself is applied once, after the composer (that also captures the probe)
 
 // ── the charms («الزينة»): hung on the cork board, gel physics ────────────
@@ -1078,7 +1078,7 @@ var gradePass = new ShaderPass({
       float l = dot(c, vec3(.299, .587, .114));
       c = mix(c, c * vec3(1.04, .99, .92), .5 * uAmount);                                         // a gentle warm grade
       float v = 1.0 - smoothstep(.3, 1.0, length((vUv - .5) * vec2(1.1, 1.)));   /* edge0 < edge1, as GLSL requires */ c *= mix(1., .78 + .22 * v, uAmount);   // a light vignette
-      c += (rnd(vUv * 731.) - .5) * .012 * uAmount;                                               // a trace of grain (breaks banding)
+      c += (rnd(vUv * 731.) - .5) * .003 * uAmount;                                               // a trace of grain (breaks banding)
       gl_FragColor = vec4(c, 1.); }`,
 });
 composer.addPass(gradePass);
@@ -1086,19 +1086,51 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
 // «فحص الخامات»: the grade and bloom off, the AO lighter, and a neutral key light she can turn around the
 // selected book. Everything is restored when it is turned off.
 const inspectToggle = makeInspectionToggle({ gradePass, bloom, gtao }), inspectLights = createInspectionLights();
-inspectLights.key.intensity = 2.2; inspectLights.fill.intensity = .3;
+inspectLights.key.intensity = 1.65; inspectLights.fill.intensity = .22;
 function aimInspection() {
   const target = selected?.root || world, c = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
   const a = THREE.MathUtils.degToRad(inspect.angle);
   inspectLights.key.position.set(c.x + Math.cos(a) * 3, c.y + 2.2, c.z + Math.sin(a) * 3); inspectLights.key.target.position.copy(c);
   inspectLights.key.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; sceneEdited(); wake();
 }
-document.getElementById('inspectBtn').onclick = e => {
-  inspect.on = !inspect.on; e.currentTarget.setAttribute('aria-pressed', String(inspect.on));
-  inspectToggle(inspect.on);
-  if (inspect.on) { scene.add(inspectLights.root); aimInspection(); } else inspectLights.root.removeFromParent();
-  sceneEdited(); wake(); drawPanel();
-};
+// Material inspection is an exclusive neutral lighting rig, not additive lighting.
+// Preserve the authored preset and the already captured environment; do not bake
+// the inspection lamp into the room reflection probe.
+const inspectSceneLights = [sun, hemi, keySpot, fillLight, rimLight, deskLamp, boardLamp].filter(Boolean);
+let inspectionSnapshot = null;
+function setInspection(on, redraw = true) {
+  if (on === inspect.on) return;
+  inspect.on = on;
+  document.getElementById('inspectBtn').setAttribute('aria-pressed', String(on));
+  inspectToggle(on);
+  if (on) {
+    inspectionSnapshot = {
+      lights: inspectSceneLights.map(l => l.intensity),
+      environment: scene.environmentIntensity, exposure: renderer.toneMappingExposure,
+      beam: beam.visible,
+    };
+    inspectSceneLights.forEach(l => { l.intensity = 0; });
+    beam.visible = false;
+    scene.environmentIntensity = .30;
+    renderer.toneMappingExposure = 1.0;
+    scene.add(inspectLights.root); aimInspection();
+  } else {
+    inspectLights.root.removeFromParent();
+    const snap = inspectionSnapshot;
+    if (snap) {
+      inspectSceneLights.forEach((l, i) => { l.intensity = snap.lights[i]; });
+      scene.environmentIntensity = snap.environment;
+      renderer.toneMappingExposure = snap.exposure;
+      beam.visible = snap.beam;
+    }
+    inspectionSnapshot = null;
+  }
+  lightVersion++;
+  renderer.shadowMap.needsUpdate = true;
+  sceneEdited(); wake();
+  if (redraw) drawPanel();
+}
+document.getElementById('inspectBtn').onclick = () => setInspection(!inspect.on);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
