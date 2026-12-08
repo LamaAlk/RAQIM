@@ -174,9 +174,18 @@ async function storeSky(sky: PublicSky) {
  * after that, only the keys the visitor has not changed themselves.
  */
 export async function applyLook(look: PublicLook): Promise<boolean> {
+  // the record of applied values and the copy kept from before hold the whole look (megabytes):
+  // they live in IndexedDB too; an older localStorage copy is moved
+  const fromStore = async (key: string) => {
+    const legacy = read(key);
+    if (legacy !== null) { try { localStorage.removeItem(key); } catch { /* ignore */ } await kv('readwrite', st => st.put(legacy, key)).catch(() => {}); return legacy; }
+    const raw = await kv('readonly', st => st.get(key)).catch(() => null);
+    return typeof raw === 'string' ? raw : null;
+  };
+  void fromStore(BEFORE); // moves an older copy out of localStorage
   let applied: Record<string, string | null> | null = null;
   try {
-    applied = JSON.parse(read(APPLIED) || 'null');
+    applied = JSON.parse((await fromStore(APPLIED)) || 'null');
   } catch {
     applied = null;
   }
@@ -185,11 +194,7 @@ export async function applyLook(look: PublicLook): Promise<boolean> {
   if (first) {
     const before: Record<string, string | null> = {};
     for (const key of LOOK_KEYS) before[key] = read(key);
-    try {
-      localStorage.setItem(BEFORE, JSON.stringify(before));
-    } catch {
-      /* too big to keep a copy: carry on */
-    }
+    await kv('readwrite', st => st.put(JSON.stringify(before), BEFORE)).catch(() => { /* no copy kept: carry on */ });
   }
   let changed = false;
   for (const key of LOOK_KEYS) {
@@ -213,10 +218,10 @@ export async function applyLook(look: PublicLook): Promise<boolean> {
   // The admin's storage already went through the one-time cleanup; don't let it trim her look here.
   try {
     localStorage.setItem('RAQIM_CLEANUP_V3', '1');
-    localStorage.setItem(APPLIED, JSON.stringify(record));
   } catch {
     /* ignore */
   }
+  await kv('readwrite', st => st.put(JSON.stringify(record), APPLIED)).catch(() => {});
   if (look.sky) {
     try {
       const { getRaqimDataset } = await import('../utils/raqimIndexedDb');
