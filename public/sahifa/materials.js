@@ -133,7 +133,7 @@ export function upgradeMaterials(world, report = {}) {
       switch (kind) {
         case 'leather':
           Object.assign(m, { ior: 1.48, specularIntensity: .45, clearcoat: .08, clearcoatRoughness: .65, sheen: .05, sheenRoughness: .8 });
-          m.clearcoatMap = T.polishMask; m.clearcoatNormalMap = T.leatherMicro; m.clearcoatNormalScale = new THREE.Vector2(.6, .6);
+          m.clearcoatMap = T.polishMask; m.clearcoatNormalMap = T.leatherMicro; m.clearcoatNormalScale = new THREE.Vector2(.25, .25);   // stronger pores alias into glitter under a low key light
           break;
         case 'polished_leather':
           Object.assign(m, { ior: 1.48, specularIntensity: .55, clearcoat: .25, clearcoatRoughness: .38, roughness: Math.min(m.roughness, 1) * .75 });

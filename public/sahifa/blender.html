@@ -86,12 +86,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=2';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
-import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=2';
+import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=3';
 import { scanStiffness } from './stiffness.js?v=1';
 import { mountStudio } from './material-studio/studio-ui.mjs?v=1';
 import { createBookMaterialAdapter, createInspectionLights } from './material-studio/scene-bridge.mjs?v=1';
 import { loadRecipe, saveRecipe } from './material-studio/asset-store.mjs?v=1';
 import { makeInspectionToggle } from './material-studio/render-control.mjs?v=1';
+import { CHARM_PRESETS, MATERIAL_LABEL, SIDE_LABEL, defaultConfig, sanitizeConfig, createCharm, disposeCharm, stepCharm, nudgeCharm } from './bookmarkCharms.js?v=1';
 
 // ── storage (IndexedDB) ───────────────────────────────────────────────────
 const db = (mode, act) => new Promise((resolve, reject) => {
@@ -231,7 +232,17 @@ const LIGHTS = {
   desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .08], env: .7, desk: 12, board: 8, exposure: 1.3 },
   morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.3, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .05], env: .6, desk: 4, board: 3, exposure: 1.2 },
   night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .02], env: .55, desk: 30, board: 12, exposure: 1.4 },
+  // «وهج دافئ»: an editorial product look. A warm directional key from the right, a weak warm fill, a back rim
+  // that separates silhouettes, the lamps as practical glow, the environment only as support, and bloom that
+  // starts above the brightest paper so only lamp diffusers and metal highlights glow.
+  // a pool of warm key light on the desk (the spot), a soft warm directional from the right for long shadows,
+  // little ambient so the room falls into warm darkness, a back rim for silhouettes
+  editorialWarm: { name: 'وهج دافئ', sun: [0xffd2a1, 1.15, [2.6, 3.4, 1.4]], hemi: [0xfff1dc, 0x3a2415, .06], env: .38, desk: 12, board: 3, exposure: 1.18, key: 24,
+    fill: [0xffe7c9, .22, [-1.8, 1.8, 2.4]], rim: [0xffbf87, .32, [-2.0, 3.6, -1.2]], bloom: { strength: .2, radius: .55, threshold: 1.8 }, grade: .75 },
 };
+// fill and rim lights: off in every preset but the editorial one (no shadows: they shape, they do not cast)
+const fillLight = new THREE.DirectionalLight(0xffe7c9, 0), rimLight = new THREE.DirectionalLight(0xffbf87, 0);
+scene.add(fillLight, fillLight.target, rimLight, rimLight.target);
 let lightVersion = 0;
 function applyLight(key) {
   lightKey = key in LIGHTS ? key : 'desk';
@@ -245,7 +256,19 @@ function applyLight(key) {
   // only lights that are on render shadow maps, and shadow maps re-render only when something changes
   keySpot.castShadow = !!L.key; sun.castShadow = L.sun[1] > .05;
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
-  if (gradePass) { gradePass.uniforms.uAmount.value = L.grade || .35; bloom.strength = L.grade ? .22 : .12; }
+  if (gradePass) {
+    gradePass.uniforms.uAmount.value = L.grade || .35;
+    const B = L.bloom || { strength: L.grade ? .22 : .12, radius: .35, threshold: 1.6 };
+    bloom.strength = B.strength; bloom.radius = B.radius; bloom.threshold = B.threshold;
+    bloom.enabled = Q.bloom || (!!L.bloom && QUALITY !== 'low');   // the warm look keeps its glow on mid devices; low ones skip it
+  }
+  const fit_ = sun.userData.fit;
+  for (const [l, d] of [[fillLight, L.fill], [rimLight, L.rim]]) {
+    if (!d) { l.intensity = 0; continue; }
+    l.color.set(d[0]); l.intensity = d[1];
+    if (fit_) { l.target.position.copy(fit_.c); l.position.copy(fit_.c).add(new THREE.Vector3(...d[2]).normalize().multiplyScalar(fit_.r + 6)); }
+    l.target.updateMatrixWorld();
+  }
   if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
   if (typeof refreshProbe === 'function') refreshProbe();
 }
@@ -654,6 +677,7 @@ function drawPanel() {
   if (selected === 'paper') panel.append(paperEditor());
   else if (selected?.kind === 'book') {
     if (inspect.on) { const r = el('input', { type: 'range', min: -180, max: 180, step: 1, value: inspect.angle, 'aria-label': 'زاوية ضوء الفحص' }); r.oninput = () => { inspect.angle = +r.value; aimInspection(); }; panel.append(el('div', { class: 'layer' }, el('b', {}, 'زاوية ضوء الفحص'), r)); }
+    panel.append(charmPanel(selected));
     panel.append(studioPanel(selected));
     const legacy = el('details', {}, el('summary', {}, 'المحرر السابق (مكتبة الخامات)'));
     legacy.append(el('p', { class: 'note' }, 'خامات «خامات الكتاب» تتقدّم على هذا المحرر في الأجزاء اللي عدّلتيها.'), coverEditor(selected));
@@ -663,7 +687,7 @@ function drawPanel() {
   else if (selected?.kind === 'photo') panel.append(removeButton(selected));
 }
 function removeButton(b) {
-  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; if (b.kind === 'book') dropStudio(b); const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
+  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; if (b.kind === 'book') { dropStudio(b); setBookCharm(b, null); } const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
   const mat = coverMaterial(b.root), key = b.id;
@@ -846,6 +870,54 @@ async function restoreStudio() {
   }
 }
 
+// ── «فاصل الكتاب والزينة»: charms tied to a book ─────────────────────────
+// One per book, saved with her edits (saved.bookCharms). Real geometry with plain physical materials, so the
+// photo mode renders it too, in its last pose.
+const bookCharms = new Map();   // bookId → charm
+const downRay = new THREE.Raycaster();
+function raycastDown(p, own) {
+  downRay.set(p.clone().add(new THREE.Vector3(0, .6, 0)), new THREE.Vector3(0, -1, 0)); downRay.far = 6;
+  const targets = [world, ...items.filter(b => b.root.parent !== world).map(b => b.root)];
+  for (const h of downRay.intersectObjects(targets, true)) {
+    if (own.has(h.object) || h.object.userData.raqimTransient || !h.object.visible) continue;
+    if (h.point.y > p.y + .002) continue;           // above the anchor (e.g. a lamp): not a surface under it
+    return h.point.y;
+  }
+  return p.y - 2;
+}
+function setBookCharm(b, cfg) {
+  const old = bookCharms.get(b.id); if (old) { disposeCharm(old); bookCharms.delete(b.id); }
+  saved.bookCharms ||= {};
+  if (!cfg) { delete saved.bookCharms[b.id]; save(); renderer.shadowMap.needsUpdate = true; sceneEdited(); wakeHook(); return null; }
+  const c = createCharm(b, cfg); scene.add(c.root); bookCharms.set(b.id, c);
+  stepCharm(c, 0, { raycastDown }); saved.bookCharms[b.id] = c.cfg; save();
+  renderer.shadowMap.needsUpdate = true; sceneEdited(); wakeHook(); return c;
+}
+function charmPanel(b) {
+  const c = bookCharms.get(b.id), cfg = c?.cfg;
+  const box = el('div', { class: 'layer' }, el('b', {}, 'فاصل الكتاب والزينة'));
+  if (!cfg) {
+    const presets = el('div', { class: 'rq-tabs' });
+    for (const p of CHARM_PRESETS) presets.append(el('button', { type: 'button', onclick: () => { setBookCharm(b, defaultConfig(p.id)); drawPanel(); } }, p.name));
+    box.append(el('p', { class: 'note' }, 'أضيفي زينة لهذا الكتاب:'), presets); return box;
+  }
+  const edit = patch => { setBookCharm(b, { ...cfg, ...patch }); drawPanel(); };
+  const chips = (items, current, key) => { const d = el('div', { class: 'rq-tabs' }); for (const [k, label] of items) d.append(el('button', { type: 'button', 'aria-pressed': String(current === k), onclick: () => edit(typeof key === 'function' ? key(k) : { [key]: k }) }, label)); return d; };
+  box.append(el('p', { class: 'note' }, 'نوع الزينة'), chips(CHARM_PRESETS.map(p => [p.id, p.name]), cfg.preset, id => { const d = defaultConfig(id); return { ...d, side: cfg.side, anchorU: cfg.anchorU, motionScale: cfg.motionScale }; }));
+  box.append(el('p', { class: 'note' }, 'خامة الزينة'), chips(Object.entries(MATERIAL_LABEL), cfg.material, 'material'));
+  const color = el('input', { type: 'color', value: cfg.color, 'aria-label': 'لون الزينة' }); color.onchange = () => edit({ color: color.value });
+  box.append(el('label', { class: 'row' }, el('span', {}, 'لون الزينة'), color, el('span')));
+  // sliders apply live to the scene (rebuilt on release, so the strap and body sizes stay exact)
+  const sl = (label, key, min, max, step) => { const r = el('input', { type: 'range', min, max, step, value: cfg[key], 'aria-label': label }), out = el('output', {}, String(cfg[key])); r.oninput = () => { out.value = r.value; }; r.onchange = () => edit({ [key]: +r.value }); return el('label', { class: 'row' }, el('span', {}, label), r, out); };
+  box.append(sl('الحجم', 'scale', .5, 1.8, .05), sl('طول التعليق (سم)', 'strapLengthCm', 3, 20, .5), sl('الحركة', 'motionScale', 0, 2, .05), sl('مكان الربط على الحافة', 'anchorU', .05, .95, .01));
+  box.append(el('p', { class: 'note' }, 'مكان الزينة'), chips(Object.entries(SIDE_LABEL), cfg.side, 'side'));
+  box.append(el('div', { class: 'rq-tabs' },
+    el('button', { type: 'button', onclick: () => { nudgeCharm(c, 2.5, 1.5); wakeHook(); } }, 'حرّكيها'),
+    el('button', { type: 'button', onclick: () => edit(defaultConfig(cfg.preset)) }, 'إعادة الضبط'),
+    el('button', { type: 'button', onclick: () => { setBookCharm(b, null); drawPanel(); } }, 'إزالة الزينة')));
+  return box;
+}
+
 // ── restore what she added and edited ────────────────────────────────────
 for (const rec of saved.items) {
   if (rec.kind === 'base') { const b = items.find(x => x.id === rec.id); if (b) { b.root.position.x = rec.x; b.root.position.z = rec.z; b.root.rotation.y = rec.r; } }
@@ -856,6 +928,7 @@ for (const rec of saved.items) {
 for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
 restoreStudio();   // her saved part materials, over the legacy cover edits
+for (const [id, cfg] of Object.entries(saved.bookCharms || {})) { const b = items.find(x => x.id === id); if (b) setBookCharm(b, sanitizeConfig(cfg)); }
 
 // ── 06: imported Blender PBR materials: colour spaces checked, nothing else overridden ──
 const pbrReport = { materials: 0, fixed: 0 };
@@ -917,6 +990,13 @@ try {
 } catch (e) { console.warn('charms', e); }
 const charmOf = o => { for (let n = o; n; n = n.parent) { const c = charms.find(x => x.root === n); if (c) return c; } return null; };
 let pull = null, lastNudge = 0;
+renderer.domElement.addEventListener('pointerdown', e => {   // a touch on a book's charm flicks it
+  if (!bookCharms.size) return; setRay(e);
+  for (const c of bookCharms.values()) {
+    if (!ray.intersectObject(c.pivot, true).length) continue;
+    e.stopImmediatePropagation(); nudgeCharm(c, (Math.random() < .5 ? -1 : 1) * 2.2, 1.2); wakeHook(); return;
+  }
+}, { capture: true });
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!charms.length) return; setRay(e);
   const h = ray.intersectObjects(charms.map(c => c.root), true)[0]; if (!h) return;
@@ -961,7 +1041,8 @@ photoBtn.onclick = async () => {
     photo.busy = false;
   }
 };
-const somethingMoves = () => tween || drag || pull || items.some(b => b.openTo !== undefined || Math.abs(b.vy) > .01) || charms.some(c => Math.abs(c.vel) > .05);
+let bookCharmsAwake = false;
+const somethingMoves = () => tween || drag || pull || bookCharmsAwake || items.some(b => b.openTo !== undefined || Math.abs(b.vy) > .01) || charms.some(c => Math.abs(c.vel) > .05);
 function renderPhoto(dt) {
   if (!photo.on || !photo.tracer) return false;
   // the orbit's damping never quite stops: a camera that moved less than ~0.1 mm counts as still
@@ -1051,6 +1132,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
   stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt); controls.update();
+  bookCharmsAwake = false; for (const c of bookCharms.values()) if (stepCharm(c, dt, { raycastDown })) bookCharmsAwake = true;
   // nothing moving and no input for 1.5 s: draw only twice a second (picks up late texture updates)
   const moving = somethingMoves();
   if (moving || pull) renderer.shadowMap.needsUpdate = true;   // conditional shadow updates: the camera alone never needs them
