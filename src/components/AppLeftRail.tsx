@@ -182,16 +182,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
     window.addEventListener(OPEN_SHARED_DOCS_EVENT, open);
     return () => window.removeEventListener(OPEN_SHARED_DOCS_EVENT, open);
   }, []);
-  // the studio is the admin's; on the edit copy (dev) «#studio» also opens it, so it can be inspected
-  const [studioOpen, setStudioOpen] = useState(
-    () => typeof window !== 'undefined' && window.location.pathname.includes('/dev/') && window.location.hash === '#studio',
-  );
-  useEffect(() => {
-    if (!window.location.pathname.includes('/dev/')) return;
-    const on = () => window.location.hash === '#studio' && setStudioOpen(true);
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
+  const [studioOpen, setStudioOpen] = useState(false); // the studio is the admin's (the dev copy is gone)
   const [studioLightingRequest, setStudioLightingRequest] = useState(0);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
   const [showLightMenu, setShowLightMenu] = useState<boolean>(false);

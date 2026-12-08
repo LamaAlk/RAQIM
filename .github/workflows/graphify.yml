@@ -4,7 +4,7 @@ name: Graphify
 
 on:
   push:
-    branches: ["dev", "graphify"]
+    branches: ["graphify"]
   workflow_dispatch:
 
 permissions:
