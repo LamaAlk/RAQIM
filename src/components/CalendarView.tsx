@@ -822,7 +822,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     let cancelled = false;
     const run = async () => {
       if (cancelled) return;
-      const { synthesizeCustomPairPbrTexture, synthesizePbrCoverTexture } = await import('../utils/leatherFurPbrEngines');
+      const { synthesizeCustomPairPbrTexture, synthesizePbrCoverTexture, loadBabylon } = await import('../utils/leatherFurPbrEngines');
+      if (pbrCoverEngine !== 'threejs') await loadBabylon();
       if (cancelled) return;
 
       // If BOTH Image 1 (Color) AND Image 2 (Light & Shadow / Normal Map) are provided for the cover,

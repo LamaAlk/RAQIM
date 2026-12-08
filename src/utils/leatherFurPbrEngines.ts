@@ -8,20 +8,24 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import {
-  Color3,
-  Color4,
+import type * as BabylonCore from '@babylonjs/core';
+import type {
   DirectionalLight as BabDirectionalLight,
   DynamicTexture,
   Engine as BabEngine,
-  FreeCamera,
   HemisphericLight as BabHemisphericLight,
-  MeshBuilder,
   PBRMaterial,
   Scene as BabScene,
-  Texture as BabTexture,
-  Vector3 as BabVector3,
 } from '@babylonjs/core';
+
+/** Babylon.js is ~7 MB: it is loaded only when a cover actually asks for the Babylon engine,
+ *  never with the app (it froze the start of RAQIM for seconds). Until it has arrived, the
+ *  Babylon path answers null and the Three.js engine (or the plain maps) is used. */
+let BAB: typeof BabylonCore | null = null;
+let babLoading: Promise<typeof BabylonCore | null> | null = null;
+export function loadBabylon(): Promise<typeof BabylonCore | null> {
+  return (babLoading ??= import('@babylonjs/core').then(m => (BAB = m)).catch(() => { babFailed = true; return null; }));
+}
 import { NotebookCoverType, PbrCoverEngineMode } from '../types';
 
 export interface CoverMaterialRenderParams {
@@ -410,13 +414,15 @@ let babFailed = false;
 function getBabylonContext(): BabylonPbrContext | null {
   if (babFailed || typeof document === 'undefined') return null;
   if (babCtx) return babCtx;
+  if (!BAB) { void loadBabylon(); return null; }
+  const { Engine: BabEngineC, Scene: BabSceneC, Color3, Color4, FreeCamera, DirectionalLight: BabDirectionalLightC, HemisphericLight: BabHemisphericLightC, MeshBuilder, PBRMaterial: PBRMaterialC, Vector3: BabVector3 } = BAB;
 
   try {
     const canvas = document.createElement('canvas');
     canvas.width = PBR_TEX_SIZE;
     canvas.height = PBR_TEX_SIZE;
 
-    const engine = new BabEngine(canvas, !isSoftwareGl, {
+    const engine = new BabEngineC(canvas, !isSoftwareGl, {
       preserveDrawingBuffer: true,
       stencil: false,
       antialias: !isSoftwareGl,
@@ -425,7 +431,7 @@ function getBabylonContext(): BabylonPbrContext | null {
     });
     engine.setHardwareScalingLevel(1);
 
-    const scene = new BabScene(engine);
+    const scene = new BabSceneC(engine);
     scene.clearColor = new Color4(0.14, 0.11, 0.09, 1);
 
     const camera = new FreeCamera('pbrCam', new BabVector3(0, 0, -2.5), scene);
@@ -436,18 +442,18 @@ function getBabylonContext(): BabylonPbrContext | null {
     camera.orthoBottom = -1;
     camera.setTarget(BabVector3.Zero());
 
-    const keyLight = new BabDirectionalLight('keyLight', new BabVector3(0.65, -0.65, 0.85), scene);
+    const keyLight = new BabDirectionalLightC('keyLight', new BabVector3(0.65, -0.65, 0.85), scene);
     keyLight.intensity = 2.4;
     keyLight.diffuse = new Color3(1.0, 0.96, 0.89);
     keyLight.specular = new Color3(1.0, 0.95, 0.86);
 
-    const hemiLight = new BabHemisphericLight('hemiLight', new BabVector3(0, 1, -0.5), scene);
+    const hemiLight = new BabHemisphericLightC('hemiLight', new BabVector3(0, 1, -0.5), scene);
     hemiLight.intensity = 0.85;
     hemiLight.diffuse = new Color3(0.96, 0.93, 0.89);
     hemiLight.groundColor = new Color3(0.24, 0.18, 0.13);
 
     const plane = MeshBuilder.CreatePlane('pbrSurface', { width: 2, height: 2 }, scene);
-    const material = new PBRMaterial('babLeatherFurMat', scene);
+    const material = new PBRMaterialC('babLeatherFurMat', scene);
     material.metallic = 0.02;
     material.roughness = 0.72;
     material.sheen.isEnabled = true;
@@ -473,7 +479,8 @@ function canvasToBabylonTexture(
   scene: BabScene,
   isGamma: boolean
 ): DynamicTexture {
-  const dyn = new DynamicTexture(
+  const { DynamicTexture: DynamicTextureC, Texture: BabTexture } = BAB!;
+  const dyn = new DynamicTextureC(
     name,
     { width: source.width, height: source.height },
     scene,
@@ -791,6 +798,7 @@ export async function synthesizeCustomPairPbrTexture(options: {
   if (typeof document === 'undefined' || !options.colorImageUrl || !options.lightShadowImageUrl) {
     return null;
   }
+  if (options.engineMode !== 'threejs') await loadBabylon();
 
   const maxRes = options.maxResolution === 2048 ? 2048 : 1500;
   const roundedAngle = Math.round(options.lightAngleDeg / 10) * 10;
