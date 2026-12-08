@@ -84,7 +84,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=1';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
-import { upgradeMaterials, upgradePaper } from './materials.js?v=1';
+import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=2';
+import { scanStiffness } from './stiffness.js?v=1';
 
 // ── storage (IndexedDB) ───────────────────────────────────────────────────
 const db = (mode, act) => new Promise((resolve, reject) => {
@@ -261,6 +262,10 @@ woodMaterial.onBeforeCompile = sh => {
 world.traverse(o => { if (o.isMesh && under(o, /^chinese_commode/)) o.material = woodMaterial; });
 // book materials by class (leather, polished leather, velvet, fabric, gold), on top of the imported PBR
 const materialReport = upgradeMaterials(world);
+const stiffnessReport = scanStiffness(world);   // authored page/cover stiffness (RGB mask + hinge frames from Blender)
+if (stiffnessReport.problems.length) console.info('[RAQIM] stiffness:', stiffnessReport.problems.map(p => `${p.name}: ${p.problem}`).join(' | '));
+// the photo mode re-reads the scene after any material, texture or geometry edit (set once the tracer exists)
+let sceneEdited = () => {};
 
 const mixer = new THREE.AnimationMixer(world);
 const DESK_Y = .91;
@@ -293,6 +298,7 @@ for (const [name, id, label, x, z] of ALBUMS) {
   const src = albumsGltf?.scene.getObjectByName(name); if (!src) continue;
   const root = new THREE.Group(); root.name = id; src.position.set(0, 0, 0); root.add(src);
   root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.map) o.material.map.anisotropy = 8; } });
+  upgradeMaterials(root, materialReport);   // the albums load after the desk: classify their materials explicitly
   root.position.set(x, 1.4, z); root.rotation.y = Math.PI / 2; world.add(root);
   register(root, { kind: 'album', id, label });
 }
@@ -393,7 +399,7 @@ function settle(dt) {
 }
 
 // ── material layers (covers) ──────────────────────────────────────────────
-const SIZE = 512;
+const SIZE = QUALITY === 'high' ? 1024 : 512;   // editable close-up covers: 1024 on capable GPUs, 512 on integrated ones
 const canvasOf = (w = SIZE, h = SIZE) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const imageOf = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 const drawSource = (src, w = SIZE, h = SIZE) => { const c = canvasOf(w, h); c.getContext('2d').drawImage(src, 0, 0, w, h); return c; };
@@ -414,13 +420,38 @@ function curveLUT(points) {
 }
 const DEFAULT_COVER = () => ({ color: { src: null, tint: '#ffffff' }, relief: { src: null, contrast: 1.4, sharp: .6, strength: 3, repeat: 1 }, light: { points: [[0, 0], [.45, .25], [.7, .85], [1, 1]], gloss: .55 } });
 const originals = new Map(); // material → its original colour image
+/* texture ownership: the editor disposes only the textures it created, and only when no material uses
+ * them any more (book clones share their source's textures). Imported, cached and shared maps are never disposed. */
+const owned = new Map();     // texture → how many material slots hold it
+const retain = t => { if (t && owned.has(t)) owned.set(t, owned.get(t) + 1); };
+const release = t => { if (!t || !owned.has(t)) return; const n = owned.get(t) - 1; if (n > 0) owned.set(t, n); else { owned.delete(t); t.dispose(); } };
+function swapMap(mat, slot, next) { const old = mat[slot]; if (old === next) return; retain(next); mat[slot] = next; release(old); }
+const retainAll = mat => { for (const k of ['map', 'normalMap', 'roughnessMap']) retain(mat[k]); };   // a cloned material now holds them too
+/* the authored material as it came from Blender, so «بدون» brings it back exactly */
+const SNAP = ['map', 'normalMap', 'roughnessMap', 'normalScale', 'color', 'roughness', 'metalness', 'sheen', 'sheenRoughness', 'sheenColor', 'sheenColorMap', 'clearcoat', 'clearcoatRoughness', 'specularIntensity'];
+const snapshots = new Map();
+const snapshot = mat => { if (snapshots.has(mat)) return; snapshots.set(mat, Object.fromEntries(SNAP.map(k => [k, mat[k]?.clone && !mat[k].isTexture ? mat[k].clone() : mat[k]]))); retainAll(mat); };
+function restoreOriginal(mat) {
+  const s = snapshots.get(mat); if (!s) return;
+  mat.userData.gen = (mat.userData.gen || 0) + 1;            // any cover build still loading is now stale
+  for (const k of SNAP) {
+    const v = s[k];
+    if (k === 'map' || k === 'normalMap' || k === 'roughnessMap') swapMap(mat, k, v ?? null);
+    else mat[k] = v?.clone && !v.isTexture ? v.clone() : v;
+  }
+  mat.needsUpdate = true; sceneEdited();
+}
 /** Ready looks for a book before she edits it: the leather journal wears her cowhide on the
  *  «Salt Crust Ground» relief from BlenderKit (salt_height.webp, baked from her download). */
 const PRESETS = { book1: () => ({ ...DEFAULT_COVER(), color: { src: './cowhide.webp', tint: '#ffffff' }, relief: { src: './salt_height.webp', contrast: 1.6, sharp: .8, strength: 4, repeat: 1 } }) };
 async function buildCover(mat, st) {
+  if (!mat || isProtected({ name: mat.name })) return;
+  snapshot(mat);
   if (!originals.has(mat)) originals.set(mat, mat.map?.image || null);
+  const gen = mat.userData.gen = (mat.userData.gen || 0) + 1;   // a newer edit makes this one stale
   const colorImg = st.color.src ? await imageOf(st.color.src).catch(() => originals.get(mat)) : originals.get(mat);
   const reliefImg = st.relief.src ? await imageOf(st.relief.src).catch(() => colorImg) : colorImg;
+  if (gen !== mat.userData.gen) return;
   // the photo keeps its proportions: the largest centred square of it, never stretched
   const color = colorImg ? (() => { const c = canvasOf(), w = colorImg.width, h = colorImg.height, k = Math.min(w, h); c.getContext('2d').drawImage(colorImg, (w - k) / 2, (h - k) / 2, k, k, 0, 0, SIZE, SIZE); return c; })() : canvasOf();
   // relief: luminance → contrast → sharpness → the light curve → normals and gloss
@@ -439,29 +470,28 @@ async function buildCover(mat, st) {
     const rough = Math.max(.12, 1 - h[y * SIZE + x] * st.light.gloss) * 255; rd.data[i] = rd.data[i + 1] = rd.data[i + 2] = rough; rd.data[i + 3] = 255;
   }
   nc.getContext('2d').putImageData(nd, 0, 0); rc.getContext('2d').putImageData(rd, 0, 0);
-  const tex = (cv, srgb, rep = st.relief.repeat) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.flipY = false; return t; };
-  for (const key of ['map', 'normalMap', 'roughnessMap']) mat[key]?.dispose?.();
-  mat.map = tex(color, true, st.color.repeat ?? st.relief.repeat); mat.normalMap = tex(nc, false); mat.roughnessMap = tex(rc, false);
+  const tex = (cv, srgb, rep = st.relief.repeat) => { const t = new THREE.CanvasTexture(cv); owned.set(t, 0); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.flipY = false; return t; };
+  if (gen !== mat.userData.gen) return;
+  swapMap(mat, 'map', tex(color, true, st.color.repeat ?? st.relief.repeat)); swapMap(mat, 'normalMap', tex(nc, false)); swapMap(mat, 'roughnessMap', tex(rc, false));
   if (mat.isMeshPhysicalMaterial && st.lib) {   // library materials keep their class: fur/pile → sheen, crocodile → polished leather
     const croc = /croc/.test(st.lib);
     Object.assign(mat, croc ? { sheen: 0, clearcoat: .25, clearcoatRoughness: .38, specularIntensity: .55 } : { sheen: 1, sheenRoughness: .75, clearcoat: 0, specularIntensity: .25 });
     if (!croc) { mat.sheenColor = new THREE.Color(1, 1, 1); mat.sheenColorMap = null; }
   }
   mat.roughness = 1; mat.metalness = 0; mat.normalScale = new THREE.Vector2(1, 1); mat.color = new THREE.Color(st.color.tint); mat.needsUpdate = true;
+  sceneEdited();
 }
 
 // ── paper: the ready material (Translucent Paper) + a layer of writing lines ──
 const paperColorImg = await imageOf('./paper_color.webp'), paperNormal = tile('./paper_normal.webp', 1, 1, false), paperRough = tile('./paper_rough.webp', 1, 1, false);
 const DEFAULT_PAPER = () => ({ src: null, lines: { style: 'lined', count: 24, color: '#8fb0c8', margin: .1, top: .1 } });
 const paperMaterial = new THREE.MeshPhysicalMaterial({ roughnessMap: paperRough, normalMap: paperNormal, normalScale: new THREE.Vector2(.45, .45), roughness: 1, sheen: .35, sheenRoughness: .8, sheenColor: new THREE.Color('#fffaf0') });   // paper: matte, a soft fibre sheen at grazing light
-const edgeMaterialMap = { value: null };
-queueMicrotask(() => upgradePaper(paperMaterial));   // thin-page transmission + page seams, after its own patch below
-paperMaterial.onBeforeCompile = sh => { // lines only on the faces that look up (the page), plain paper on the edges
-  sh.uniforms.edgeMap = edgeMaterialMap;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUp = abs(objectNormal.y) > .5 ? 1.0 : 0.0;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D edgeMap; varying float vUp;')
-    .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 pageC = texture2D(map, vMapUv); vec4 edgeC = texture2D(edgeMap, vMapUv);\n diffuseColor *= mix(edgeC, pageC, vUp);\n#endif');
-};
+Object.assign(paperMaterial, { metalness: 0, ior: 1.46, specularIntensity: .35, clearcoat: 0, transmission: 0 });   // the block's top page: opaque
+// the page block's sides are their own material slot (split by face direction), so both renderers see them
+const stackMaterial = new THREE.MeshPhysicalMaterial({ roughnessMap: paperRough, normalMap: paperNormal, normalScale: new THREE.Vector2(.3, .3), roughness: 1 });
+pageStack(stackMaterial);
+// a single, turnable sheet (authored in Blender with raqim_part = "page"): the same paper, thin, light shows through
+const sheetMaterial = paperMaterial.clone(); thinSheet(sheetMaterial);
 /** printed ruling that looks printed: thin ink with soft edges, soaked unevenly into the paper's fibres
  *  (darker where the fibres are, a little patchy along the line), multiplied into the paper, never drawn over it */
 function inkLines(g, W, H, L) {
@@ -499,13 +529,15 @@ async function buildPaper(st) {
   const edge = new THREE.CanvasTexture(drawSource(c, 1024, 1024)); edge.colorSpace = THREE.SRGBColorSpace; edge.flipY = false;
   inkLines(g, W, H, st.lines);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-  paperMaterial.map?.dispose(); edgeMaterialMap.value?.dispose?.();
-  paperMaterial.map = map; edgeMaterialMap.value = edge; paperMaterial.needsUpdate = true;
+  paperMaterial.map?.dispose(); stackMaterial.map?.dispose();      // both created here, owned by the paper editor
+  paperMaterial.map = map; stackMaterial.map = edge; sheetMaterial.map = map;
+  for (const m of [paperMaterial, stackMaterial, sheetMaterial]) m.needsUpdate = true;
   world.traverse(o => {
-    if (!o.isMesh) return;
-    if (/_Pages(_c\d+)?$/.test(o.name)) o.material = paperMaterial;
-    // the main notebook (binder_notebook) is never touched (Lama)
+    if (!o.isMesh || isProtected(o)) return;     // the main notebook (binder_notebook) is never touched (Lama)
+    if (/_Pages(_c\d+)?$/.test(o.name)) { splitPageBlock(o.geometry); o.material = [paperMaterial, stackMaterial]; }
+    else if (o.userData.raqim_part === 'page') o.material = sheetMaterial;
   });
+  sceneEdited();
 }
 
 // ── added items: clones of the five books, notes, photos ──────────────────
@@ -514,7 +546,7 @@ function addBook(type, at, id) {
   const src = world.getObjectByName(`SB${type}_Book`); if (!src) return null;
   const n = ++cloneCount, root = src.clone(true), suffix = `_c${n}`;
   root.traverse(o => { o.name += suffix; if (o.isMesh && /_(Back|Front|Spine)_c/.test(o.name)) { o.userData.shared ??= {}; } });
-  const cover = coverMaterial(src)?.clone(); root.traverse(o => { if (o.isMesh && /_(Back|Front|Spine)_c/.test(o.name)) o.material = cover; });
+  const cover = coverMaterial(src)?.clone(); if (cover) retainAll(cover); root.traverse(o => { if (o.isMesh && /_(Back|Front|Spine)_c/.test(o.name)) o.material = cover; });
   root.position.set(at.x, 1.6, at.z); root.rotation.y = at.r ?? (Math.random() - .5) * .5;
   world.add(root);
   const clip0 = gltf.animations.find(a => a.name === `SB${type}_Open`), clip = clip0?.clone();
@@ -604,11 +636,14 @@ function drawPanel() {
   else if (selected?.kind === 'photo') panel.append(removeButton(selected));
 }
 function removeButton(b) {
-  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; b.root.removeFromParent(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
+  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
-  const mat = coverMaterial(b.root), key = b.id; const st = saved.materials[key] ||= (PRESETS[key] || DEFAULT_COVER)();
-  let busy = 0; const rebuild = () => { clearTimeout(busy); busy = setTimeout(async () => { await buildCover(mat, st); save(); }, 120); };
+  const mat = coverMaterial(b.root), key = b.id;
+  // opening the editor changes nothing: the authored Blender material stays until she edits a layer
+  const untouched = !saved.materials[key] && !PRESETS[key];
+  const st = saved.materials[key] || (PRESETS[key] || DEFAULT_COVER)();
+  let busy = 0; const rebuild = () => { saved.materials[key] = st; clearTimeout(busy); busy = setTimeout(async () => { await buildCover(mat, st); save(); }, 120); };
   const box = el('div');
   // the material library from Blender: pick one, and only its allowed settings stay editable
   const lib = el('div', { class: 'list' });
@@ -617,7 +652,10 @@ function coverEditor(b) {
     if (entry.tint) sw.style.backgroundColor = entry.tint, sw.style.backgroundBlendMode = 'multiply';
     lib.append(el('button', { 'aria-pressed': String(st.lib === entry.id), title: entry.name, onclick: () => { saved.materials[key] = libraryState(entry, DEFAULT_COVER); save(); buildCover(mat, saved.materials[key]); drawPanel(); } }, sw, entry.name));
   }
-  lib.append(el('button', { 'aria-pressed': String(!st.lib), onclick: () => { saved.materials[key] = (PRESETS[key] || DEFAULT_COVER)(); save(); buildCover(mat, saved.materials[key]); drawPanel(); } }, el('span', { class: 'sw' }), 'بدون (حرّة)'));
+  lib.append(el('button', { 'aria-pressed': String(!st.lib), onclick: () => {
+    if (PRESETS[key]) { saved.materials[key] = PRESETS[key](); save(); buildCover(mat, saved.materials[key]); }
+    else { delete saved.materials[key]; save(); restoreOriginal(mat); }      // back to the material exactly as authored in Blender
+    drawPanel(); } }, el('span', { class: 'sw' }), 'بدون (حرّة)'));
   box.append(el('div', { class: 'layer' }, el('b', {}, 'مكتبة الخامات'), lib));
   if (st.lock === 'photo') {          // photo materials: the photo settings and the relief size only
     box.append(el('div', { class: 'layer' }, el('b', {}, 'إعدادات الصورة'),
@@ -629,7 +667,7 @@ function coverEditor(b) {
     rebuild(); return box;
   }
   if (st.lock === 'color') {          // crocodile leathers: the colour and the scale only
-    const pick = el('input', { type: 'color', value: st.color.tint }); pick.oninput = () => { st.color.tint = pick.value; mat.color.set(pick.value); save(); };
+    const pick = el('input', { type: 'color', value: st.color.tint }); pick.oninput = () => { st.color.tint = pick.value; mat.color.set(pick.value); save(); sceneEdited(); };
     box.append(el('div', { class: 'layer' }, el('b', {}, 'اللون والحجم'),
       el('label', { class: 'row' }, el('span', {}, 'اللون'), pick, el('span')),
       slider('التصغير والتكبير', 1 / st.relief.repeat, .1, 2, .01, v => { st.relief.repeat = 1 / v; st.color.repeat = 1 / v; rebuild(); })));
@@ -663,13 +701,13 @@ function coverEditor(b) {
     slider('عمق الملمس', st.relief.strength, 0, 10, .1, v => { st.relief.strength = v; rebuild(); }),
     slider('التكرار', st.relief.repeat, .5, 6, .1, v => { st.relief.repeat = v; rebuild(); })));
   // 3. colour
-  const tint = el('input', { type: 'color', value: st.color.tint }); tint.oninput = () => { st.color.tint = tint.value; mat.color.set(tint.value); save(); };
+  const tint = el('input', { type: 'color', value: st.color.tint }); tint.oninput = () => { st.color.tint = tint.value; mat.color.set(tint.value); save(); sceneEdited(); };
   box.append(el('div', { class: 'layer' }, el('b', {}, '٣. الخامة الملوّنة — طبقة اللون'),
     fileInput('صورة اللون', url => { st.color.src = url; rebuild(); }),
     el('button', { class: 'act', onclick: () => { st.color.src = null; rebuild(); } }, 'لون الخامة الأصلية'),
     el('label', { class: 'row' }, el('span', {}, 'صبغة'), tint, el('span'))));
   if (!b.id.startsWith('book')) box.append(removeButton(b));
-  queueMicrotask(draw); rebuild();
+  queueMicrotask(draw); if (!untouched) rebuild();
   return box;
 }
 function paperEditor() {
@@ -778,6 +816,7 @@ camera.position.set(...READY[0].pos); controls.target.set(...READY[0].at); drawS
 // while nothing moves, and the normal view comes back the moment anything moves.
 const photoBtn = document.getElementById('photoBtn'), ptNote = document.getElementById('ptNote');
 const photo = { on: false, tracer: null, dirty: true, still: 0, lastPos: new THREE.Vector3(), lastQ: new THREE.Quaternion(), busy: false, light: -1, camDirty: true };
+sceneEdited = () => { photo.dirty = true; photo.still = 0; };   // materials, textures, geometry: the tracer rebuilds once
 photoBtn.onclick = async () => {
   photo.on = !photo.on; photoBtn.setAttribute('aria-pressed', String(photo.on)); photo.dirty = true; photo.still = 0;
   ptNote.style.display = photo.on ? 'block' : 'none';
@@ -865,7 +904,7 @@ renderer.setAnimationLoop(() => {
     if (busy && want !== perf.dpr) { perf.dpr = want; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
     perf.acc = perf.n = perf.t = 0;
     if (stats.style.display !== 'none') { const i = renderer.info;
-      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}  ·  quality ${QUALITY}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
+      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}  ·  quality ${QUALITY}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}\nstiffness ${stiffnessReport.sheets.length} sheets · ${stiffnessReport.covers.length} covers${shaderDiagnostics.length ? '  ·  shader issues: ' + shaderDiagnostics.map(d => d.feature).join(', ') : ''}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
   }
 });
 </script>
