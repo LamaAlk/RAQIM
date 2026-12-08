@@ -77,6 +77,29 @@ const gltf = await new GLTFLoader().loadAsync('./desk.glb', e => { if (e.total) 
 const world = gltf.scene; scene.add(world);
 world.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material?.map) o.material.map.anisotropy = 8; } });
 document.getElementById('load').classList.add('done');
+// ── her two materials, tiled with faded seams (cork.webp / wood.webp: each tile blends its borders
+//    into a half-shifted copy of itself, so the repeat shows no edge) ─────────────────────────────
+const under = (o, re) => { for (let n = o; n; n = n.parent) if (re.test(n.name)) return true; return false; };
+const texLoader = new THREE.TextureLoader();
+const tile = (url, rx, ry) => { const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
+const cork = new THREE.MeshStandardMaterial({ map: tile('./cork.webp', 9, 4), roughness: .92 });
+world.traverse(o => { if (o.isMesh && under(o, /^board_surface$/)) o.material = cork; });
+// the table: the wood is projected from the world's axes (the model's own UVs are an atlas), small tiles
+const woodMap = tile('./wood.webp', 1, 1);
+const TILE = 2.2; // world units per wood tile (5 units = 1 m)
+const woodMaterial = new THREE.MeshStandardMaterial({ map: woodMap, roughness: .55 });
+woodMaterial.onBeforeCompile = sh => {
+  sh.uniforms.woodTile = { value: 1 / TILE };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float woodTile; varying vec3 vWp; varying vec3 vWn;')
+    .replace('#include <map_fragment>', `
+      vec3 wb = pow(abs(normalize(vWn)), vec3(4.0)); wb /= (wb.x + wb.y + wb.z);
+      vec4 wc = texture2D(map, vWp.zy * woodTile) * wb.x + texture2D(map, vWp.xz * woodTile) * wb.y + texture2D(map, vWp.xy * woodTile) * wb.z;
+      diffuseColor *= wc;`);
+};
+world.traverse(o => { if (o.isMesh && under(o, /^chinese_commode/)) o.material = woodMaterial; });
+
 
 const mixer = new THREE.AnimationMixer(world);
 const DESK_Y = .91;
