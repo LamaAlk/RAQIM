@@ -104,7 +104,7 @@ function detailedMaps(finish: 'paper' | 'leather') {
       const dx = (at(x - 1, y) - at(x + 1, y)) * strength;
       const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
       const length = Math.hypot(dx, dy, 1);
-      image.data.set([128 + 127 * dx / length, 128 + 127 * dy / length, 128 + 127 / length, 255], (y * size + x) * 4);
+      { const o = (y * size + x) * 4, d = image.data; d[o] = 128 + 127 * dx / length; d[o + 1] = 128 + 127 * dy / length; d[o + 2] = 128 + 127 / length; d[o + 3] = 255; }
     }
   }
   ctx.putImageData(image, 0, 0);
@@ -112,7 +112,7 @@ function detailedMaps(finish: 'paper' | 'leather') {
   // Leather: grain tops are polished by hands, the creases stay matt. Paper: fibres catch a little sheen.
   height.forEach((value, index) => {
     const roughness = finish === 'leather' ? 120 + (1 - value) * 90 : 224 + (1 - value) * 28;
-    image.data.set([roughness, roughness, roughness, 255], index * 4);
+    { const o = index * 4, d = image.data; d[o] = d[o + 1] = d[o + 2] = roughness; d[o + 3] = 255; }
   });
   ctx.putImageData(image, 0, 0);
   const maps = { normal, roughness: canvas.toDataURL() };
@@ -151,14 +151,14 @@ export function finishMaps(finish: Finish) {
       const dx = (at(x - 1, y) - at(x + 1, y)) * strength;
       const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
       const length = Math.hypot(dx, dy, 1);
-      image.data.set([128 + 127 * dx / length, 128 + 127 * dy / length, 128 + 127 / length, 255], (y * size + x) * 4);
+      { const o = (y * size + x) * 4, d = image.data; d[o] = 128 + 127 * dx / length; d[o + 1] = 128 + 127 * dy / length; d[o + 2] = 128 + 127 / length; d[o + 3] = 255; }
     }
   }
   ctx.putImageData(image, 0, 0);
   const normal = canvas.toDataURL();
   height.forEach((value, index) => {
     const roughness = 236 + value * (finish === 'wood' ? 19 : 10);
-    image.data.set([roughness, roughness, roughness, 255], index * 4);
+    { const o = index * 4, d = image.data; d[o] = d[o + 1] = d[o + 2] = roughness; d[o + 3] = 255; }
   });
   ctx.putImageData(image, 0, 0);
   const maps = { normal, roughness: canvas.toDataURL() };
@@ -187,7 +187,7 @@ export function finishColor(finish: Finish, color: string) {
     const hide = ctx.createImageData(grainSize, grainSize);
     for (let i = 0; i < grain.length; i++) {
       const tint = .8 + .24 * grain[i] + .1 * (mottle[i] - .5);
-      hide.data.set([255 * rgb.r * tint, 255 * rgb.g * tint, 255 * rgb.b * tint, 255], i * 4);
+      { const o = i * 4, d = hide.data; d[o] = 255 * rgb.r * tint; d[o + 1] = 255 * rgb.g * tint; d[o + 2] = 255 * rgb.b * tint; d[o + 3] = 255; }
     }
     ctx.putImageData(hide, 0, 0);
     const result = canvas.toDataURL();
@@ -211,7 +211,7 @@ export function finishColor(finish: Finish, color: string) {
         variation = finish === 'paper' ? .009 * mottling + .012 * fibers : .024 * mottling + .022 * fibers;
       }
       const tint = 1 + variation;
-      image.data.set([255 * rgb.r * tint, 255 * rgb.g * tint, 255 * rgb.b * tint, 255], (y * size + x) * 4);
+      { const o = (y * size + x) * 4, d = image.data; d[o] = 255 * rgb.r * tint; d[o + 1] = 255 * rgb.g * tint; d[o + 2] = 255 * rgb.b * tint; d[o + 3] = 255; }
     }
   }
   ctx.putImageData(image, 0, 0);

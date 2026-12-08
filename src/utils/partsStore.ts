@@ -234,6 +234,12 @@ export const partMaterial = (k: PartKey, s: PartsState = readParts()): LibraryMa
 /** Derived repeat tiles; original images remain untouched. The same layout is used for shading maps. */
 const repeatCache = new Map<string, string>();
 const repeatPending = new Set<string>();
+/** Encode off the main thread (toBlob) and hand out a blob: URL. toDataURL encoded a 4096-px
+ *  table tile synchronously and froze the start of RAQIM for ~2 s on Lama's laptop. */
+const encodeTile = (canvas: HTMLCanvasElement, type: string, quality: number | undefined, done: (url: string) => void) => {
+  try { canvas.toBlob(blob => done(blob ? URL.createObjectURL(blob) : canvas.toDataURL(type, quality)), type, quality); }
+  catch { done(canvas.toDataURL(type, quality)); }
+};
 export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], resolution?: number, tone?: Pick<PartLook,'saturation'|'contrast'|'brightness'>, preserveAspect = false): { url: string; factor: number } => {
   const patterned = !!pattern && Object.values(pattern).some(Boolean);
   const filter = `saturate(${tone?.saturation??100}%) contrast(${tone?.contrast??100}%) brightness(${tone?.brightness??100}%)`;
@@ -255,8 +261,11 @@ export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], r
           const ratio = n / Math.max(image.naturalWidth, image.naturalHeight);
           canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio)); canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
           const context=canvas.getContext('2d')!; context.filter=filter; context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
-          repeatCache.set(key, canvas.toDataURL('image/png')); applyParts(); window.dispatchEvent(new Event('raqim-repeat-tile-ready')); return;
+          encodeTile(canvas, 'image/png', undefined, url => {
+            if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
+            repeatCache.set(key, url); repeatPending.delete(key); applyParts(); window.dispatchEvent(new Event('raqim-repeat-tile-ready'));
+          });
+          return;
         }
         const period = n * 2;
         const canvas = document.createElement('canvas');
@@ -310,12 +319,14 @@ export const repeatTile = (source: string, pattern: PartLook['repeatPattern'], r
           atlas.height = Math.max(1, Math.round(image.naturalHeight * scale));
           atlas.getContext('2d')!.drawImage(canvas, 0, 0, atlas.width, atlas.height);
         }
-        const url = preserveAspect && tone ? atlas.toDataURL('image/webp', .88) : atlas.toDataURL('image/png');
-        if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
-        repeatCache.set(key, url);
-        applyParts();
-        window.dispatchEvent(new Event('raqim-repeat-tile-ready'));
-      } finally { repeatPending.delete(key); }
+        const webp = preserveAspect && !!tone;
+        encodeTile(atlas, webp ? 'image/webp' : 'image/png', webp ? .88 : undefined, url => {
+          if (repeatCache.size >= 24) repeatCache.delete(repeatCache.keys().next().value!);
+          repeatCache.set(key, url); repeatPending.delete(key);
+          applyParts();
+          window.dispatchEvent(new Event('raqim-repeat-tile-ready'));
+        });
+      } catch { repeatPending.delete(key); }
     };
     image.onerror = () => repeatPending.delete(key);
     image.src = source;
