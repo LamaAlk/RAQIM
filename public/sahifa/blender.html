@@ -52,9 +52,11 @@
 </head>
 <body>
 <div id="load">جارٍ تحميل المكتب من بليندر… <span id="pct"></span></div>
+<link rel="stylesheet" href="./material-studio/studio.css?v=1">
 <div id="bar" class="glass" role="toolbar" aria-label="الأدوات">
   <button type="button" id="addBtn" aria-pressed="false">الإضافة</button>
   <span id="lightBtns" role="group" aria-label="الإضاءة" style="display:flex;gap:2px"></span>
+  <button type="button" id="inspectBtn" aria-pressed="false" title="بدون تدرّج لوني ولا توهّج، مع ضوء محايد تحرّكينه: لرؤية الخامة كما هي">فحص الخامات</button>
   <button type="button" id="photoBtn" aria-pressed="false" title="عند توقف الكاميرا يُحسب الضوء الحقيقي (ارتداد الضوء والظلال الناعمة) ويصفو تدريجياً">تصوير واقعي</button>
 </div>
 <nav id="stations" class="glass" aria-label="محطات الكاميرا"></nav>
@@ -82,10 +84,14 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=1';
+import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=2';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
 import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnostics, isProtected } from './materials.js?v=2';
 import { scanStiffness } from './stiffness.js?v=1';
+import { mountStudio } from './material-studio/studio-ui.mjs?v=1';
+import { createBookMaterialAdapter, createInspectionLights } from './material-studio/scene-bridge.mjs?v=1';
+import { loadRecipe, saveRecipe } from './material-studio/asset-store.mjs?v=1';
+import { makeInspectionToggle } from './material-studio/render-control.mjs?v=1';
 
 // ── storage (IndexedDB) ───────────────────────────────────────────────────
 const db = (mode, act) => new Promise((resolve, reject) => {
@@ -228,6 +234,7 @@ const LIGHTS = {
 };
 let lightVersion = 0;
 function applyLight(key) {
+  lightKey = key in LIGHTS ? key : 'desk';
   lightVersion++;
   const L = LIGHTS[key] || LIGHTS.desk;
   sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
@@ -266,6 +273,8 @@ const stiffnessReport = scanStiffness(world);   // authored page/cover stiffness
 if (stiffnessReport.problems.length) console.info('[RAQIM] stiffness:', stiffnessReport.problems.map(p => `${p.name}: ${p.problem}`).join(' | '));
 // the photo mode re-reads the scene after any material, texture or geometry edit (set once the tracer exists)
 let sceneEdited = () => {};
+let wakeHook = () => {};   // the render loop's wake(), once it exists
+const inspect = { on: false, angle: 35 };   // «فحص الخامات» (set up after the composer)
 
 const mixer = new THREE.AnimationMixer(world);
 const DESK_Y = .91;
@@ -534,7 +543,10 @@ async function buildPaper(st) {
   for (const m of [paperMaterial, stackMaterial, sheetMaterial]) m.needsUpdate = true;
   world.traverse(o => {
     if (!o.isMesh || isProtected(o)) return;     // the main notebook (binder_notebook) is never touched (Lama)
-    if (/_Pages(_c\d+)?$/.test(o.name)) { splitPageBlock(o.geometry); o.material = [paperMaterial, stackMaterial]; }
+    if (/_Pages(_c\d+)?$/.test(o.name)) {          // a page slot customised in «خامات الكتاب» keeps its own material
+      splitPageBlock(o.geometry); const own = o.userData.studioBound || new Set(), m = Array.isArray(o.material) ? [...o.material] : [];
+      o.material = [own.has(0) ? m[0] : paperMaterial, own.has(1) ? m[1] : stackMaterial];
+    }
     else if (o.userData.raqim_part === 'page') o.material = sheetMaterial;
   });
   sceneEdited();
@@ -612,6 +624,8 @@ function swatchOf(b) {
   else if (b.kind === 'note') url = ''; return url;
 }
 function drawPanel() {
+  studioHandle?.dispose(); studioHandle = null;
+  for (const a of studioAdapters.values()) a.onSelectionOrLOD();   // fur detail only on the selected book
   panel.innerHTML = '';
   panel.append(el('h3', {}, 'الإضافة'));
   panel.append(el('h4', {}, 'المضاف سابقاً — اختاري واحداً لتعديله'));
@@ -631,12 +645,18 @@ function drawPanel() {
     fileInput('صورة', async url => { const at = freeSpot(); const b = await addPhoto(url, at); saved.items.push({ id: b.id, kind: 'photo', src: url, ...at }); save(); selected = b; drawPanel(); }),
   ));
   if (selected === 'paper') panel.append(paperEditor());
-  else if (selected?.kind === 'book') panel.append(coverEditor(selected));
+  else if (selected?.kind === 'book') {
+    if (inspect.on) { const r = el('input', { type: 'range', min: -180, max: 180, step: 1, value: inspect.angle, 'aria-label': 'زاوية ضوء الفحص' }); r.oninput = () => { inspect.angle = +r.value; aimInspection(); }; panel.append(el('div', { class: 'layer' }, el('b', {}, 'زاوية ضوء الفحص'), r)); }
+    panel.append(studioPanel(selected));
+    const legacy = el('details', {}, el('summary', {}, 'المحرر السابق (مكتبة الخامات)'));
+    legacy.append(el('p', { class: 'note' }, 'خامات «خامات الكتاب» تتقدّم على هذا المحرر في الأجزاء اللي عدّلتيها.'), coverEditor(selected));
+    panel.append(legacy);
+  }
   else if (selected?.kind === 'note') { const rec = saved.items.find(x => x.id === selected.id); const c = el('input', { type: 'color', value: rec?.color || '#f6d860' }); c.oninput = () => { selected.root.children[0].material.color.set(c.value); if (rec) { rec.color = c.value; save(); } }; panel.append(el('div', { class: 'layer' }, el('b', {}, 'لون المذكرة'), c), removeButton(selected)); }
   else if (selected?.kind === 'photo') panel.append(removeButton(selected));
 }
 function removeButton(b) {
-  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
+  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; if (b.kind === 'book') dropStudio(b); const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
   const mat = coverMaterial(b.root), key = b.id;
@@ -725,6 +745,100 @@ function paperEditor() {
       el('label', { class: 'row' }, el('span', {}, 'لون الخط'), col, el('span'))));
 }
 
+// ── «خامات الكتاب»: the material studio, per book and per part ───────────
+// Every part is its own slot (front, back, spine, the pages' faces, the pages' edge) with its own recipe,
+// saved per book in IndexedDB. Opening the editor changes nothing; the first edit applies. The authored
+// Blender material comes back exactly with «قبل / بعد» or when a recipe is removed. The main notebook
+// (binder_notebook) is never a target.
+const STUDIO_SLOTS = [['front', 'الوجه'], ['back', 'الظهر'], ['spine', 'الكعب'], ['paperFace', 'وجه الورق'], ['paperEdge', 'حافة الورق']];
+const SLOT_RX = { front: /_Front(_c\d+)?$/, back: /_Back(_c\d+)?$/, spine: /_Spine(_c\d+)?$/, paperFace: /_Pages(_c\d+)?$/, paperEdge: /_Pages(_c\d+)?$/ };
+const SLOT_GROUP = { paperFace: 0, paperEdge: 1 };
+const CM_PER_UNIT = 20;                 // the world is 5 units = 1 m
+const studioAdapters = new Map();       // `${bookId}:${slot}` → adapter (kept across panel redraws)
+let studioSlot = 'front', studioHandle = null, studioPhoto = false;
+
+/** a part's own copy of its geometry (clones share geometry), with panel-measured UVs for the slot's vertices:
+ *  each face is projected on its own plane and normalised to the part's extent, so an image or a tile in cm lands
+ *  on the panel undistorted. The authored UVs are kept and come back with the authored material. */
+function studioUV(mesh, group) {
+  if (!mesh.userData.studioGeometry) { mesh.geometry = mesh.geometry.clone(); mesh.userData.studioGeometry = mesh.geometry; mesh.userData.authoredUV = Float32Array.from(mesh.geometry.attributes.uv.array); }
+  const g = mesh.geometry, pos = g.attributes.position, nrm = g.attributes.normal, uv = g.attributes.uv, idx = g.index;
+  const verts = new Set();
+  const ranges = group == null ? [{ start: 0, count: idx ? idx.count : pos.count }] : g.groups.filter(x => x.materialIndex === group);
+  for (const r of ranges) for (let i = r.start; i < r.start + r.count; i++) verts.add(idx ? idx.getX(i) : i);
+  g.computeBoundingBox(); const bb = g.boundingBox, ext = bb.getSize(new THREE.Vector3());
+  const planar = new Float32Array(uv.count * 2), area = { x: 0, y: 0, z: 0 };
+  for (const v of verts) {
+    const nx = Math.abs(nrm.getX(v)), ny = Math.abs(nrm.getY(v)), nz = Math.abs(nrm.getZ(v));
+    const x = (pos.getX(v) - bb.min.x) / (ext.x || 1), y = (pos.getY(v) - bb.min.y) / (ext.y || 1), z = (pos.getZ(v) - bb.min.z) / (ext.z || 1);
+    if (ny >= nx && ny >= nz) { planar[v * 2] = x; planar[v * 2 + 1] = z; area.y++; }
+    else if (nx >= nz) { planar[v * 2] = z; planar[v * 2 + 1] = 1 - y; area.x++; }
+    else { planar[v * 2] = x; planar[v * 2 + 1] = 1 - y; area.z++; }
+  }
+  const s = mesh.getWorldScale(new THREE.Vector3()), main = area.y >= area.x && area.y >= area.z ? 'y' : area.x >= area.z ? 'x' : 'z';
+  const dims = main === 'y' ? [ext.x * s.x, ext.z * s.z] : main === 'x' ? [ext.z * s.z, ext.y * s.y] : [ext.x * s.x, ext.y * s.y];
+  const bound = mesh.userData.studioBound ||= new Set(), key = group ?? 'all';
+  return {
+    widthCM: dims[0] * CM_PER_UNIT, heightCM: dims[1] * CM_PER_UNIT,
+    use(on) {
+      for (const v of verts) { const a = on ? planar : mesh.userData.authoredUV; uv.setXY(v, a[v * 2], a[v * 2 + 1]); }
+      uv.needsUpdate = true; if (on) bound.add(key); else bound.delete(key);
+    },
+  };
+}
+function studioTargets(b, slot) {
+  const out = [];
+  b.root.traverse(o => {
+    if (!o.isMesh || o.userData.raqimTransient || isProtected(o) || !SLOT_RX[slot].test(o.name)) return;
+    const group = SLOT_GROUP[slot] ?? null;
+    if (group != null && !(Array.isArray(o.material) && o.geometry.groups.some(x => x.materialIndex === group))) return;
+    const m = studioUV(o, group);
+    out.push({ mesh: o, materialIndex: group, dimensions: { widthCM: m.widthCM, heightCM: m.heightCM }, thinSheet: false, flipY: false, useStudioUV: m.use });
+  });
+  return out;
+}
+function studioAdapter(b, slot) {
+  const key = `${b.id}:${slot}`; if (studioAdapters.has(key)) return studioAdapters.get(key);
+  const targets = studioTargets(b, slot); if (!targets.length) return null;
+  const a = createBookMaterialAdapter({ targets, renderer, camera, unitsPerMeter: 5,
+    quality: () => (QUALITY === 'balanced' ? 'medium' : 'high'), isSelected: () => selected === b,
+    invalidate: kind => { if (kind === 'geometry' || kind === 'materials') renderer.shadowMap.needsUpdate = true; sceneEdited(); wakeHook(); },
+    onWarning: w => { console.warn('[خامات]', w); } });
+  if (studioPhoto) a.setPhotoMode(true);
+  studioAdapters.set(key, a); return a;
+}
+function dropStudio(b) { for (const [k, a] of studioAdapters) if (k.startsWith(b.id + ':')) { a.dispose(); studioAdapters.delete(k); } }
+const studioPreset = (b, slot) => {
+  if (slot === 'paperFace' || slot === 'paperEdge') return 'paperMatte';
+  const cls = coverMaterial(b.root)?.userData.raqimClass;
+  return cls === 'polished_leather' ? 'leatherCroc' : cls === 'velvet' || cls === 'fur' ? 'furShort' : 'leatherNatural';
+};
+function studioPanel(b) {
+  studioHandle?.dispose(); studioHandle = null;
+  const box = el('div', { class: 'layer' }, el('b', {}, 'خامات الكتاب'));
+  const parts = el('div', { class: 'rq-tabs', role: 'group', 'aria-label': 'جزء الكتاب' });
+  for (const [k, label] of STUDIO_SLOTS) parts.append(el('button', { type: 'button', 'aria-pressed': String(studioSlot === k), onclick: () => { studioSlot = k; drawPanel(); } }, label));
+  box.append(parts);
+  const adapter = studioAdapter(b, studioSlot), host = el('div');
+  if (!adapter) { box.append(el('p', { class: 'note' }, 'هذا الجزء غير موجود في هذا الكتاب.')); return box; }
+  box.append(host);
+  studioHandle = mountStudio(host, { bookId: b.id, slot: studioSlot, adapter, initialPreset: studioPreset(b, studioSlot), libraryBaseURL: null });
+  if (studioSlot === 'front') box.append(el('button', { class: 'act', type: 'button', onclick: async () => {
+    const r = studioHandle.getRecipe();
+    for (const s of ['back', 'spine']) { const a = studioAdapter(b, s); if (a) { await a.apply(r); await saveRecipe(b.id, s, r); } }
+  } }, 'نفس الخامة للظهر والكعب'));
+  return box;
+}
+async function restoreStudio() {
+  for (const b of items) {
+    if (b.kind !== 'book') continue;
+    for (const [slot] of STUDIO_SLOTS) {
+      const r = await loadRecipe(b.id, slot).catch(() => null);
+      if (r) await studioAdapter(b, slot)?.apply(r).catch(e => console.warn('[خامات]', b.id, slot, e.message));
+    }
+  }
+}
+
 // ── restore what she added and edited ────────────────────────────────────
 for (const rec of saved.items) {
   if (rec.kind === 'base') { const b = items.find(x => x.id === rec.id); if (b) { b.root.position.x = rec.x; b.root.position.z = rec.z; b.root.rotation.y = rec.r; } }
@@ -734,6 +848,7 @@ for (const rec of saved.items) {
 }
 for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
+restoreStudio();   // her saved part materials, over the legacy cover edits
 
 // ── 06: imported Blender PBR materials: colour spaces checked, nothing else overridden ──
 const pbrReport = { materials: 0, fixed: 0 };
@@ -762,21 +877,28 @@ try {
 // a cube capture from above the desk, PMREM-filtered: reflections and image-based fill come from her room
 const probeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
 const probeCam = new THREE.CubeCamera(.05, 40, probeRT);
-let probeEnv = null;
+let probeEnv = null, probeTarget = null, lightKey = 'ref';
 function refreshProbe() {
   const fit = sun.userData.fit; if (!fit) return;
   probeCam.position.set(fit.c.x, fit.c.y + .6, fit.c.z + 1.2);
-  const env = scene.environment, bg = scene.background; scene.environment = null;
-  probeCam.update(renderer, scene);
-  probeEnv?.dispose(); probeEnv = pmrem.fromCubemap(probeRT.texture).texture;
-  scene.environment = probeEnv; scene.background = bg;
-  if (lightmapsActive) { scene.environmentIntensity *= .5; hemi.intensity = 0; }
+  const previous = scene.environment, bg = scene.background; scene.environment = null;
+  try {
+    probeCam.update(renderer, scene);
+    const next = pmrem.fromCubemap(probeRT.texture);
+    probeTarget?.dispose(); probeTarget = next; probeEnv = next.texture;   // the whole PMREM target is freed, not only its texture
+    scene.environment = probeEnv;
+  } catch (e) { scene.environment = previous; console.warn('probe', e); }
+  finally { scene.background = bg; }
+  // absolute, from the preset: calling this again never compounds
+  scene.environmentIntensity = LIGHTS[lightKey].env * (lightmapsActive ? .5 : 1);
+  if (lightmapsActive) hemi.intensity = 0;
+  sceneEdited();
 }
 
 // ── her light studios ────────────────────────────────────────────────────
 const lightBtns = document.getElementById('lightBtns');
 const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'ref') === k), onclick: () => { saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
-applyLight(saved.light || 'ref'); drawLights();
+drawLights();   // the light itself is applied once, after the composer (that also captures the probe)
 
 // ── the charms («الزينة»): hung on the cork board, gel physics ────────────
 let charms = [];
@@ -819,6 +941,7 @@ const photo = { on: false, tracer: null, dirty: true, still: 0, lastPos: new THR
 sceneEdited = () => { photo.dirty = true; photo.still = 0; };   // materials, textures, geometry: the tracer rebuilds once
 photoBtn.onclick = async () => {
   photo.on = !photo.on; photoBtn.setAttribute('aria-pressed', String(photo.on)); photo.dirty = true; photo.still = 0;
+  studioPhoto = photo.on; for (const a of studioAdapters.values()) a.setPhotoMode(photo.on);   // fur cards are a raster approximation: hidden in the path tracer
   ptNote.style.display = photo.on ? 'block' : 'none';
   if (photo.on && !photo.tracer && !photo.busy) {
     photo.busy = true; ptNote.textContent = 'تجهيز التصوير الواقعي…';
@@ -866,18 +989,51 @@ var gradePass = new ShaderPass({
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(.299, .587, .114));
       c = mix(c, c * vec3(1.04, .99, .92), .5 * uAmount);                                         // a gentle warm grade
-      float v = smoothstep(1.0, .3, length((vUv - .5) * vec2(1.1, 1.))); c *= mix(1., .78 + .22 * v, uAmount);   // a light vignette
+      float v = 1.0 - smoothstep(.3, 1.0, length((vUv - .5) * vec2(1.1, 1.)));   /* edge0 < edge1, as GLSL requires */ c *= mix(1., .78 + .22 * v, uAmount);   // a light vignette
       c += (rnd(vUv * 731.) - .5) * .012 * uAmount;                                               // a trace of grain (breaks banding)
       gl_FragColor = vec4(c, 1.); }`,
 });
 composer.addPass(gradePass);
 applyLight(saved.light || 'ref');   // also captures the scene probe
+// «فحص الخامات»: the grade and bloom off, the AO lighter, and a neutral key light she can turn around the
+// selected book. Everything is restored when it is turned off.
+const inspectToggle = makeInspectionToggle({ gradePass, bloom, gtao }), inspectLights = createInspectionLights();
+inspectLights.key.intensity = 2.2; inspectLights.fill.intensity = .3;
+function aimInspection() {
+  const target = selected?.root || world, c = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+  const a = THREE.MathUtils.degToRad(inspect.angle);
+  inspectLights.key.position.set(c.x + Math.cos(a) * 3, c.y + 2.2, c.z + Math.sin(a) * 3); inspectLights.key.target.position.copy(c);
+  inspectLights.key.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; sceneEdited(); wake();
+}
+document.getElementById('inspectBtn').onclick = e => {
+  inspect.on = !inspect.on; e.currentTarget.setAttribute('aria-pressed', String(inspect.on));
+  inspectToggle(inspect.on);
+  if (inspect.on) { scene.add(inspectLights.root); aimInspection(); } else inspectLights.root.removeFromParent();
+  sceneEdited(); wake(); drawPanel();
+};
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 // ── 12: render on demand, adaptive resolution, and a measurements panel (key P) ──
-const perf = { dpr: Math.min(2, devicePixelRatio), max: Math.min(2, devicePixelRatio), active: performance.now(), sinceDraw: 0, acc: 0, n: 0, last: { fps: 0, ms: 0 }, t: 0 };
+const perf = { dpr: Math.min(2, devicePixelRatio), max: Math.min(2, devicePixelRatio), active: performance.now(), sinceDraw: 0, acc: 0, n: 0, last: { fps: 0, ms: 0, p90: 0, gpu: null }, t: 0, gaps: [], lastAdapt: 0 };
+/* GPU time, when the browser exposes it (EXT_disjoint_timer_query_webgl2): one query in flight, read a few frames
+ * later, discarded when disjoint. Without it the panel shows CPU submission time and the frame interval only. */
+const gpuTimer = (() => {
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return null;
+  let q = null, pending = false, ms = [];
+  return {
+    begin() { if (pending) return; q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); },
+    end() { if (!q || pending) return; gl.endQuery(ext.TIME_ELAPSED_EXT); pending = true; },
+    poll() {
+      if (!pending || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q); q = null; pending = false; if (ms.length > 60) ms.shift();
+    },
+    avg() { return ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : null; },
+  };
+})();
 const wake = () => { perf.active = performance.now(); };
+wakeHook = wake;
 controls.addEventListener('change', wake);
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true });
 renderer.info.autoReset = false;
@@ -887,7 +1043,7 @@ addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P' || e.key =
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
-  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update();
+  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt); controls.update();
   // nothing moving and no input for 1.5 s: draw only twice a second (picks up late texture updates)
   const moving = somethingMoves();
   if (moving || pull) renderer.shadowMap.needsUpdate = true;   // conditional shadow updates: the camera alone never needs them
@@ -896,15 +1052,25 @@ renderer.setAnimationLoop(() => {
   perf.sinceDraw = 0;
   const t0 = performance.now(); renderer.info.reset();
   gradePass.uniforms.uTime.value = (gradePass.uniforms.uTime.value + 1.7) % 100;
+  gpuTimer?.poll(); gpuTimer?.begin();
   if (!renderPhoto(dt)) composer.render();
-  const now = performance.now(), ms = now - t0; perf.acc += ms; perf.n++; perf.t += (now - (perf.prev || now)) / 1000; perf.prev = now;
-  if (perf.t >= 2) {   // adaptive resolution: keep a frame under ~25 ms of GPU-side work
-    const avg = perf.acc / perf.n; perf.last = { fps: perf.n / perf.t, ms: avg };
-    const want = avg > 25 && perf.dpr > 1 ? perf.dpr - .25 : avg < 10 && perf.dpr < perf.max ? perf.dpr + .25 : perf.dpr;
-    if (busy && want !== perf.dpr) { perf.dpr = want; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
+  gpuTimer?.end();
+  const now = performance.now(), ms = now - t0;   // CPU: the time to submit the frame, not the GPU's time
+  if (busy && perf.prev && now - perf.prev < 250) { perf.gaps.push(now - perf.prev); if (perf.gaps.length > 120) perf.gaps.shift(); }   // presentation interval while it moves
+  perf.acc += ms; perf.n++; perf.t += (now - (perf.prev || now)) / 1000; perf.prev = now;
+  if (perf.t >= 2) {
+    const sorted = [...perf.gaps].sort((a, b) => a - b), p90 = sorted.length > 20 ? sorted[Math.floor(sorted.length * .9)] : 0;
+    perf.last = { fps: perf.n / perf.t, ms: perf.acc / perf.n, p90, gpu: gpuTimer?.avg() ?? null };
+    // adaptive resolution from what the screen actually shows: the 90th-percentile interval between frames
+    // (and the GPU time when it is known), never from the CPU submission time alone
+    const load = Math.max(p90, perf.last.gpu ?? 0);
+    if (busy && !photo.on && p90 && now - perf.lastAdapt > 1800) {
+      const want = load > 35 ? Math.max(.75, perf.dpr - .25) : load < 20 && perf.dpr < perf.max ? Math.min(perf.max, perf.dpr + .25) : perf.dpr;
+      if (want !== perf.dpr) { perf.dpr = want; perf.lastAdapt = now; perf.gaps = []; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
+    }
     perf.acc = perf.n = perf.t = 0;
     if (stats.style.display !== 'none') { const i = renderer.info;
-      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}  ·  quality ${QUALITY}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}\nstiffness ${stiffnessReport.sheets.length} sheets · ${stiffnessReport.covers.length} covers${shaderDiagnostics.length ? '  ·  shader issues: ' + shaderDiagnostics.map(d => d.feature).join(', ') : ''}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
+      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  interval p90 ${perf.last.p90 ? perf.last.p90.toFixed(1) + ' ms' : '—'}  ·  GPU ${perf.last.gpu != null ? perf.last.gpu.toFixed(1) + ' ms' : 'n/a'}  ·  CPU submit ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}  ·  quality ${QUALITY}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}\nstiffness ${stiffnessReport.sheets.length} sheets · ${stiffnessReport.covers.length} covers${shaderDiagnostics.length ? '  ·  shader issues: ' + shaderDiagnostics.map(d => d.feature).join(', ') : ''}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
   }
 });
 </script>

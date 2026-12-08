@@ -48,8 +48,20 @@ function gelMaterial(params, gel) {
         rp.y *= 1.0 + uSquash * hgt;
         rp.x *= 1.0 - uSquash * .5 * hgt;
         mvPosition = viewMatrix * (uRoot * rp);
-        gl_Position = projectionMatrix * mvPosition;`);
+        gl_Position = projectionMatrix * mvPosition;
+        #if defined( RAQIM_GEL_NORMAL ) && ! defined( FLAT_SHADED )
+          // the bend shears x by uBend·h²·len, so the surface (and its normal) turns by atan(2·uBend·h) about z
+          vec3 nR = mat3( uRootInv * modelMatrix ) * objectNormal;
+          float th = atan( 2.0 * uBend * hgt ), c = cos( th ), s = sin( th );
+          nR.xy = vec2( c * nR.x - s * nR.y, s * nR.x + c * nR.y );
+          vNormal = normalize( mat3( viewMatrix * uRoot ) * nR );
+        #endif`);
   };
+  m.defines = { ...(m.defines || {}), RAQIM_GEL_NORMAL: '' };
+  // the shadow passes bend the same way (a plain depth material would cast the unbent shape)
+  const patchDepth = d => { d.onBeforeCompile = m.onBeforeCompile; return d; };
+  m.userData.gelDepth = patchDepth(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+  m.userData.gelDistance = patchDepth(new THREE.MeshDistanceMaterial());
   return m;
 }
 
@@ -148,6 +160,7 @@ export async function buildCharms(url = './charms.json') {
       body.add(tube(V.oval.ring.map(([x, y]) => [x, y, .24]), .13, m, true));
       body.add(stitches(V.oval.stitch[0], .24, m));
     });
+  group.traverse(o => { const ud = o.isMesh && o.material?.userData; if (ud?.gelDepth) { o.customDepthMaterial = ud.gelDepth; o.customDistanceMaterial = ud.gelDistance; } });
   return { group, charms };
 }
 
@@ -164,16 +177,27 @@ export function hangOnBoard(group, charms, board) {
   });
 }
 
-/** gel physics step: a damped pendulum per charm, and a lagging second spring that bends the leather */
-export function stepCharms(charms, dt, t) {
+/** gel physics step: a damped pendulum per charm, and a lagging second spring that bends the leather.
+ *  The swing is a real pendulum: ω² = g / L with L the pin-to-centre-of-mass distance in metres (about 0.6 of the
+ *  charm's length; the world is 5 units = 1 m). No breeze: a charm left alone comes to rest and sleeps, so the
+ *  scene can stop drawing and the photo mode can start. Fixed 1/120 s sub-steps keep it stable at any frame rate. */
+const STEP = 1 / 120, G = 9.81, UNITS_PER_M = 5;
+export function stepCharms(charms, dt) {
+  const n = Math.min(12, Math.ceil(dt / STEP)), h = dt / Math.max(1, n);
   for (const c of charms) {
-    const breeze = Math.sin(t * .7 + c.len * 37) * .012;
-    c.vel += (-9.0 * (c.angle - breeze) - 1.6 * c.vel) * dt;   // swing back to rest
-    c.angle += c.vel * dt;
-    c.lagVel += (-60 * (c.lag + c.vel * .09) - 5.5 * c.lagVel) * dt; // the gel trails the swing and overshoots
-    c.lag += c.lagVel * dt;
-    c.sqVel += (-80 * (c.sq - Math.abs(c.vel) * .05) - 6 * c.sqVel) * dt;
-    c.sq += c.sqVel * dt;
+    if (c.asleep) continue;
+    const L = Math.max(.02, .6 * c.len / UNITS_PER_M);
+    for (let k = 0; k < n; k++) {
+    c.vel += (-(G / L) * Math.sin(c.angle) - 1.6 * c.vel) * h;
+    c.angle += c.vel * h;
+    c.lagVel += (-60 * (c.lag + c.vel * .09) - 5.5 * c.lagVel) * h; // the gel trails the swing and overshoots
+    c.lag += c.lagVel * h;
+    c.sqVel += (-80 * (c.sq - Math.abs(c.vel) * .05) - 6 * c.sqVel) * h;
+    c.sq += c.sqVel * h;
+    }
+    if (Math.abs(c.angle) < 2e-4 && Math.abs(c.vel) < 2e-3 && Math.abs(c.lag) < 2e-4 && Math.abs(c.lagVel) < 2e-3 && Math.abs(c.sq) < 2e-4) {
+      Object.assign(c, { angle: 0, vel: 0, lag: 0, lagVel: 0, sq: 0, sqVel: 0, asleep: true });   // at rest: sleep
+    }
     c.root.rotation.z = c.angle;
     c.root.updateMatrixWorld(true);
     c.gel.root.value.copy(c.root.matrixWorld); c.gel.rootInv.value.copy(c.root.matrixWorld).invert();
@@ -183,4 +207,4 @@ export function stepCharms(charms, dt, t) {
 }
 
 /** a flick: tapping or dragging a charm sets it swinging */
-export function flick(c, amount) { c.vel += amount; c.lagVel -= amount * 2.5; }
+export function flick(c, amount) { c.asleep = false; c.vel += amount; c.lagVel -= amount * 2.5; }
