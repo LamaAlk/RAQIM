@@ -12,7 +12,7 @@
   #load.done{opacity:0;pointer-events:none}
   .glass{background:rgba(33,25,19,.86);backdrop-filter:blur(8px);box-shadow:0 6px 24px #0007,0 0 0 1px #e4c49b2e}
   #bar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:999px;z-index:10}
-  #bar button{padding:6px 14px;border-radius:999px}
+  #bar button{padding:6px 12px;border-radius:999px;white-space:nowrap}
   #bar button[aria-pressed=true],#bar button:hover{background:#fbefdd;color:#211913}
   #stations{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:16px;z-index:10;max-height:80vh;overflow:auto}
   #stations .st{display:flex;align-items:center;gap:2px}
@@ -42,9 +42,9 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/",
-  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.5/build/index.module.js",
   "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.24/build/index.module.js"
 } }
@@ -80,8 +80,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=1';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
+import { upgradeMaterials, upgradePaper } from './materials.js?v=1';
 
 // ── storage (IndexedDB) ───────────────────────────────────────────────────
 const db = (mode, act) => new Promise((resolve, reject) => {
@@ -98,7 +101,49 @@ const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => db('r
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.domElement.className = 'view';
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true;
+// PCSS (percentage-closer soft shadows): blocker search → penumbra estimate → variable-radius Poisson/Vogel
+// filtering. Needs raw depth (PCF here uses hardware-compare samplers), so it replaces the basic shadow
+// function; per light, shadow.radius is read as the light's size. If the chunk is not as expected,
+// three's own PCF stays in place.
+const PCSS = `float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+    float shadow = 1.0;
+    shadowCoord.xyz /= shadowCoord.w;
+    shadowCoord.z += shadowBias;
+    bool frustumTest = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0;
+    if ( frustumTest ) {
+      vec2 texel = 1.0 / shadowMapSize;
+      float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * PI2;
+      float search = clamp( shadowRadius * 7.0, 2.0, 40.0 );
+      float blockers = 0.0, n = 0.0;
+      for ( int i = 0; i < 16; i ++ ) {
+        float r = sqrt( ( float( i ) + .5 ) / 16. ), t = float( i ) * 2.399963 + phi;
+        float d = texture2D( shadowMap, shadowCoord.xy + vec2( cos( t ), sin( t ) ) * r * search * texel ).r;
+        if ( d < shadowCoord.z ) { blockers += d; n += 1.0; }
+      }
+      if ( n > 0.0 ) {
+        float avg = blockers / n;
+        float pen = clamp( ( shadowCoord.z - avg ) * shadowRadius * 160.0, 1.0, search );   // contact hardening: near the blocker, sharp
+        float lit = 0.0;
+        for ( int i = 0; i < 24; i ++ ) {
+          float r = sqrt( ( float( i ) + .5 ) / 24. ), t = float( i ) * 2.399963 + phi;
+          lit += step( shadowCoord.z, texture2D( shadowMap, shadowCoord.xy + vec2( cos( t ), sin( t ) ) * r * pen * texel ).r );
+        }
+        shadow = lit / 24.0;
+      }
+    }
+    return mix( 1.0, shadow, shadowIntensity );
+  }`;
+{
+  const src = THREE.ShaderChunk.shadowmap_pars_fragment, head = 'float getShadow( sampler2D shadowMap';
+  const at = src.lastIndexOf(head), open = src.indexOf('{', at);
+  let depth = 0, end = -1;
+  for (let i = open; i < src.length && at > 0; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) { end = i + 1; break; } }
+  if (at > 0 && end > 0 && src.indexOf('SHADOWMAP_TYPE_VSM') < at) {
+    THREE.ShaderChunk.shadowmap_pars_fragment = src.slice(0, at) + PCSS + src.slice(end);
+    renderer.shadowMap.type = THREE.BasicShadowMap;
+  } else renderer.shadowMap.type = THREE.PCFShadowMap;
+}
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;   // AgX, as in her Blender
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
@@ -108,13 +153,25 @@ controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.
 
 // ── light: the desk look (golden window from the front-left, the three lamps lit) ──
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;   // only until the scene's own probe is captured
 const hemi = new THREE.HemisphereLight(0xfff1de, 0x3a2a1e, .55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc888, 3.4);
 sun.position.set(-7, 6.5, 6.5); sun.target.position.set(.5, 1, -.3);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);   // fitted to the desk and the board below, so each texel is ~2.5 mm
-sun.shadow.bias = -.0002; sun.shadow.normalBias = .015; sun.shadow.radius = 4;
+sun.shadow.bias = -.00025; sun.shadow.normalBias = .012; sun.shadow.radius = 3.5;   // PCSS light size
 scene.add(sun, sun.target);
+// the reference look (her game and desk references): one strong key light from above pools on the desk,
+// everything else falls into warm darkness; long shadows, a visible beam, glow, vignette and grain
+const keySpot = new THREE.SpotLight(0xffd7a0, 0, 30, .5, .55, 1.1);
+keySpot.castShadow = true; keySpot.shadow.mapSize.set(2048, 2048); keySpot.shadow.bias = -.00012; keySpot.shadow.normalBias = .012; keySpot.shadow.radius = 2.2;
+scene.add(keySpot, keySpot.target);
+const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 48, 1, true), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uColor: { value: new THREE.Color(0xffcf96) }, uStrength: { value: 0 } },
+  vertexShader: 'varying float vT; varying vec3 vN; varying vec3 vV; void main(){ vT = position.y + .5; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform vec3 uColor; uniform float uStrength; varying float vT; varying vec3 vN; varying vec3 vV; void main(){ float edge = pow(abs(dot(vN, vV)), 1.6); float fade = smoothstep(0., .25, vT) * (1. - smoothstep(.75, 1., vT)); gl_FragColor = vec4(uColor * uStrength * edge * fade * (.35 + .65 * (1. - vT)), 1.); }',
+}));
+beam.renderOrder = 10; scene.add(beam);
 
 const pct = document.getElementById('pct');
 const gltf = await new GLTFLoader().loadAsync('./desk.glb?v=2', e => { if (e.total) pct.textContent = Math.min(100, Math.round(e.loaded / e.total * 100)) + '٪'; });
@@ -129,6 +186,13 @@ world.updateMatrixWorld(true);
     sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(-7, 6.5, 6.5).normalize().multiplyScalar(r + 8));
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 2 * r + 16 }); sun.shadow.camera.updateProjectionMatrix();
     sun.userData.fit = { c, r };
+    const desk = world.getObjectByName('chinese_commode'), db = desk ? new THREE.Box3().setFromObject(desk) : box;
+    const spot = new THREE.Vector3((db.min.x + db.max.x) / 2 + .4, db.max.y, (db.min.z + db.max.z) / 2 + .2);
+    keySpot.position.copy(spot).add(new THREE.Vector3(-1.6, 5.2, 1.4)); keySpot.target.position.copy(spot);
+    keySpot.shadow.camera.near = 1; keySpot.shadow.camera.far = 14;
+    const axis = spot.clone().sub(keySpot.position), len = axis.length(), radius = Math.tan(keySpot.angle) * len;
+    beam.scale.set(radius, len, radius); beam.position.copy(keySpot.position).addScaledVector(axis, .5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), axis.clone().normalize());
   }
 }
 const under = (o, re) => { for (let n = o; n; n = n.parent) if (re.test(n.name)) return true; return false; };
@@ -140,7 +204,7 @@ const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 2.8, .65, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
   l.position.copy(p).add(new THREE.Vector3(0, -.05, .05));
-  if (down) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0004; l.shadow.normalBias = .02; l.shadow.radius = 3; }   // the lamps cast shadows too
+  if (down) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.00015; l.shadow.normalBias = .012; l.shadow.radius = 1.8; l.shadow.camera.near = .2; }   // the lamps cast shadows too
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
   scene.add(l); return l;
 };
@@ -148,9 +212,10 @@ const deskLamp = lamp('desk_diffuser', 0xffd49a, 9, 9, true);
 const boardLamp = lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
 /** her light studios from Blender: the desk look, «شباك الصباح» and «ليل المصباح» (deeper shadows, less ambient) */
 const LIGHTS = {
-  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .28], env: .22, desk: 12, board: 8, exposure: 1.3 },
-  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.3, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .14], env: .12, desk: 4, board: 3, exposure: 1.2 },
-  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .06], env: .05, desk: 30, board: 12, exposure: 1.4 },
+  ref: { name: 'إضاءة المرجع', sun: [0xffc888, 0, [-7, 6.5, 6.5]], hemi: [0xffe2c0, 0x120c08, 0], env: .5, desk: 8, board: 5, exposure: 1.35, key: 30, grade: 1 },
+  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .08], env: .7, desk: 12, board: 8, exposure: 1.3 },
+  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.3, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .05], env: .6, desk: 4, board: 3, exposure: 1.2 },
+  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .02], env: .55, desk: 30, board: 12, exposure: 1.4 },
 };
 let lightVersion = 0;
 function applyLight(key) {
@@ -160,6 +225,12 @@ function applyLight(key) {
   const fit = sun.userData.fit; if (fit) sun.position.copy(fit.c).add(new THREE.Vector3(...L.sun[2]).normalize().multiplyScalar(fit.r + 8)); else sun.position.set(...L.sun[2]);
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
   scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure;
+  keySpot.intensity = L.key || 0; beam.visible = false;
+  // only lights that are on render shadow maps, and shadow maps re-render only when something changes
+  keySpot.castShadow = !!L.key; sun.castShadow = L.sun[1] > .05;
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  if (gradePass) { gradePass.uniforms.uAmount.value = L.grade || .35; bloom.strength = L.grade ? .22 : .12; }
+  if (typeof refreshProbe === 'function') refreshProbe();
   if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
 }
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
@@ -180,6 +251,8 @@ woodMaterial.onBeforeCompile = sh => {
       diffuseColor *= texture2D(map, vWp.zy * woodTile) * wb.x + texture2D(map, vWp.xz * woodTile) * wb.y + texture2D(map, vWp.xy * woodTile) * wb.z;`);
 };
 world.traverse(o => { if (o.isMesh && under(o, /^chinese_commode/)) o.material = woodMaterial; });
+// book materials by class (leather, polished leather, velvet, fabric, gold), on top of the imported PBR
+const materialReport = upgradeMaterials(world);
 
 const mixer = new THREE.AnimationMixer(world);
 const DESK_Y = .91;
@@ -361,6 +434,11 @@ async function buildCover(mat, st) {
   const tex = (cv, srgb, rep = st.relief.repeat) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.flipY = false; return t; };
   for (const key of ['map', 'normalMap', 'roughnessMap']) mat[key]?.dispose?.();
   mat.map = tex(color, true, st.color.repeat ?? st.relief.repeat); mat.normalMap = tex(nc, false); mat.roughnessMap = tex(rc, false);
+  if (mat.isMeshPhysicalMaterial && st.lib) {   // library materials keep their class: fur/pile → sheen, crocodile → polished leather
+    const croc = /croc/.test(st.lib);
+    Object.assign(mat, croc ? { sheen: 0, clearcoat: .25, clearcoatRoughness: .38, specularIntensity: .55 } : { sheen: 1, sheenRoughness: .75, clearcoat: 0, specularIntensity: .25 });
+    if (!croc) { mat.sheenColor = new THREE.Color(1, 1, 1); mat.sheenColorMap = null; }
+  }
   mat.roughness = 1; mat.metalness = 0; mat.normalScale = new THREE.Vector2(1, 1); mat.color = new THREE.Color(st.color.tint); mat.needsUpdate = true;
 }
 
@@ -369,6 +447,7 @@ const paperColorImg = await imageOf('./paper_color.webp'), paperNormal = tile('.
 const DEFAULT_PAPER = () => ({ src: null, lines: { style: 'lined', count: 24, color: '#8fb0c8', margin: .1, top: .1 } });
 const paperMaterial = new THREE.MeshPhysicalMaterial({ roughnessMap: paperRough, normalMap: paperNormal, normalScale: new THREE.Vector2(.45, .45), roughness: 1, sheen: .35, sheenRoughness: .8, sheenColor: new THREE.Color('#fffaf0') });   // paper: matte, a soft fibre sheen at grazing light
 const edgeMaterialMap = { value: null };
+queueMicrotask(() => upgradePaper(paperMaterial));   // thin-page transmission + page seams, after its own patch below
 paperMaterial.onBeforeCompile = sh => { // lines only on the faces that look up (the page), plain paper on the edges
   sh.uniforms.edgeMap = edgeMaterialMap;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUp = abs(objectNormal.y) > .5 ? 1.0 : 0.0;');
@@ -517,7 +596,7 @@ function drawPanel() {
   else if (selected?.kind === 'photo') panel.append(removeButton(selected));
 }
 function removeButton(b) {
-  return el('button', { class: 'act', onclick: () => { b.root.removeFromParent(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
+  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; b.root.removeFromParent(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
   const mat = coverMaterial(b.root), key = b.id; const st = saved.materials[key] ||= (PRESETS[key] || DEFAULT_COVER)();
@@ -610,10 +689,48 @@ for (const rec of saved.items) {
 for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
 
+// ── 06: imported Blender PBR materials: colour spaces checked, nothing else overridden ──
+const pbrReport = { materials: 0, fixed: 0 };
+world.traverse(o => { if (!o.isMesh) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { if (!m || m.userData.checked) continue; m.userData.checked = true; pbrReport.materials++;
+  for (const k of ['map', 'emissiveMap', 'sheenColorMap', 'specularColorMap']) if (m[k] && m[k].colorSpace !== THREE.SRGBColorSpace) { m[k].colorSpace = THREE.SRGBColorSpace; m[k].needsUpdate = true; pbrReport.fixed++; }
+  for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'clearcoatNormalMap', 'transmissionMap', 'thicknessMap', 'lightMap']) if (m[k] && m[k].colorSpace !== THREE.NoColorSpace && k !== 'lightMap') { m[k].colorSpace = THREE.NoColorSpace; m[k].needsUpdate = true; pbrReport.fixed++; } } });
+
+// ── 03: baked indirect light from Blender (lightmaps.json → per mesh texture on its second UV) ──
+// Blender bakes the indirect light to a texture per object (UV map «Lightmap»); lightmaps.json lists
+// { "object name": "file.webp" }. Where lightmaps exist, the probe and the hemisphere step back so the
+// indirect light is not counted twice. Until her bake is exported the file is simply absent.
+let lightmapsActive = false;
+try {
+  const list = await fetch('./lightmaps/lightmaps.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null);
+  if (list) {
+    const loader = new THREE.TextureLoader();
+    await Promise.all(Object.entries(list).map(async ([name, file]) => {
+      const o = world.getObjectByName(name); if (!o) return;
+      const tex = await loader.loadAsync('./lightmaps/' + file); tex.channel = 1; tex.flipY = false; tex.colorSpace = THREE.LinearSRGBColorSpace;
+      o.traverse(m => { if (m.isMesh && m.geometry.attributes.uv1) { m.material = m.material.clone(); m.material.lightMap = tex; m.material.lightMapIntensity = 1; lightmapsActive = true; } });
+    }));
+  }
+} catch (e) { console.warn('lightmaps', e); }
+
+// ── 04: the scene's own reflection probe (replaces the generic RoomEnvironment) ──
+// a cube capture from above the desk, PMREM-filtered: reflections and image-based fill come from her room
+const probeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+const probeCam = new THREE.CubeCamera(.05, 40, probeRT);
+let probeEnv = null;
+function refreshProbe() {
+  const fit = sun.userData.fit; if (!fit) return;
+  probeCam.position.set(fit.c.x, fit.c.y + .6, fit.c.z + 1.2);
+  const env = scene.environment, bg = scene.background; scene.environment = null;
+  probeCam.update(renderer, scene);
+  probeEnv?.dispose(); probeEnv = pmrem.fromCubemap(probeRT.texture).texture;
+  scene.environment = probeEnv; scene.background = bg;
+  if (lightmapsActive) { scene.environmentIntensity *= .5; hemi.intensity = 0; }
+}
+
 // ── her light studios ────────────────────────────────────────────────────
 const lightBtns = document.getElementById('lightBtns');
-const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'desk') === k), onclick: () => { saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
-applyLight(saved.light || 'desk'); drawLights();
+const drawLights = () => { lightBtns.innerHTML = ''; for (const [k, L] of Object.entries(LIGHTS)) lightBtns.append(el('button', { type: 'button', 'aria-pressed': String((saved.light || 'ref') === k), onclick: () => { saved.light = k; save(); applyLight(k); drawLights(); } }, L.name)); };
+applyLight(saved.light || 'ref'); drawLights();
 
 // ── the charms («الزينة»): hung on the cork board, gel physics ────────────
 let charms = [];
@@ -652,7 +769,7 @@ camera.position.set(...READY[0].pos); controls.target.set(...READY[0].at); drawS
 // Light really bounces, shadows soften with distance, the lamps light the room: it refines sample by sample
 // while nothing moves, and the normal view comes back the moment anything moves.
 const photoBtn = document.getElementById('photoBtn'), ptNote = document.getElementById('ptNote');
-const photo = { on: false, tracer: null, dirty: true, still: 0, lastPos: new THREE.Vector3(), lastQ: new THREE.Quaternion(), busy: false, light: -1 };
+const photo = { on: false, tracer: null, dirty: true, still: 0, lastPos: new THREE.Vector3(), lastQ: new THREE.Quaternion(), busy: false, light: -1, camDirty: true };
 photoBtn.onclick = async () => {
   photo.on = !photo.on; photoBtn.setAttribute('aria-pressed', String(photo.on)); photo.dirty = true; photo.still = 0;
   ptNote.style.display = photo.on ? 'block' : 'none';
@@ -662,7 +779,7 @@ photoBtn.onclick = async () => {
       const { WebGLPathTracer } = await import('three-gpu-pathtracer');
       photo.tracer = new WebGLPathTracer(renderer);
       photo.tracer.tiles.set(2, 2); photo.tracer.minSamples = 1; photo.tracer.renderScale = Math.min(1, 1.4 / renderer.getPixelRatio());
-      photo.tracer.dynamicLowRes = true; photo.tracer.lowResScale = .25; photo.tracer.bounces = 5; photo.tracer.filterGlossyFactor = .5;
+      photo.tracer.dynamicLowRes = true; photo.tracer.lowResScale = .25; photo.tracer.bounces = 6; photo.tracer.filterGlossyFactor = .5; photo.tracer.fadeDuration = 300; photo.tracer.multipleImportanceSampling = true;
     } catch (e) { console.warn('path tracer', e); ptNote.textContent = 'تعذّر تشغيل التصوير الواقعي على هذا الجهاز'; photo.on = false; photoBtn.setAttribute('aria-pressed', 'false'); }
     photo.busy = false;
   }
@@ -674,30 +791,74 @@ function renderPhoto(dt) {
   const camMoved = camera.position.distanceTo(photo.lastPos) > 2e-4 || camera.quaternion.angleTo(photo.lastQ) > 2e-4;
   photo.lastPos.copy(camera.position); photo.lastQ.copy(camera.quaternion);
   const moving = somethingMoves();
-  if (camMoved || moving) { photo.still = 0; if (moving) photo.dirty = true; return false; }
+  if (camMoved || moving) { photo.still = 0; photo.camDirty = true; if (moving) photo.dirty = true; return false; }
   if (photo.light !== lightVersion) { photo.light = lightVersion; photo.dirty = true; }
   photo.still += dt; if (photo.still < .5) return false;
-  if (photo.dirty) { ptNote.textContent = 'يحسب الضوء…'; photo.tracer.setScene(scene, camera); photo.dirty = false; }
-  else photo.tracer.updateCamera();
+  if (photo.dirty) { ptNote.textContent = 'يحسب الضوء…'; beam.visible = false; photo.tracer.setScene(scene, camera); photo.dirty = false; photo.camDirty = false; }
+  else if (photo.camDirty) { photo.tracer.updateCamera(); photo.camDirty = false; }   // accumulation resets only here
   photo.tracer.renderSample();
   ptNote.textContent = `تصوير واقعي · ${Math.floor(photo.tracer.samples)} عيّنة`;
   return true;
 }
 
 // contact shadows (ambient occlusion): books sit on the desk, corners darken, the way Blender shows them
-const composer = new EffectComposer(renderer);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));   // linear HDR, 4× MSAA
 composer.addPass(new RenderPass(scene, camera));
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-gtao.updateGtaoMaterial({ radius: .35, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+gtao.updateGtaoMaterial({ radius: .3, distanceExponent: 1.6, thickness: 1.0, scale: 1.0, samples: 16 });   // ~6 cm in the world: contact, not a dirty halo
+gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });   // edge-aware denoise
 gtao.blendIntensity = .95; composer.addPass(gtao);
+var bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .22, .35, 1.6); composer.addPass(bloom);   // only real highlights (lamp diffusers, hot spots) bloom
 composer.addPass(new OutputPass());
+// film look after the tone mapping: warm shadows, a soft vignette and a little grain
+var gradePass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uAmount: { value: 1 }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmount; uniform float uTime; varying vec2 vUv;
+    float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(.299, .587, .114));
+      c = mix(c, c * vec3(1.04, .99, .92), .5 * uAmount);                                         // a gentle warm grade
+      float v = smoothstep(1.0, .3, length((vUv - .5) * vec2(1.1, 1.))); c *= mix(1., .78 + .22 * v, uAmount);   // a light vignette
+      c += (rnd(vUv * 731.) - .5) * .012 * uAmount;                                               // a trace of grain (breaks banding)
+      gl_FragColor = vec4(c, 1.); }`,
+});
+composer.addPass(gradePass);
+applyLight(saved.light || 'ref');   // also captures the scene probe
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
+// ── 12: render on demand, adaptive resolution, and a measurements panel (key P) ──
+const perf = { dpr: Math.min(2, devicePixelRatio), max: Math.min(2, devicePixelRatio), active: performance.now(), sinceDraw: 0, acc: 0, n: 0, last: { fps: 0, ms: 0 }, t: 0 };
+const wake = () => { perf.active = performance.now(); };
+controls.addEventListener('change', wake);
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true });
+renderer.info.autoReset = false;
+const stats = el('pre', { class: 'glass', style: 'position:fixed;left:12px;bottom:12px;margin:0;padding:8px 10px;border-radius:10px;font:11px/1.45 ui-monospace,monospace;z-index:30;display:none;direction:ltr' });
+document.body.append(stats);
+addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P' || e.key === 'ح') stats.style.display = stats.style.display === 'none' ? 'block' : 'none'; });
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
-  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update(); if (!renderPhoto(dt)) composer.render();
+  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update();
+  // nothing moving and no input for 1.5 s: draw only twice a second (picks up late texture updates)
+  const moving = somethingMoves();
+  if (moving || pull) renderer.shadowMap.needsUpdate = true;   // conditional shadow updates: the camera alone never needs them
+  const busy = photo.on || moving || performance.now() - perf.active < 1500;
+  perf.sinceDraw += dt; if (!busy && perf.sinceDraw < .5) return;
+  perf.sinceDraw = 0;
+  const t0 = performance.now(); renderer.info.reset();
+  gradePass.uniforms.uTime.value = (gradePass.uniforms.uTime.value + 1.7) % 100;
+  if (!renderPhoto(dt)) composer.render();
+  const ms = performance.now() - t0; perf.acc += ms; perf.n++; perf.t += dt;
+  if (perf.t >= 2) {   // adaptive resolution: keep a frame under ~25 ms of GPU-side work
+    const avg = perf.acc / perf.n; perf.last = { fps: perf.n / perf.t, ms: avg };
+    const want = avg > 25 && perf.dpr > 1 ? perf.dpr - .25 : avg < 10 && perf.dpr < perf.max ? perf.dpr + .25 : perf.dpr;
+    if (busy && want !== perf.dpr) { perf.dpr = want; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
+    perf.acc = perf.n = perf.t = 0;
+    if (stats.style.display !== 'none') { const i = renderer.info;
+      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
+  }
 });
 </script>
 </body>
