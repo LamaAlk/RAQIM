@@ -203,7 +203,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
     if(!valid()){if(model)disposeModel(model);return}
     if(customCalendar){customCalendar.removeFromParent();disposeModel(customCalendar);customCalendar=undefined}
     originalCalendarChildren.forEach(o=>{if(o.parent!==calendarRoot)calendarRoot.add(o)});
-    if(model){customCalendar=fitModel(model,1.9,1.55,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent())}
+    if(model){customCalendar=fitModel(model,1.9,2.08,.065);calendarRoot.add(customCalendar);originalCalendarChildren.forEach(o=>o.removeFromParent())}
     loadedCalendarId=calId;
    }
    if(!valid())return;
@@ -370,6 +370,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  add('table',topWood);
  for(const [color,x,z,turn,seed] of [['#f6d860',.35,.95,.22,5],['#f5a3b5',-2.6,.85,-.15,6]] as const){
   const note=stickyNote(color,.4,.035,seed);note.rotation.set(-Math.PI/2,0,turn);note.position.set(x,tabletopY+.006,z);add('table',note);
+ }
+ // The frame of the scene: whatever the tilt, nothing above the board shows and only a sliver of the
+ // desk's side edges. Measured from the built meshes so it follows the desk and board sizes.
+ scene.scene.updateMatrixWorld(true);
+ {
+  const deskBox=new THREE.Box3().setFromObject(tabletopBounds),boardBox=new THREE.Box3().setFromObject(graph.get('board')),wallBox=new THREE.Box3().setFromObject(wall);
+  scene.viewLimits={top:boardBox.max.y,planes:[boardBox.max.z,wallBox.max.z],deskY:deskBox.max.y,minX:deskBox.min.x,maxX:deskBox.max.x,margin:.12};
  }
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
@@ -573,7 +580,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
    const object=scene.objects.get(id==='notebook'&&scene.objects.has('binder-sample')?'binder-sample':id);
    if(!object){button.style.visibility='hidden';continue;}
    if(id==='board'){focusBounds.setFromObject(object);focusPoint.set(focusBounds.max.x-.08,focusBounds.max.y-.08,focusBounds.max.z+.02);}
-   else{if(id==='calendar')focusPoint.set(.91,.067,-.70);else if(scene.objects.has('binder-sample'))focusPoint.set(.54,.092,-.435);else focusPoint.set(1.15,.11,-.62);object.localToWorld(focusPoint);}
+   else{if(id==='calendar')focusPoint.set(.91,.02,-.95);else if(scene.objects.has('binder-sample'))focusPoint.set(.54,.092,-.435);else focusPoint.set(1.15,.11,-.62);object.localToWorld(focusPoint);}
    const p=focusPoint;
    const local=focusLocal.copy(p).applyMatrix4(scene.camera.matrixWorldInverse);
    p.project(scene.camera);

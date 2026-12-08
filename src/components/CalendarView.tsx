@@ -1961,442 +1961,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     </div>
   );
 
-  return (
-    <div
-      ref={scrollRootRef}
-      style={
-        {
-          color: isDark ? darkModeTextColor : calPrefs.calendarTextHex || dk('#F4EFE6'),
-          '--workspace-font': calPrefs.contentFontCss || calPrefs.fontFamily,
-          '--cal-font-scale': String(calScale),
-        } as React.CSSProperties
-      }
-      className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-3 py-[20px] w-full flex flex-col"
-    >
-      <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
-        {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
-        <input
-          ref={nbPhotoInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleAddPhotoToNotebook(f);
-            e.target.value = '';
-          }}
-        />
-        <input
-          ref={nbStickerInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            const r = new FileReader();
-            r.onload = () => {
-              if (r.result) handleAddStickerToNotebook(String(r.result), f.name);
-            };
-            r.readAsDataURL(f);
-            e.target.value = '';
-          }}
-        />
-
-      {/* Main 3-Part Workspace (dir="rtl") — exact viewport height minus 20px top & 20px bottom margins, zero page scroll */}
-      <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
-        {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
-        <div
-          ref={tlFrameRef}
-          style={
-            {
-              '--tl-w': `clamp(205px, ${calPrefs.timelineWidthVw ?? 18}vw, 310px)`,
-              transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
-              ...tlFrame,
-              ...(tlFrame && timelineFolded ? { width: 14 } : undefined),
-              ...(previewOpen ? { left: 'auto', right: 0, top: 72, bottom: 76, height: 'auto', transform: 'none', width: timelineFolded ? 18 : 'min(300px, 30vw)' } : undefined),
-            } as React.CSSProperties
-          }
-          className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
-            timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
-          }`}
-        >
-          {/* The arrow in the middle of the board's left edge: folds the timeline board away and back */}
-          <button
-            type="button"
-            onClick={() => setTimelineFolded((v) => !v)}
-            aria-label={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
-            aria-expanded={!timelineFolded}
-            title={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
-            className={`hidden sm:flex absolute ${previewOpen && timelineFolded ? 'top-0 left-0' : 'top-1/2 -translate-y-1/2 -left-[11px]'} z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer`}
-          >
-            {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
-          </button>
-          <div
-            // the board holds to the bottom of the screen (with the page's bottom margin), in full screen or not
-            className={`h-full sm:flex sm:flex-col sm:justify-end transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
-            aria-hidden={timelineFolded || undefined}
-          >
-          {(!timelineFolded || !isSm) && <DailyGanttTimelineRail
-            project={effectiveProject}
-            projects={projects}
-            selectedDateStr={selectedDateStr}
-            selectedDateFormatted={selectedDateFormatted}
-            daySessions={selectedDaySessions}
-            timeConfig={timeConfig}
-            isDark={isDark}
-            calPrefs={calPrefs}
-            pbrPhysics={pbrPhysics}
-            raw4kTextureUrl={uncompressed4kTextures.timeline?.url}
-            pbrFrameCoverUrl={pbrCoverUrls.timelineFrame}
-            lightAngleDeg={pbrSettings.lightAngleDeg}
-            syncedHourDec={syncedHourDec}
-            isPlaying={timelinePlaying}
-            speedMult={timelineSpeedMult}
-            onTogglePlay={() => setTimelinePlaying((v) => !v)}
-            onToggleSpeed={() => setTimelineSpeedMult((s) => (s === 1 ? 8 : 1))}
-            onSnapToNow={() => {
-              setTimelinePlaying(false);
-              const d = new Date();
-              setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
-            }}
-            onSelectProject={(pid) => setSelectedProjectId(pid)}
-            onUpdateProjectNotebook={handleUpdateProjectNotebook}
-            onOpenManualEntry={onOpenManualEntry}
-          />}
-          </div>
-        </div>
-
-        {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
-        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
-          <div
-            data-material-surface="workspace"
-            className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
-              camOn ? 'min-h-[540px] h-[calc(100dvh-40px)] p-0 sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
-            } ${
-              ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
-            } ${
-              isDark
-                ? 'bg-[#141311] border border-[#2C2A26] sm:border-l-0'
-                : 'bg-[#f5f1e7] sm:border-l-0'
-            }`}
-          >
-
-          {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
-          <DeskPan
-            previewCover={previewCover}
-            previewSection={binderSection}
-            onPreviewChange={open => {
-              setPreviewOpen(open);
-              setCalendarHovered(false);
-              if (open) {
-                setBinderSection('plans');
-                setPreviewTimelineFolded(true);
-                if (ganttMode === 'plan' || ganttMode === 'plans_tool') setGanttMode('monthly');
-              }
-            }}
-            previewContent={{
-              typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentLineHeightPx:calPrefs.contentLineHeightPx,contentTextOffsetPx:calPrefs.contentTextOffsetPx},
-              renderedSpread: binderSection === 'pages',
-              notebook: { page: deskPage, count: deskPageCount, closed: binderSection === 'cover' },
-              onNotebookClosed: closed => {
-                setNotebookIsClosed(closed);
-                setBinderSection(closed ? 'cover' : 'plans');
-              },
-              onBinderOpen: () => setBinderSection(section => section === 'cover' || section === 'pages' ? 'plans' : section),
-              onNotebookPlans: () => openBookSection(true),
-              onNotebookPages: () => openBookSection(false),
-              books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
-              onPage: turnDeskPage,
-              onBookChange: onUpdateState ? book => onUpdateState(previous => ({
-                ...previous,
-                deskBooks: (previous.deskBooks?.length ? previous.deskBooks : DEFAULT_DESK_BOOKS)
-                  .map(item => item.id === book.id ? book : item),
-              })) : undefined,
-            }}
-            onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
-            enabled={camOn}
-            archive={archive}
-            onCloseArchive={()=>setArchive(null)}
-          >
-
-          {ganttMode !== 'plans_tool' && (
-            <>
-              {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
-              <div
-                ref={(n) => {
-                  (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
-                  calFrameRef(n);
-                }}
-                data-desk-projected="calendar"
-                data-desk-dark-paper={isDark ? 'true' : undefined}
-                data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
-                data-material-surface="calendar_paper"
-                dir="ltr"
-                onMouseEnter={() => { if (!previewOpen) setCalendarHovered(true); }}
-                onMouseLeave={() => setCalendarHovered(false)}
-                style={
-                  {
-                    '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
-                    '--cal-y': `${calendarOffset.y}vh`,
-                    ...calFrame,
-                    boxShadow: pbrPhysics.calendarShadow,
-                  } as React.CSSProperties
-                }
-                className={`${
-                  ganttMode === 'plan'
-                    ? 'sm:absolute sm:top-3 sm:bottom-3 sm:right-3 sm:left-12 sm:z-20'
-                    : 'desk-calendar-stage z-10'
-                } calendar-backdrop-panel rounded-[4px] p-2.5 sm:p-3.5 relative flex flex-col overflow-hidden transition-transform duration-200`}
-              >
-                {/* Monthly Stickers Anchored Inside Calendar Stage (Strictly Behind Open Book z-20) */}
-                {visibleStickers.map((st) => {
-                  const isSel = isEditingStickers && activeStickerId === st.id;
-                  const isPinned = Boolean(st.locked);
-                  return (
-                    <div
-                      key={st.id}
-                      style={{
-                        left: `${Math.max(0, Math.min(92, st.xPct))}%`,
-                        top: `${Math.max(0, st.yPx)}px`,
-                        width: `${st.widthPx}px`,
-                        transform: `rotate(${st.rotationDeg}deg)`,
-                      }}
-                      onPointerDown={(e) => {
-                        if (!isEditingStickers || isPinned) return;
-                        e.stopPropagation();
-                        setActiveStickerId(st.id);
-                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                        stickerDragRef.current = {
-                          id: st.id,
-                          mode: 'move',
-                          startClientX: e.clientX,
-                          startClientY: e.clientY,
-                          origXPct: st.xPct,
-                          origYPx: st.yPx,
-                          origWidthPx: st.widthPx,
-                        };
-                      }}
-                      onPointerMove={(e) => {
-                        const drag = stickerDragRef.current;
-                        const stageEl = deskStageRef.current;
-                        if (!drag || drag.id !== st.id || isPinned || !stageEl) return;
-                        const stageRect = stageEl.getBoundingClientRect();
-                        const stageW = Math.max(200, stageRect.width);
-                        const maxYPx = Math.max(80, Math.round(stageEl.clientHeight - 36));
-                        if (drag.mode === 'move') {
-                          const dxPct = ((e.clientX - drag.startClientX) / stageW) * 100;
-                          const dyPx = e.clientY - drag.startClientY;
-                          const nextXPct = Math.max(0, Math.min(92, +(drag.origXPct + dxPct).toFixed(2)));
-                          const nextYPx = Math.max(0, Math.min(maxYPx, Math.round(drag.origYPx + dyPx)));
-                          setStickers((prev) =>
-                            prev.map((item) =>
-                              item.id === st.id ? { ...item, xPct: nextXPct, yPx: nextYPx } : item
-                            )
-                          );
-                        } else {
-                          const delta = e.clientX - drag.startClientX;
-                          const nextW = Math.max(40, Math.min(280, Math.round(drag.origWidthPx + delta)));
-                          setStickers((prev) =>
-                            prev.map((item) => (item.id === st.id ? { ...item, widthPx: nextW } : item))
-                          );
-                        }
-                      }}
-                      onPointerUp={() => {
-                        stickerDragRef.current = null;
-                      }}
-                      className={`absolute z-20 select-none ${
-                        isEditingStickers
-                          ? isPinned
-                            ? 'pointer-events-auto cursor-default'
-                            : 'pointer-events-auto cursor-grab active:cursor-grabbing touch-none'
-                          : 'pointer-events-none'
-                      }`}
-                    >
-                      {isEditingStickers && (
-                        <div
-                          onPointerDown={(e) => e.stopPropagation()}
-                          className="absolute -top-7 right-0 flex items-center gap-0.5 bg-[#FFFFFF]/95 dark:bg-[#1D1C24]/95 rounded-lg px-1 py-0.5 shadow-md z-30"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingSticker(st);
-                              setShowStickerModal(true);
-                            }}
-                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
-                            title="تعديل الصورة والإطار"
-                          >
-                            <Pencil className="w-2.5 h-2.5" />
-                          </button>
-                          {!isPinned && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStickers((prev) =>
-                                  prev.map((item) =>
-                                    item.id === st.id
-                                      ? { ...item, rotationDeg: (item.rotationDeg + 15) % 360 }
-                                      : item
-                                  )
-                                )
-                              }
-                              className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
-                              title="تدوير"
-                            >
-                              <RotateCw className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              stickerDragRef.current = null;
-                              setStickers((prev) =>
-                                prev.map((item) =>
-                                  item.id === st.id ? { ...item, locked: !item.locked } : item
-                                )
-                              );
-                              setActiveStickerId(st.id);
-                            }}
-                            className={`h-5 px-1.5 rounded flex items-center gap-0.5 cursor-pointer text-[9px] font-alexandria ${
-                              isPinned
-                                ? 'bg-[#E4EFEA] text-[#283B33] font-bold'
-                                : 'hover:bg-[#E4EFEA] text-[#49494A] dark:text-[#C9C3D8]'
-                            }`}
-                            title={isPinned ? 'إلغاء تقييد الستكر' : 'تقييد الستكر'}
-                          >
-                            {isPinned ? <Lock className="w-2.5 h-2.5" /> : <Unlock className="w-2.5 h-2.5" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setStickers((prev) => prev.filter((item) => item.id !== st.id))}
-                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#F6ECEE] text-[#8E4C57] cursor-pointer"
-                            title="حذف"
-                          >
-                            <Trash2 className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
-                      )}
-                      <div
-                        style={{
-                          ...(st.hasFrame && st.frameShape !== 'contour'
-                            ? {
-                                borderStyle: 'solid',
-                                borderWidth: `${st.frameWidth}px`,
-                                borderColor: st.frameColor,
-                                borderRadius: st.frameShape === 'circle' ? '9999px' : '16px',
-                                overflow: 'hidden',
-                              }
-                            : {}),
-                          ...(isEditingStickers
-                            ? {
-                                boxShadow: isPinned
-                                  ? '0 0 0 1.5px rgba(51, 168, 103, 0.7)'
-                                  : isSel
-                                  ? '0 0 0 2px rgba(105, 95, 145, 0.85)'
-                                  : '0 0 0 1px rgba(150, 140, 180, 0.45)',
-                              }
-                            : {}),
-                        }}
-                        className="w-full"
-                      >
-                        <img
-                          src={st.imageDataUrl}
-                          alt=""
-                          draggable={false}
-                          className={`w-full h-auto block ${
-                            st.hasFrame && st.frameShape === 'circle'
-                              ? 'aspect-square object-cover'
-                              : 'object-contain'
-                          }`}
-                        />
-                      </div>
-                      {isEditingStickers && !isPinned && (
-                        <div
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setActiveStickerId(st.id);
-                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                            stickerDragRef.current = {
-                              id: st.id,
-                              mode: 'resize',
-                              startClientX: e.clientX,
-                              startClientY: e.clientY,
-                              origXPct: st.xPct,
-                              origYPx: st.yPx,
-                              origWidthPx: st.widthPx,
-                            };
-                          }}
-                          style={{ backgroundColor: '#E6E2F0', color: dk('#E6E2F0') }}
-                          className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full shadow flex items-center justify-center cursor-nwse-resize text-[9px] font-bold"
-                          title="سحب لتغيير الحجم"
-                        >
-                          ↔
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-                >
-                {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
-                </div>
-
-                <div data-desk-calendar-content data-desk-turn-sheet={previewOpen ? '' : undefined} className="relative z-10 flex flex-col flex-1 min-h-0">
-                  {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
-                  {ganttMode === 'daily' && (
-                    <div className="flex justify-end mb-1.5 shrink-0">{calendarScaleSwitch}</div>
-                  )}
-                  {/* Calendar Card Title (Hidden in Daily mode so only Year, Month, and Day appear) */}
-                  {ganttMode !== 'daily' && (
-                    <div
-                      onPointerDown={handleCalendarDragStart}
-                      onPointerMove={handleCalendarDragMove}
-                      onPointerUp={handleCalendarDragEnd}
-                      onPointerCancel={handleCalendarDragEnd}
-                      title="اسحب لتحريك التقويم على المكتب"
-                      className="flex items-center justify-between gap-2 mb-1.5 shrink-0 cursor-grab active:cursor-grabbing select-none touch-none"
-                    >
-                      <div className="flex items-baseline gap-2">
-                        <h2
-                          style={
-                            !isDark
-                              ? { color: calPrefs.calendarTextHex || '#7D6A54' }
-                              : undefined
-                          }
-                          className="text-base sm:text-lg font-alexandria font-bold text-[#7D6A54] dark:text-[#EAD8BC]"
-                        >
-                          {ganttMode === 'yearly'
-                            ? 'التقويم السنوي'
-                            : ganttMode === 'weekly'
-                            ? 'التقويم الأسبوعي'
-                            : ganttMode === 'plan'
-                            ? selectedProject?.name || 'عرض الخطة'
-                            : monthOnlyLabel}
-                        </h2>
-                        <span
-                          style={
-                            !isDark
-                              ? { color: calPrefs.calendarTextHex || '#7D6A54', fontSize: '12px' }
-                              : { fontSize: '12px' }
-                          }
-                          className="inline-flex items-center leading-none"
-                        >
-                          {(calPrefs.calendarNumberStyle || 'radial') === 'radial' ? (
-                            <SvgDigits value={viewYear} scaleMultiplier={1.05} />
-                          ) : (
-                            <span className="font-mono">{toArDigits(viewYear)}</span>
-                          )}
-                        </span>
-                      </div>
-                      {calendarScaleSwitch}
-                    </div>
-                  )}
-
-                  {/* Independent Day Squares Group (Monthly Mode) */}
-                  {ganttMode === 'monthly' && (() => {
+  /** On the 3D desk the calendar lies open upward: the top page carries the month, the bottom page the day.
+   *  The month grid is shared by the flat calendar and that top page. */
+  const splitDesk = previewOpen && archive !== 'calendar' && (ganttMode === 'monthly' || ganttMode === 'daily');
+  const stageMode = splitDesk ? 'daily' : ganttMode;
+  const renderMonthGrid = () => {
                     const gapX = calPrefs.dayCellGapXPx ?? calPrefs.dayCellGapPx ?? 4;
                     const gapY = calPrefs.dayCellGapYPx ?? calPrefs.dayCellGapPx ?? 4;
                     const marginTop = calPrefs.dayGroupMarginTopPx ?? 4;
@@ -2701,10 +2270,467 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         
                       </div>
                     );
-                  })()}
+  };
+
+  return (
+    <div
+      ref={scrollRootRef}
+      style={
+        {
+          color: isDark ? darkModeTextColor : calPrefs.calendarTextHex || dk('#F4EFE6'),
+          '--workspace-font': calPrefs.contentFontCss || calPrefs.fontFamily,
+          '--cal-font-scale': String(calScale),
+        } as React.CSSProperties
+      }
+      className="calendar-typo-scope flex-1 h-full overflow-y-auto sm:overflow-hidden overflow-x-hidden px-3 sm:pr-3 sm:pl-3 py-[20px] w-full flex flex-col"
+    >
+      <div ref={calendarCanvasRef} className="relative flex-1 min-h-0 flex flex-col">
+        {/* Hidden File Inputs for Left Atelier Rail (zero top bar) */}
+        <input
+          ref={nbPhotoInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) handleAddPhotoToNotebook(f);
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={nbStickerInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => {
+              if (r.result) handleAddStickerToNotebook(String(r.result), f.name);
+            };
+            r.readAsDataURL(f);
+            e.target.value = '';
+          }}
+        />
+
+      {/* Main 3-Part Workspace (dir="rtl") — exact viewport height minus 20px top & 20px bottom margins, zero page scroll */}
+      <div className="relative flex flex-col sm:flex-row gap-2.5 items-stretch w-full sm:h-[calc(100vh-40px)] max-w-full min-w-0 overflow-x-clip overflow-y-visible">
+        {/* 1. RIGHT RAIL: Daily Timeline Panel (strict calc(100vh - 40px) height with 20px top & bottom margins) */}
+        <div
+          ref={tlFrameRef}
+          style={
+            {
+              '--tl-w': `clamp(205px, ${calPrefs.timelineWidthVw ?? 18}vw, 310px)`,
+              transform: `translateX(${calPrefs.timelineOffsetX ?? 0}px)`,
+              ...tlFrame,
+              ...(tlFrame && timelineFolded ? { width: 14 } : undefined),
+              ...(previewOpen ? { left: 'auto', right: 0, top: 72, bottom: 76, height: 'auto', transform: 'none', width: timelineFolded ? 18 : 'min(300px, 30vw)' } : undefined),
+            } as React.CSSProperties
+          }
+          className={`relative sm:absolute sm:right-0 sm:top-0 sm:h-full sm:z-30 w-full shrink-0 transition-[transform,width] duration-300 ease-out ${
+            timelineFolded ? 'sm:w-[14px]' : 'sm:w-[var(--tl-w,235px)]'
+          }`}
+        >
+          {/* The arrow in the middle of the board's left edge: folds the timeline board away and back */}
+          <button
+            type="button"
+            onClick={() => setTimelineFolded((v) => !v)}
+            aria-label={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            aria-expanded={!timelineFolded}
+            title={timelineFolded ? 'إظهار اللوح الزمني' : 'طي اللوح الزمني'}
+            className={`hidden sm:flex absolute ${previewOpen && timelineFolded ? 'top-0 left-0' : 'top-1/2 -translate-y-1/2 -left-[11px]'} z-[45] w-[22px] h-12 rounded-full bg-[#141311]/85 hover:bg-[#141311] text-[#F3EFE6] items-center justify-center shadow-[0_6px_14px_-6px_rgba(0,0,0,0.5)] cursor-pointer`}
+          >
+            {timelineFolded ? <ChevronLeftIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
+          </button>
+          <div
+            // the board holds to the bottom of the screen (with the page's bottom margin), in full screen or not
+            className={`h-full sm:flex sm:flex-col sm:justify-end transition-opacity duration-200 ${timelineFolded ? 'sm:opacity-0 sm:pointer-events-none sm:invisible' : ''}`}
+            aria-hidden={timelineFolded || undefined}
+          >
+          {(!timelineFolded || !isSm) && <DailyGanttTimelineRail
+            project={effectiveProject}
+            projects={projects}
+            selectedDateStr={selectedDateStr}
+            selectedDateFormatted={selectedDateFormatted}
+            daySessions={selectedDaySessions}
+            timeConfig={timeConfig}
+            isDark={isDark}
+            calPrefs={calPrefs}
+            pbrPhysics={pbrPhysics}
+            raw4kTextureUrl={uncompressed4kTextures.timeline?.url}
+            pbrFrameCoverUrl={pbrCoverUrls.timelineFrame}
+            lightAngleDeg={pbrSettings.lightAngleDeg}
+            syncedHourDec={syncedHourDec}
+            isPlaying={timelinePlaying}
+            speedMult={timelineSpeedMult}
+            onTogglePlay={() => setTimelinePlaying((v) => !v)}
+            onToggleSpeed={() => setTimelineSpeedMult((s) => (s === 1 ? 8 : 1))}
+            onSnapToNow={() => {
+              setTimelinePlaying(false);
+              const d = new Date();
+              setSyncedHourDec(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600);
+            }}
+            onSelectProject={(pid) => setSelectedProjectId(pid)}
+            onUpdateProjectNotebook={handleUpdateProjectNotebook}
+            onOpenManualEntry={onOpenManualEntry}
+          />}
+          </div>
+        </div>
+
+        {/* 2. CENTER-LEFT STAGE: Studio Desk Board extended flush to the left edge */}
+        <div className="relative flex-1 min-w-0 flex flex-col sm:block">
+          <div
+            data-material-surface="workspace"
+            className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
+              camOn ? 'min-h-[540px] h-[calc(100dvh-40px)] p-0 sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
+            } ${
+              ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
+            } ${
+              isDark
+                ? 'bg-[#141311] border border-[#2C2A26] sm:border-l-0'
+                : 'bg-[#f5f1e7] sm:border-l-0'
+            }`}
+          >
+
+          {/* Drag the empty desk sideways to reach its other part (the three desk books) */}
+          <DeskPan
+            previewCover={previewCover}
+            previewSection={binderSection}
+            onPreviewChange={open => {
+              setPreviewOpen(open);
+              setCalendarHovered(false);
+              if (open) {
+                setBinderSection('plans');
+                setPreviewTimelineFolded(true);
+                if (ganttMode === 'plan' || ganttMode === 'plans_tool') setGanttMode('monthly');
+              }
+            }}
+            previewContent={{
+              typography: {contentFontCss:calPrefs.contentFontCss,contentFontSizePx:calPrefs.contentFontSizePx,contentLineHeightPx:calPrefs.contentLineHeightPx,contentTextOffsetPx:calPrefs.contentTextOffsetPx},
+              renderedSpread: binderSection === 'pages',
+              notebook: { page: deskPage, count: deskPageCount, closed: binderSection === 'cover' },
+              onNotebookClosed: closed => {
+                setNotebookIsClosed(closed);
+                setBinderSection(closed ? 'cover' : 'plans');
+              },
+              onBinderOpen: () => setBinderSection(section => section === 'cover' || section === 'pages' ? 'plans' : section),
+              onNotebookPlans: () => openBookSection(true),
+              onNotebookPages: () => openBookSection(false),
+              books: state.deskBooks?.length ? state.deskBooks : DEFAULT_DESK_BOOKS,
+              onPage: turnDeskPage,
+              onBookChange: onUpdateState ? book => onUpdateState(previous => ({
+                ...previous,
+                deskBooks: (previous.deskBooks?.length ? previous.deskBooks : DEFAULT_DESK_BOOKS)
+                  .map(item => item.id === book.id ? book : item),
+              })) : undefined,
+            }}
+            onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
+            enabled={camOn}
+            archive={archive}
+            onCloseArchive={()=>setArchive(null)}
+          >
+
+          {ganttMode !== 'plans_tool' && (
+            <>
+              {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
+              {splitDesk && (
+                <div
+                  data-desk-projected="calendar-top"
+                  data-desk-dark-paper={isDark ? 'true' : undefined}
+                  data-material-surface="calendar_paper"
+                  dir="ltr"
+                  aria-label="تقويم الشهر"
+                  className="calendar-backdrop-panel desk-calendar-top absolute rounded-[4px] p-2.5 sm:p-3.5 flex flex-col overflow-hidden"
+                >
+                  <div className="flex items-baseline gap-2 mb-1.5 shrink-0" dir="rtl">
+                    <h2 style={!isDark ? { color: calPrefs.calendarTextHex || '#7D6A54' } : undefined}
+                      className="text-base sm:text-lg font-alexandria font-bold text-[#7D6A54] dark:text-[#EAD8BC]">{monthOnlyLabel}</h2>
+                    <span style={!isDark ? { color: calPrefs.calendarTextHex || '#7D6A54', fontSize: '12px' } : { fontSize: '12px' }}
+                      className="inline-flex items-center leading-none">
+                      {(calPrefs.calendarNumberStyle || 'radial') === 'radial' ? <SvgDigits value={viewYear} scaleMultiplier={1.05} /> : <span className="font-mono">{toArDigits(viewYear)}</span>}
+                    </span>
+                  </div>
+                  {renderMonthGrid()}
+                </div>
+              )}
+              <div
+                ref={(n) => {
+                  (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
+                  calFrameRef(n);
+                }}
+                data-desk-projected="calendar"
+                data-desk-dark-paper={isDark ? 'true' : undefined}
+                data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
+                data-material-surface="calendar_paper"
+                dir="ltr"
+                onMouseEnter={() => { if (!previewOpen) setCalendarHovered(true); }}
+                onMouseLeave={() => setCalendarHovered(false)}
+                style={
+                  {
+                    '--cal-x': `${calendarOffset.x + (calendarShiftLeft ? -3.5 : 0)}vw`,
+                    '--cal-y': `${calendarOffset.y}vh`,
+                    ...calFrame,
+                    boxShadow: pbrPhysics.calendarShadow,
+                  } as React.CSSProperties
+                }
+                className={`${
+                  ganttMode === 'plan'
+                    ? 'sm:absolute sm:top-3 sm:bottom-3 sm:right-3 sm:left-12 sm:z-20'
+                    : 'desk-calendar-stage z-10'
+                } calendar-backdrop-panel rounded-[4px] p-2.5 sm:p-3.5 relative flex flex-col overflow-hidden transition-transform duration-200`}
+              >
+                {/* Monthly Stickers Anchored Inside Calendar Stage (Strictly Behind Open Book z-20) */}
+                {visibleStickers.map((st) => {
+                  const isSel = isEditingStickers && activeStickerId === st.id;
+                  const isPinned = Boolean(st.locked);
+                  return (
+                    <div
+                      key={st.id}
+                      style={{
+                        left: `${Math.max(0, Math.min(92, st.xPct))}%`,
+                        top: `${Math.max(0, st.yPx)}px`,
+                        width: `${st.widthPx}px`,
+                        transform: `rotate(${st.rotationDeg}deg)`,
+                      }}
+                      onPointerDown={(e) => {
+                        if (!isEditingStickers || isPinned) return;
+                        e.stopPropagation();
+                        setActiveStickerId(st.id);
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        stickerDragRef.current = {
+                          id: st.id,
+                          mode: 'move',
+                          startClientX: e.clientX,
+                          startClientY: e.clientY,
+                          origXPct: st.xPct,
+                          origYPx: st.yPx,
+                          origWidthPx: st.widthPx,
+                        };
+                      }}
+                      onPointerMove={(e) => {
+                        const drag = stickerDragRef.current;
+                        const stageEl = deskStageRef.current;
+                        if (!drag || drag.id !== st.id || isPinned || !stageEl) return;
+                        const stageRect = stageEl.getBoundingClientRect();
+                        const stageW = Math.max(200, stageRect.width);
+                        const maxYPx = Math.max(80, Math.round(stageEl.clientHeight - 36));
+                        if (drag.mode === 'move') {
+                          const dxPct = ((e.clientX - drag.startClientX) / stageW) * 100;
+                          const dyPx = e.clientY - drag.startClientY;
+                          const nextXPct = Math.max(0, Math.min(92, +(drag.origXPct + dxPct).toFixed(2)));
+                          const nextYPx = Math.max(0, Math.min(maxYPx, Math.round(drag.origYPx + dyPx)));
+                          setStickers((prev) =>
+                            prev.map((item) =>
+                              item.id === st.id ? { ...item, xPct: nextXPct, yPx: nextYPx } : item
+                            )
+                          );
+                        } else {
+                          const delta = e.clientX - drag.startClientX;
+                          const nextW = Math.max(40, Math.min(280, Math.round(drag.origWidthPx + delta)));
+                          setStickers((prev) =>
+                            prev.map((item) => (item.id === st.id ? { ...item, widthPx: nextW } : item))
+                          );
+                        }
+                      }}
+                      onPointerUp={() => {
+                        stickerDragRef.current = null;
+                      }}
+                      className={`absolute z-20 select-none ${
+                        isEditingStickers
+                          ? isPinned
+                            ? 'pointer-events-auto cursor-default'
+                            : 'pointer-events-auto cursor-grab active:cursor-grabbing touch-none'
+                          : 'pointer-events-none'
+                      }`}
+                    >
+                      {isEditingStickers && (
+                        <div
+                          onPointerDown={(e) => e.stopPropagation()}
+                          className="absolute -top-7 right-0 flex items-center gap-0.5 bg-[#FFFFFF]/95 dark:bg-[#1D1C24]/95 rounded-lg px-1 py-0.5 shadow-md z-30"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSticker(st);
+                              setShowStickerModal(true);
+                            }}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                            title="تعديل الصورة والإطار"
+                          >
+                            <Pencil className="w-2.5 h-2.5" />
+                          </button>
+                          {!isPinned && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStickers((prev) =>
+                                  prev.map((item) =>
+                                    item.id === st.id
+                                      ? { ...item, rotationDeg: (item.rotationDeg + 15) % 360 }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#EEEEF0] dark:hover:bg-[#282631] cursor-pointer"
+                              title="تدوير"
+                            >
+                              <RotateCw className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              stickerDragRef.current = null;
+                              setStickers((prev) =>
+                                prev.map((item) =>
+                                  item.id === st.id ? { ...item, locked: !item.locked } : item
+                                )
+                              );
+                              setActiveStickerId(st.id);
+                            }}
+                            className={`h-5 px-1.5 rounded flex items-center gap-0.5 cursor-pointer text-[9px] font-alexandria ${
+                              isPinned
+                                ? 'bg-[#E4EFEA] text-[#283B33] font-bold'
+                                : 'hover:bg-[#E4EFEA] text-[#49494A] dark:text-[#C9C3D8]'
+                            }`}
+                            title={isPinned ? 'إلغاء تقييد الستكر' : 'تقييد الستكر'}
+                          >
+                            {isPinned ? <Lock className="w-2.5 h-2.5" /> : <Unlock className="w-2.5 h-2.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStickers((prev) => prev.filter((item) => item.id !== st.id))}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-[#F6ECEE] text-[#8E4C57] cursor-pointer"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      )}
+                      <div
+                        style={{
+                          ...(st.hasFrame && st.frameShape !== 'contour'
+                            ? {
+                                borderStyle: 'solid',
+                                borderWidth: `${st.frameWidth}px`,
+                                borderColor: st.frameColor,
+                                borderRadius: st.frameShape === 'circle' ? '9999px' : '16px',
+                                overflow: 'hidden',
+                              }
+                            : {}),
+                          ...(isEditingStickers
+                            ? {
+                                boxShadow: isPinned
+                                  ? '0 0 0 1.5px rgba(51, 168, 103, 0.7)'
+                                  : isSel
+                                  ? '0 0 0 2px rgba(105, 95, 145, 0.85)'
+                                  : '0 0 0 1px rgba(150, 140, 180, 0.45)',
+                              }
+                            : {}),
+                        }}
+                        className="w-full"
+                      >
+                        <img
+                          src={st.imageDataUrl}
+                          alt=""
+                          draggable={false}
+                          className={`w-full h-auto block ${
+                            st.hasFrame && st.frameShape === 'circle'
+                              ? 'aspect-square object-cover'
+                              : 'object-contain'
+                          }`}
+                        />
+                      </div>
+                      {isEditingStickers && !isPinned && (
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setActiveStickerId(st.id);
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                            stickerDragRef.current = {
+                              id: st.id,
+                              mode: 'resize',
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              origXPct: st.xPct,
+                              origYPx: st.yPx,
+                              origWidthPx: st.widthPx,
+                            };
+                          }}
+                          style={{ backgroundColor: '#E6E2F0', color: dk('#E6E2F0') }}
+                          className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full shadow flex items-center justify-center cursor-nwse-resize text-[9px] font-bold"
+                          title="سحب لتغيير الحجم"
+                        >
+                          ↔
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+                >
+                {/* ورق التقويم: لون واحد من الكلاس فقط، بلا خامات ولا طبقات */}
+                </div>
+
+                <div data-desk-calendar-content data-desk-turn-sheet={previewOpen ? '' : undefined} className="relative z-10 flex flex-col flex-1 min-h-0">
+                  {/* Daily mode has no title row: the year / month / day switch sits alone at the top */}
+                  {stageMode === 'daily' && (
+                    <div className="flex justify-end mb-1.5 shrink-0">{calendarScaleSwitch}</div>
+                  )}
+                  {/* Calendar Card Title (Hidden in Daily mode so only Year, Month, and Day appear) */}
+                  {stageMode !== 'daily' && (
+                    <div
+                      onPointerDown={handleCalendarDragStart}
+                      onPointerMove={handleCalendarDragMove}
+                      onPointerUp={handleCalendarDragEnd}
+                      onPointerCancel={handleCalendarDragEnd}
+                      title="اسحب لتحريك التقويم على المكتب"
+                      className="flex items-center justify-between gap-2 mb-1.5 shrink-0 cursor-grab active:cursor-grabbing select-none touch-none"
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <h2
+                          style={
+                            !isDark
+                              ? { color: calPrefs.calendarTextHex || '#7D6A54' }
+                              : undefined
+                          }
+                          className="text-base sm:text-lg font-alexandria font-bold text-[#7D6A54] dark:text-[#EAD8BC]"
+                        >
+                          {ganttMode === 'yearly'
+                            ? 'التقويم السنوي'
+                            : ganttMode === 'weekly'
+                            ? 'التقويم الأسبوعي'
+                            : ganttMode === 'plan'
+                            ? selectedProject?.name || 'عرض الخطة'
+                            : monthOnlyLabel}
+                        </h2>
+                        <span
+                          style={
+                            !isDark
+                              ? { color: calPrefs.calendarTextHex || '#7D6A54', fontSize: '12px' }
+                              : { fontSize: '12px' }
+                          }
+                          className="inline-flex items-center leading-none"
+                        >
+                          {(calPrefs.calendarNumberStyle || 'radial') === 'radial' ? (
+                            <SvgDigits value={viewYear} scaleMultiplier={1.05} />
+                          ) : (
+                            <span className="font-mono">{toArDigits(viewYear)}</span>
+                          )}
+                        </span>
+                      </div>
+                      {calendarScaleSwitch}
+                    </div>
+                  )}
+
+                  {/* Independent Day Squares Group (Monthly Mode) */}
+                  {stageMode === 'monthly' && renderMonthGrid()}
 
                   {/* Daily Mode inside the exact same fixed calendar stage with one unified background */}
-                  {ganttMode === 'daily' && (
+                  {stageMode === 'daily' && (
                     <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
                       {previewOpen && (
                         <div className="mx-auto max-w-[42rem] px-2" style={{ color: calPrefs.calendarTextHex || undefined }}>
@@ -2891,7 +2917,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </div>
                     </div>
                   )}
-                  {previewOpen && (ganttMode === 'monthly' || ganttMode === 'daily') && (
+                  {previewOpen && !splitDesk && (ganttMode === 'monthly' || ganttMode === 'daily') && (
                     <DeskPageGrip direction={ganttMode === 'monthly' ? 'up' : 'down'}
                       className={`desk-calendar-turn ${ganttMode === 'monthly' ? 'bottom-0' : 'top-0'}`}
                       label={ganttMode === 'monthly' ? 'اسحب لأعلى لفتح تقويم اليوم' : 'اسحب لأسفل للعودة إلى الشهر'}

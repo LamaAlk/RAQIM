@@ -16,7 +16,9 @@ export type DeskBookContent = {
 
 type ProjectedSurface = { id:string; objectId?:string; left:number; top:number; width:number; depth:number; height:number };
 const surfaces:readonly ProjectedSurface[] = [
-  { id: 'calendar', objectId: 'calendar', left: -.95, top: -.74, width: 1.9, depth: 1.55, height: .0645 },
+  // The open calendar (DeskModels.calendarModel): the day page in front of the spiral, the month page behind it.
+  { id: 'calendar', objectId: 'calendar', left: -.95, top: .1, width: 1.9, depth: 1, height: .0645 },
+  { id: 'calendar-top', objectId: 'calendar', left: -.95, top: -.98, width: 1.9, depth: 1, height: .0185 },
   { id: 'notebook', objectId: 'notebook', left: -1.19, top: -.66, width: 2.38, depth: 1.32, height: .107 },
   { id: 'side-book', left: -.93, top: -.68, width: 1.86, depth: 1.36, height: .108 },
   { id: 'book-ribbon', left: .04, top: -.77, width: .41, depth: .3, height: .118 },

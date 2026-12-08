@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {keepInsideView,type ViewLimits} from './ViewLimits';
 import { RenderEffects } from './RenderEffects';
 import {beginBootPhase, recordFrame, wantsFrameSamples} from '../utils/bootProfiler';
 import {setActiveSceneForExport} from './exportGlb';
@@ -125,6 +126,8 @@ export class SceneManager {
  }
  zoomCamera(delta:number){this.frameSurface=null;this.destination=null;this.camera.fov=THREE.MathUtils.clamp(this.camera.fov+delta,15,85);this.camera.updateProjectionMatrix()}
  viewPose(){return {position:this.camera.position.clone(),target:this.target.clone(),fov:this.camera.fov}}
+ /** The frame the camera must stay inside (see ViewLimits.ts); null turns it off. */
+ viewLimits:ViewLimits|null=null;
  releaseCamera(){this.frameSurface=null;this.destination=null}
  moveCamera(position:THREE.Vector3,target:THREE.Vector3,fov=45,options:{immediate?:boolean;orbit?:boolean}={}){
   if(this.disposed)return;
@@ -203,6 +206,14 @@ export class SceneManager {
   this.frameDepth=THREE.MathUtils.lerp(this.frameDepth,this.frameDepthGoal,easing);
   this.frameLift=THREE.MathUtils.lerp(this.frameLift,this.frameLiftGoal,easing);
   if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
+  if(this.viewLimits&&!this.frameSurface){
+   const distance=Math.max(.01,this.target.distanceTo(this.camera.position));
+   if(keepInsideView(this.camera,this.viewLimits)){
+    this.target.copy(this.camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion),distance);
+    const d=this.destination;
+    if(d&&this.camera.position.distanceToSquared(d.position)<1e-4){d.fov=this.camera.fov;this.destination=null}
+   }
+  }
   const sample=wantsFrameSamples();
   const started=sample?performance.now():0;
   const finishFirst=this.firstRender?beginBootPhase('scene: first render submission'):undefined;

@@ -2153,6 +2153,22 @@ img {
 [data-desk-projection="3d"] [data-desk-projected="calendar"][data-desk-dark-paper] {
   background-color: #2c241d;
 }
+/* The calendar lies open upward on the desk: two pages of the same width, each 1.9 : 1 like the
+   3D sheets they are projected onto (DeskModels.calendarModel). Top page = month, bottom = day. */
+[data-desk-projection="3d"] [data-desk-projected="calendar"],
+[data-desk-projection="3d"] [data-desk-projected="calendar-top"] {
+  width: min(calc(100% - 24px), max(var(--cal-w, 46vw), 500px)) !important;
+  height: auto !important;
+  aspect-ratio: 1.9 / 1;
+}
+[data-desk-projection="3d"] [data-desk-projected="calendar-top"] {
+  position: absolute;
+  z-index: 10;
+  background-color: #faf7f0;
+}
+[data-desk-projection="3d"] [data-desk-projected="calendar-top"][data-desk-dark-paper] {
+  background-color: #2c241d;
+}
 /* Light on the live pages: the projection loop (DeskSurfaceProjection.ts) writes where the strongest lamp
    falls (--page-light-x/y), how wide its pool is, and how dark the room is. These two multiply layers
    shade the page with that light, the paper's fibre and the dip toward the binding, as the 3D paper is. */
@@ -2181,6 +2197,12 @@ img {
     linear-gradient(90deg, rgba(92, 70, 48, .34) 0, rgba(120, 96, 70, .14) 2.6%, rgba(255, 255, 255, 0) 9%),
     linear-gradient(0deg, rgba(110, 88, 64, .12) 0, rgba(255, 255, 255, 0) 3%),
     linear-gradient(270deg, rgba(110, 88, 64, .1) 0, rgba(255, 255, 255, 0) 2%);
+}
+/* The top page of the open calendar: its spiral runs along the bottom edge. */
+[data-desk-projection="3d"] [data-desk-projected="calendar-top"][data-desk-lit]::before {
+  background:
+    linear-gradient(0deg, rgba(70, 56, 40, .28) 0, rgba(110, 90, 68, .1) 2.2%, rgba(255, 255, 255, 0) 7%),
+    linear-gradient(180deg, rgba(100, 80, 60, .1) 0, rgba(255, 255, 255, 0) 2.5%);
 }
 /* The desk calendar: the sheets bow away from the spiral along the top edge. */
 [data-desk-projection="3d"] [data-desk-projected="calendar"][data-desk-lit]::before {
@@ -2558,7 +2580,7 @@ img {
 
 /* Archived planner content opens in a separate window, never projected onto the desk. */
 .raqim-archive-content>[data-desk-projected]{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:100%!important;visibility:visible!important;pointer-events:auto!important;max-width:none!important;max-height:none!important;box-shadow:none!important;background-image:none!important}
-.raqim-archive-content[data-raqim-archive="binder"] [data-desk-projected="calendar"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="binder"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="notebook"]{display:none!important}
+.raqim-archive-content [data-desk-projected="calendar-top"],.raqim-archive-content[data-raqim-archive="binder"] [data-desk-projected="calendar"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="binder"],.raqim-archive-content[data-raqim-archive="calendar"] [data-desk-projected="notebook"]{display:none!important}
 .raqim-archive-content[data-raqim-archive="binder"]>[data-desk-projected="binder"]{background:#fff;color:#222}
 .raqim-archive-content[data-raqim-archive="binder"] [data-desk-projected="notebook"]{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;height:auto!important;visibility:visible!important;pointer-events:auto!important}
 
