@@ -38,7 +38,9 @@ function periodicNoise(size: number, period: number, seed: number) {
 
 /** Pebbled hide: a tileable cellular field (distance to the second-nearest grain minus the nearest)
  *  gives rounded grains parted by fine creases, the way real full-grain leather is. */
+const leatherHeights = new Map<number, Float32Array>(); // the leather colour and its normals share one field
 function leatherHeight(size: number) {
+  const hit = leatherHeights.get(size); if (hit) return hit;
   const cells = 72, random = stream(7);
   const points = Float32Array.from({ length: cells * cells * 2 }, () => random());
   const height = new Float32Array(size * size);
@@ -50,7 +52,7 @@ function leatherHeight(size: number) {
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         const px = cx + i, py = cy + j;
         const k = ((((py % cells) + cells) % cells) * cells + (((px % cells) + cells) % cells)) * 2;
-        const d = Math.hypot(px + points[k] - gx, py + points[k + 1] - gy);
+        const ex = px + points[k] - gx, ey = py + points[k + 1] - gy, d = Math.sqrt(ex * ex + ey * ey);
         if (d < first) { second = first; first = d; } else if (d < second) second = d;
       }
       height[y * size + x] = Math.min(1, (second - first) * 2.2);
@@ -58,6 +60,7 @@ function leatherHeight(size: number) {
   }
   const broad = periodicNoise(size, 6, 11), fine = periodicNoise(size, 96, 13);
   for (let i = 0; i < height.length; i++) height[i] = Math.sqrt(height[i]) * .8 + broad[i] * .14 + fine[i] * .06;
+  leatherHeights.set(size, height);
   return height;
 }
 
@@ -75,7 +78,10 @@ function paperHeight(size: number) {
     const dx = Math.cos(angle) * length, dy = Math.sin(angle) * length, bend = (random() - .5) * 4;
     ctx.strokeStyle = `rgba(255,255,255,${.05 + random() * .12})`;
     ctx.lineWidth = (.6 + random() * .9) * k;
+    // the wrapped copies that fall wholly outside the tile draw nothing: skip them (same pixels, ~9x fewer strokes)
+    const reach = length + Math.abs(bend) + ctx.lineWidth + 2;
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      if (x + ox + reach < 0 || x + ox - reach > size || y + oy + reach < 0 || y + oy - reach > size) continue;
       ctx.beginPath();
       ctx.moveTo(x + ox, y + oy);
       ctx.quadraticCurveTo(x + ox + dx / 2 - dy / length * bend, y + oy + dy / 2 + dx / length * bend, x + ox + dx, y + oy + dy);
