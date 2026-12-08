@@ -829,7 +829,7 @@ function studioPanel(b) {
   const adapter = studioAdapter(b, studioSlot), host = el('div');
   if (!adapter) { box.append(el('p', { class: 'note' }, 'هذا الجزء غير موجود في هذا الكتاب.')); return box; }
   box.append(host);
-  studioHandle = mountStudio(host, { bookId: b.id, slot: studioSlot, adapter, initialPreset: studioPreset(b, studioSlot), libraryBaseURL: null });
+  studioHandle = mountStudio(host, { bookId: b.id, slot: studioSlot, adapter, initialPreset: studioPreset(b, studioSlot) });
   if (studioSlot === 'front') box.append(el('button', { class: 'act', type: 'button', onclick: async () => {
     const r = studioHandle.getRecipe();
     for (const s of ['back', 'spine']) { const a = studioAdapter(b, s); if (a) { await a.apply(r); await saveRecipe(b.id, s, r); } }

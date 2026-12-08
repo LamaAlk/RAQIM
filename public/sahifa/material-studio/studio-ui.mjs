@@ -1,11 +1,10 @@
 import {PRESETS,DEFAULT_PRESET,FAMILY_LABEL,MAP_LABEL,COMMON_CONTROLS,FAMILY_CONTROLS,FUR_CONTROLS,SIMPLE_MAPS,ADV_MAPS,newRecipe,changePreset,defaultMap,sanitizeRecipe} from './material-core.mjs';
-import {REFERENCE_LIBRARY,loadLibraryRecipe} from './reference-library.mjs';
 import {addImage,saveRecipe,loadRecipe,importPack,exportPack,downloadBlob} from './asset-store.mjs';
 const el=(tag,props={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(k==='class')n.className=v;else if(k==='checked')n.checked=v;else if(k==='value')n.value=v;else n.setAttribute(k,v);}for(const child of children)n.append(child);return n;};
 const clone=r=>structuredClone(r);
 // Adapter: apply(recipe) -> actual scene, preview(recipe) -> cheap uniforms, reset() -> authored Blender material.
 // No changes until user chooses a preset or edits a parameter; opening the editor is read-only.
-export function mountStudio(host,{bookId,slot,adapter,initialPreset='leatherNatural',libraryBaseURL=null,onStatus=()=>{}}){
+export function mountStudio(host,{bookId,slot,adapter,initialPreset='leatherNatural',onStatus=()=>{}}){
  let recipe=newRecipe(initialPreset),committed=null,undo=[],redo=[],rev=0,closed=false,timer,advanced=false,compare=false;
  const root=el('section',{class:'rq-studio',dir:'rtl'});host.append(root);
  const status=el('div',{class:'rq-status',role:'status','aria-live':'polite'});
@@ -22,7 +21,6 @@ export function mountStudio(host,{bookId,slot,adapter,initialPreset='leatherNatu
  function draw(){if(closed)return;root.replaceChildren(el('h3',{},'خامات الكتاب'));
   const families=el('div',{class:'rq-tabs'});for(const [key,label] of Object.entries(FAMILY_LABEL))families.append(el('button',{type:'button','aria-pressed':String(recipe.family===key),onclick:()=>{snapshot();recipe=changePreset(recipe,DEFAULT_PRESET[key]);draw();commit();}},label));root.append(families);
   const presets=el('div',{class:'rq-tabs'});for(const [id,p] of Object.entries(PRESETS))if(p.family===recipe.family)presets.append(el('button',{type:'button','aria-pressed':String(recipe.preset===id),onclick:()=>{snapshot();recipe=changePreset(recipe,id);draw();commit();}},p.label));root.append(presets);
-  if(libraryBaseURL&&recipe.family==='fur'){const gallery=el('div',{class:'rq-gallery'});for(const entry of REFERENCE_LIBRARY){const img=el('img',{src:new URL(entry.albedo,libraryBaseURL).href,alt:'',loading:'lazy'});gallery.append(el('button',{type:'button',onclick:async()=>{const id=++rev;try{say('تحميل الخامة…');const next=await loadLibraryRecipe(entry,libraryBaseURL);if(closed||id!==rev)return;snapshot();recipe=next;draw();commit();}catch(e){say(e.message);}}},img,el('span',{},entry.label)));}root.append(gallery);}
   const color=el('input',{type:'color',value:recipe.props.color,'aria-label':'لون الخامة'});color.onchange=()=>{snapshot();recipe.props.color=color.value;adapter.preview?.(recipe);commit();};root.append(el('label',{class:'rq-row'},'لون الخامة',color));
   for(const args of [...COMMON_CONTROLS,...FAMILY_CONTROLS[recipe.family]])slider(root,recipe.props,...args);
   if(recipe.family==='fur'){for(const args of FUR_CONTROLS)slider(root,recipe.fur,...args);root.append(el('label',{},el('input',{type:'checkbox',checked:recipe.fur.flowFromNormal,onchange:e=>{snapshot();recipe.fur.flowFromNormal=e.target.checked;commit();}}),'تقدير اتجاه الوبر من النورمال (تقريبي)'));}
