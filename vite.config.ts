@@ -2,7 +2,6 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
-import { viteSingleFile } from 'vite-plugin-singlefile';
 
 export default defineConfig(() => {
   return {
@@ -10,11 +9,14 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      viteSingleFile({ removeViteModuleLoader: true }),
     ],
+    // Normal multi-file build (was one 26 MB index.html with every image, model and font inlined as
+    // base64): the browser parsed all of it before the first frame, nothing was cached between visits,
+    // and bundled images saved in settings were copied into localStorage as megabytes of text.
+    // Now assets are separate hashed files (cached), and heavy pages load when opened.
     build: {
-      cssCodeSplit: false,
-      assetsInlineLimit: 100_000_000,
+      assetsInlineLimit: 4096,
+      chunkSizeWarningLimit: 4000,
     },
     resolve: {
       alias: {

@@ -50,7 +50,7 @@ import { SahifaDial, DialAnchor } from './SahifaDial';
 import { ElementsDial } from './ElementsDial';
 import { LibraryPanel } from './DialPanels';
 import { SahifaAddBar } from './SahifaAddBar';
-import { BookDesignerPage } from './BookDesignerPage';
+const BookDesignerPage = React.lazy(() => import('./BookDesignerPage').then(m => ({ default: m.BookDesignerPage })));
 import { MAX_NOTEBOOK_PAGES, requestRibbonsPanel } from './NotebookRibbons';
 import { readyCoverById, readyTextureById, reliefNormal, requestMaterials } from '../utils/readyTextures';
 import { MaterialsFolder } from './MaterialsFolder';
@@ -3021,7 +3021,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             )}
             {!visitStickers && (
               <SahifaAddBar
-                renderAdditions={close => <BookDesignerPage onClose={close} />}
+                renderAdditions={close => <React.Suspense fallback={<div className="fixed inset-0 z-[90] grid place-items-center bg-[#ece6dc] text-sm">جارٍ فتح تصميم الكتب…</div>}><BookDesignerPage onClose={close} /></React.Suspense>}
                 topView
                 onAgenda={() => setShowNewPlanModal(true)}
                 onEvent={() => window.dispatchEvent(new CustomEvent('raqim:add-task'))}
