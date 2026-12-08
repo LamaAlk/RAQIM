@@ -13,13 +13,36 @@ uniform float woodRoughness;
 varying vec3 vWoodPosition;
 varying vec3 vWoodNormal;
 
+// The wood is tiled without showing the tiles: every cell of the tiling takes the image from a random
+// offset, and neighbouring cells blend smoothly (Inigo Quilez, "texture repetition", technique 1),
+// with the blend's contrast restored so the grain does not wash out. Grain direction is kept (no rotation).
+vec4 woodHash4(vec2 p) {
+  return fract(sin(vec4(1.0 + dot(p, vec2(37.0, 17.0)), 2.0 + dot(p, vec2(11.0, 47.0)),
+                        3.0 + dot(p, vec2(41.0, 29.0)), 4.0 + dot(p, vec2(23.0, 31.0)))) * 103.0);
+}
+vec4 woodNoTile(sampler2D tex, vec2 uv) {
+  vec2 cell = floor(uv), f = fract(uv), gx = dFdx(uv), gy = dFdy(uv);
+  vec4 sum = vec4(0.0); float w1 = 0.0, w2 = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j));
+    vec4 o = woodHash4(cell + g);
+    vec2 r = g - f + o.xy;
+    float w = exp(-5.0 * dot(r, r));
+    sum += w * textureGrad(tex, uv + o.zw, gx, gy);
+    w1 += w; w2 += w * w;
+  }
+  vec4 mean = textureLod(tex, uv, 10.0);
+  vec4 blend = sum / w1;
+  return mean + (blend - mean) * (w1 / sqrt(max(w2, 1e-4)));
+}
+
 vec4 sampleWood(sampler2D tex, mat3 uvTransform, vec3 weights) {
   vec3 p = vWoodPosition;
-  vec2 side = (uvTransform * vec3(p.zy, 1.0)).xy;
-  vec2 top = (uvTransform * vec3(p.xz, 1.0)).xy;
-  vec2 front = (uvTransform * vec3(p.xy, 1.0)).xy;
-  return texture2D(tex, side) * weights.x + texture2D(tex, top) * weights.y
-       + texture2D(tex, front) * weights.z;
+  vec4 c = vec4(0.0);
+  if (weights.x > 0.01) c += woodNoTile(tex, (uvTransform * vec3(p.zy, 1.0)).xy) * weights.x;
+  if (weights.y > 0.01) c += woodNoTile(tex, (uvTransform * vec3(p.xz, 1.0)).xy) * weights.y;
+  if (weights.z > 0.01) c += woodNoTile(tex, (uvTransform * vec3(p.xy, 1.0)).xy) * weights.z;
+  return c;
 }
 `;
 
