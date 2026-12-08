@@ -42,8 +42,11 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.181.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.181.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.5/build/index.module.js",
+  "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.24/build/index.module.js"
 } }
 </script>
 </head>
@@ -52,10 +55,12 @@
 <div id="bar" class="glass" role="toolbar" aria-label="الأدوات">
   <button type="button" id="addBtn" aria-pressed="false">الإضافة</button>
   <span id="lightBtns" role="group" aria-label="الإضاءة" style="display:flex;gap:2px"></span>
+  <button type="button" id="photoBtn" aria-pressed="false" title="عند توقف الكاميرا يُحسب الضوء الحقيقي (ارتداد الضوء والظلال الناعمة) ويصفو تدريجياً">تصوير واقعي</button>
 </div>
 <nav id="stations" class="glass" aria-label="محطات الكاميرا"></nav>
 <aside id="panel" class="glass" aria-label="الإضافة"></aside>
-<div id="hint">اضغطي الكتاب الذي فوق ليفتح · اسحبي أي شيء لتسحبيه من الكومة · المسي الزينة لتهتز · اسحبي المكان الفارغ لتدوير المنظر</div>
+<div id="ptNote" style="position:fixed;bottom:34px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 10px;border-radius:999px;display:none" class="glass"></div>
+<div id="hint">افتحي الكتاب الذي فوق بسحب طرف غلافه · اسحبي أي شيء لتسحبيه من الكومة · المسي الزينة لتهتز · اسحبي المكان الفارغ لتدوير المنظر</div>
 <script type="module">
 /* Sahifa from Blender (RAQIM_Sahifa_Blender.blend → desk.glb).
  * - The desk world from Blender with five book types in the BlenderKit leathers (baked to textures),
@@ -71,6 +76,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCharms, hangOnBoard, stepCharms, flick } from './charms.js?v=1';
 import { LIBRARY, libraryState, swatchURL } from './library.js?v=1';
 
@@ -90,7 +99,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.domElement.className = 'view';
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25;   // AgX, as in her Blender
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 200);
@@ -103,9 +112,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.e
 const hemi = new THREE.HemisphereLight(0xfff1de, 0x3a2a1e, .55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc888, 3.4);
 sun.position.set(-7, 6.5, 6.5); sun.target.position.set(.5, 1, -.3);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 1, far: 30 });
-sun.shadow.bias = -.0003; sun.shadow.normalBias = .02; sun.shadow.radius = 3;
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);   // fitted to the desk and the board below, so each texel is ~2.5 mm
+sun.shadow.bias = -.0002; sun.shadow.normalBias = .015; sun.shadow.radius = 4;
 scene.add(sun, sun.target);
 
 const pct = document.getElementById('pct');
@@ -113,6 +121,16 @@ const gltf = await new GLTFLoader().loadAsync('./desk.glb?v=2', e => { if (e.tot
 const world = gltf.scene; scene.add(world);
 world.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m?.map) m.map.anisotropy = 8; } });
 world.updateMatrixWorld(true);
+{ // the window's shadow covers the desk and the board only: a tight box, sharp shadows
+  const box = new THREE.Box3();
+  for (const n of ['chinese_commode', 'board_surface']) { const o = world.getObjectByName(n); if (o) box.union(new THREE.Box3().setFromObject(o)); }
+  if (!box.isEmpty()) {
+    const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 + .3;
+    sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(-7, 6.5, 6.5).normalize().multiplyScalar(r + 8));
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 2 * r + 16 }); sun.shadow.camera.updateProjectionMatrix();
+    sun.userData.fit = { c, r };
+  }
+}
 const under = (o, re) => { for (let n = o; n; n = n.parent) if (re.test(n.name)) return true; return false; };
 const worldPos = name => { const o = world.getObjectByName(name); return o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : null; };
 // the lamps glow and light the desk, the floor lamp the room, the board lamp the board
@@ -120,22 +138,26 @@ const worldPos = name => { const o = world.getObjectByName(name); return o ? new
 for (const name of ['lamp_floor', 'floor_base', 'floor_clamp', 'floor_clamp.001', 'floor_clamp001', 'floor_collar', 'floor_diffuser', 'floor_elbow', 'floor_head', 'floor_plate', 'floor_pole', 'floor_rod']) world.getObjectByName(name)?.removeFromParent();
 const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
-  const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 3, .7, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
-  l.position.copy(p).add(new THREE.Vector3(0, -.05, .05)); // no shadows from the lamps: one shadow light (the window) keeps the page light
+  const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 2.8, .65, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
+  l.position.copy(p).add(new THREE.Vector3(0, -.05, .05));
+  if (down) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0004; l.shadow.normalBias = .02; l.shadow.radius = 3; }   // the lamps cast shadows too
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
   scene.add(l); return l;
 };
-const deskLamp = lamp('desk_diffuser', 0xffd49a, 9, 9, false);
+const deskLamp = lamp('desk_diffuser', 0xffd49a, 9, 9, true);
 const boardLamp = lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
 /** her light studios from Blender: the desk look, «شباك الصباح» and «ليل المصباح» (deeper shadows, less ambient) */
 const LIGHTS = {
-  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .55], env: .42, desk: 9, board: 7, exposure: 1.05 },
-  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.1, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .22], env: .2, desk: 3, board: 3, exposure: 1.0 },
-  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .1], env: .08, desk: 26, board: 11, exposure: 1.15 },
+  desk: { name: 'إضاءة المكتب', sun: [0xffc888, 3.4, [-7, 6.5, 6.5]], hemi: [0xfff1de, 0x3a2a1e, .28], env: .22, desk: 12, board: 8, exposure: 1.3 },
+  morning: { name: 'شباك الصباح', sun: [0xfff0e2, 3.3, [-10, 4.2, 1.5]], hemi: [0xe8f0ff, 0x2e241c, .14], env: .12, desk: 4, board: 3, exposure: 1.2 },
+  night: { name: 'ليل المصباح', sun: [0x9fb4ff, .22, [-6, 7, 5]], hemi: [0x8a98c8, 0x1a140f, .06], env: .05, desk: 30, board: 12, exposure: 1.4 },
 };
+let lightVersion = 0;
 function applyLight(key) {
+  lightVersion++;
   const L = LIGHTS[key] || LIGHTS.desk;
-  sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(...L.sun[2]);
+  sun.color.set(L.sun[0]); sun.intensity = L.sun[1];
+  const fit = sun.userData.fit; if (fit) sun.position.copy(fit.c).add(new THREE.Vector3(...L.sun[2]).normalize().multiplyScalar(fit.r + 8)); else sun.position.set(...L.sun[2]);
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
   scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exposure;
   if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
@@ -213,14 +235,57 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.
 let drag = null;
 const setRay = e => { const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ndc, camera); };
 const pick = e => { setRay(e); for (const h of ray.intersectObjects(items.map(b => b.root), true)) { let o = h.object; while (o && !items.some(b => b.root === o)) o = o.parent; if (o) return { item: items.find(b => b.root === o), point: h.point }; } return null; };
+// ── opening a book by hand: the cover follows her finger, and past 70% it finishes by itself ──
+const progressOf = b => b.played ? b.action.time / b.action.getClip().duration : (b.open ? 1 : 0);
+function setProgress(b, p) {
+  const a = b.action; if (!a) return;
+  if (!b.played) { a.reset(); a.play(); b.played = true; }
+  a.enabled = true; a.paused = true; a.timeScale = 1; a.time = Math.min(1, Math.max(0, p)) * a.getClip().duration;
+  b.open = p > .5;
+  for (const x of b.extras) x.visible = p < .03;
+}
+function hingeOf(b) {
+  if (b.hinge !== undefined) return b.hinge;
+  const n = b.action?.getClip().tracks[0]?.name.split('.')[0];
+  return (b.hinge = n ? b.root.getObjectByName(n) : null);
+}
+const toScreen = v => { const q = v.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(r.left + (q.x + 1) / 2 * r.width, r.top + (1 - q.y) / 2 * r.height); };
+/** a grab near the free edge of the cover starts opening (or, on an open book, closing) */
+function openGesture(b, point) {
+  const h = hingeOf(b); if (!h) return null;
+  b.root.updateMatrixWorld(true);
+  const H = h.getWorldPosition(new THREE.Vector3());
+  const C = new THREE.Vector3(b.cx, b.base + b.thick, b.cz).applyMatrix4(b.root.matrixWorld);
+  const out = C.clone().sub(H).setY(0); if (out.lengthSq() < 1e-6) return null;
+  const t = point.clone().sub(H).setY(0).dot(out) / out.lengthSq();   // 1 at the middle of the book, 2 at its free edge
+  const p0 = progressOf(b);
+  if (!(p0 < .5 ? t > 1.15 : t < -1.15)) return null;
+  const F = H.clone().add(out.clone().multiplyScalar(2)).setY(C.y), E = H.clone().sub(out.clone().multiplyScalar(2)).setY(C.y);
+  return { F: toScreen(F), E: toScreen(E), p0, p: p0 };
+}
+function stepOpening(dt) {
+  for (const b of items) {
+    if (b.openTo === undefined) continue;
+    let p = progressOf(b); const dir = Math.sign(b.openTo - p);
+    p += dir * dt * (1.2 + 2.5 * Math.abs(b.openTo - p));             // eases in as it lands
+    if (dir === 0 || (dir > 0 && p >= b.openTo) || (dir < 0 && p <= b.openTo)) { p = b.openTo; delete b.openTo; }
+    setProgress(b, p);
+  }
+}
 renderer.domElement.addEventListener('pointerdown', e => {
   const p = pick(e); if (!p) return;
   controls.enabled = false; plane.set(new THREE.Vector3(0, 1, 0), -p.point.y);
+  const g = p.item.action && !above(p.item).length ? openGesture(p.item, p.point) : null;
+  if (g) { delete p.item.openTo; drag = { item: p.item, open: g, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; renderer.domElement.setPointerCapture(e.pointerId); return; }
   drag = { item: p.item, start: p.point.clone(), from: p.item.root.position.clone(), moved: false, id: e.pointerId, x: e.clientX, y: e.clientY };
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
+  if (drag.open) {   // the cover follows the finger along its path, from the free edge over the spine
+    const g = drag.open, A = g.E.clone().sub(g.F), d = new THREE.Vector2(e.clientX - drag.x, e.clientY - drag.y);
+    g.p = Math.min(1, Math.max(0, g.p0 + d.dot(A) / A.lengthSq())); setProgress(drag.item, g.p); drag.moved = true; return;
+  }
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
   drag.moved = true; setRay(e); if (!ray.ray.intersectPlane(plane, hit)) return;
   const b = drag.item; b.root.position.x = drag.from.x + hit.x - drag.start.x; b.root.position.z = drag.from.z + hit.z - drag.start.z; b.dragging = true;
@@ -228,18 +293,14 @@ renderer.domElement.addEventListener('pointermove', e => {
 const endDrag = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const b = drag.item; b.dragging = false;
-  if (!drag.moved) toggleOpen(b); else rememberPlace(b);
+  if (drag.open) {   // let go: past 70% it opens by itself, otherwise it falls back (and the same when closing)
+    const g = drag.open; b.openTo = g.p0 < .5 ? (g.p >= .7 ? 1 : 0) : (g.p <= .3 ? 0 : 1);
+  } else if (!drag.moved) { if (b.action && above(b).length) b.wiggle = .35; }
+  else rememberPlace(b);
   drag = null; controls.enabled = true;
 };
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
-function toggleOpen(b) {
-  if (!b.action) return;
-  if (!b.open && above(b).length) { b.wiggle = .35; return; }
-  b.open = !b.open; b.action.paused = false; b.action.timeScale = b.open ? 1 : -1;
-  if (b.open) { b.action.reset(); b.action.play(); } else { b.action.time = b.action.getClip().duration; b.action.play(); }
-  for (const x of b.extras) x.visible = !b.open;
-}
 function settle(dt) {
   for (const b of [...items].sort((a, c) => bottomY(a) - bottomY(c))) {
     if (b.dragging) { const others = above(b); const keep = items.filter(o => o !== b && !others.includes(o)); let h = DESK_Y; const F = footprint(b); for (const o of keep) if (overlap(F, footprint(o)) && bottomY(o) < bottomY(b) + .001) h = Math.max(h, topY(o)); b.root.position.y += (Math.max(h - b.base + .006, b.root.position.y) - b.root.position.y) * Math.min(1, dt * 20); b.vy = 0; continue; }
@@ -306,7 +367,7 @@ async function buildCover(mat, st) {
 // ── paper: the ready material (Translucent Paper) + a layer of writing lines ──
 const paperColorImg = await imageOf('./paper_color.webp'), paperNormal = tile('./paper_normal.webp', 1, 1, false), paperRough = tile('./paper_rough.webp', 1, 1, false);
 const DEFAULT_PAPER = () => ({ src: null, lines: { style: 'lined', count: 24, color: '#8fb0c8', margin: .1, top: .1 } });
-const paperMaterial = new THREE.MeshStandardMaterial({ roughnessMap: paperRough, normalMap: paperNormal, roughness: 1 });
+const paperMaterial = new THREE.MeshPhysicalMaterial({ roughnessMap: paperRough, normalMap: paperNormal, normalScale: new THREE.Vector2(.45, .45), roughness: 1, sheen: .35, sheenRoughness: .8, sheenColor: new THREE.Color('#fffaf0') });   // paper: matte, a soft fibre sheen at grazing light
 const edgeMaterialMap = { value: null };
 paperMaterial.onBeforeCompile = sh => { // lines only on the faces that look up (the page), plain paper on the edges
   sh.uniforms.edgeMap = edgeMaterialMap;
@@ -314,15 +375,42 @@ paperMaterial.onBeforeCompile = sh => { // lines only on the faces that look up 
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D edgeMap; varying float vUp;')
     .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 pageC = texture2D(map, vMapUv); vec4 edgeC = texture2D(edgeMap, vMapUv);\n diffuseColor *= mix(edgeC, pageC, vUp);\n#endif');
 };
+/** printed ruling that looks printed: thin ink with soft edges, soaked unevenly into the paper's fibres
+ *  (darker where the fibres are, a little patchy along the line), multiplied into the paper, never drawn over it */
+function inkLines(g, W, H, L) {
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  const lum = new Float32Array(W * H); let mean = 0;
+  for (let i = 0; i < W * H; i++) { lum[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; mean += lum[i]; }
+  mean /= W * H;
+  const hexRGB = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
+  const rnd = (() => { let s = 99; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const patch = Float32Array.from({ length: 64 }, () => .78 + rnd() * .22);              // slow variation of the ink along a line
+  const along = t => { const x = t * 63, i = Math.floor(x), f = x - i; return patch[i] * (1 - f) + patch[Math.min(63, i + 1)] * f; };
+  const ink = (rgb, alpha, w) => (i, dist, t) => {
+    const prof = Math.exp(-(dist * dist) / (2 * w * w));                                // soft, not a hard pixel edge
+    if (prof < .02) return;
+    const fibre = Math.min(1.25, Math.max(.55, 1 + (mean - lum[i]) * 4));             // ink pools in the fibres
+    const a = alpha * prof * fibre * along(t);
+    for (let k = 0; k < 3; k++) d[i * 4 + k] *= 1 - a * (1 - rgb[k]);                  // multiplied into the paper
+  };
+  const blue = ink(hexRGB(L.color), .62, W / 1400), red = ink(hexRGB('#d77a78'), .55, W / 1300);
+  const top = L.top * H, gap = (H - top - .06 * H) / Math.max(1, L.count), r = Math.ceil(W / 300);
+  const hline = (y0, pen) => { const y = Math.round(y0) + (rnd() - .5) * .6; for (let yy = Math.floor(y - r); yy <= Math.ceil(y + r); yy++) if (yy >= 0 && yy < H) for (let x = 0; x < W; x++) pen(yy * W + x, yy - y, x / W); };
+  const vline = (x0, pen) => { for (let xx = Math.floor(x0 - r); xx <= Math.ceil(x0 + r); xx++) if (xx >= 0 && xx < W) for (let y = 0; y < H; y++) pen(y * W + xx, xx - x0, y / H); };
+  if (L.style === 'lined') { for (let i = 1; i <= L.count; i++) hline(top + gap * i, blue); vline(W * (1 - L.margin), red); }
+  if (L.style === 'grid') { for (let y = top; y < H; y += gap) hline(y, blue); for (let x = gap; x < W; x += gap) vline(x, blue); }
+  if (L.style === 'dots') { const rd = W / 700;
+    for (let y = top; y < H; y += gap) for (let x = gap / 2; x < W; x += gap) for (let yy = Math.floor(y - 3 * rd); yy <= y + 3 * rd; yy++) for (let xx = Math.floor(x - 3 * rd); xx <= x + 3 * rd; xx++)
+      if (yy >= 0 && yy < H && xx >= 0 && xx < W) blue(yy * W + xx, Math.hypot(xx - x, yy - y) * .7, xx / W); }
+  g.putImageData(img, 0, 0);
+}
 async function buildPaper(st) {
   const base = st.src ? await imageOf(st.src) : paperColorImg;
-  const W = 1024, H = 1024, c = drawSource(base, W, H), g = c.getContext('2d');
-  const edge = new THREE.CanvasTexture(drawSource(base, W, H)); edge.colorSpace = THREE.SRGBColorSpace; edge.flipY = false;
-  const L = st.lines; g.strokeStyle = L.color; g.fillStyle = L.color; g.lineWidth = 2;
-  const top = L.top * H, gap = (H - top - .06 * H) / Math.max(1, L.count);
-  if (L.style === 'lined') { for (let i = 1; i <= L.count; i++) { g.beginPath(); g.moveTo(0, top + gap * i); g.lineTo(W, top + gap * i); g.stroke(); } g.strokeStyle = '#d98585'; g.beginPath(); g.moveTo(W * (1 - L.margin), 0); g.lineTo(W * (1 - L.margin), H); g.stroke(); }
-  if (L.style === 'grid') { for (let y = top; y < H; y += gap) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } for (let x = 0; x < W; x += gap) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } }
-  if (L.style === 'dots') for (let y = top; y < H; y += gap) for (let x = gap / 2; x < W; x += gap) g.fillRect(x - 2, y - 2, 4, 4);
+  const W = 2048, H = 2048, c = drawSource(base, W, H), g = c.getContext('2d');
+  // a notebook page: warm off-white, the fibre texture kept but quieter
+  g.globalCompositeOperation = 'soft-light'; g.fillStyle = '#f6f0e4'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  const edge = new THREE.CanvasTexture(drawSource(c, 1024, 1024)); edge.colorSpace = THREE.SRGBColorSpace; edge.flipY = false;
+  inkLines(g, W, H, st.lines);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
   paperMaterial.map?.dispose(); edgeMaterialMap.value?.dispose?.();
   paperMaterial.map = map; edgeMaterialMap.value = edge; paperMaterial.needsUpdate = true;
@@ -560,13 +648,52 @@ document.getElementById('load').classList.add('done');
 
 // ── view ─────────────────────────────────────────────────────────────────
 camera.position.set(...READY[0].pos); controls.target.set(...READY[0].at); drawStations(READY[0]);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// ── «تصوير واقعي»: a path tracer (three-gpu-pathtracer) when the view is still ──
+// Light really bounces, shadows soften with distance, the lamps light the room: it refines sample by sample
+// while nothing moves, and the normal view comes back the moment anything moves.
+const photoBtn = document.getElementById('photoBtn'), ptNote = document.getElementById('ptNote');
+const photo = { on: false, tracer: null, dirty: true, still: 0, lastCam: new THREE.Matrix4(), busy: false, light: -1 };
+photoBtn.onclick = async () => {
+  photo.on = !photo.on; photoBtn.setAttribute('aria-pressed', String(photo.on)); photo.dirty = true; photo.still = 0;
+  ptNote.style.display = photo.on ? 'block' : 'none';
+  if (photo.on && !photo.tracer && !photo.busy) {
+    photo.busy = true; ptNote.textContent = 'تجهيز التصوير الواقعي…';
+    try {
+      const { WebGLPathTracer } = await import('three-gpu-pathtracer');
+      photo.tracer = new WebGLPathTracer(renderer);
+      photo.tracer.tiles.set(2, 2); photo.tracer.minSamples = 1; photo.tracer.renderScale = Math.min(1, 1.4 / renderer.getPixelRatio());
+      photo.tracer.dynamicLowRes = true; photo.tracer.lowResScale = .25; photo.tracer.bounces = 5; photo.tracer.filterGlossyFactor = .5;
+    } catch (e) { console.warn('path tracer', e); ptNote.textContent = 'تعذّر تشغيل التصوير الواقعي على هذا الجهاز'; photo.on = false; photoBtn.setAttribute('aria-pressed', 'false'); }
+    photo.busy = false;
+  }
+};
+const somethingMoves = () => tween || drag || pull || items.some(b => b.openTo !== undefined || b.vy) || charms.some(c => Math.abs(c.vel) > .02);
+function renderPhoto(dt) {
+  if (!photo.on || !photo.tracer) return false;
+  if (!photo.lastCam.equals(camera.matrixWorld) || somethingMoves()) { photo.lastCam.copy(camera.matrixWorld); photo.still = 0; if (somethingMoves()) photo.dirty = true; return false; }
+  if (photo.light !== lightVersion) { photo.light = lightVersion; photo.dirty = true; }
+  photo.still += dt; if (photo.still < .5) return false;
+  if (photo.dirty) { ptNote.textContent = 'يحسب الضوء…'; photo.tracer.setScene(scene, camera); photo.dirty = false; }
+  else photo.tracer.updateCamera();
+  photo.tracer.renderSample();
+  ptNote.textContent = `تصوير واقعي · ${Math.floor(photo.tracer.samples)} عيّنة`;
+  return true;
+}
+
+// contact shadows (ambient occlusion): books sit on the desk, corners darken, the way Blender shows them
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: .35, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+gtao.blendIntensity = .95; composer.addPass(gtao);
+composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const k = tween.t * tween.t * (3 - 2 * tween.t); camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.a0, tween.a1, k); if (tween.t >= 1) tween = null; }
-  mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update(); renderer.render(scene, camera);
+  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt, clock.elapsedTime); controls.update(); if (!renderPhoto(dt)) composer.render();
 });
 </script>
 </body>
