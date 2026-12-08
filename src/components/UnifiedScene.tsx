@@ -3,7 +3,7 @@ import {beginBootPhase,bootSync,bootTask,reportDeskReady} from '../utils/bootPro
 import {MODEL_CHANGE,getModel,modelSelection,loadModel,modelPlacements,placeModel,MODEL_DRAG_TYPE} from '../scene/UserModelLibrary';
 import { BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Focus, Home, LampDesk, Library, Maximize2, Minimize2, NotebookPen, Presentation, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { dominantSkyLight, makeSkyLightTexture } from '../scene/SkyLightTexture';
-import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
+import { DEFAULT_WINDOW_SKY, WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/WindowDaylight';
 import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields, DeskLensField } from './DeskCameraFields';
 import { projectDeskSurfaces, type DeskBookContent } from '../scene/DeskSurfaceProjection';
@@ -13,8 +13,7 @@ import { DeskPreviewBook } from './DeskPreviewBook';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
 import { loadStudioSky } from '../scene/CustomStudioSky';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { STUDIO_LIGHTING, skyLightDefaults } from '../scene/StudioLighting';
+import { skyLightDefaults } from '../scene/StudioLighting';
 import { bindCommodeDrawers, loadCommodeTable } from '../scene/CommodeTable';
 import { BINDER_REGION_SELECT, loadBinderAtlas } from '../scene/BinderAtlas';
 import { readParts, writeParts } from '../utils/partsStore';
@@ -371,12 +370,13 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  for(const [color,x,z,turn,seed] of [['#f6d860',.35,.95,.22,5],['#f5a3b5',-2.6,.85,-.15,6]] as const){
   const note=stickyNote(color,.4,.035,seed);note.rotation.set(-Math.PI/2,0,turn);note.position.set(x,tabletopY+.006,z);add('table',note);
  }
- // The frame of the scene: whatever the tilt, nothing above the board shows and only a sliver of the
- // desk's side edges. Measured from the built meshes so it follows the desk and board sizes.
+ // The frame of the scene: whatever the tilt, nothing past the table's sides, at most 10 px before its front edge
+ // and 10 px above the board. Measured from the built meshes so it follows the desk and board sizes.
  scene.scene.updateMatrixWorld(true);
  {
   const deskBox=new THREE.Box3().setFromObject(tabletopBounds),boardBox=new THREE.Box3().setFromObject(graph.get('board')),wallBox=new THREE.Box3().setFromObject(wall);
-  scene.viewLimits={top:boardBox.max.y,planes:[boardBox.max.z,wallBox.max.z],deskY:deskBox.max.y,minX:deskBox.min.x,maxX:deskBox.max.x,margin:.12};
+  scene.viewLimits={minX:deskBox.min.x,maxX:deskBox.max.x,deskY:deskBox.max.y,frontZ:deskBox.max.z,backZ:deskBox.min.z,top:boardBox.max.y,wallZ:boardBox.max.z,sideZ:wallBox.max.z,frontPx:10,topPx:10,
+   magnets:['board','notebook','calendar'].map(id=>new THREE.Box3().setFromObject(graph.get(id)).getCenter(new THREE.Vector3()).x)};
  }
  runtime.current={scene,camera,lamps:lampSources,syncSupplemental,materials,board:boardLayer};
  camera.setFocalLength(savedFocalLength());
@@ -394,7 +394,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const shadowCamera=skyShadow.shadow.camera;
  shadowCamera.left=-6.8;shadowCamera.right=6.8;shadowCamera.top=5.1;shadowCamera.bottom=-5.1;
  shadowCamera.near=.5;shadowCamera.far=21;shadowCamera.updateProjectionMatrix();
- skyShadow.shadow.mapSize.set(2048,2048);
+ skyShadow.shadow.mapSize.set(1024,1024);
  skyShadow.shadow.normalBias=.022;
  skyShadow.shadow.bias=-.0001;
  skyShadow.shadow.radius=1.65;
@@ -418,7 +418,9 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  let sourceEnvironmentLevel=1,sourceShadowLevel=0,sourceBloom=0;
  let environment:THREE.Texture|undefined;
  let background:THREE.Texture|undefined;
- let activeStudio=STUDIO_LIGHTING[0] as typeof STUDIO_LIGHTING[number];
+ let failedSky='';
+ /** The window sky in use: the chosen one, or the default unless the user's own sky image is chosen and loads. */
+ const skyOf=(settings:ReturnType<typeof readParts>)=>windowSkyOf(settings.studioLighting)??(settings.studioLighting==='custom'&&settings.customStudioSky&&settings.customStudioSky.id!==failedSky?undefined:windowSkyOf(DEFAULT_WINDOW_SKY));
  let requestedStudio:string|undefined;
  let studioRequest=0;
  let lastTint='',lastOpacity=-1;
@@ -432,7 +434,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   // highlights, lamp diffusers and sunlit glints get a soft glow
   const glow=THREE.MathUtils.clamp(settings.windowLight?.glow??windowLightDefaults.glow,0,300)/100;
   sourceBloom=.3*glow;
-  const windowSky=windowSkyOf(settings.studioLighting);
+  const windowSky=skyOf(settings);
   if(windowSky){
    daylight.apply(windowSky,exposure,new THREE.Color(tint),settings.windowLight);
    scene.scene.environment=daylight.environment;
@@ -446,7 +448,7 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
   }
   daylight.hide();
   if(windowMode){windowMode=false;lastTint='';lastOpacity=-1;scene.scene.environment=environment??null}
-  sourceEnvironmentLevel=activeStudio.intensity*exposure*.82;
+  sourceEnvironmentLevel=.4*exposure*.82;
   if(!sourceSky){scene.scene.background=backdrop;return}
   if(skyLobe){
    skyShadow.color.copy(skyLobe.color).multiply(new THREE.Color(tint));
@@ -474,25 +476,23 @@ export function UnifiedScene({cover,content,onBookOptions}:{key?:string;cover?:P
  const syncEnvironment=()=>{
   updateSky();
   const settings=readParts();
-  const windowSky=windowSkyOf(settings.studioLighting);
+  const windowSky=skyOf(settings);
   if(windowSky){requestedStudio=windowSky.id;studioRequest++;return Promise.resolve()}
-  const preset=STUDIO_LIGHTING.find(item=>item.id===settings.studioLighting)??STUDIO_LIGHTING[0];
-  const custom=settings.studioLighting==='custom'?settings.customStudioSky:undefined;
-  const key=custom?.id??String(preset.id);
+  const custom=settings.customStudioSky!;
+  const key=custom.id;
   if(requestedStudio===key)return;
   requestedStudio=key;
   const request=++studioRequest;
-  const loadPreset=()=>new HDRLoader().setDataType(THREE.FloatType).loadAsync(preset.url);
-  const load=custom?loadStudioSky(custom.id).catch(loadPreset):loadPreset();
+  const load=loadStudioSky(custom.id);
   return load.then(texture=>{
    if(!alive||request!==studioRequest){texture.dispose();return}
    sourceSky?.dispose();
-   sourceSky=texture;activeStudio=preset;lastTint='';lastOpacity=-1;
+   sourceSky=texture;lastTint='';lastOpacity=-1;
    skyLobe=dominantSkyLight(texture);
    skyShadow.position.copy(skyShadow.target.position).addScaledVector(skyLobe.direction,10);
    updateSky();
   }).catch(error=>{
-   if(alive&&request===studioRequest){requestedStudio=undefined;setError(String(error))}
+   if(alive&&request===studioRequest){requestedStudio=undefined;failedSky=key;updateSky();console.warn('custom sky',error)}
   });
  };
  window.addEventListener('raqim-parts-change',syncEnvironment);

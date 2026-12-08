@@ -12,15 +12,16 @@ const sliders: { field: keyof WindowLightSettings; label: string; min: number; m
 /** Studio card: daylight through a window, with sky colours, pane shadows, a light shaft and glow. */
 export function WindowLightControls() {
   const parts = useParts();
-  const sky = windowSkyOf(parts.studioLighting);
+  const custom = parts.studioLighting === 'custom' && !!parts.customStudioSky;
+  const sky = custom ? undefined : windowSkyOf(parts.studioLighting) ?? windowSkyOf(DEFAULT_WINDOW_SKY);
   const look = { ...windowLightDefaults, ...parts.windowLight };
   const set = (field: keyof WindowLightSettings, value: number) =>
     writeParts({ windowLight: { ...parts.windowLight, [field]: value } });
   return <div className="grid gap-2 text-xs">
     <label className="flex items-center gap-2">
-      <input type="checkbox" checked={!!sky}
-        onChange={event => writeParts({ studioLighting: event.target.checked ? DEFAULT_WINDOW_SKY : 1 })} />
-      تشغيل ضوء النافذة في المكتب
+      <input type="checkbox" checked={!!sky} disabled={!parts.customStudioSky}
+        onChange={event => writeParts({ studioLighting: event.target.checked ? DEFAULT_WINDOW_SKY : 'custom' })} />
+      تشغيل ضوء النافذة في المكتب{parts.customStudioSky ? ' (بدونه: صورة السماء الخاصة)' : ''}
     </label>
     <label className="flex items-center justify-between gap-2">وقت اليوم
       <select className="min-w-24 rounded border border-current/30 bg-transparent px-2 py-1 [color-scheme:light]"

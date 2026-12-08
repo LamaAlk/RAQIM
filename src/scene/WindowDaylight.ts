@@ -32,7 +32,8 @@ const headingVector = (degrees: number) => {
   return new THREE.Vector3(Math.cos(h), 0, Math.sin(h));
 };
 const WINDOW_WIDTH = 6.4, WINDOW_HEIGHT = 7.2, MULLION = .17, COLUMNS = 2, ROWS = 3;
-const OCCLUDER_DISTANCE = 8, SUN_DISTANCE = 22, SHADOW_HALF = 14;
+// The sun's shadow covers only the framed scene (desk 10 wide, board above it): smaller and faster than the old 28-unit square.
+const OCCLUDER_DISTANCE = 8, SUN_DISTANCE = 22, SHADOW_HALF = 7;
 
 function sunDirection(sky: WindowSky, heading: number) {
   const elevation = THREE.MathUtils.degToRad(sky.elevation);
@@ -53,7 +54,7 @@ function paneRects() {
 /** A large invisible wall with the window's panes cut out: it only takes part in the shadow pass. */
 function windowOccluder() {
   const outer = new THREE.Shape();
-  const half = 40;
+  const half = 16;
   outer.moveTo(-half, -half); outer.lineTo(half, -half); outer.lineTo(half, half); outer.lineTo(-half, half); outer.closePath();
   for (const [x, y, w, h] of paneRects()) {
     const hole = new THREE.Path();
@@ -195,7 +196,7 @@ export class WindowDaylight {
     const camera = this.sun.shadow.camera;
     camera.left = -SHADOW_HALF; camera.right = SHADOW_HALF; camera.top = SHADOW_HALF; camera.bottom = -SHADOW_HALF;
     camera.near = 1; camera.far = SUN_DISTANCE + 20; camera.updateProjectionMatrix();
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.bias = -.00025;
     this.sun.shadow.normalBias = .03;
     this.sun.shadow.radius = 2.4;

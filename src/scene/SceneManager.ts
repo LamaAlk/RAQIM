@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {keepInsideView,type ViewLimits} from './ViewLimits';
+import {keepInsideView,magnetize,type ViewLimits} from './ViewLimits';
 import { RenderEffects } from './RenderEffects';
 import {beginBootPhase, recordFrame, wantsFrameSamples} from '../utils/bootProfiler';
 import {setActiveSceneForExport} from './exportGlb';
@@ -208,7 +208,8 @@ export class SceneManager {
   if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
   if(this.viewLimits&&!this.frameSurface){
    const distance=Math.max(.01,this.target.distanceTo(this.camera.position));
-   if(keepInsideView(this.camera,this.viewLimits)){
+   const el=this.renderer.domElement,pulled=!this.destination&&magnetize(this.camera,this.viewLimits);
+   if(keepInsideView(this.camera,this.viewLimits,el.clientWidth,el.clientHeight)||pulled){
     this.target.copy(this.camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion),distance);
     const d=this.destination;
     if(d&&this.camera.position.distanceToSquared(d.position)<1e-4){d.fov=this.camera.fov;this.destination=null}

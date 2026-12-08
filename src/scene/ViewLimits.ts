@@ -1,95 +1,117 @@
 import * as THREE from 'three';
 
-/** The frame of the desk scene: the camera may tilt and move as it likes, but what it sees stays
- *  inside these bounds. Nothing above the top of the board, and only a sliver past either side of
- *  the desk. All values are world units. */
+/** The frame of the desk scene, in Lama's rule (Dec 2026): the camera may tilt and move as it likes, but
+ *  - nothing past the left or right edge of the table shows,
+ *  - at most `frontPx` screen pixels show past the table's front edge,
+ *  - at most `topPx` screen pixels show above the top of the board.
+ *  Bounds are world units, margins are CSS pixels. `magnets` are the x centres of the desk's elements:
+ *  the camera is drawn to the nearest one when it comes close, and to looking straight ahead. */
 export type ViewLimits = {
- /** Highest visible point on the wall (the top of the board frame). */
- top: number;
- /** Front faces of the board and of the wall; rays are tested against both. */
- planes: number[];
- /** The desk top, its left and right edges, and how much of the corner may show. */
- deskY: number;
- minX: number;
- maxX: number;
- margin: number;
+ minX: number; maxX: number;
+ deskY: number; frontZ: number; backZ: number;
+ /** top of the board, the board's front plane, and the wall's front plane (where the side edges rise) */
+ top: number; wallZ: number; sideZ: number;
+ frontPx: number; topPx: number;
+ magnets: number[];
 };
 
-const corners = [[-1, 1], [0, 1], [1, 1], [-1, 0], [1, 0], [-1, -1], [1, -1]] as const;
-const ray = new THREE.Vector3(), eye = new THREE.Vector3();
+const v = new THREE.Vector3();
+type Probe = { left: number; right: number; top: number; front: number };
 
-/** Where one viewport ray first lands: the desk plane or the wall planes, whichever is nearer. */
-function landing(camera: THREE.PerspectiveCamera, nx: number, ny: number, limits: ViewLimits) {
- eye.copy(camera.position);
- ray.set(nx, ny, .5).unproject(camera).sub(eye).normalize();
- let t = Infinity;
- if (ray.y < -1e-6) t = Math.min(t, (limits.deskY - eye.y) / ray.y);
- for (const z of limits.planes) if (ray.z < -1e-6) t = Math.min(t, (z - eye.z) / ray.z);
- if (!Number.isFinite(t) || t <= 0) return null;
- return eye.clone().addScaledVector(ray, t);
-}
-
-function overflow(camera: THREE.PerspectiveCamera, limits: ViewLimits) {
+/** Projects the edges of the frame and reports how far each one is inside the picture, in pixels. */
+export function overflow(camera: THREE.PerspectiveCamera, L: ViewLimits, W: number, H: number): Probe {
  camera.updateMatrixWorld(true);
  camera.updateProjectionMatrix();
- let top = 0, left = 0, right = 0;
- for (const [nx, ny] of corners) {
-  const p = landing(camera, nx, ny, limits);
-  if (!p) { if (ny > 0) top = Infinity; continue; }
-  top = Math.max(top, p.y - limits.top);
-  left = Math.max(left, limits.minX - limits.margin - p.x);
-  right = Math.max(right, p.x - limits.maxX - limits.margin);
+ const out: Probe = { left: 0, right: 0, top: 0, front: 0 };
+ const project = (x: number, y: number, z: number) => {
+  v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+  if (v.z > -camera.near) return null; // behind the camera: not in the picture
+  v.applyMatrix4(camera.projectionMatrix);
+  return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H };
+ };
+ const S = 24;
+ // the side edges: along the desk from front to back, then up the wall to the top of the board
+ for (const side of ['left', 'right'] as const) {
+  const x = side === 'left' ? L.minX : L.maxX;
+  for (let i = 0; i <= S * 2; i++) {
+   const t = i / S;
+   const p = t <= 1 ? project(x, L.deskY, L.frontZ + (L.sideZ - L.frontZ) * t) : project(x, L.deskY + (L.top - L.deskY) * (t - 1), L.sideZ);
+   if (!p || p.y < 0 || p.y > H) continue;
+   if (side === 'left') out.left = Math.max(out.left, p.x); else out.right = Math.max(out.right, W - p.x);
+  }
  }
- return { top, left, right };
+ for (let i = 0; i <= S; i++) {
+  const x = L.minX + (L.maxX - L.minX) * i / S;
+  const top = project(x, L.top, L.wallZ);
+  if (top && top.x >= 0 && top.x <= W) out.top = Math.max(out.top, top.y - L.topPx);
+  const front = project(x, L.deskY, L.frontZ);
+  if (front && front.x >= 0 && front.x <= W) out.front = Math.max(out.front, H - front.y - L.frontPx);
+ }
+ return out;
 }
 
-/** Pulls the camera back inside the frame: first narrows the lens if both sides overflow, then
- *  slides sideways, then tips the view down until the wall above the board is out of sight.
+const bisect = (apply: (k: number) => void, bad: (k: number) => boolean, lo: number, hi: number) => {
+ // returns the smallest k in [lo, hi] that is not bad (assumes bad(lo) and !bad(hi))
+ for (let i = 0; i < 18; i++) { const k = (lo + hi) / 2; apply(k); if (bad(k)) lo = k; else hi = k; }
+ apply(hi); return hi;
+};
+
+function pass(camera: THREE.PerspectiveCamera, L: ViewLimits, W: number, H: number) {
+ if (W <= 0 || H <= 0) return false;
+ const eps = .5;
+ let o = overflow(camera, L, W, H);
+ if (o.left <= eps && o.right <= eps && o.top <= eps && o.front <= eps) return false;
+ // sideways: slide toward the table; if the far side then shows, the lens is too wide — narrow it and retry
+ for (let tries = 0; tries < 60 && (o.left > eps || o.right > eps); tries++) {
+  const x0 = camera.position.x, span = L.maxX - L.minX, dir = o.left > eps ? 1 : -1;
+  const far = () => { const s = overflow(camera, L, W, H); return dir > 0 ? s.right > eps : s.left > eps; };
+  if (far()) { camera.fov *= .97; o = overflow(camera, L, W, H); continue; }
+  bisect(k => { camera.position.x = x0 + dir * span * k; }, () => { const s = overflow(camera, L, W, H); return dir > 0 ? s.left > eps : s.right > eps; }, 0, 1);
+  if (far()) { camera.position.x = x0; camera.fov *= .97; }
+  o = overflow(camera, L, W, H);
+ }
+ // up and down: tip the view down (wall above the board) or up (floor before the table); if that uncovers the
+ // other edge, narrow the lens and retry
+ for (let tries = 0; tries < 60 && (o.top > eps || o.front > eps); tries++) {
+  const start = camera.quaternion.clone(), dir = o.top > eps ? -1 : 1;
+  const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(start); axis.y = 0;
+  if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0);
+  axis.normalize();
+  const turn = new THREE.Quaternion();
+  const other = () => { const s = overflow(camera, L, W, H); return dir < 0 ? s.front > eps : s.top > eps; };
+  if (other()) { camera.fov *= .97; o = overflow(camera, L, W, H); continue; }
+  bisect(a => { camera.quaternion.copy(turn.setFromAxisAngle(axis, dir * a).multiply(start)); }, () => { const s = overflow(camera, L, W, H); return dir < 0 ? s.top > eps : s.front > eps; }, 0, Math.PI / 2);
+  if (other()) { camera.quaternion.copy(start); camera.fov *= .97; }
+  o = overflow(camera, L, W, H);
+ }
+ camera.updateMatrixWorld(true);
+ camera.updateProjectionMatrix();
+ return true;
+}
+
+/** Pulls the camera back inside the frame (a few passes, since fixing one edge can move another).
  *  Returns true when it changed anything. */
-export function keepInsideView(camera: THREE.PerspectiveCamera, limits: ViewLimits) {
+export function keepInsideView(camera: THREE.PerspectiveCamera, L: ViewLimits, W: number, H: number) {
  let changed = false;
- let o = overflow(camera, limits);
- if (o.left > 1e-4 && o.right > 1e-4) {
-  const wide = camera.fov;
-  let lo = 2, hi = wide;
-  for (let i = 0; i < 18; i++) {
-   camera.fov = (lo + hi) / 2;
-   const s = overflow(camera, limits);
-   if (s.left > 1e-4 && s.right > 1e-4) hi = camera.fov; else lo = camera.fov;
-  }
-  camera.fov = lo; changed = true;
-  o = overflow(camera, limits);
- }
- const shift = o.left > 1e-4 ? o.left : o.right > 1e-4 ? -o.right : 0;
- if (shift) {
-  const x0 = camera.position.x;
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 18; i++) {
-   const k = (lo + hi) / 2;
-   camera.position.x = x0 + shift * k * 1.5;
-   const s = overflow(camera, limits);
-   if ((shift > 0 ? s.left : s.right) > 1e-4) lo = k; else hi = k;
-  }
-  camera.position.x = x0 + shift * hi * 1.5; changed = true;
-  o = overflow(camera, limits);
- }
- if (o.top > 1e-4) {
-  const start = camera.quaternion.clone();
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(start);
-  right.y = 0;
-  if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
-  right.normalize();
-  const tip = new THREE.Quaternion();
-  let lo = 0, hi = Math.PI / 2;
-  for (let i = 0; i < 20; i++) {
-   const a = (lo + hi) / 2;
-   camera.quaternion.copy(tip.setFromAxisAngle(right, -a).multiply(start));
-   if (overflow(camera, limits).top > 1e-4) lo = a; else hi = a;
-  }
-  camera.quaternion.copy(tip.setFromAxisAngle(right, -hi).multiply(start));
-  changed = true;
- }
- camera.updateMatrixWorld(true);
- camera.updateProjectionMatrix();
+ for (let i = 0; i < 6 && pass(camera, L, W, H); i++) changed = true;
  return changed;
+}
+
+/** Magnet: near an element's centre the camera eases onto it, and near straight ahead it squares up.
+ *  Returns true when it moved the camera. */
+export function magnetize(camera: THREE.PerspectiveCamera, L: ViewLimits, strength = .18) {
+ let moved = false;
+ const look = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+ const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+ // the x where the view meets the desk (or the camera's own x when it looks up)
+ const t = forward.y < -1e-3 ? (L.deskY - camera.position.y) / forward.y : 0;
+ const aimX = camera.position.x + forward.x * Math.max(0, t);
+ let best = Infinity, target = aimX;
+ for (const m of L.magnets) { const d = Math.abs(m - aimX); if (d < best) { best = d; target = m; } }
+ const reach = .3;
+ if (best > 1e-4 && best < reach) { camera.position.x += (target - aimX) * strength; moved = true; }
+ const yaw = THREE.MathUtils.radToDeg(look.y);
+ if (Math.abs(yaw) > .01 && Math.abs(yaw) < 4) { look.y *= 1 - strength; look.z = 0; camera.quaternion.setFromEuler(look); moved = true; }
+ if (moved) camera.updateMatrixWorld(true);
+ return moved;
 }

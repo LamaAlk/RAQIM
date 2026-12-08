@@ -13,7 +13,7 @@ async function imagePixels(file: File): Promise<SkyPixels> {
     image.src = url;
     await image.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = Math.min(1024, image.naturalWidth);
+    canvas.width = Math.min(512, image.naturalWidth);
     canvas.height = Math.max(1, Math.round(canvas.width / 2));
     const ctx = canvas.getContext('2d');
     if (!ctx) throw Error('تعذر قراءة ألوان الصورة');
@@ -40,7 +40,7 @@ async function panoramaPixels(file: File, exr: boolean): Promise<SkyPixels> {
   if (!(input.data instanceof Float32Array) || input.data.length !== input.width * input.height * 4) {
     throw Error('تعذر قراءة ألوان البانوراما');
   }
-  const width = Math.min(1024, input.width);
+  const width = Math.min(512, input.width);
   const height = Math.max(1, Math.round(width / 2));
   const data = new Float32Array(width * height * 4);
   for (let y = 0; y < height; y++) {
