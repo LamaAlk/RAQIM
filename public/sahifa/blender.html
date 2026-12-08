@@ -90,6 +90,7 @@ import { upgradeMaterials, pageStack, splitPageBlock, thinSheet, shaderDiagnosti
 import { scanStiffness } from './stiffness.js?v=1';
 import { layerRectangularPageBlock } from './physical-paper.js?v=1';
 import { rebuildCaseBound, auditBook } from './bookGeometry.js?v=1';
+import { SHEET_FORMATS, SHEET_THICKNESS_CM, createLooseSheet, setSheetCurl, placeholderPage, looseSheetMaterial, sheetTexture } from './looseSheets.js?v=1';
 import { mountStudio } from './material-studio/studio-ui.mjs?v=1';
 import { createBookMaterialAdapter, createInspectionLights } from './material-studio/scene-bridge.mjs?v=1';
 import { loadRecipe, saveRecipe } from './material-studio/asset-store.mjs?v=1';
@@ -475,13 +476,25 @@ const endDrag = e => {
   if (drag.open) {   // let go: past 70% it opens by itself, otherwise it falls back (and the same when closing)
     const g = drag.open; b.openTo = g.p0 < .5 ? (g.p >= .7 ? 1 : 0) : (g.p <= .3 ? 0 : 1);
   } else if (!drag.moved) { if (b.action && above(b).length) b.wiggle = .35; }
-  else rememberPlace(b);
+  else { if (b.kind === 'sheet') { b.order = nextSheetOrder(); const rec = saved.items.find(x => x.id === b.id); if (rec) rec.order = b.order; } rememberPlace(b); }
   drag = null; controls.enabled = true;
 };
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
+/** a loose sheet rests on the desk, on whatever non-sheet item is under it, or on sheets below it in its stacking
+ * order — by real thickness (0.1 mm), never by the books' inflated boxes */
+function sheetRest(b) {
+  const F = footprint(b); let h = DESK_Y;
+  for (const o of items) if (o !== b && overlap(F, footprint(o))) {
+    if (o.kind === 'sheet') { if ((o.order ?? 0) < (b.order ?? 0)) h = Math.max(h, sheetRest(o) + o.thick); }
+    else if (bottomY(o) < bottomY(b) - .001 && !o.dragging) h = Math.max(h, topY(o));
+  }
+  return h;
+}
 function settle(dt) {
+  for (const b of items) if (b.kind === 'sheet' && !b.dragging) { b.root.position.y = sheetRest(b) - b.base; b.vy = 0; }
   for (const b of [...items].sort((a, c) => bottomY(a) - bottomY(c))) {
+    if (b.kind === 'sheet') continue;
     if (b.dragging) { const others = above(b); const keep = items.filter(o => o !== b && !others.includes(o)); let h = DESK_Y; const F = footprint(b); for (const o of keep) if (overlap(F, footprint(o)) && bottomY(o) < bottomY(b) + .001) h = Math.max(h, topY(o)); b.root.position.y += (Math.max(h - b.base + .006, b.root.position.y) - b.root.position.y) * Math.min(1, dt * 20); b.vy = 0; continue; }
     const rest = restHeight(b) - b.base;
     if (b.root.position.y > rest + 1e-4) { b.vy -= 5.9 * dt; b.root.position.y = Math.max(rest, b.root.position.y + b.vy * dt); if (b.root.position.y === rest) b.vy = 0; }
@@ -674,6 +687,32 @@ async function addPhoto(src, at, id) {
   return register(root, { kind: 'photo', id: id || `photo-${Date.now()}`, label: 'صورة' });
 }
 const freeSpot = () => ({ x: .6 + Math.random() * 2.2, z: -.1 + Math.random() * .8 });
+// ── loose sheets on the left of the desk («أوراق حرة») ─────────────────────
+const SHEET_UNITS_PER_CM = .05;   // 5 scene units per metre (verified: desk 10 units = 2 m, book 1.05 units = 21 cm)
+const nextSheetOrder = () => 1 + Math.max(0, ...items.filter(o => o.kind === 'sheet').map(o => o.order ?? 0));
+const sheetTex = new Map();   // sheet id → its texture (disposed on replace/remove)
+async function addSheet(rec) {
+  const f = SHEET_FORMATS[rec.format] || SHEET_FORMATS.A4;
+  const src = rec.src ? await imageOf(rec.src).catch(() => null) : null;
+  const mat = looseSheetMaterial(src || placeholderPage(rec.format, rec.seed ?? 0), { anisotropy: renderer.capabilities.getMaxAnisotropy() });
+  const root = createLooseSheet({ widthCM: f.widthCM, heightCM: f.heightCM, unitsPerMeter: 5, material: mat, curlMM: rec.curl ?? 1.8, corner: rec.corner || 'right', seed: rec.seed ?? 0 });
+  root.position.set(rec.x, DESK_Y + .02, rec.z); root.rotation.y = rec.r ?? 0; world.add(root);
+  const b = register(root, { kind: 'sheet', id: rec.id, label: `ورقة ${f.name}` });
+  b.thick = SHEET_THICKNESS_CM * SHEET_UNITS_PER_CM; b.order = rec.order ?? nextSheetOrder(); sheetTex.set(rec.id, mat.map);
+  return b;
+}
+/** the first layout: left of the book pile and clear of her notebook's work area, slightly asymmetric */
+function sheetLayout() {
+  const desk = new THREE.Box3().setFromObject(world.getObjectByName('chinese_commode'));
+  const note = new THREE.Box3().setFromObject(world.getObjectByName('binder_notebook') || new THREE.Object3D());
+  const right = note.isEmpty() ? desk.min.x + 2.6 : note.min.x - .12, left = desk.min.x + .2;
+  const cx = (left + right) / 2, cz = (desk.min.z + desk.max.z) / 2 - .05;
+  return [
+    { id: 'sheet-a3', kind: 'sheet', format: 'A3', x: cx - .02, z: cz + .05, r: .05, curl: 1.8, corner: 'right', seed: 1, order: 1 },
+    { id: 'sheet-a4', kind: 'sheet', format: 'A4', x: Math.min(right - .55, cx + .55), z: cz + .35, r: -.13, curl: 1.4, corner: 'left', seed: 2, order: 2 },
+    { id: 'sheet-a5', kind: 'sheet', format: 'A5', x: Math.max(left + .4, cx - .7), z: cz - .45, r: .19, curl: 1.1, corner: 'right', seed: 3, order: 3 },
+  ].map(r => ({ ...r, home: { x: r.x, z: r.z, r: r.r, curl: r.curl } }));
+}
 function rememberPlace(b) {
   const rec = saved.items.find(x => x.id === b.id) || (/^(book|album)/.test(b.id || '') ? (saved.items.push({ id: b.id, kind: 'base' }), saved.items[saved.items.length - 1]) : null);
   if (!rec) return; rec.x = b.root.position.x; rec.z = b.root.position.z; rec.r = b.root.rotation.y; save();
@@ -780,10 +819,14 @@ let selected = null;
 addBtn.onclick = () => { const open = !panel.classList.contains('open'); panel.classList.toggle('open', open); addBtn.setAttribute('aria-pressed', String(open)); if (open) drawPanel(); };
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) e[k] = v; else if (v !== undefined) e.setAttribute(k, v); e.append(...kids); return e; };
 const slider = (label, value, min, max, step, on) => { const out = el('output', {}, (+value).toFixed(2)); const r = el('input', { type: 'range', min, max, step, value }); r.oninput = () => { out.textContent = (+r.value).toFixed(2); on(+r.value); }; return el('label', { class: 'row' }, el('span', {}, label), r, out); };
-const fileInput = (label, on) => { const f = el('input', { type: 'file', accept: 'image/*' }); f.onchange = async () => { const file = f.files?.[0]; if (!file) return; const url = URL.createObjectURL(file); const img = await imageOf(url); URL.revokeObjectURL(url); on(toDataURL(img, 1024)); }; return el('label', { class: 'row' }, el('span', {}, label), f, el('span')); };
+const fileInput = (label, on) => { const f = el('input', { type: 'file', accept: 'image/*' }); f.onchange = async () => { const file = f.files?.[0]; if (!file) return; const url = URL.createObjectURL(file); const img = await imageOf(url); URL.revokeObjectURL(url); on(toDataURL(img, MAX_TEX)); }; return el('label', { class: 'row' }, el('span', {}, label), f, el('span')); };
+/** her file as uploaded (a data URL of the original bytes), no re-encode, no downscale */
+const fileInputFull = (label, on) => { const f = el('input', { type: 'file', accept: 'image/*' }); f.onchange = () => { const file = f.files?.[0]; if (!file) return; const r = new FileReader(); r.onload = () => on(r.result); r.readAsDataURL(file); }; return el('label', { class: 'row' }, el('span', {}, label), f, el('span')); };
 function swatchOf(b) {
   let url = ''; if (b.kind === 'book') { const m = coverMaterial(b.root); const img = m?.map?.image; if (img) { try { url = img.toDataURL ? img.toDataURL('image/jpeg', .5) : toDataURL(img, 96); } catch {} } }
-  else if (b.kind === 'note') url = ''; return url;
+  else if (b.kind === 'note') url = '';
+  else if (b.kind === 'sheet') { const img = b.root.children[0].material.map?.image; if (img) { try { url = img.toDataURL ? img.toDataURL('image/jpeg', .5) : toDataURL(img, 96); } catch {} } }
+  return url;
 }
 function drawPanel() {
   studioHandle?.dispose(); studioHandle = null;
@@ -804,6 +847,11 @@ function drawPanel() {
   panel.append(el('div', {},
     el('div', { class: 'row' }, el('span', {}, 'كتاب'), typeSel, el('button', { class: 'act', onclick: () => { const at = freeSpot(); const b = addBook(+typeSel.value, at); if (b) { saved.items.push({ id: b.id, kind: 'book', type: +typeSel.value, ...at }); save(); selected = b; drawPanel(); } } }, 'أضيفي')),
     el('div', { class: 'row' }, el('span', {}, 'مذكرة لاصقة'), el('span'), el('button', { class: 'act', onclick: () => { const at = freeSpot(); const b = addNote(at); saved.items.push({ id: b.id, kind: 'note', color: '#f6d860', ...at }); save(); selected = b; drawPanel(); } }, 'أضيفي')),
+    (() => { const fmt = el('select', { 'aria-label': 'مقاس الورقة' }, ...Object.entries(SHEET_FORMATS).map(([k, f]) => el('option', { value: k }, f.name)));
+      return el('div', { class: 'row' }, el('span', {}, 'ورقة'), fmt, el('button', { class: 'act', onclick: async () => {
+        const L = sheetLayout()[0], at = { x: L.x + (Math.random() - .5) * .6, z: L.z + (Math.random() - .5) * .5, r: (Math.random() - .5) * .3 };
+        const rec = { id: `sheet-${Date.now()}`, kind: 'sheet', format: fmt.value, ...at, curl: 1.4, corner: Math.random() < .5 ? 'left' : 'right', seed: Math.floor(Math.random() * 1000), order: nextSheetOrder(), home: { ...at, curl: 1.4 } };
+        saved.items.push(rec); save(); selected = await addSheet(rec); drawPanel(); } }, 'أضيفي')); })(),
     fileInput('صورة', async url => { const at = freeSpot(); const b = await addPhoto(url, at); saved.items.push({ id: b.id, kind: 'photo', src: url, ...at }); save(); selected = b; drawPanel(); }),
   ));
   if (selected === 'paper') panel.append(paperEditor());
@@ -817,9 +865,24 @@ function drawPanel() {
   }
   else if (selected?.kind === 'note') { const rec = saved.items.find(x => x.id === selected.id); const c = el('input', { type: 'color', value: rec?.color || '#f6d860' }); c.oninput = () => { selected.root.children[0].material.color.set(c.value); if (rec) { rec.color = c.value; save(); } }; panel.append(el('div', { class: 'layer' }, el('b', {}, 'لون المذكرة'), c), removeButton(selected)); }
   else if (selected?.kind === 'photo') panel.append(removeButton(selected));
+  else if (selected?.kind === 'sheet') {
+    const b = selected, rec = saved.items.find(x => x.id === b.id); if (!rec) return;
+    const slider = (label, min, max, step, value, on) => { const r = el('input', { type: 'range', min, max, step, value, 'aria-label': label }); r.oninput = () => on(+r.value); return el('div', { class: 'layer' }, el('b', {}, label), r); };
+    panel.append(
+      el('div', { class: 'layer' }, el('b', {}, `${SHEET_FORMATS[rec.format]?.name || ''} — صفحتها`), fileInputFull('ارفعي صفحة', url => {
+        imageOf(url).then(img => { const old = sheetTex.get(b.id), mat = b.root.children[0].material, t = sheetTexture(img, { anisotropy: renderer.capabilities.getMaxAnisotropy() });
+          mat.map = t; mat.needsUpdate = true; sheetTex.set(b.id, t); old?.dispose(); rec.src = url; save(); sceneEdited(); wake(); }); })),
+      slider('ارتفاع الزاوية (مم)', 0, 4, .1, rec.curl ?? 1.8, v => { rec.curl = v; setSheetCurl(b.root, { curlMM: v, corner: rec.corner, seed: rec.seed }); renderer.shadowMap.needsUpdate = true; save(); sceneEdited(); wake(); }),
+      slider('الدوران', -35, 35, 1, Math.round((b.root.rotation.y) * 57.3), v => { b.root.rotation.y = v / 57.3; rec.r = b.root.rotation.y; renderer.shadowMap.needsUpdate = true; save(); sceneEdited(); wake(); }),
+      el('button', { class: 'act', onclick: () => { const h = rec.home || {}; Object.assign(rec, { x: h.x ?? rec.x, z: h.z ?? rec.z, r: h.r ?? 0, curl: h.curl ?? 1.8 });
+        b.root.position.x = rec.x; b.root.position.z = rec.z; b.root.rotation.y = rec.r; setSheetCurl(b.root, { curlMM: rec.curl, corner: rec.corner, seed: rec.seed });
+        if (rec.src) { delete rec.src; const old = sheetTex.get(b.id), t = sheetTexture(placeholderPage(rec.format, rec.seed ?? 0), { anisotropy: renderer.capabilities.getMaxAnisotropy() }); b.root.children[0].material.map = t; b.root.children[0].material.needsUpdate = true; sheetTex.set(b.id, t); old?.dispose(); }
+        renderer.shadowMap.needsUpdate = true; save(); sceneEdited(); wake(); drawPanel(); } }, 'إعادة الضبط'),
+      removeButton(b));
+  }
 }
 function removeButton(b) {
-  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; if (b.kind === 'book') { dropStudio(b); setBookCharm(b, null); } const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
+  return el('button', { class: 'act', onclick: () => { renderer.shadowMap.needsUpdate = true; if (b.kind === 'book') { dropStudio(b); setBookCharm(b, null); } if (b.kind === 'sheet') { sheetTex.get(b.id)?.dispose(); sheetTex.delete(b.id); } const cm = b.kind === 'book' && coverMaterial(b.root); if (cm) for (const k of ['map', 'normalMap', 'roughnessMap']) release(cm[k]); b.root.removeFromParent(); sceneEdited(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
   const mat = coverMaterial(b.root), key = b.id;
@@ -1056,7 +1119,9 @@ for (const rec of saved.items) {
   else if (rec.kind === 'book') addBook(rec.type, rec, rec.id);
   else if (rec.kind === 'note') addNote(rec, rec.color, rec.id);
   else if (rec.kind === 'photo') await addPhoto(rec.src, rec, rec.id).catch(() => null);
+  else if (rec.kind === 'sheet') await addSheet(rec);
 }
+if (!saved.sheetsSeeded) { for (const rec of sheetLayout()) { saved.items.push(rec); await addSheet(rec); } saved.sheetsSeeded = true; save(); }
 for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
 restoreStudio();   // her saved part materials, over the legacy cover edits
