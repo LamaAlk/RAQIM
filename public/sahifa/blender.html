@@ -114,7 +114,7 @@ const under = (o, re) => { for (let n = o; n; n = n.parent) if (re.test(n.name))
 const worldPos = name => { const o = world.getObjectByName(name); return o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : null; };
 // the lamps glow and light the desk, the floor lamp the room, the board lamp the board
 // the yellow floor lamp at the back is removed (Lama), with its light
-for (const name of ['lamp_floor', 'floor_base', 'floor_clamp', 'floor_clamp.001', 'floor_collar', 'floor_diffuser', 'floor_elbow', 'floor_head', 'floor_plate', 'floor_pole', 'floor_rod']) world.getObjectByName(name)?.removeFromParent();
+for (const name of ['lamp_floor', 'floor_base', 'floor_clamp', 'floor_clamp.001', 'floor_clamp001', 'floor_collar', 'floor_diffuser', 'floor_elbow', 'floor_head', 'floor_plate', 'floor_pole', 'floor_rod']) world.getObjectByName(name)?.removeFromParent();
 const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 3, .7, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
