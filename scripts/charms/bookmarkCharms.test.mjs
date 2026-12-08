@@ -34,6 +34,10 @@ test('hanging when there is room under it: a pendulum that settles', () => {
   assert.equal(L.mode, 'hanging'); assert.ok(L.sleptAt !== null && Gd.sleptAt !== null); assert.ok(Gd.sleptAt > L.sleptAt);
 });
 test('saved settings are validated', () => {
-  const s = M.sanitizeConfig({ preset: 'gold-heart', material: 'plutonium', strapLengthCm: 999, color: 'red', side: 'roof', scale: NaN });
-  assert.equal(s.material, 'metal_gold'); assert.equal(s.strapLengthCm, 20); assert.match(s.color, /^#/); assert.equal(s.side, 'top'); assert.ok(Number.isFinite(s.scale));
+  const s = M.sanitizeConfig({ preset: 'gold-heart', material: 'plutonium', strapLengthCm: 999, strapWidthCm: .3, color: 'red', side: 'roof', scale: NaN });
+  assert.equal(s.material, 'leather'); assert.ok(s.strapWidthCm >= 1.2, 'a bookmark, not a ribbon'); assert.equal(s.strapLengthCm, 20); assert.match(s.color, /^#/); assert.equal(s.side, 'top'); assert.ok(Number.isFinite(s.scale));
+});
+
+test('hearts are leather, and every strap is a leather bookmark blade', () => {
+  for (const p of M.CHARM_PRESETS) { assert.ok(p.strapWidthCm >= 2, p.id); if (p.shape === 'tag_heart') assert.equal(p.material, 'leather', p.id); }
 });

@@ -20,11 +20,11 @@ import * as THREE from 'three';
 const CM = .05, STEP = 1 / 120, G = 9.81, UNITS_PER_M = 5;
 
 export const CHARM_PRESETS = [
-  { id: 'leather-tag-blush', name: 'وسم جلدي', shape: 'tag_rect', material: 'leather', color: '#c78d7f', metalColor: '#c9a45f', scale: 1, strapLengthCm: 9, strapWidthCm: .8, thicknessMm: 2.2 },
-  { id: 'heart-tag-burgundy', name: 'قلب جلدي', shape: 'tag_heart', material: 'leather', color: '#7a2d2d', metalColor: '#c9a45f', scale: 1, strapLengthCm: 8, strapWidthCm: .8, thicknessMm: 2.5 },
-  { id: 'gold-heart', name: 'قلب ذهبي', shape: 'tag_heart', material: 'metal_gold', color: '#d1b15f', scale: .92, strapLengthCm: 7.2, strapWidthCm: .5, thicknessMm: 1.8 },
-  { id: 'resin-disc-rose', name: 'دائرة ريزن', shape: 'disc_round', material: 'resin', color: '#e5cbd3', scale: .9, strapLengthCm: 8.6, strapWidthCm: .35, thicknessMm: 3.2 },
-  { id: 'bookmark-blade-sand', name: 'فاصل جلدي', shape: 'bookmark_blade', material: 'leather', color: '#b57b67', scale: 1, strapLengthCm: 11, strapWidthCm: 1, thicknessMm: 2 },
+  { id: 'leather-tag-blush', name: 'وسم جلدي', shape: 'tag_rect', material: 'leather', color: '#c78d7f', metalColor: '#c9a45f', scale: 1, strapLengthCm: 9, strapWidthCm: 2.4, thicknessMm: 2.2 },
+  { id: 'heart-tag-burgundy', name: 'قلب جلدي', shape: 'tag_heart', material: 'leather', color: '#7a2d2d', metalColor: '#c9a45f', scale: 1, strapLengthCm: 8, strapWidthCm: 2.4, thicknessMm: 2.5 },
+  { id: 'heart-tag-blush', name: 'قلب جلدي وردي', shape: 'tag_heart', material: 'leather', color: '#d49a92', metalColor: '#c9a45f', scale: .92, strapLengthCm: 8, strapWidthCm: 2.2, thicknessMm: 2.2 },
+  { id: 'resin-disc-rose', name: 'دائرة ريزن', shape: 'disc_round', material: 'resin', color: '#e5cbd3', scale: .9, strapLengthCm: 8.6, strapWidthCm: 2, thicknessMm: 3.2 },
+  { id: 'bookmark-blade-sand', name: 'فاصل جلدي', shape: 'bookmark_blade', material: 'leather', color: '#b57b67', scale: 1, strapLengthCm: 11, strapWidthCm: 2.6, thicknessMm: 2 },
 ];
 export const MATERIAL_LABEL = { leather: 'جلد', metal_gold: 'ذهب', resin: 'ريزن' };
 export const SIDE_LABEL = { top: 'أعلى قرب الكعب', topFore: 'أعلى قرب الطرف', spine: 'على الكعب' };
@@ -52,7 +52,7 @@ export function sanitizeConfig(raw) {
   return { enabled: raw?.enabled !== false, preset: d.preset,
     shape: ['tag_rect', 'tag_heart', 'disc_round', 'bookmark_blade'].includes(raw?.shape) ? raw.shape : d.shape,
     material: raw?.material in CHARM_PHYSICS ? raw.material : d.material, color: hex(raw?.color) || d.color, metalColor: hex(raw?.metalColor) || d.metalColor,
-    scale: n(raw?.scale, .5, 1.8, d.scale), strapLengthCm: n(raw?.strapLengthCm, 3, 20, d.strapLengthCm), strapWidthCm: n(raw?.strapWidthCm, .2, 1.6, d.strapWidthCm),
+    scale: n(raw?.scale, .5, 1.8, d.scale), strapLengthCm: n(raw?.strapLengthCm, 3, 20, d.strapLengthCm), strapWidthCm: n(raw?.strapWidthCm, 1.2, 4, d.strapWidthCm),
     thicknessMm: n(raw?.thicknessMm, .8, 5, d.thicknessMm), side: raw?.side in SIDE_LABEL ? raw.side : 'top', anchorU: n(raw?.anchorU, .05, .95, .16), motionScale: n(raw?.motionScale, 0, 2, 1) };
 }
 
@@ -141,28 +141,43 @@ export function bookAnchor(root, cfg, exclude) {
   return [ends(z0, -1), ends(z1, 1)];
 }
 
-const SEG = 28;
+const SEG = 28, BSEG = 40, BLADE_INSIDE_CM = 3;   // curve samples; how far the bookmark runs inside the book
+// section of the blade: x across the width (−.5….5), y across the thickness (−.5….5); corners rounded by two points
+const BLADE_PROFILE = [[0, .5], [.46, .5], [.5, .32], [.5, -.32], [.46, -.5], [0, -.5], [-.46, -.5], [-.5, -.32], [-.5, .32], [-.46, .5]];
 export function createCharm(book, rawCfg) {
   const cfg = sanitizeConfig(rawCfg);
   const root = new THREE.Group(); root.name = 'RAQIM_BookCharm'; root.userData.raqimTransient = true; root.userData.bookId = book.id;
   const bodyMat = charmMaterial(cfg.material, cfg.color), metal = hardware(cfg.material === 'metal_gold' ? cfg.color : cfg.metalColor);
-  const strapMat = charmMaterial('leather', cfg.material === 'leather' ? cfg.color : '#5a3a2a'); strapMat.side = THREE.DoubleSide;   // a ribbon: both faces show
+  const strapMat = charmMaterial('leather', cfg.material === 'leather' ? cfg.color : '#5a3a2a');   // a closed solid: front faces only
   const pivot = new THREE.Group(), body = new THREE.Mesh(bodyGeometry(cfg), bodyMat); body.castShadow = body.receiveShadow = true;
   body.scale.setScalar(cfg.scale);
-  const st = stitches(cfg, metal.clone()); if (st) { st.children.forEach(c => (c.material = new THREE.MeshStandardMaterial({ color: '#efe3cf', roughness: .7 }))); body.add(st); }
+  const st = stitches(cfg, metal.clone()); if (st) { st.children.forEach(c => (c.material = new THREE.MeshStandardMaterial({ color: '#c4843f', roughness: .62 }))); body.add(st); }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.38 * CM, .06 * CM, 8, 24), metal); ring.castShadow = true;
   pivot.add(body, ring);
-  // the strap: a flat leather ribbon along a curve, rebuilt in place while the charm moves
-  const strapGeo = new THREE.BufferGeometry(), pos = new Float32Array((SEG + 1) * 2 * 3), idx = [];
-  for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  // the bookmark: a solid leather blade (rounded-rectangle section, ~1.8 mm thick) that starts between the pages,
+  // leaves the book at the head and bends with a leather radius, never a ribbon fold; rebuilt in place while it moves
+  const strapGeo = new THREE.BufferGeometry(), NP = BLADE_PROFILE.length, pos = new Float32Array((BSEG + 1) * NP * 3), idx = [];
+  for (let i = 0; i < BSEG; i++) for (let k = 0; k < NP; k++) { const a = i * NP + k, b = i * NP + (k + 1) % NP; idx.push(a, b, a + NP, b, b + NP, a + NP); }
+  // end caps (fans around the section's centre line)
+  for (const i of [0, BSEG]) for (let k = 1; k < NP - 1; k++) { const o = i * NP; i ? idx.push(o, o + k + 1, o + k) : idx.push(o, o + k, o + k + 1); }
   strapGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); strapGeo.setIndex(idx);
-  const uv = new Float32Array((SEG + 1) * 4); for (let i = 0; i <= SEG; i++) uv.set([i / SEG * cfg.strapLengthCm / 3, 0, i / SEG * cfg.strapLengthCm / 3, cfg.strapWidthCm / 3], i * 4);
+  const uv = new Float32Array((BSEG + 1) * NP * 2), Lb = cfg.strapLengthCm + BLADE_INSIDE_CM;
+  for (let i = 0; i <= BSEG; i++) for (let k = 0; k < NP; k++) uv.set([i / BSEG * Lb / 3, (BLADE_PROFILE[k][0] + .5) * cfg.strapWidthCm / 3], (i * NP + k) * 2);
   strapGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const edgeCol = new Float32Array((BSEG + 1) * NP * 3), dark = [.16, .1, .08];
+  for (let i = 0; i <= BSEG; i++) for (let k = 0; k < NP; k++) edgeCol.set(Math.abs(BLADE_PROFILE[k][0]) >= .5 || i === 0 || i === BSEG ? dark : [1, 1, 1], (i * NP + k) * 3);
+  strapGeo.setAttribute('color', new THREE.BufferAttribute(edgeCol, 3)); strapMat.vertexColors = true;
   const strapMesh = new THREE.Mesh(strapGeo, strapMat); strapMesh.castShadow = strapMesh.receiveShadow = true; strapMesh.frustumCulled = false;
+  const stitchGeo = new THREE.CapsuleGeometry(.022 * CM, .2 * CM, 2, 4); stitchGeo.rotateX(Math.PI / 2);
+  const bladeStitch = new THREE.InstancedMesh(stitchGeo, new THREE.MeshStandardMaterial({ color: '#c4843f', roughness: .62 }), 2 * Math.ceil(Lb / .3));
+  bladeStitch.castShadow = true; bladeStitch.frustumCulled = false; root.add(bladeStitch);
+  // a domed brass rivet near the end, where the ring passes through the leather
+  const rivet = new THREE.Mesh(new THREE.SphereGeometry(.42 * CM, 20, 10, 0, Math.PI * 2, 0, Math.PI * .32), metal);
+  rivet.scale.set(1, .55, 1); rivet.castShadow = true; root.add(rivet);
   root.add(strapMesh, pivot);
-  for (const o of [body, ring, strapMesh]) o.userData.raqimTransient = true;
+  for (const o of [body, ring, strapMesh, bladeStitch, rivet]) o.userData.raqimTransient = true;
   const own = new Set(); root.traverse(o => own.add(o));
-  const charm = { book, cfg, root, pivot, body, ring, strapMesh, own,
+  const charm = { book, cfg, root, pivot, body, ring, strapMesh, bladeStitch, rivet, own,
     state: { yaw: 0, tip: 0, tipVel: 0, ax: 0, az: 0, vx: 0, vz: 0, mode: 'lying', sleeping: false, pos: null, vel: new THREE.Vector3() },
     prev: null, prevVel: new THREE.Vector3(), acc: 0, surfaceY: null, rayFrame: 0 };
   return charm;
@@ -256,7 +271,8 @@ function place(c, anchorW, outW) {
     // out of the edge, a soft fold down to the surface, then along it
     // over the edge, onto the ledge below it (a lower book or the desk), then to the charm: never through a book
     const ledge = Math.max(c.ledgeY ?? c.surfaceY, c.surfaceY) + .003;
-    const p0 = anchorW, p1 = anchorW.clone().addScaledVector(dir, .015 + Math.min(.03, drop * .3)), p2 = anchorW.clone().addScaledVector(dir, .02 + Math.min(run * .4, .05)).setY(ledge + Math.max(0, (anchorW.y - ledge) * .15)), p3 = anchorW.clone().addScaledVector(dir, run).setY(c.surfaceY + .003);
+    // 2 mm leather bends with a radius of about a centimetre: long handles, no crease at the edge
+    const p0 = anchorW, p1 = anchorW.clone().addScaledVector(dir, 1.1 * CM + Math.min(.04, drop * .35)), p2 = anchorW.clone().addScaledVector(dir, 1.6 * CM + Math.min(run * .45, .06)).setY(ledge + Math.max(0, (anchorW.y - ledge) * .2)), p3 = anchorW.clone().addScaledVector(dir, run).setY(c.surfaceY + .0045);
     const curve = new THREE.CubicBezierCurve3(p0, p1, p2, p3);
     for (let i = 0; i <= SEG; i++) pts.push(curve.getPoint(i / SEG));
     end = p3;
@@ -271,15 +287,46 @@ function place(c, anchorW, outW) {
     end = pts[SEG];
     bodyQ.copy(hang).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().negate()));
   }
-  // ribbon: width across the strap, flat on the surface / facing out when hanging
-  const pos = c.strapMesh.geometry.attributes.position, t = new THREE.Vector3(), side = new THREE.Vector3();
-  for (let i = 0; i <= SEG; i++) {
-    t.subVectors(pts[Math.min(SEG, i + 1)], pts[Math.max(0, i - 1)]).normalize();
-    side.crossVectors(t, s.mode === 'lying' ? up : dir).normalize().multiplyScalar(w);
-    pos.setXYZ(i * 2, pts[i].x - side.x, pts[i].y - side.y, pts[i].z - side.z); pos.setXYZ(i * 2 + 1, pts[i].x + side.x, pts[i].y + side.y, pts[i].z + side.z);
-  }
-  pos.needsUpdate = true; c.strapMesh.geometry.computeVertexNormals(); c.strapMesh.geometry.computeBoundingSphere();
+  // the part between the pages: straight back into the book from the anchor, at the anchor's height
+  const inside = [];
+  for (let i = 6; i >= 1; i--) inside.push(anchorW.clone().addScaledVector(dir, -BLADE_INSIDE_CM * CM * i / 6));
+  const all = inside.concat(pts), path = new THREE.CatmullRomCurve3(all, false, 'centripetal').getSpacedPoints(BSEG);
+  sweepBlade(c, path, s.mode === 'lying' ? up : dir.clone().negate(), cfg);
   c.pivot.position.copy(end); c.pivot.quaternion.copy(bodyQ);
   c.ring.position.set(0, 0, 0); c.ring.rotation.set(Math.PI / 2, 0, 0);
   c.body.position.set(0, -.25 * CM, 0);
+}
+
+const _t = new THREE.Vector3(), _n = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
+/** sweep the blade section along the path; `upHint` is the blade's face normal where it lies flat */
+function sweepBlade(c, path, upHint, cfg) {
+  const W = cfg.strapWidthCm * CM, H = Math.max(1.2, Math.min(3, cfg.thicknessMm * .8)) / 10 * CM, NP = BLADE_PROFILE.length;
+  const pos = c.strapMesh.geometry.attributes.position, frames = [];
+  let prevB = null;
+  for (let i = 0; i <= BSEG; i++) {
+    _t.subVectors(path[Math.min(BSEG, i + 1)], path[Math.max(0, i - 1)]).normalize();
+    // binormal across the width: perpendicular to the path and the hint, kept continuous along the blade
+    const b = new THREE.Vector3().crossVectors(_t, upHint); if (b.lengthSq() < 1e-8) b.copy(prevB ?? new THREE.Vector3(1, 0, 0)); b.normalize();
+    if (prevB && b.dot(prevB) < 0) b.negate(); prevB = b;
+    const n = new THREE.Vector3().crossVectors(b, _t).normalize();
+    frames.push([b, n]);
+    for (let k = 0; k < NP; k++) { const [x, y] = BLADE_PROFILE[k]; const p = path[i];
+      pos.setXYZ(i * NP + k, p.x + b.x * x * W + n.x * y * H, p.y + b.y * x * W + n.y * y * H, p.z + b.z * x * W + n.z * y * H); }
+  }
+  pos.needsUpdate = true; c.strapMesh.geometry.computeVertexNormals(); c.strapMesh.geometry.computeBoundingSphere();
+  // saddle stitches along both edges of the outer face, 4 mm pitch, 2.5 mm in from the edge
+  const st = c.bladeStitch, per = st.count / 2, inset = Math.max(0, .5 - .2 * CM / W);
+  for (let j = 0; j < per; j++) {
+    const f = Math.min(BSEG, Math.round((j + .5) / per * BSEG)), p = path[f], [b, n] = frames[f];
+    _t.subVectors(path[Math.min(BSEG, f + 1)], path[Math.max(0, f - 1)]).normalize();
+    _m.makeBasis(b, n, _t); _q.setFromRotationMatrix(_m);
+    for (const sgn of [-1, 1]) {
+      _n.copy(p).addScaledVector(b, sgn * inset * W).addScaledVector(n, H * .5 + .004 * CM);
+      st.setMatrixAt(j * 2 + (sgn > 0 ? 1 : 0), _m.compose(_n, _q, _one));
+    }
+  }
+  st.instanceMatrix.needsUpdate = true;
+  // the rivet sits on the outer face 9 mm before the end, its dome along the face normal
+  const fr = Math.max(0, BSEG - Math.round(.9 * CM / (path[BSEG].distanceTo(path[0]) / BSEG))), [rb, rn] = frames[fr];
+  c.rivet.position.copy(path[fr]).addScaledVector(rn, H * .5); c.rivet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rn);
 }
