@@ -87,7 +87,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.domElement.className = 'view';
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 200);
@@ -116,13 +116,13 @@ const worldPos = name => { const o = world.getObjectByName(name); return o ? new
 const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 3, .7, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
-  l.position.copy(p).add(new THREE.Vector3(0, -.05, .05)); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0005;
+  l.position.copy(p).add(new THREE.Vector3(0, -.05, .05)); // no shadows from the lamps: one shadow light (the window) keeps the page light
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
   scene.add(l);
 };
 lamp('desk_diffuser', 0xffd49a, 9, 9, false);
 lamp('floor_diffuser', 0xffe2b5, 12, 14, false);
-lamp('board_lamp_diffuser', 0xfff0dc, 26, 9, true);
+lamp('board_lamp_diffuser', 0xfff0dc, 7, 9, true);
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
 
 // ── her cork on the board and her wood on the table: small tiles with faded seams ──
@@ -245,10 +245,13 @@ function curveLUT(points) {
 }
 const DEFAULT_COVER = () => ({ color: { src: null, tint: '#ffffff' }, relief: { src: null, contrast: 1.4, sharp: .6, strength: 3, repeat: 1 }, light: { points: [[0, 0], [.45, .25], [.7, .85], [1, 1]], gloss: .55 } });
 const originals = new Map(); // material → its original colour image
+/** Ready looks for a book before she edits it: the leather journal wears her cowhide on the
+ *  «Salt Crust Ground» relief from BlenderKit (salt_height.webp, baked from her download). */
+const PRESETS = { book1: () => ({ ...DEFAULT_COVER(), color: { src: './cowhide.webp', tint: '#ffffff' }, relief: { src: './salt_height.webp', contrast: 1.6, sharp: .8, strength: 4, repeat: 1 } }) };
 async function buildCover(mat, st) {
   if (!originals.has(mat)) originals.set(mat, mat.map?.image || null);
-  const colorImg = st.color.src ? await imageOf(st.color.src) : originals.get(mat);
-  const reliefImg = st.relief.src ? await imageOf(st.relief.src) : colorImg;
+  const colorImg = st.color.src ? await imageOf(st.color.src).catch(() => originals.get(mat)) : originals.get(mat);
+  const reliefImg = st.relief.src ? await imageOf(st.relief.src).catch(() => colorImg) : colorImg;
   const color = colorImg ? drawSource(colorImg) : canvasOf();
   // relief: luminance → contrast → sharpness → the light curve → normals and gloss
   const R = reliefImg ? drawSource(reliefImg) : canvasOf();
@@ -404,7 +407,7 @@ function removeButton(b) {
   return el('button', { class: 'act', onclick: () => { b.root.removeFromParent(); items.splice(items.indexOf(b), 1); saved.items = saved.items.filter(x => x.id !== b.id); save(); selected = null; drawPanel(); } }, 'حذف من المكتب');
 }
 function coverEditor(b) {
-  const mat = coverMaterial(b.root), key = b.id; const st = saved.materials[key] ||= DEFAULT_COVER();
+  const mat = coverMaterial(b.root), key = b.id; const st = saved.materials[key] ||= (PRESETS[key] || DEFAULT_COVER)();
   let busy = 0; const rebuild = () => { clearTimeout(busy); busy = setTimeout(async () => { await buildCover(mat, st); save(); }, 120); };
   const box = el('div');
   // 1. light response: a curve over the relief, and its black-to-white ramp
@@ -467,7 +470,7 @@ for (const rec of saved.items) {
   else if (rec.kind === 'note') addNote(rec, rec.color, rec.id);
   else if (rec.kind === 'photo') await addPhoto(rec.src, rec, rec.id).catch(() => null);
 }
-for (const b of items) if (b.kind === 'book' && saved.materials[b.id]) buildCover(coverMaterial(b.root), saved.materials[b.id]);
+for (const b of items) if (b.kind === 'book' && (saved.materials[b.id] || PRESETS[b.id])) buildCover(coverMaterial(b.root), saved.materials[b.id] || PRESETS[b.id]());
 await buildPaper(saved.paper || DEFAULT_PAPER());
 document.getElementById('load').classList.add('done');
 
