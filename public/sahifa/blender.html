@@ -102,6 +102,14 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.domElement.className = 'view';
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true;
+// quality presets: integrated GPUs (like her Intel UHD) get fewer shadow taps, lighter AO, no bloom, 2x MSAA
+const QUALITY = (() => {
+  const asked = new URLSearchParams(location.search).get('q'); if (['high', 'balanced', 'low'].includes(asked)) return asked;
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+  return /Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader/i.test(gpu) ? 'balanced' : 'high';
+})();
+const Q = { high: { block: 16, filter: 24, ao: 16, msaa: 4, bloom: true, lampShadows: true }, balanced: { block: 8, filter: 12, ao: 8, msaa: 2, bloom: false, lampShadows: false }, low: { block: 4, filter: 6, ao: 4, msaa: 0, bloom: false, lampShadows: false } }[QUALITY];
 // PCSS (percentage-closer soft shadows): blocker search → penumbra estimate → variable-radius Poisson/Vogel
 // filtering. Needs raw depth (PCF here uses hardware-compare samplers), so it replaces the basic shadow
 // function; per light, shadow.radius is read as the light's size. If the chunk is not as expected,
@@ -116,8 +124,8 @@ const PCSS = `float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float sh
       float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * PI2;
       float search = clamp( shadowRadius * 7.0, 2.0, 40.0 );
       float blockers = 0.0, n = 0.0;
-      for ( int i = 0; i < 16; i ++ ) {
-        float r = sqrt( ( float( i ) + .5 ) / 16. ), t = float( i ) * 2.399963 + phi;
+      for ( int i = 0; i < ${Q.block}; i ++ ) {
+        float r = sqrt( ( float( i ) + .5 ) / ${Q.block}. ), t = float( i ) * 2.399963 + phi;
         float d = texture2D( shadowMap, shadowCoord.xy + vec2( cos( t ), sin( t ) ) * r * search * texel ).r;
         if ( d < shadowCoord.z ) { blockers += d; n += 1.0; }
       }
@@ -125,11 +133,11 @@ const PCSS = `float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float sh
         float avg = blockers / n;
         float pen = clamp( ( shadowCoord.z - avg ) * shadowRadius * 160.0, 1.0, search );   // contact hardening: near the blocker, sharp
         float lit = 0.0;
-        for ( int i = 0; i < 24; i ++ ) {
-          float r = sqrt( ( float( i ) + .5 ) / 24. ), t = float( i ) * 2.399963 + phi;
+        for ( int i = 0; i < ${Q.filter}; i ++ ) {
+          float r = sqrt( ( float( i ) + .5 ) / ${Q.filter}. ), t = float( i ) * 2.399963 + phi;
           lit += step( shadowCoord.z, texture2D( shadowMap, shadowCoord.xy + vec2( cos( t ), sin( t ) ) * r * pen * texel ).r );
         }
-        shadow = lit / 24.0;
+        shadow = lit / ${Q.filter}.0;
       }
     }
     return mix( 1.0, shadow, shadowIntensity );
@@ -204,7 +212,7 @@ const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 2.8, .65, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
   l.position.copy(p).add(new THREE.Vector3(0, -.05, .05));
-  if (down) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.00015; l.shadow.normalBias = .012; l.shadow.radius = 1.8; l.shadow.camera.near = .2; }   // the lamps cast shadows too
+  if (down) { l.castShadow = Q.lampShadows; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.00015; l.shadow.normalBias = .012; l.shadow.radius = 1.8; l.shadow.camera.near = .2; }   // the lamps cast shadows too
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
   scene.add(l); return l;
 };
@@ -802,13 +810,13 @@ function renderPhoto(dt) {
 }
 
 // contact shadows (ambient occlusion): books sit on the desk, corners darken, the way Blender shows them
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));   // linear HDR, 4× MSAA
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: Q.msaa }));   // linear HDR, MSAA per quality
 composer.addPass(new RenderPass(scene, camera));
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-gtao.updateGtaoMaterial({ radius: .3, distanceExponent: 1.6, thickness: 1.0, scale: 1.0, samples: 16 });   // ~6 cm in the world: contact, not a dirty halo
-gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });   // edge-aware denoise
+gtao.updateGtaoMaterial({ radius: .3, distanceExponent: 1.6, thickness: 1.0, scale: 1.0, samples: Q.ao });   // ~6 cm in the world: contact, not a dirty halo
+gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: Q.ao });   // edge-aware denoise
 gtao.blendIntensity = .95; composer.addPass(gtao);
-var bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .22, .35, 1.6); composer.addPass(bloom);   // only real highlights (lamp diffusers, hot spots) bloom
+var bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .22, .35, 1.6); bloom.enabled = Q.bloom; composer.addPass(bloom);   // only real highlights (lamp diffusers, hot spots) bloom
 composer.addPass(new OutputPass());
 // film look after the tone mapping: warm shadows, a soft vignette and a little grain
 var gradePass = new ShaderPass({
@@ -850,14 +858,14 @@ renderer.setAnimationLoop(() => {
   const t0 = performance.now(); renderer.info.reset();
   gradePass.uniforms.uTime.value = (gradePass.uniforms.uTime.value + 1.7) % 100;
   if (!renderPhoto(dt)) composer.render();
-  const ms = performance.now() - t0; perf.acc += ms; perf.n++; perf.t += dt;
+  const now = performance.now(), ms = now - t0; perf.acc += ms; perf.n++; perf.t += (now - (perf.prev || now)) / 1000; perf.prev = now;
   if (perf.t >= 2) {   // adaptive resolution: keep a frame under ~25 ms of GPU-side work
     const avg = perf.acc / perf.n; perf.last = { fps: perf.n / perf.t, ms: avg };
     const want = avg > 25 && perf.dpr > 1 ? perf.dpr - .25 : avg < 10 && perf.dpr < perf.max ? perf.dpr + .25 : perf.dpr;
     if (busy && want !== perf.dpr) { perf.dpr = want; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
     perf.acc = perf.n = perf.t = 0;
     if (stats.style.display !== 'none') { const i = renderer.info;
-      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
+      stats.textContent = `FPS ${perf.last.fps.toFixed(0)}  ·  frame ${perf.last.ms.toFixed(1)} ms  ·  DPR ${perf.dpr}  ·  quality ${QUALITY}\ndraw calls ${i.render.calls}  ·  triangles ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}  ·  geometries ${i.memory.geometries}\nshadows ${renderer.shadowMap.type === THREE.BasicShadowMap ? 'PCSS' : 'PCF'}  ·  probe ${probeEnv ? 'scene' : 'room'}  ·  lightmaps ${lightmapsActive ? 'on' : 'none'}\nmaterials ${pbrReport.materials} (colour space fixes ${pbrReport.fixed})  ·  classes ${Object.entries(materialReport).map(([k, v]) => k + ' ' + v).join(', ')}${photo.tracer ? `\npath tracing ${Math.floor(photo.tracer.samples)} samples` : ''}`; }
   }
 });
 </script>
