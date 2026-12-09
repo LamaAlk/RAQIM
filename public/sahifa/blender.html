@@ -200,7 +200,7 @@ const world = gltf.scene; scene.add(world);
 const bookGeometryReport = {};
 for (let i = 1; i <= 5; i++) {
   const g = n => world.getObjectByName(`SB${i}_${n}`);
-  const r = rebuildCaseBound({ front: g('Front'), back: g('Back'), spine: g('Spine'), pages: g('Pages') }, { skipPages: true });   // the pages: her physical leaves (physical-paper.js), one shell per sheet
+  const r = rebuildCaseBound({ front: g('Front'), back: g('Back'), spine: g('Spine'), pages: g('Pages') }, { skipPages: false });   // pages: 0.6 mm gatherings (single 0.1 mm sheets alias into moiré at desk distance); physical-paper.js still lays out any plain page block
   if (r) bookGeometryReport[`SB${i}`] = r;
 }
 console.info('[RAQIM] book geometry:', Object.entries(bookGeometryReport).map(([k, r]) => `${k} ${r.totalBefore}→${r.totalAfter} tris`).join(' | '));
