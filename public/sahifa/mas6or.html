@@ -221,7 +221,7 @@ function drawInfo() {
   <h4>التصيير</h4><table>${row('المحرّك في بلندر', R.engine)}${row('العيّنات', R.samples)}${row('الارتدادات', `max ${R.bounces.max} · diffuse ${R.bounces.diffuse} · glossy ${R.bounces.glossy} · trans ${R.bounces.transmission}`)}${row('تقليم', `direct ${R.clampDirect} · indirect ${R.clampIndirect}`)}${row('تنعيم اللمعة', R.filterGlossy)}${row('عرض المرشّح', R.filterWidth)}${row('إزالة الضجيج', R.denoise ? R.denoiser : 'off')}${R.engine.includes('EEVEE') ? row('EEVEE', `TAA ${R.eevee.taa_render_samples} · GI ${R.eevee.gi_diffuse_bounces} · fast GI ${R.eevee.use_fast_gi}`) : ''}</table>
   <h4>اللون والصورة</h4><table>${row('تحويل العرض', V.transform + (V.transform === 'Filmic' ? ' → AgX' : ''))}${row('المظهر', V.look)}${row('التعريض', V.exposure)}${row('جاما', V.gamma)}${row('الوهج', M.post.bloom)}${row('الخطوط الضوئية', M.post.streaks)}${row('تفرّق الألوان', M.post.lateralCA)}${row('تشوّه العدسة', M.post.lensDistortion)}</table>
   <h4>العالم</h4><table>${M.world.sky ? row('سماء', `${M.world.sky.type} · ارتفاع الشمس ${n(M.world.sky.elevation * 57.2958, 1)}° · قوة ${M.world.strength}`) : row('لون', (M.world.color || []).join(', ') + ' · قوة ' + M.world.strength)}</table>
-  <p style="color:#8f7b64;margin-top:10px">المشهد فارغ: الجدار والسبورة والطاولة والكتب تأتي بعدها بالترتيب.</p>`;
+  <p style="color:#8f7b64;margin-top:10px">في المشهد: الجدار والطاولة وإطار السبورة، 10,000 مضلّع لكل واحد. الكتب بعدها.</p>`;
 }
 infoBtn.onclick = () => { const open = info.hidden; info.hidden = !open; infoBtn.setAttribute('aria-expanded', String(open)); };
 
@@ -233,6 +233,27 @@ function resize() {
   camera.updateProjectionMatrix(); tracer?.updateCamera();
 }
 addEventListener('resize', resize);
+
+// ── Lama's first shapes: the wall, the table and the board frame — 10,000 faces (quads) each, plain clay until
+// their materials come. Placed on the site desk frame (5 units = 1 m): table top at y .91, its back edge at z −1.02.
+const clay = new THREE.MeshPhysicalMaterial({ color: 0xbdb6ad, roughness: .8 });
+const faces = g => (g.index ? g.index.count : g.attributes.position.count) / 6;   // two triangles a face
+const shapes = new THREE.Group(); shapes.name = 'shapes';
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 9, 125, 80), clay);   // 125 × 80 = 10,000
+wall.name = 'wall'; wall.position.set(0, 4.5, -1.1);
+const table = new THREE.Mesh(new THREE.BoxGeometry(10, .3, 2.72, 128, 4, 34), clay);   // 2(128·4 + 4·34 + 34·128) = 10,000
+table.name = 'table'; table.position.set(0, .76, .34);
+const frame = new THREE.Group(); frame.name = 'board_frame';   // a 4 × 4 square frame on the wall: four bars of 2,500
+const S = 4, B = .3, Dp = .12, cy = 3.6, fz = -1.1 + Dp / 2;
+for (const [w, h, d, a, b, c, x, y] of [
+  [S, B, Dp, 112, 9, 2, 0, cy + (S - B) / 2], [S, B, Dp, 112, 9, 2, 0, cy - (S - B) / 2],
+  [B, S - 2 * B, Dp, 10, 80, 5, -(S - B) / 2, cy], [B, S - 2 * B, Dp, 10, 80, 5, (S - B) / 2, cy]]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d, a, b, c), clay); m.position.set(x, y, fz); frame.add(m);
+}
+for (const o of [wall, table, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
+shapes.add(wall, table, frame); scene.add(shapes);
+console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
+
 applyMode(modeId);
 renderer.setAnimationLoop(() => {
   controls.update();
