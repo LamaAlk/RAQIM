@@ -244,7 +244,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
   const handleExportLamaJson = () => {
     const res = exportLamaProfileJson(state, syncedBundle);
     setStatusMsg(
-      `تم تحميل ملف_لمى_رقيم.json (${res.duasCount} دعاء، ${res.awradCount} ورد، ${res.ayatCount} آية) خارج ميزانية حجم المشروع`
+      `تم تحميل ملف_لمى_آن.json (${res.duasCount} دعاء، ${res.awradCount} ورد، ${res.ayatCount} آية) خارج ميزانية حجم المشروع`
     );
   };
 
@@ -476,7 +476,7 @@ export const OwnerDataSyncModal: React.FC<OwnerDataSyncModalProps> = ({
               <div>
                 <div className="text-xs font-bold font-alexandria">مصدر الصور (RaqimPhoto ← مكتبة الستيكرات)</div>
                 <div className="text-[10.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-                  استيراد مجلد الصور مباشرة كستيكرات في مكتبة الستيكرات والصحيفة
+                  استيراد مجلد الصور مباشرة كستيكرات في مكتبة الستيكرات ومسطور
                 </div>
               </div>
             </div>

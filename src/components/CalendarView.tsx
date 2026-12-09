@@ -428,10 +428,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   }, [stickers, isNewUserPreview, visitStickers]);
 
   const ganttTabLabelMap: Record<GanttMode, string> = {
-    monthly: 'الصحيفة الشهرية',
-    weekly: 'الصحيفة الأسبوعية',
-    daily: 'الصحيفة اليومية',
-    yearly: 'الصحيفة السنوية',
+    monthly: 'مسطور الشهر',
+    weekly: 'مسطور الأسبوع',
+    daily: 'مسطور اليوم',
+    yearly: 'مسطور السنة',
     plan: 'عرض حسب الخطة',
     plans_tool: 'أداة إدارة الخطط',
   };
@@ -3078,7 +3078,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
-          <PageRail label="أدوات الصحيفة" className="py-1.5">
+          <PageRail label="أدوات مسطور" className="py-1.5">
             <DialRailButtons
               atFar={false}
               showShelf={false}
@@ -3732,7 +3732,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 type="submit"
                 className="w-full h-9 rounded-xl bg-[#7C5832] text-[#FAF7F0] font-alexandria font-bold text-xs cursor-pointer hover:opacity-95 transition-opacity"
               >
-                فتح كتاب المشروع في الصحيفة
+                فتح كتاب المشروع في مسطور
               </button>
             </form>
           </div>
@@ -3925,7 +3925,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-alexandria font-bold flex items-center gap-1">
                   <Users className="w-3.5 h-3.5" />
-                  <span>مجتمع رقيم وماذا يفعلون الآن</span>
+                  <span>مجتمع آن وماذا يفعلون الآن</span>
                 </span>
                 {onOpenProfileModal && (
                   <button
@@ -3943,7 +3943,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
               {communityProfiles.length === 0 ? (
                 <div className="text-xs opacity-70 text-center py-2">
-                  أضف أصدقاء عبر رمز رقيم لمشاهدة مخططاتهم المسموح بعرضها
+                  أضف أصدقاء عبر رمز آن لمشاهدة مخططاتهم المسموح بعرضها
                 </div>
               ) : (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -4011,7 +4011,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         libraryStickers={libraryStickers}
         onAddLocalLibraryStickers={(items) => onAddLocalLibraryStickers?.(items)}
         onPlaceSticker={handlePlaceLibrarySticker}
-        currentUserName={state.userName || 'رقيم'}
+        currentUserName={state.userName || 'آن'}
         defaultDateStr={dayModalDateStr || selectedDateStr}
         initialRecipientUid={stickerTargetRecipientUid}
         friends={remoteFriends}

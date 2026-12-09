@@ -180,7 +180,7 @@ export const SahifaAddBar: React.FC<SahifaAddBarProps> = (p) => {
   };
 
   const bar = (
-    <div ref={barRef} dir="rtl" data-sahifa-dial="" role="toolbar" aria-label="إضافة إلى الصحيفة" className="flex items-center">
+    <div ref={barRef} dir="rtl" data-sahifa-dial="" role="toolbar" aria-label="إضافة إلى مسطور" className="flex items-center">
       {MENUS.map((m, i) => (
         <React.Fragment key={m.id}>
           {i > 0 && <span aria-hidden="true" className="w-px h-4 bg-[#1A1917]/15 dark:bg-white/15 mx-0.5 shrink-0" />}

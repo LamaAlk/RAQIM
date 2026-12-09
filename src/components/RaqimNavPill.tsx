@@ -3,7 +3,7 @@
  * with a green line under the open page, then the page's main sections.
  *   مكتبة:  آيه Flow · قرآن · القرآن بصوتك (تجريبي) · سبحة · المسبحة الصوتية (تحت التدريب) · ذكر
  *   مرقوم:  (name and marks only)
- *   صحيفة: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
+ *   مسطور: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
  */
 import React from 'react';
@@ -60,13 +60,13 @@ type Page = 'library' | 'marqum' | 'sahifa';
 const NAMES: Record<Page, { svg: string; box: Box; label: string }> = {
   library: { svg: nameLibrary, box: [6384, 140, 7042, 359], label: 'مكتبة' },
   marqum: { svg: nameMarqum, box: [6369, 121, 7098, 391], label: 'مرقوم' },
-  sahifa: { svg: nameSahifa, box: [6327, 148, 7021, 368], label: 'صحيفة' },
+  sahifa: { svg: nameSahifa, box: [6327, 148, 7021, 368], label: 'مسطور' },
 };
 
 const MARKS: Array<{ id: Page; svg: string; box: Box; line: Box; label: string }> = [
   { id: 'library', svg: markLibrary, box: [5849, 148, 6025, 342], line: [5805, 463, 6072, 484], label: 'المكتبة' },
   { id: 'marqum', svg: markMarqum, box: [5482, 123, 5643, 330], line: [5420, 463, 5687, 484], label: 'مرقوم' },
-  { id: 'sahifa', svg: markSahifa, box: [5117, 108, 5261, 339], line: [5075, 463, 5342, 484], label: 'الصحيفة' },
+  { id: 'sahifa', svg: markSahifa, box: [5117, 108, 5261, 339], line: [5075, 463, 5342, 484], label: 'مسطور' },
 ];
 
 type LibraryPick = 'ayah_flow' | 'quran' | 'voice_quran' | 'misbaha' | 'voice_misbaha' | 'dhikr';

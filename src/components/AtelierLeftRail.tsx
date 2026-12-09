@@ -1316,7 +1316,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             ref={matPanelRef}
             dir="rtl"
             role="dialog"
-            aria-label="خامات الصحيفة"
+            aria-label="خامات مسطور"
             className="raqim-materials-panel fixed z-[80] rounded-[22px] bg-[#FAF9F6] border border-[#D6CFC5] shadow-[0_24px_50px_rgba(26,18,11,0.28)] overflow-hidden"
             style={{
               left: Math.max(8, Math.min(matPanel.left, window.innerWidth - Math.min(1100, window.innerWidth - 16) - 8)),
@@ -1377,7 +1377,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {/* Text, drawing, images, stickers, tasks and new notebooks now live on the round dial in the sahifa. */}
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav
-        aria-label="مجموعات أدوات الصحيفة"
+        aria-label="مجموعات أدوات مسطور"
         style={pbrPhysics ? { boxShadow: pbrPhysics.sideRailShadow } : undefined}
         className="w-[32px] min-w-[32px] max-w-[32px] flex-1 min-h-0 px-0 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-col items-center justify-center gap-1.5"
       >
@@ -1406,9 +1406,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         <button
           type="button"
           onClick={() => openEditorDrawer('design')}
-          data-tip="تحرير الصحيفة — الخلفيات والخط والأبعاد"
+          data-tip="تحرير مسطور — الخلفيات والخط والأبعاد"
           data-tip-pos="right"
-          aria-label="تحرير الصحيفة"
+          aria-label="تحرير مسطور"
           className={groupBtnClass(isEditorOpen)}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1882,7 +1882,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           dir="rtl"
           className="raqim-popup-glass fixed left-[46px] top-[20px] bottom-[20px] max-h-[calc(100vh-40px)] z-50 w-[306px] sm:w-[296px] flex flex-col overflow-hidden rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E8E4DC] dark:border-[#2C2A26] shadow-[0_14px_38px_-10px_rgba(22,21,19,0.16)] p-3 gap-3 text-[#1A1917] dark:text-[#F3EFE6]"
         >
-          <button type="button" aria-label="إغلاق محرر الصحيفة" className="self-end rounded border px-2 text-lg" onClick={()=>setOpenDrawer(null)}>×</button>
+          <button type="button" aria-label="إغلاق محرر مسطور" className="self-end rounded border px-2 text-lg" onClick={()=>setOpenDrawer(null)}>×</button>
           {/* Top 5-Tab Segmented Bar (Pinned Header) */}
           <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#F2EFE9] dark:bg-[#24211D] shrink-0">
             {(
@@ -3225,7 +3225,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   }}
                   className="raqim-content-line"
                 >
-                  لكل فكرة أثر، ولكل يوم صحيفة.
+                  لكل فكرة أثر، ولكل يوم مسطور.
                 </p>
               </div>
             </div>
@@ -3579,7 +3579,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                   <div className="space-y-0.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
                     <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-bold">عتامة خط الصحيفة</span>
+                      <span className="font-bold">عتامة خط مسطور</span>
                       <span className="font-mono font-bold">{calDarknessPct}%</span>
                     </div>
                     <input

@@ -39,7 +39,7 @@ function ensureRaqimProfileDefaults(st: AppState): AppState {
     ...st,
     userCode: reservedCode || null,
     userPin: null,
-    userName: st.userName && st.userName !== 'رقيم' ? st.userName : st.userName || '',
+    userName: st.userName && st.userName !== 'آن' ? st.userName : st.userName || '',
     profileSettings,
   };
 }

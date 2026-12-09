@@ -219,7 +219,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const hasBookmark = !!state.savedBookmark;
   const isLibraryActive = activeTab === 'inputs';
   const isMarqumActive = activeTab === 'outputs' && outputsSubTab === 'stats';
-  const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'صحيفة';
+  const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'مسطور';
 
   const userName = (session.profile?.name || state.userName || '').trim();
   const userCode = (session.profile?.code || state.userCode || '').trim();
@@ -379,7 +379,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                 {!isInstalledApp() && (
                   <MenuItem
                     icon={<MonitorSmartphone className="w-3.5 h-3.5" />}
-                    label="تثبيت رقيم على الشاشة الرئيسية"
+                    label="تثبيت آن على الشاشة الرئيسية"
                     onClick={() => {
                       setShowInstallHint(true);
                       setShowSettingsMenu(false);
@@ -446,7 +446,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
 
         <button type="button" className={BTN} title="الملخصات والمشاركة" aria-label="الملخصات والمشاركة" data-tip="الملخصات والمشاركة — PDF ودفتر مع صديقاتك" onClick={()=>setDocsOpen(true)}><Users className="w-4 h-4"/></button>
         {session.isAdmin && <button type="button" className={BTN} title="الاستديو" aria-label="الاستديو" onClick={()=>setStudioOpen(true)}><Palette className="w-4 h-4"/></button>}
-        <button type="button" className={BTN} title="خط المحتوى" aria-label="خط المحتوى" onClick={()=>{if(activePageName==='صحيفة')window.dispatchEvent(new Event('raqim:content-font'));else onOpenSettings()}}><Type className="w-4 h-4"/></button>
+        <button type="button" className={BTN} title="خط المحتوى" aria-label="خط المحتوى" onClick={()=>{if(activePageName==='مسطور')window.dispatchEvent(new Event('raqim:content-font'));else onOpenSettings()}}><Type className="w-4 h-4"/></button>
         {/* room light: fixed (no lighting menu) */}
 
         <Divider />

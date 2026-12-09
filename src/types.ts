@@ -353,7 +353,7 @@ export interface ProjectPlan {
   sharing?: PlanSharing; // صلاحيات المتابعة والاطلاع على التفاصيل والمنشورات (خاصة افتراضياً)
   tasks: ProjectTask[];
   quranExcerpts?: FortificationExcerpt[]; // مقتطفات من القرآن في أسفل قائمة المشروع (التحصين)
-  notebook?: ProjectNotebookData; // دفتر / مذكرات / صحيفة المشروع
+  notebook?: ProjectNotebookData; // دفتر / مذكرات / مسطور المشروع
 }
 
 export type PrivacyLevel = 'only_me' | 'friends' | 'public';
@@ -602,7 +602,7 @@ export interface CalendarStylePreferences {
   customFontDataUrl?: string;
   // Saved background gallery for Sahifa page editor
   savedCustomBgImages?: string[];
-  // Layout & sizing (إعدادات الصحيفة)
+  // Layout & sizing (إعدادات مسطور)
   timelineWidthVw?: number; // 8..26
   timelineHeightVh?: number; // 40..92
   timelineOffsetX?: number; // -220..220 px

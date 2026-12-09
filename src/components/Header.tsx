@@ -63,14 +63,14 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onNavigateInputs}
-              data-tip="رقيم — الرئيسية"
-              aria-label="رقيم — الرئيسية"
+              data-tip="آن — الرئيسية"
+              aria-label="آن — الرئيسية"
               className="w-7 h-7 rounded-lg bg-[#7C5832] text-[#FAF7F0] dark:bg-[#D4AF5A] dark:text-[#191512] flex items-center justify-center text-xs font-bold font-alexandria cursor-pointer hover:opacity-85 transition-opacity shrink-0"
             >
               ر
             </button>
             <span className="text-xs font-bold tracking-tight text-[#2C241D] dark:text-[#F4EFE6] font-alexandria whitespace-nowrap shrink-0">
-              رقيم
+              آن
             </span>
           </div>
 

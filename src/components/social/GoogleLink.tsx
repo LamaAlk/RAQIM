@@ -16,7 +16,7 @@ export function GoogleEmailLink() {
       <button type="button" disabled={busy} className="self-start rounded-lg border px-3 py-1.5" onClick={async () => { setBusy(true); setMsg(''); try { await unlinkGoogleEmail(); setEmail(''); setMsg('أُلغي الربط.'); } catch { setMsg('تعذّر إلغاء الربط.'); } finally { setBusy(false); } }}>إلغاء الربط</button>
     </> : <>
       <p>اربطي بريد Gmail بحسابك، فيبقى نفس الكود ونفس بياناتك وتدخلين بضغطة. البريد لا يظهر للأصدقاء.</p>
-      <button type="button" disabled={busy} className="flex items-center justify-center gap-2 rounded-lg border bg-white px-3 py-2 font-bold text-[#1a1917]" onClick={async () => { setBusy(true); setMsg(''); try { await linkGoogleEmail(); } catch (e) { setMsg(e instanceof Error && /admin|المشرفة/.test(e.message) ? e.message : 'تعذّر الربط. تأكدي أن الدخول بـ Google مفعّل في إعدادات رقيم.'); setBusy(false); } }}><G /> ربط بريد Gmail</button>
+      <button type="button" disabled={busy} className="flex items-center justify-center gap-2 rounded-lg border bg-white px-3 py-2 font-bold text-[#1a1917]" onClick={async () => { setBusy(true); setMsg(''); try { await linkGoogleEmail(); } catch (e) { setMsg(e instanceof Error && /admin|المشرفة/.test(e.message) ? e.message : 'تعذّر الربط. تأكدي أن الدخول بـ Google مفعّل في إعدادات آن.'); setBusy(false); } }}><G /> ربط بريد Gmail</button>
     </>}
     {msg && <span role="status">{msg}</span>}
   </div>;

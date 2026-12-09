@@ -75,7 +75,7 @@ export const UserBarcodeCard: React.FC<UserBarcodeCardProps> = ({
       </div>
 
       <div>
-        <div className="text-sm font-alexandria font-bold">{name || 'رقيم'}</div>
+        <div className="text-sm font-alexandria font-bold">{name || 'آن'}</div>
         <div
           dir="ltr"
           className="inline-block mt-1 px-3 py-1 rounded-lg bg-[#FFFFFF] dark:bg-[#1D1C24] font-mono text-xs font-bold tracking-wider select-all"

@@ -159,7 +159,7 @@ const HallView: React.FC<{ hallKey: string; onBack: () => void; onVisit: (uid: s
       </div>
 
       {!open ? (
-        <Notice>انتهى يوم هذه القاعة فأُغلقت. منشوراتك فيها باقية في صحيفتك.</Notice>
+        <Notice>انتهى يوم هذه القاعة فأُغلقت. منشوراتك فيها باقية في مسطورك.</Notice>
       ) : error ? (
         <Notice>{error}</Notice>
       ) : !posts ? (

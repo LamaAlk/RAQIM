@@ -162,10 +162,10 @@ export const NotificationsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         void act(async () => {
                           await placeGiftOnCalendar(item);
                           await setGiftAccepted(uid, item.id, true);
-                        }, 'وُضع الملصق على صحيفتك')
+                        }, 'وُضع الملصق على مسطورك')
                       }
                     >
-                      <Gift className="w-3.5 h-3.5" /> ضعه على صحيفتي
+                      <Gift className="w-3.5 h-3.5" /> ضعه على مسطوري
                     </Btn>
                     <Btn tone="soft" onClick={() => void act(() => setGiftAccepted(uid, item.id, false))}>
                       <X className="w-3.5 h-3.5" /> لا شكرًا
@@ -175,7 +175,7 @@ export const NotificationsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <div className="text-[11px] text-[#5E584F] dark:text-[#A59D90] flex items-center gap-1">
                     {item.accepted ? (
                       <>
-                        <Check className="w-3 h-3" /> على صحيفتك
+                        <Check className="w-3 h-3" /> على مسطورك
                       </>
                     ) : (
                       'لم يُقبل'

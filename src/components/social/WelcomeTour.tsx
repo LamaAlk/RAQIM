@@ -50,7 +50,7 @@ export function Pills({ page, onPage }: { page: number; onPage: (p: number) => v
 
 /** The marks across the top right, as on the welcome frame; the dash closes. */
 export const TOP_MARKS: Array<{ id: 'sahifa' | 'stats' | 'library'; label: string; src: string; box: [number, number, number, number] }> = [
-  { id: 'sahifa', label: 'الصحيفة', src: markSahifa, box: [1636, 32, 1680, 84] },
+  { id: 'sahifa', label: 'مسطور', src: markSahifa, box: [1636, 32, 1680, 84] },
   { id: 'stats', label: 'مرقوم', src: markMarqum, box: [1718, 32, 1760, 84] },
   { id: 'library', label: 'المكتبة', src: markLibrary, box: [1796, 32, 1845, 84] },
 ];
@@ -65,7 +65,7 @@ const INTROS: Intro[] = [
     sections: [['الاستيراد الذكي', 'لقطات الشاشة تتحول إلى نصوص مصنّفة: دعاء، آية، سورة، ذكر، ملاحظات'],
       ['التحقق', 'المراجع والمطابقة مع القرآن، والربط بأصوات القرّاء'],
       ['آيه Flow والتسميع', 'تكرار بصوت قارئ تختارينه • القراءة بالإصبع كلمة كلمة • التسميع بالصوت مع تقرير']] },
-  { mark: markSahifa, name: nameSahifa, title: 'الصحيفة', lead: 'مكتبك: التقويم والدفتر والسبورة، ومساحة مذاكرة تشاركينها.',
+  { mark: markSahifa, name: nameSahifa, title: 'مسطور', lead: 'مكتبك: التقويم والدفتر والسبورة، ومساحة مذاكرة تشاركينها.',
     sections: [['المفكرة الرقمية', 'المخطط الزمني للمهام • مخطط جانت • التقويم الرقمي'],
       ['الملخصات', 'ملف PDF ودفتر جنب بعض أو تحت بعض • تحديد ورسم وقص صور'],
       ['المشاركة', 'دفتر مشترك وسبورة مع صديقاتك • صلاحية تعديل أو اطلاع • تعديلات مباشرة']] },
@@ -76,7 +76,7 @@ const ic = (I: React.ComponentType<{ size?: number | string; strokeWidth?: numbe
 const mk = (src: string) => <Mark src={src} color="#fff" style={{ width: '100%', height: '100%' }} />;
 const GUIDE: { title: string; rows: Row[] }[] = [
   { title: 'التنقل', rows: [
-    [mk(markSahifa), 'الصحيفة', 'المكتب ثلاثي الأبعاد: التقويم والدفتر والسبورة وكتب المكتب'],
+    [mk(markSahifa), 'مسطور', 'المكتب ثلاثي الأبعاد: التقويم والدفتر والسبورة وكتب المكتب'],
     [mk(markMarqum), 'مرقوم', 'لوحة الأرقام: تقدّم الختمة والسرعة والتوقع والروتين'],
     [mk(markLibrary), 'المكتبة', 'المصحف وآيه Flow والسبحة والأذكار والاستماع'],
     [ic(ChevronDown), 'التنظيم', 'أجندة أو مخطط جديد، وحدث، وعلامة — اسحبيها إلى المكتب'],
@@ -87,12 +87,12 @@ const GUIDE: { title: string; rows: Row[] }[] = [
     [ic(Bell), 'التنبيهات', 'رسائل الأصدقاء وطلبات المشاركة'],
     [ic(Users), 'الملخصات والمشاركة', 'ملخص من PDF أو دفتر مشترك مع صديقاتك'],
     [ic(SlidersHorizontal), 'إعدادات التطبيق', 'الحساب والمظهر، ومنها «دليل الاستخدام»'],
-    [ic(Type), 'خط المحتوى', 'خط الكتابة في الصحيفة، أو خط ترفعينه'],
+    [ic(Type), 'خط المحتوى', 'خط الكتابة في مسطور، أو خط ترفعينه'],
     [ic(Lightbulb), 'إضاءة الغرفة', 'حالات الضوء الجاهزة'],
     [ic(Maximize2), 'ملء الشاشة', 'التطبيق على كامل الشاشة، والقفل يبقيه كذلك'],
     [ic(Undo2), 'تراجع', 'يلغي آخر تعديل'],
     [ic(Plus), 'تسجيل قراءة يدوية', 'ورد قرأتِه خارج التطبيق بالصفحات أو السور'],
-    [ic(LayoutGrid), 'دائرة العناصر', 'أدوات الصحيفة في دائرة واحدة'],
+    [ic(LayoutGrid), 'دائرة العناصر', 'أدوات مسطور في دائرة واحدة'],
   ] },
   { title: 'المكتب (الشريط الأيمن)', rows: [
     [ic(House), 'الرئيسية', 'منظر دفتر المكتب والتقويم'],
@@ -148,7 +148,7 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
 
     {TOP_MARKS.map((m) => <span key={m.id} className="absolute" style={box(...m.box)}><Mark src={m.src} style={{ width: '100%', height: '100%' }} /></span>)}
     </>}
-    <button type="button" aria-label="إغلاق ودخول رقيم" onClick={onClose} className="absolute cursor-pointer rounded hover:bg-black/5" style={box(1862, 36, 1916, 88)}>
+    <button type="button" aria-label="إغلاق ودخول آن" onClick={onClose} className="absolute cursor-pointer rounded hover:bg-black/5" style={box(1862, 36, 1916, 88)}>
       {!slide && <span className="absolute left-[10%] right-[10%] top-1/2 -translate-y-1/2 rounded-sm" style={{ height: '0.32cqw', background: GREEN }} />}
     </button>
 
@@ -171,7 +171,7 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
     {guide && <>
       <div className="absolute flex flex-col justify-center text-right" dir="rtl" style={{ ...box(110, 200, 920, 1240), gap: '2cqw' }}>
         <h2 className="font-alexandria font-bold" style={{ fontSize: '2.9cqw', color: GREEN, lineHeight: 1.3 }}>دليل الاستخدام</h2>
-        <p className="text-[#5e584f]" style={{ fontSize: '1.35cqw', lineHeight: 1.7 }}>كل أيقونة في رقيم واسمها وما تفعله. مرّري للأسفل.</p>
+        <p className="text-[#5e584f]" style={{ fontSize: '1.35cqw', lineHeight: 1.7 }}>كل أيقونة في آن واسمها وما تفعله. مرّري للأسفل.</p>
         <p className="text-[#8a8378]" style={{ fontSize: '1.05cqw', lineHeight: 1.8 }}>تفتحين هذا الدليل من جديد من «إعدادات التطبيق» ← «دليل الاستخدام».</p>
       </div>
       <div className="absolute overflow-y-auto overscroll-contain text-right" dir="rtl" tabIndex={0} aria-label="دليل الاستخدام"
@@ -192,7 +192,7 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
       {page >= TOUR_PAGES ? 'انتهى الدليل' : 'التالي'}
     </button>}
     {page >= TOUR_PAGES && <button type="button" onClick={onClose} className="absolute cursor-pointer rounded-full border font-alexandria font-semibold"
-      style={{ ...box(1260, 1320, 1530, 1384), borderColor: GREEN, color: GREEN, fontSize: '1.25cqw' }}>ادخلي رقيم</button>}
+      style={{ ...box(1260, 1320, 1530, 1384), borderColor: GREEN, color: GREEN, fontSize: '1.25cqw' }}>ادخلي آن</button>}
     <Pills page={page} onPage={onPage} />
   </div>;
 }

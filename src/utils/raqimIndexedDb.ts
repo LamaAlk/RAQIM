@@ -923,7 +923,7 @@ export function exportLamaProfileJson(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ملف_لمى_رقيم.json';
+  a.download = 'ملف_لمى_آن.json';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

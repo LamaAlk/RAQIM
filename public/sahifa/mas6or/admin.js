@@ -21,11 +21,11 @@ export const isAdmin = () => !!adminSession();
 
 async function accessToken() {
   let s = adminSession();
-  if (!s) throw new Error('سجّلي الدخول بحساب المشرفة في رقيم أولاً.');
+  if (!s) throw new Error('سجّلي الدخول بحساب المشرفة في آن أولاً.');
   if (!s.expires_at || s.expires_at * 1000 < Date.now() + 60_000) {
     const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
-    if (!r.ok) throw new Error('انتهت جلسة المشرفة: افتحي رقيم وسجّلي الدخول من جديد.');
+    if (!r.ok) throw new Error('انتهت جلسة المشرفة: افتحي آن وسجّلي الدخول من جديد.');
     const n = await r.json();
     s = { ...s, ...n, expires_at: n.expires_at || Math.floor(Date.now() / 1000) + (n.expires_in || 3600) };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch { /* the token still works for this call */ }

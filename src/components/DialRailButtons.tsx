@@ -33,7 +33,7 @@ export const DialRailButtons: React.FC<{
   shelved: boolean;
   onToggleShelf: () => void;
 }> = ({ atFar, shelved, onToggleShelf, showShelf = true }) => (
-  <div className="flex flex-col items-center gap-1 py-1" role="group" aria-label="دوائر الصحيفة">
+  <div className="flex flex-col items-center gap-1 py-1" role="group" aria-label="دوائر مسطور">
     <DialButton id="elements" label="العناصر" Icon={LayoutGrid} />
     {showShelf && <><span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5" />
     <button

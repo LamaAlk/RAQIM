@@ -83,7 +83,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
   };
 
   const card = (content: React.ReactNode) => (
-    <div dir="rtl" role="dialog" aria-modal="true" aria-label="الدخول إلى رقيم" className="fixed inset-0 z-[80] overflow-y-auto bg-[#1A1917]/[0.12] dark:bg-black/40">
+    <div dir="rtl" role="dialog" aria-modal="true" aria-label="الدخول إلى آن" className="fixed inset-0 z-[80] overflow-y-auto bg-[#1A1917]/[0.12] dark:bg-black/40">
       <div className="flex min-h-full flex-col items-center justify-center px-2 py-3">
         <div className="relative select-none" style={{ width: CARD_W, aspectRatio: `${FRAME_W} / ${FRAME_H}`, containerType: 'inline-size' }}>{content}</div>
         <div className="flex items-center justify-between gap-2 pt-1.5" style={{ width: CARD_W }}>
@@ -98,8 +98,8 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
 
   if (tip) return <div dir="rtl" role="dialog" aria-modal="true" className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-white p-6 text-black">
     <h2 className="text-2xl font-bold">نصيحة</h2>
-    <p className="my-5 text-center">ضع رقيم على الشاشة الرئيسية حتى لا تواجه مشاكل في وضع ملء الشاشة.</p>
-    <button type="button" className="rounded bg-[#1E5A2A] p-3 text-white" onClick={() => { setTip(false); if (pendingPage.current) window.dispatchEvent(new CustomEvent('raqim:go', { detail: pendingPage.current })); }}>متابعة إلى رقيم</button>
+    <p className="my-5 text-center">ضع آن على الشاشة الرئيسية حتى لا تواجه مشاكل في وضع ملء الشاشة.</p>
+    <button type="button" className="rounded bg-[#1E5A2A] p-3 text-white" onClick={() => { setTip(false); if (pendingPage.current) window.dispatchEvent(new CustomEvent('raqim:go', { detail: pendingPage.current })); }}>متابعة إلى آن</button>
   </div>;
 
   if (tour !== null && tour >= 2) {
@@ -185,7 +185,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       className="absolute cursor-pointer rounded-md hover:bg-[#1E5A2A]/10" style={box(...m.box)} />)}
     <button type="button" onClick={() => explore()} aria-label="الاستكشاف بدون حساب" title="الاستكشاف بدون حساب" className="absolute cursor-pointer rounded-md hover:bg-black/5" style={box(1862, 36, 1916, 88)} />
     {/* the three parts on the left */}
-    {([['sahifa', 'الصحيفة', [215, 505, 300, 630]], ['stats', 'مرقوم', [430, 515, 530, 625]], ['library', 'المكتبة', [655, 530, 750, 635]]] as const).map(([id, label, b]) =>
+    {([['sahifa', 'مسطور', [215, 505, 300, 630]], ['stats', 'مرقوم', [430, 515, 530, 625]], ['library', 'المكتبة', [655, 530, 750, 635]]] as const).map(([id, label, b]) =>
       <button key={id} type="button" onClick={() => explore(id)} aria-label={`استكشاف ${label} بدون حساب`} title={label} className="absolute cursor-pointer rounded-xl hover:bg-black/5" style={box(b[0], b[1], b[2], b[3])} />)}
 
     {/* ───── sign in ───── */}

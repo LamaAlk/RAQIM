@@ -205,7 +205,7 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
   }));
 
   const coreCalendarQuranPayload = {
-    appName: 'رقيم | Raqim',
+    appName: 'آن | Raqim',
     theme: state.theme === 'dark' ? 'dark' : 'light',
     quran: {
       currentPage: state.page || 1,
@@ -360,7 +360,7 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
   };
 
   calendarStickers.forEach((cs, idx) => {
-    registerMediaAsset(cs.id, `ملصق الصحيفة ${idx + 1}`, cs.category || 'calendar', cs.imageDataUrl);
+    registerMediaAsset(cs.id, `ملصق مسطور ${idx + 1}`, cs.category || 'calendar', cs.imageDataUrl);
   });
 
   localLibraryStickers.forEach((ls) => {
@@ -405,8 +405,8 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>رقيم | الصحيفة والقرآن</title>
-    <meta name="description" content="رقيم — التشغيل والتنسيق والصحيفة والقرآن مع القراءة المباشرة من ملفات CSV والصور" />${localMetaHtml}
+    <title>آن | مسطور والقرآن</title>
+    <meta name="description" content="آن — التشغيل والتنسيق ومسطور والقرآن مع القراءة المباشرة من ملفات CSV والصور" />${localMetaHtml}
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -419,7 +419,7 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl bg-[#E6E2F0] dark:bg-[#2F2B3B] flex items-center justify-center font-bold font-alexandria">ر</div>
           <div>
-            <h1 class="text-sm sm:text-base font-bold font-alexandria">رقيم — الصحيفة والقرآن</h1>
+            <h1 class="text-sm sm:text-base font-bold font-alexandria">آن — مسطور والقرآن</h1>
             ${localBannerHtml}
           </div>
         </div>
@@ -448,7 +448,7 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
         var pickerEl = document.getElementById('raqim-local-picker');
 
         var tabs = [
-          { id: 'calendar_quran', label: 'الصحيفة والقرآن' },
+          { id: 'calendar_quran', label: 'مسطور والقرآن' },
           { id: 'duas', label: 'الأدعية' },
           { id: 'awrad', label: 'الأوراد' },
           { id: 'ayat', label: 'الآيات' },
@@ -512,7 +512,7 @@ export function buildModularRaqimFiles(params: BuildModularParams): {
             [
               { title: 'صفحة المصحف الحالية', val: (q.currentPage || 1) + ' / 604' },
               { title: 'الصفحات المسجلة', val: String(q.loggedPagesCount || 0) },
-              { title: 'الخطط في الصحيفة', val: String((c.activePlans || []).length) }
+              { title: 'الخطط في مسطور', val: String((c.activePlans || []).length) }
             ].forEach(function (card) {
               var box = el('div', 'rounded-2xl bg-white dark:bg-[#1D1C24] p-4 space-y-1');
               box.appendChild(el('div', 'text-xs opacity-70 font-alexandria', card.title));
@@ -694,8 +694,8 @@ export async function prepareForGitHubZip(
 
   const manifestJson = JSON.stringify(
     {
-      name: 'رقيم | Raqim',
-      short_name: 'رقيم',
+      name: 'آن | Raqim',
+      short_name: 'آن',
       start_url: './',
       display: 'standalone',
       background_color: '#F4F4F6',
@@ -707,7 +707,7 @@ export async function prepareForGitHubZip(
     2
   );
 
-  const readmeMd = `# Raqim (رقيم) — GitHub Pages Package
+  const readmeMd = `# Raqim (آن) — GitHub Pages Package
 
 Clean modular build prepared for GitHub Pages:
 - \`index.html\` at repository root (runtime, styling, Calendar & Quran only)

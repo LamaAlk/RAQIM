@@ -38,7 +38,7 @@ export function createEmptyTemplateState(): AppState {
     independentTasks: [],
     projects: buildBasicPlans({ timeConfig }),
     timeConfig,
-    userName: 'رقيم',
+    userName: 'آن',
     soundEnabled: true,
     favoriteSurahs: [],
     onboardingComplete: true,

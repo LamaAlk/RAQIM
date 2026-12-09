@@ -314,7 +314,7 @@ export const DailyGanttTimelineRail: React.FC<DailyGanttTimelineRailProps> = ({
         });
       } catch (err) {
         setPublishError(
-          `حُفظ في صحيفتك لكن تعذر نشره: ${err instanceof CloudError ? err.message : 'حاول مرة أخرى'}`
+          `حُفظ في مسطورك لكن تعذر نشره: ${err instanceof CloudError ? err.message : 'حاول مرة أخرى'}`
         );
       } finally {
         setIsPublishing(false);

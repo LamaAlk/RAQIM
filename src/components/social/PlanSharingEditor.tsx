@@ -25,7 +25,7 @@ export const PlanSharingEditor: React.FC<{
         </div>
       ))}
       <div className="text-[10px] opacity-70">
-        تظهر للآخرين فقط إذا كانت صحيفتك متاحة لهم (من الحساب ← الخصوصية).
+        تظهر للآخرين فقط إذا كان مسطورك متاحاً لهم (من الحساب ← الخصوصية).
       </div>
     </div>
   );

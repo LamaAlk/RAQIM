@@ -271,7 +271,7 @@ export async function downloadUserBarcodeCardPng(
   ctx.textAlign = 'center';
   ctx.fillStyle = emerald;
   ctx.font = 'bold 18px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('بطاقة الإضافة • رقيم', W / 2, cardY + 64);
+  ctx.fillText('بطاقة الإضافة • آن', W / 2, cardY + 64);
 
   // User Name
   ctx.fillStyle = text;
@@ -339,7 +339,7 @@ export async function downloadUserBarcodeCardPng(
   ctx.font = '600 16px Alexandria, Tajawal, sans-serif';
   ctx.fillText('ارفع هذه الصورة من الألبوم أو امسح الباركود', W / 2, cardY + cardH - 58);
   ctx.font = '500 13px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('أضفني في رقيم بمسح الباركود أو كتابة الكود', W / 2, cardY + cardH - 28);
+  ctx.fillText('أضفني في آن بمسح الباركود أو كتابة الكود', W / 2, cardY + cardH - 28);
 
   const link = document.createElement('a');
   link.download = `Lama_Barcode_${cleanCode}.png`;

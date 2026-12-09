@@ -452,7 +452,7 @@ export async function repairMissingProfile(): Promise<CloudProfile | null> {
     // signed up with Gmail: a new account with a generated code (tried again if the code is taken)
     if ((data.user.app_metadata as { provider?: string } | null)?.provider === 'google') {
       const meta = (data.user.user_metadata || {}) as { full_name?: string; name?: string };
-      const gname = String(meta.full_name || meta.name || email.split('@')[0] || 'رقيم').trim().slice(0, 40) || 'رقيم';
+      const gname = String(meta.full_name || meta.name || email.split('@')[0] || 'آن').trim().slice(0, 40) || 'آن';
       for (let tries = 0; tries < 5; tries++) {
         try {
           const prof = await createMyProfile(data.user.id, generateRandomUserCode(), gname);

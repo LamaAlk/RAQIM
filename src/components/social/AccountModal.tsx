@@ -210,7 +210,7 @@ export const SignInPanel: React.FC<{ welcome?: boolean; startWithLogin?: boolean
           {mode === 'reserve' && (
             <>
               <SectionTitle hint="هذا كودك العشوائي. احجزه باسمك ورقم سري، وادخل به من أي جهاز. لا نطلب بريدًا ولا جوالًا.">
-                {welcome ? 'أهلًا بك في رقيم' : 'حساب جديد'}
+                {welcome ? 'أهلًا بك في آن' : 'حساب جديد'}
               </SectionTitle>
               <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F4EF] dark:bg-[#191816] border border-dashed border-[#C5A572] px-3 py-2">
                 <span dir="ltr" className="text-2xl font-mono font-bold tracking-[0.3em]">
@@ -599,7 +599,7 @@ const MyAccountPanel: React.FC<{ isDark: boolean; onSignedOut: () => void }> = (
       <Card>
         <TextField label="الاسم" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
         <TextField
-          label="ماذا أفعل الآن (يظهر لمن تُتاح له صحيفتك)"
+          label="ماذا أفعل الآن (يظهر لمن تُتاح له مسطورك)"
           value={nowStatus}
           onChange={(e) => setNowStatus(e.target.value)}
           maxLength={120}
@@ -844,8 +844,8 @@ const FriendsPanel: React.FC<{ onVisit: (uid: string) => void }> = ({ onVisit })
                   <button
                     type="button"
                     onClick={() => onVisit(f.uid)}
-                    aria-label={`زيارة صحيفة ${f.name}`}
-                    data-tip="زيارة الصحيفة"
+                    aria-label={`زيارة مسطور ${f.name}`}
+                    data-tip="زيارة مسطور"
                     className="p-1.5 rounded-lg hover:bg-[#EFECE5] dark:hover:bg-[#24211D] cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -909,13 +909,13 @@ const PrivacyPanel: React.FC<{
 
       <Card>
         <SectionTitle hint="تقويمك وتنسيق دفترك وملصقاتك و«ماذا أفعل الآن». الخطط تظهر فيها حسب صلاحية كل خطة بالأسفل.">
-          من يرى صحيفتي
+          من يرى مسطوري
         </SectionTitle>
         <PrivacyPicker value={profile.sahifaPrivacy} onChange={(v) => void setProfilePrivacy('sahifaPrivacy', v)} />
       </Card>
 
       <Card>
-        <SectionTitle hint="من يقدر يهديك ملصقًا على صحيفتك. يصلك تنبيه وتقرر تقبله أو لا.">من يهديني ملصقات</SectionTitle>
+        <SectionTitle hint="من يقدر يهديك ملصقًا على مسطورك. يصلك تنبيه وتقرر تقبله أو لا.">من يهديني ملصقات</SectionTitle>
         <PrivacyPicker value={profile.giftPrivacy} onChange={(v) => void setProfilePrivacy('giftPrivacy', v)} />
       </Card>
 
@@ -957,7 +957,7 @@ const PrivacyPanel: React.FC<{
           </div>
         )}
         {profile.sahifaPrivacy === 'only_me' && plans.some((p) => planSharingOf(p).details !== 'only_me' || planSharingOf(p).posts !== 'only_me') && (
-          <Notice>صحيفتك خاصة حاليًا، فلن يظهر شيء من الخطط حتى تتيح الصحيفة أعلاه.</Notice>
+          <Notice>مسطورك خاص حاليًا، فلن يظهر شيء من الخطط حتى تتيح مسطورك أعلاه.</Notice>
         )}
       </Card>
 

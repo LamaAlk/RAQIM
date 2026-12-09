@@ -146,7 +146,7 @@ export const VisitProfile: React.FC<Props> = ({ viewerState, libraryStickers }) 
         <div className="flex items-center gap-1.5">
           {(['sahifa', 'plans', 'posts'] as const).map((t) => (
             <Btn key={t} tone={tab === t ? 'primary' : 'soft'} onClick={() => setTab(t)}>
-              {t === 'sahifa' ? 'الصحيفة' : t === 'plans' ? `الخطط (${followable.length})` : `المنشورات (${posts.length})`}
+              {t === 'sahifa' ? 'مسطور' : t === 'plans' ? `الخطط (${followable.length})` : `المنشورات (${posts.length})`}
             </Btn>
           ))}
           {!isMe && me && owner && (
@@ -184,7 +184,7 @@ export const VisitProfile: React.FC<Props> = ({ viewerState, libraryStickers }) 
 
       <div className="flex-1 min-h-0 overflow-hidden">
         {loading ? (
-          <div className="h-full flex items-center justify-center text-xs text-[#8A8378]">جاري فتح الصحيفة…</div>
+          <div className="h-full flex items-center justify-center text-xs text-[#8A8378]">جاري فتح مسطور…</div>
         ) : tab === 'sahifa' ? (
           visitState ? (
             // No page rail inside a visit: the calendar is read-only.
@@ -199,7 +199,7 @@ export const VisitProfile: React.FC<Props> = ({ viewerState, libraryStickers }) 
           ) : (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-[#8A8378]">
               <Lock className="w-6 h-6" />
-              صحيفة {owner?.name || 'هذا الشخص'} غير متاحة لك
+              مسطور {owner?.name || 'هذا الشخص'} غير متاحة لك
             </div>
           )
         ) : tab === 'plans' ? (

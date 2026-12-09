@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { isInstalledApp } from '../utils/fullscreen';
 import { canPromptInstall, installPlatform, markInstallGuideSeen, onInstallChange, promptInstall, type InstallPlatform } from '../utils/installApp';
 
-/** «ثبّتي رقيم على الشاشة الرئيسية»: why, and how — the steps for this very device. */
+/** «ثبّتي آن على الشاشة الرئيسية»: why, and how — the steps for this very device. */
 
 const BENEFITS: Array<[string, string]> = [
   ['🖥️', 'ملء شاشة حقيقي: بدون شريط العنوان وأزرار المتصفح، فالمكتب كله لك.'],
@@ -16,27 +16,27 @@ const BENEFITS: Array<[string, string]> = [
 
 const STEPS: Record<InstallPlatform, string[]> = {
   ipad: [
-    'افتحي رقيم في متصفح Safari (التثبيت على الآيباد من Safari فقط).',
+    'افتحي آن في متصفح Safari (التثبيت على الآيباد من Safari فقط).',
     'اضغطي زر المشاركة ⬆︎ أعلى الشاشة بجانب شريط العنوان.',
     'اختاري «إضافة إلى الشاشة الرئيسية».',
-    'اضغطي «إضافة»، ثم افتحي رقيم من أيقونته على الشاشة الرئيسية.',
+    'اضغطي «إضافة»، ثم افتحي آن من أيقونته على الشاشة الرئيسية.',
   ],
   iphone: [
-    'افتحي رقيم في متصفح Safari.',
+    'افتحي آن في متصفح Safari.',
     'اضغطي زر المشاركة ⬆︎ أسفل الشاشة.',
     'مرّري للأسفل واختاري «إضافة إلى الشاشة الرئيسية».',
-    'اضغطي «إضافة»، ثم افتحي رقيم من أيقونته.',
+    'اضغطي «إضافة»، ثم افتحي آن من أيقونته.',
   ],
   android: [
-    'افتحي رقيم في Chrome.',
+    'افتحي آن في Chrome.',
     'اضغطي القائمة ⋮ أعلى الشاشة.',
     'اختاري «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».',
-    'وافقي، ثم افتحي رقيم من أيقونته.',
+    'وافقي، ثم افتحي آن من أيقونته.',
   ],
-  'mac-safari': ['من قائمة «ملف» في Safari اختاري «إضافة إلى Dock».', 'افتحي رقيم من أيقونته في الـ Dock.'],
+  'mac-safari': ['من قائمة «ملف» في Safari اختاري «إضافة إلى Dock».', 'افتحي آن من أيقونته في الـ Dock.'],
   desktop: [
     'في Chrome أو Edge: اضغطي أيقونة التثبيت ⊕ في آخر شريط العنوان.',
-    'أو من القائمة ⋮ اختاري «تثبيت رقيم».',
+    'أو من القائمة ⋮ اختاري «تثبيت آن».',
     'يفتح بعدها في نافذته الخاصة بدون شرائط المتصفح.',
   ],
   other: ['من قائمة المتصفح اختاري «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».'],
@@ -66,7 +66,7 @@ export const InstallGuide: React.FC<{ open: boolean; onClose: () => void }> = ({
     <div dir="rtl" className="fixed inset-0 z-[9000] flex items-center justify-center p-4 bg-black/45" onClick={close}>
       <div
         role="dialog"
-        aria-label="تثبيت رقيم على الشاشة الرئيسية"
+        aria-label="تثبيت آن على الشاشة الرئيسية"
         onClick={(e) => e.stopPropagation()}
         className="w-[min(460px,100%)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#FAF9F6] dark:bg-[#191816] text-[#1A1917] dark:text-[#F3EFE7] shadow-2xl p-5 font-alexandria"
       >
@@ -74,7 +74,7 @@ export const InstallGuide: React.FC<{ open: boolean; onClose: () => void }> = ({
           <div className="flex items-center gap-3">
             <img src="./icons/icon-192.png" alt="" className="w-12 h-12 rounded-xl shadow" />
             <div>
-              <h2 className="text-[15px] font-bold">ثبّتي رقيم على الشاشة الرئيسية</h2>
+              <h2 className="text-[15px] font-bold">ثبّتي آن على الشاشة الرئيسية</h2>
               <p className="text-[11px] opacity-70">يصير تطبيقًا كاملًا على {PLATFORM_LABEL[platform]}</p>
             </div>
           </div>
@@ -84,7 +84,7 @@ export const InstallGuide: React.FC<{ open: boolean; onClose: () => void }> = ({
         </div>
 
         {installed ? (
-          <p className="text-[12.5px] rounded-xl bg-[#ecfdf5] text-[#047857] px-3 py-2.5">رقيم مثبّت ويعمل الآن كتطبيق ✓</p>
+          <p className="text-[12.5px] rounded-xl bg-[#ecfdf5] text-[#047857] px-3 py-2.5">آن مثبّت ويعمل الآن كتطبيق ✓</p>
         ) : (
           <>
             <ul className="space-y-1.5 mb-4">
@@ -102,7 +102,7 @@ export const InstallGuide: React.FC<{ open: boolean; onClose: () => void }> = ({
                 onClick={() => void promptInstall().then((ok) => ok && close())}
                 className="w-full mb-3 py-2.5 rounded-xl bg-[#964112] text-white text-[13px] font-bold cursor-pointer"
               >
-                تثبيت رقيم الآن
+                تثبيت آن الآن
               </button>
             ) : (
               <div className="rounded-xl bg-white dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-3 mb-3">

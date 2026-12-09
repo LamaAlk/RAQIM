@@ -56,8 +56,8 @@ export const ElementsDial: React.FC<{
       <button
         type="button"
         data-sahifa-dial=""
-        aria-label="فتح عناصر الصحيفة"
-        title="عناصر الصحيفة"
+        aria-label="فتح عناصر مسطور"
+        title="عناصر مسطور"
         onClick={() => setOpen(true)}
         onMouseEnter={() => setOpen(true)}
         className={`w-11 h-11 rounded-full bg-[#1B1A18] text-[#F3EFE6] flex items-center justify-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform cursor-pointer ${className}`}
@@ -73,7 +73,7 @@ export const ElementsDial: React.FC<{
       ref={root}
       data-sahifa-dial=""
       role="toolbar"
-      aria-label="عناصر الصحيفة"
+      aria-label="عناصر مسطور"
       className={`relative select-none ${className}`}
       style={{ width: SIZE, height: SIZE, filter: 'drop-shadow(0 14px 22px rgba(0,0,0,0.38))' }}
       onMouseEnter={cancel}

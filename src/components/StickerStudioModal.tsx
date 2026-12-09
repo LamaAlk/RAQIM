@@ -473,7 +473,7 @@ export const StickerStudioModal: React.FC<StickerStudioModalProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold font-alexandria">
-              {editingSticker ? 'تعديل الملصق على الصحيفة' : 'إضافة صورة ملصق للصحيفة'}
+              {editingSticker ? 'تعديل الملصق على مسطور' : 'إضافة صورة ملصق لمسطور'}
             </h2>
             <p className="text-[11px] opacity-75">
               إزالة الخلفية بالفرشاة أو تلقائياً، تفكيك الصورة لعناصر، وإضافة إطار بسُمكه ولونه ثم تثبيته في أي مكان
@@ -531,7 +531,7 @@ export const StickerStudioModal: React.FC<StickerStudioModalProps> = ({
               <ImagePlus className="w-5 h-5" />
             </div>
             <div className="text-xs font-bold font-alexandria">
-              اختر صورة أو اسحبها هنا لوضعها كملصق على الصحيفة
+              اختر صورة أو اسحبها هنا لوضعها كملصق على مسطور
             </div>
             <div className="text-[11px] opacity-70">
               يدعم الصور الشفافة والملونة — يمكنك مسح الخلفية أو تفكيك العناصر داخل المحرر
@@ -946,7 +946,7 @@ export const StickerStudioModal: React.FC<StickerStudioModalProps> = ({
                 </label>
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-alexandria opacity-80">الظهور في الصحيفة:</div>
+                  <div className="text-[11px] font-alexandria opacity-80">الظهور في مسطور:</div>
                   <div className="grid grid-cols-2 gap-1">
                     <button
                       type="button"
@@ -962,7 +962,7 @@ export const StickerStudioModal: React.FC<StickerStudioModalProps> = ({
                           : 'bg-[#F4F4F6] dark:bg-[#282631] opacity-80'
                       }`}
                     >
-                      كافة صفحة الصحيفة
+                      كامل صفحة مسطور
                     </button>
                     <button
                       type="button"
