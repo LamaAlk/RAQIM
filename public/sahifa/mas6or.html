@@ -65,8 +65,15 @@
   .pane canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
   .pane .tag{position:absolute;bottom:8px;right:10px;z-index:5;font-size:11px;padding:3px 10px;border-radius:999px;color:#d9c3a3;pointer-events:none}
   #p3d .tag{bottom:auto;top:58px;right:auto;left:12px}
-  #pset{background:#100c09;display:flex;flex-direction:column}
-  #pset #info{position:relative;inset:auto;flex:1;min-height:0}
+  /* the third pane in two: elements (right) · properties (left), each scrolling on its own */
+  #pset{background:#100c09;display:grid;grid-template-columns:1fr 1fr}
+  #pset.solo{grid-template-columns:1fr}
+  #pset.solo #elCol{display:none}
+  #elCol,#prCol{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  #elCol{border-inline-end:1px solid #ffffff1a}
+  #elCol #outl{max-height:none;flex:1;min-height:0;border-bottom:0}
+  .colHead{flex:none;padding:7px 12px;font-size:12px;font-weight:600;color:var(--gold2);background:#ffffff08;border-bottom:1px solid #ffffff14;letter-spacing:.04em}
+  #pset #info{position:relative;inset:auto;flex:1;min-height:0;padding-top:10px}
   #bar{padding:10px 12px 8px;border-bottom:1px solid #ffffff14;display:grid;gap:7px}
   #bar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
   #bar .grp>b{font-size:11px;color:var(--gold);min-width:52px}
@@ -147,11 +154,11 @@
 </section>
 <section id="ptop" class="pane" aria-label="منظور رأسي"><span class="tag glass">رأسي · Top</span></section>
 <section id="pfront" class="pane" aria-label="منظور أمامي"><span class="tag glass">أمامي · Front</span></section>
-<section id="pset" class="pane" aria-label="الكاميرا والإضاءة"><div id="bar" hidden>
+<section id="pset" class="pane" aria-label="العناصر والخصائص"><div id="elCol"><div class="colHead">العناصر</div><div id="bar" hidden>
   <div class="grp"><b>العناصر</b><span id="elems"></span></div>
   <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
   <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
-</div><div id="outl" hidden></div><aside id="info"></aside></section>
+</div><div id="outl" hidden></div></div><div id="prCol"><div class="colHead">الخصائص</div><aside id="info"></aside></div></section>
 </div>
 <script type="module">
 /* «مسطور · Mas6or» — rebuilt from nothing (Lama: «احذف كل شيء»). The scene is empty on purpose; what is loaded is
@@ -226,6 +233,7 @@ addEventListener('appinstalled', () => { document.getElementById('install').hidd
 const DATA = await fetch('./mas6or/studios_blender.json?v=1', { cache: 'no-cache' }).then(r => r.json());
 const MODES = Object.fromEntries(DATA.modes.map(m => [m.id, m]));
 const ADMIN = isAdmin();
+if (!ADMIN) document.getElementById('pset').classList.add('solo');
 const look = await loadPublishedLook().catch(() => null);
 let modeId = (look?.mode in MODES) ? look.mode : 'attic';
 // ── her edits to each studio (lights, image, camera), published with the look so visitors see the same ──
@@ -574,7 +582,7 @@ const readField = (o, f, i) => f === 'p' ? +(o.position.getComponent(i) / 5).toF
 function drawOutliner() {
   if (!ADMIN) return; outl.hidden = false;
   const keys = Object.keys(EDITABLE);
-  outl.innerHTML = `<h4>العناصر <small>الموضع بالمتر · الدوران بالدرجات</small></h4><table><thead><tr><th></th>${AX.map(a => `<th class="ax-${a}">${a.toUpperCase()} م</th>`).join('')}${AX.map((a, i) => `<th class="ax-${a}${i ? '' : ' sep'}">دوران ${a.toUpperCase()}°</th>`).join('')}</tr></thead><tbody></tbody></table>`;
+  outl.innerHTML = `<h4><small>الموضع بالمتر · الدوران بالدرجات — اضغطي الاسم لاختياره</small></h4><table><thead><tr><th></th>${AX.map(a => `<th class="ax-${a}">${a.toUpperCase()} م</th>`).join('')}${AX.map((a, i) => `<th class="ax-${a}${i ? '' : ' sep'}">دوران ${a.toUpperCase()}°</th>`).join('')}</tr></thead><tbody></tbody></table>`;
   const tb = outl.querySelector('tbody');
   for (const k of keys) {
     const o = EDITABLE[k], tr = document.createElement('tr'); tr.dataset.k = k; if (o === selected) tr.className = 'on';
