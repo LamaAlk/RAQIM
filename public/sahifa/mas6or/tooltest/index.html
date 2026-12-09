@@ -183,9 +183,9 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="cvbox"><canvas id="flexCv" aria-label="خريطة المرونة"></canvas></div>
 <div class="fbar"></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
-<div class="row" style="margin-top:5px"><button class="b" data-addflex="hi">+ خط حرّ</button><button class="b" data-addflex="mid">+ خط وسط</button><button class="b" data-addflex="lo">+ خط ثابت</button><button class="b" id="flexReset">البداية</button></div>
+<div class="row" style="margin-top:5px"><button class="b" data-addflex="hi:point">+ حرّ نقطي شعاعي</button><button class="b" data-addflex="mid:line">+ وسط نقطي خطي</button><button class="b" data-addflex="lo:line">+ ثابت نقطي خطي</button><button class="b" data-addflex="mid:path">+ خطي مساري</button><button class="b" id="flexReset">البداية</button></div>
 <div id="flexList"></div>
-<p class="hint">اسحبي نقطتي كل خط. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
+<p class="hint">اسحبي النقاط، ولو طلعت برا الشكل عادي: التدرج يبدأ من برا ويُقرأ داخل حدود الشكل. انقري مرتين على خط لإضافة نقطة له فيصير مساري. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
 </div>
 <div id="tPap" class="tpane" hidden>
 <style>
@@ -1348,7 +1348,7 @@ function applyA4(st) {
 const defaults = () => ({
   pat: 'flaps', P: Object.assign({}, PDEF, { W: 220, H: 307, S: 15, G: 0, FL: 70, flapL: true, flapR: false }), svg: null,
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
-  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 4,
+  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 5,
   edge: { T: 8, sx: 1, prof: 's5', sec: SECTIONS.s5.sec.map(p => p.slice()), corner: 'round', r: 6 },
   relief: { layers: [], img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
@@ -1356,7 +1356,7 @@ const defaults = () => ({
 });
 let ST = defaults();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {});
-    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3 && s.v !== 4) applyA4(ST); if (s.v !== 4) { ST.paper.n = 60; ST.showPaper = true; ST.v = 4; } } } catch (e) {}
+    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3 && s.v !== 4) applyA4(ST); if (s.v !== 4 && s.v !== 5) { ST.paper.n = 60; ST.showPaper = true; } if (s.v !== 5) { ST.flex.items = null; ST.v = 5; } } } catch (e) {}
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }, 300); };
 
 // ── the cover as paths ──
@@ -1454,14 +1454,17 @@ async function openSVG(text) {
 }
 
 // ── «لوحة دليل مرونة ردة الفعل الفيزيائية»: lines of stiffness and freedom, a falloff curve, per-vertex codes ──
+const itPts = it => it.pts || (it.a ? [it.a, it.b] : []);
+const itKind = it => it.kind || 'line';
 function defaultFlexItems() {
   const S = SHAPE, b = S.bb, W = b[2] - b[0], H = b[3] - b[1], sp = S.parts.find(p => p.id === 'spine');
   const u = x => (x - b[0]) / W, items = [], pg = S.parts.filter(p => p.id === 'front' || p.id === 'back');
   // the two pages side by side: lines sit on them, not on tabs or flaps
   const L = pg.length ? u(Math.min(...pg.map(p => p.x0))) : 0, R = pg.length ? u(Math.max(...pg.map(p => p.x1))) : 1, at = t => L + (R - L) * t;
-  if (sp) { const x = u((sp.x0 + sp.x1) / 2); items.push({ id: uid(), v: 'lo', a: [x, 0.02], b: [x, 0.98], r: Math.max(12, (sp.x1 - sp.x0) * 1.2) }); }
-  items.push({ id: uid(), v: 'mid', a: [at(0.25), 0.9], b: [at(0.42), 0.1], r: 30 }, { id: uid(), v: 'mid', a: [at(0.75), 0.9], b: [at(0.58), 0.1], r: 30 });
-  items.push({ id: uid(), v: 'hi', a: [at(0) - 0.04, 0.5], b: [at(0) + 0.01, 0.02], r: 45 }, { id: uid(), v: 'hi', a: [at(1) + 0.04, 0.5], b: [at(1) - 0.01, 0.02], r: 45 });
+  // blue (fixed) and red (middle) as lines / paths; green (free) as radial points that may sit outside the shape, for a softer gradient inside it
+  if (sp) { const x = u((sp.x0 + sp.x1) / 2); items.push({ id: uid(), v: 'lo', kind: 'line', pts: [[x, -0.08], [x, 1.08]], r: Math.max(12, (sp.x1 - sp.x0) * 1.2) }); }
+  items.push({ id: uid(), v: 'mid', kind: 'path', pts: [[at(0.22), 1.05], [at(0.3), 0.5], [at(0.4), -0.05]], r: 30 }, { id: uid(), v: 'mid', kind: 'path', pts: [[at(0.78), 1.05], [at(0.7), 0.5], [at(0.6), -0.05]], r: 30 });
+  items.push({ id: uid(), v: 'hi', kind: 'point', pts: [[at(0) - 0.1, 0.5]], r: 75 }, { id: uid(), v: 'hi', kind: 'point', pts: [[at(1) + 0.1, 0.5]], r: 75 });
   return items;
 }
 function curveAt(c, x) {   // cubic from (0,1) to (1,0) with her two handles; y at x
@@ -1472,9 +1475,11 @@ function flexAt(x, y) {   // % at a sheet point (mm)
   const F = ST.flex, b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1];
   let v = F.base;
   for (const it of F.items || []) {
-    const ax = b[0] + it.a[0] * W, ay = b[1] + it.a[1] * H, bx = b[0] + it.b[0] * W, by = b[1] + it.b[1] * H;
-    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
-    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t), w = d >= it.r ? 0 : curveAt(F.curve, d / it.r);
+    const P = itPts(it); if (!P.length) continue; let d = 1e9;
+    if (P.length === 1 || itKind(it) === 'point') d = Math.hypot(x - (b[0] + P[0][0] * W), y - (b[1] + P[0][1] * H));   // radial: from one point
+    else for (let k = 0; k + 1 < P.length; k++) { const ax = b[0] + P[k][0] * W, ay = b[1] + P[k][1] * H, bx = b[0] + P[k + 1][0] * W, by = b[1] + P[k + 1][1] * H;   // linear / along a path
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1); d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t)); }
+    const w = d >= it.r ? 0 : curveAt(F.curve, d / it.r);
     v += (F[it.v] - v) * w;
   }
   return v;
@@ -1739,7 +1744,7 @@ function clipOutline(g, W, H, k, b) { g.beginPath(); SHAPE.pts.forEach((p, i) =>
 // flex panel: map + draggable lines + yellow curve
 const flexCv = $('#flexCv'); let flexGeom = null, drag = null;
 function drawFlex() {
-  if (!SHAPE) return; const b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], pad = 0.1;
+  if (!SHAPE) return; const b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], pad = 0.2;   // room around the shape: the lines may start outside it
   const [W, H] = fitCanvas(flexCv, (BW * (1 + 2 * pad)) / (BH * (1 + 2 * pad)), 340);
   const k = Math.min(W / (BW * (1 + 2 * pad)), H / (BH * (1 + 2 * pad))), ox = (W - BW * k) / 2, oy = (H - BH * k) / 2;
   flexGeom = { k, ox, oy, b, BW, BH };
@@ -1753,9 +1758,10 @@ function drawFlex() {
   g.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = 'rgba(255,207,107,.8)'; g.lineWidth = 1 * devicePixelRatio;
   for (const f of SHAPE.folds) { g.beginPath(); g.moveTo((f.x1 - b[0]) * k, (b[3] - f.y1) * k); g.lineTo((f.x2 - b[0]) * k, (b[3] - f.y2) * k); g.stroke(); } g.restore();
   const P = (u, v) => [ox + u * BW * k, oy + (1 - v) * BH * k], col = { hi: '#3fbf35', mid: '#8b1020', lo: '#0d2545' };
-  for (const it of ST.flex.items || []) { const a = P(...it.a), c = P(...it.b);
-    g.setLineDash([6 * devicePixelRatio, 5 * devicePixelRatio]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); g.setLineDash([]);
-    for (const p of [a, c]) { g.beginPath(); g.arc(p[0], p[1], 9 * devicePixelRatio, 0, 7); g.fillStyle = col[it.v]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * devicePixelRatio; g.stroke(); } }
+  for (const it of ST.flex.items || []) { const Q = itPts(it).map(p => P(...p)), d = devicePixelRatio;
+    g.setLineDash([6 * d, 5 * d]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * d; g.beginPath();
+    if (itKind(it) === 'point' || Q.length === 1) g.arc(Q[0][0], Q[0][1], it.r * k, 0, 7); else Q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
+    for (const p of Q) { g.beginPath(); g.arc(p[0], p[1], (itKind(it) === 'point' ? 10 : 8) * d, 0, 7); g.fillStyle = col[it.v]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.stroke(); } }
   // the falloff curve, drawn across the map like her yellow line (distance → influence)
   const cr = [ox, oy + BH * k * 0.15, BW * k * 0.5, BH * k * 0.8], cv = ST.flex.curve, CP = (x, y) => [cr[0] + x * cr[2], cr[1] + (1 - y) * cr[3]];
   g.strokeStyle = '#ffe14d'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = i / 40, p = CP(x, curveAt(cv, x)); i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
@@ -1766,7 +1772,7 @@ function flexHit(e) {
   const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom; if (!G) return null;
   const P = (u, v) => [G.ox + u * G.BW * G.k, G.oy + (1 - v) * G.BH * G.k], near = p => Math.hypot(p[0] - x, p[1] - y) < 14 * devicePixelRatio;
   const cv = ST.flex.curve; for (const j of [0, 2]) if (near(G.CP(cv[j], cv[j + 1]))) return { curve: j, x, y };
-  for (const it of ST.flex.items || []) { if (near(P(...it.a))) return { it, end: 'a' }; if (near(P(...it.b))) return { it, end: 'b' }; }
+  for (const it of ST.flex.items || []) { const Q = itPts(it); for (let i = 0; i < Q.length; i++) if (near(P(...Q[i]))) { it.pts = Q; return { it, idx: i }; } }
   return null;
 }
 flexCv.addEventListener('pointerdown', e => { drag = flexHit(e); if (drag) { flexCv.setPointerCapture(e.pointerId); e.preventDefault(); } });
@@ -1774,18 +1780,24 @@ flexCv.addEventListener('pointermove', e => {
   if (!drag) { flexCv.style.cursor = flexHit(e) ? 'grab' : 'default'; return; }
   const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom;
   if (drag.curve !== undefined) { const cr = G.cr; ST.flex.curve[drag.curve] = clamp((x - cr[0]) / cr[2], 0, 1); ST.flex.curve[drag.curve + 1] = clamp(1 - (y - cr[1]) / cr[3], -0.2, 1.2); }
-  else drag.it[drag.end] = [clamp((x - G.ox) / (G.BW * G.k), -0.2, 1.2), clamp(1 - (y - G.oy) / (G.BH * G.k), -0.2, 1.2)];
+  else drag.it.pts[drag.idx] = [clamp((x - G.ox) / (G.BW * G.k), -0.45, 1.45), clamp(1 - (y - G.oy) / (G.BH * G.k), -0.45, 1.45)];
   drawFlex();
 });
 flexCv.addEventListener('pointerup', () => { if (drag) { drag = null; save(); recolor(); renderFlexList(); } });
+flexCv.addEventListener('dblclick', e => {   // a double click on a path (or a line) adds a point to it there
+  const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom; if (!G) return;
+  const P = (u, v) => [G.ox + u * G.BW * G.k, G.oy + (1 - v) * G.BH * G.k]; let best = null, bd = 12 * devicePixelRatio;
+  for (const it of ST.flex.items || []) { if (itKind(it) === 'point') continue; const Q = itPts(it); for (let i = 0; i + 1 < Q.length; i++) { const a = P(...Q[i]), c = P(...Q[i + 1]), vx = c[0] - a[0], vy = c[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / ((vx * vx + vy * vy) || 1), 0, 1), dd = Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t); if (dd < bd) { bd = dd; best = { it, i }; } } }
+  if (!best) return; const u = (x - G.ox) / (G.BW * G.k), v = 1 - (y - G.oy) / (G.BH * G.k); best.it.pts = itPts(best.it); best.it.pts.splice(best.i + 1, 0, [u, v]); best.it.kind = 'path'; save(); renderFlexList(); drawFlex(); recolor(); });
 function renderFlexList() {
   const F = ST.flex, box = $('#flexList'), name = { hi: 'حرّ', mid: 'وسط', lo: 'ثابت' };
-  box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><label>نصف القطر <input data-i="${i}" data-k="r" value="${fmt(it.r, 1)}" inputmode="decimal"> مم</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
-  box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') it.v = el.value; else { const v = num(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
+  box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><select data-i="${i}" data-k="kind" aria-label="نوع التمثيل">${[['point', 'نقطي شعاعي'], ['line', 'نقطي خطي'], ['path', 'خطي مساري']].map(([k, n]) => `<option value="${k}"${k === itKind(it) ? ' selected' : ''}>${n}</option>`).join('')}</select><label>نصف القطر <input data-i="${i}" data-k="r" value="${fmt(it.r, 1)}" inputmode="decimal"> مم</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
+  box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') it.v = el.value; else if (el.dataset.k === 'kind') { const Q = itPts(it), c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]); it.kind = el.value;
+      it.pts = el.value === 'point' ? [c] : el.value === 'line' ? (Q.length >= 2 ? [Q[0], Q[Q.length - 1]] : [[c[0], c[1] + 0.2], [c[0], c[1] - 0.2]]) : (Q.length >= 3 ? Q : Q.length === 2 ? [Q[0], [(Q[0][0] + Q[1][0]) / 2 + 0.05, (Q[0][1] + Q[1][1]) / 2], Q[1]] : [[c[0], c[1] + 0.25], [c[0] + 0.05, c[1]], [c[0], c[1] - 0.25]]); delete it.a; delete it.b; } else { const v = num(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { F.items.splice(+b.dataset.del, 1); save(); renderFlexList(); drawFlex(); recolor(); });
   for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
 }
-$$('[data-addflex]').forEach(b => b.onclick = () => { ST.flex.items.push({ id: uid(), v: b.dataset.addflex, a: [0.4, 0.7], b: [0.6, 0.3], r: 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
+$$('[data-addflex]').forEach(b => b.onclick = () => { const v = b.dataset.addflex.split(':')[0], kind = b.dataset.addflex.split(':')[1] || (v === 'hi' ? 'point' : 'line'); ST.flex.items.push({ id: uid(), v, kind, pts: kind === 'point' ? [[0.5, 0.5]] : kind === 'path' ? [[0.4, 0.8], [0.5, 0.5], [0.45, 0.2]] : [[0.4, 0.7], [0.6, 0.3]], r: kind === 'point' ? 50 : 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
 $('#flexReset').onclick = () => { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; save(); renderFlexList(); drawFlex(); recolor(); };
 
 // relief panel (her first drawing)
@@ -1979,7 +1991,7 @@ $('#xFrames').onclick = () => give(fname('frames.svg'), new Blob([svgOf(true)], 
 $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve, and a value on every vertex of the cover
   const verts = coverG.children.map(m => { const P = m.geometry.attributes.position, f = m.geometry.attributes.flex, a = []; for (let i = 0; i < P.count; i++) a.push([+P.getX(i).toFixed(2), +P.getY(i).toFixed(2), +P.getZ(i).toFixed(2), +f.getX(i).toFixed(3)]); return { mesh: m.name, vertices: a }; });
   const codes = { type: 'kitab-flex', version: 1, units: 'mm', pattern: ST.pat, stops: { free: ST.flex.hi, middle: ST.flex.mid, fixed: ST.flex.lo }, base: ST.flex.base, curve: ST.flex.curve,
-    lines: ST.flex.items.map(it => ({ value: ST.flex[it.v], from: it.a, to: it.b, radius_mm: it.r })), divider_pins_mm: (ST.page && ST.page.div.pins) || [], divider_pins_rule: 'pinned points move only upward; the rest hangs free and returns like a magnet', paper: { sheets: ST.paper.n, caliper_mm: ST.paper.cal, spine: ST.flex.lo, fore_edge: ST.flex[ST.paper.flex] }, meshes: verts };
+    lines: ST.flex.items.map(it => ({ value: ST.flex[it.v], kind: itKind(it), points: itPts(it), radius_mm: it.r })), divider_pins_mm: (ST.page && ST.page.div.pins) || [], divider_pins_rule: 'pinned points move only upward; the rest hangs free and returns like a magnet', paper: { sheets: ST.paper.n, caliper_mm: ST.paper.cal, spine: ST.flex.lo, fore_edge: ST.flex[ST.paper.flex] }, meshes: verts };
   give(fname('flex.json'), new Blob([JSON.stringify(codes)], { type: 'application/json' })); };
 
 // start
@@ -2326,7 +2338,7 @@ function motionCode() {   // everything needed to rebuild the motion anywhere: t
     paper: PAPER ? { sheets: PAPER.N, caliper_mm: PAPER.cal, page_mm: [PAPER.w, PAPER.h], hinge: 'spine centre line', bones_per_sheet: BONES_PER_SHEET, bone_spacing_mm: +(PAPER.w / BONES_PER_SHEET).toFixed(3),
       physics: { gutter_rise_mm: +(PAPER.zH - PAPER.base).toFixed(3), settle_length_mm: +PAPER.lam.toFixed(3), settle_rate_per_s: 7, trail: 'free edge trails while pulled, then relaxes', flex_spine: ST.flex.lo, flex_fore_edge: ST.flex[ST.paper.flex] },
       sheets_bones: Pp.info, clip: { name: 'page_turn', seconds: 1.6 } } : null,
-    flex: { stops: { free: ST.flex.hi, middle: ST.flex.mid, fixed: ST.flex.lo }, base: ST.flex.base, curve: ST.flex.curve, lines: (ST.flex.items || []).map(it => ({ value: ST.flex[it.v], from: it.a, to: it.b, radius_mm: it.r })) },
+    flex: { stops: { free: ST.flex.hi, middle: ST.flex.mid, fixed: ST.flex.lo }, base: ST.flex.base, curve: ST.flex.curve, lines: (ST.flex.items || []).map(it => ({ value: ST.flex[it.v], kind: itKind(it), points: itPts(it), radius_mm: it.r })) },
     divider_pins_mm: (ST.page && ST.page.div.pins) || [], divider_pins_rule: 'pinned points move only upward; the rest hangs free and returns like a magnet' };
 }
 $('#xCover').onclick = () => exportGLB('cover.glb', [rigCover()]);
