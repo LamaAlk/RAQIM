@@ -466,6 +466,8 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <button class="ztool" data-tool="smooth">تنعيم</button>
 <button class="ztool" data-tool="flatten">تسطيح</button>
 <button class="ztool" data-tool="restore">استعادة الأصل</button>
+<div class="sub">الإضافات</div>
+<button class="ztool" data-tool="hole">خرم الشكل</button>
 <div class="row" style="margin-top:6px"><button class="b" id="zUndo" title="Ctrl+Z">تراجع</button><button class="b" id="zRedo" title="Ctrl+Y">إعادة</button></div>
 </section>
 
@@ -482,7 +484,7 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="fg"><span>اتجاه الضوء</span><input type="range" id="zLaz" min="0" max="360"><output></output></div>
 <div class="fg"><span>ارتفاع الضوء</span><input type="range" id="zLel" min="5" max="90"><output></output></div>
 <div id="zProps">
-<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="zpBrush" aria-selected="true">الفرشاة</button><button class="tab" role="tab" data-tab="zpEdge" aria-selected="false">الحواف</button><button class="tab" role="tab" data-tab="zpPoly" aria-selected="false">المضلع</button><button class="tab" role="tab" data-tab="zpH" aria-selected="false">الارتفاع</button><button class="tab" role="tab" data-tab="zpX" aria-selected="false">التصدير</button></div>
+<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="zpBrush" aria-selected="true">الفرشاة</button><button class="tab" role="tab" data-tab="zpEdge" aria-selected="false">الحواف</button><button class="tab" role="tab" data-tab="zpPoly" aria-selected="false">المضلع</button><button class="tab" role="tab" data-tab="zpH" aria-selected="false">الارتفاع</button><button class="tab" role="tab" data-tab="zpAdd" aria-selected="false">الحديد والخيط</button><button class="tab" role="tab" data-tab="zpEmb" aria-selected="false">التطريز</button><button class="tab" role="tab" data-tab="zpX" aria-selected="false">التصدير</button></div>
 <div id="zpBrush" class="tpane">
 <div class="fg"><span>الحجم</span><input type="range" id="zbR" min="2" max="80"><output></output></div>
 <div class="fg"><span>الشفافية</span><input type="range" id="zbOp" min="1" max="100"><output></output></div>
@@ -513,6 +515,19 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="f2"><span>عرض المجسم</span><input id="zhW" inputmode="decimal"><i>مم</i><span id="zhHtxt" class="hint" style="margin:0"></span></div>
 <div class="fg"><span>دقة الشبكة</span><input type="range" id="zhRes" min="1" max="6"><output></output></div>
 <p class="hint">الارتفاع الفيزيائي = نسبة البروز ÷ ١٠٠ × أقصى بروز. حد الـ٥٠ للمضلعات الفيكتورية فقط، مو لشبكة المجسم.</p>
+</div>
+<div id="zpAdd" class="tpane" hidden>
+<div class="f2"><span>شكل الميدالية</span><span class="seg" id="zShape"><button data-s="rect">مستطيل</button><button data-s="circle">دائرة</button><button data-s="oval">بيضاوي</button><button data-s="image">شكل الصورة</button></span></div>
+<div class="f2"><span>قطر الخرم</span><input id="zHoleD" inputmode="decimal"><i>مم</i><span class="hint" style="margin:0">أداة «خرم الشكل» ثم انقري مكانه</span></div>
+<div id="zHoles"></div>
+<div class="sub">نماذج جاهزة — تتركّب في الخرم المختار</div>
+<div class="seg" id="zHw"><button data-k="ring">حلقة دائرية</button><button data-k="oval">حلقة بيضاوية</button><button data-k="d">حلقة D</button><button data-k="link">رابط سلسلة</button><button data-k="split">حلقة مفاتيح</button><button data-k="thread">خيط</button></div>
+<div id="zAtt"></div>
+</div>
+<div id="zpEmb" class="tpane" hidden>
+<div class="f2"><button class="b" id="zEmbAdd">+ تطريز (صورة الفرشة)</button><input type="file" id="zEmbIn" accept="image/*" hidden></div>
+<p class="hint">الفرشة تمشي على مسار الخياطة: حدود الشكل مصغّرة بالنسبة اللي تختارينها (٥٪ افتراضيًا). كل إضافة لها لون، والتراكب «تفتيح» فتطلع فاتحة على أي لون.</p>
+<div id="zEmbs"></div>
 </div>
 <div id="zpX" class="tpane" hidden>
 <div class="row"><button class="b" id="zxSvg">المضلعات SVG</button><button class="b" id="zxPng">خريطة الارتفاعات PNG 16-bit</button></div>
@@ -2363,6 +2378,7 @@ const ZN = {
   size: { max: 3, base: 2, w: 60, res: 2 },
   light: { az: 135, el: 45 },
   undo: [], redo: [],
+  shape: 'rect', holeD: 5, holes: [], att: [], emb: [], selHole: -1,   // the medal's outline, its holes, the hardware / thread in them, and the embroidery
 };
 const ZRANGE = [[0, 30], [30, 60], [60, 100]], ZWORK = 256, ZMAXP = 50;
 const zg = id => $(id);
@@ -2404,8 +2420,8 @@ function zSegment(N) {
   ZN.labels = out; return map.size;
 }
 // trace one label's boundary on the pixel grid → loops, then simplify (Douglas–Peucker)
-function zTrace(lbl) {
-  const { W, H, labels } = ZN, nx = W + 1, nxt = new Map(), add = (a, b) => { if (!nxt.has(a)) nxt.set(a, []); nxt.get(a).push(b); };
+function zTrace(lbl, labels = ZN.labels) {
+  const { W, H } = ZN, nx = W + 1, nxt = new Map(), add = (a, b) => { if (!nxt.has(a)) nxt.set(a, []); nxt.get(a).push(b); };
   const L = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? -1 : labels[y * W + x];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (labels[y * W + x] !== lbl) continue;
     if (L(x, y - 1) !== lbl) add(y * nx + x, y * nx + x + 1); if (L(x + 1, y) !== lbl) add(y * nx + x + 1, (y + 1) * nx + x + 1);
@@ -2481,9 +2497,9 @@ function zFinal(x0 = 0, y0 = 0, x1 = ZN.W - 1, y1 = ZN.H - 1) {
     if (brush.cGroup) { const g = polys[labels[i]]?.depthGroup ?? 0; v = clamp(v, ZRANGE[g][0] / 100, ZRANGE[g][1] / 100); } f[i] = clamp(v, 0, 1); }
 }
 function zRebuildAll(keepDelta = true) {   // after the polygons changed: label map, distances, base, edges, final, mesh
-  zRaster(); zDist(); zBase(); zProcess(); if (!keepDelta || !ZN.delta || ZN.delta.length !== ZN.W * ZN.H) ZN.delta = new Float32Array(ZN.W * ZN.H); zFinal(); zMeshUpdate(true); zDraw(); zStat();
+  zRaster(); zDist(); zBase(); zProcess(); if (!keepDelta || !ZN.delta || ZN.delta.length !== ZN.W * ZN.H) ZN.delta = new Float32Array(ZN.W * ZN.H); zFinal(); zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zDraw(); zStat();
 }
-function zReheight() { zBase(); zProcess(); zFinal(); zMeshUpdate(false); zDraw(); }
+function zReheight() { zBase(); zProcess(); zFinal(); if (ZN.shape === 'image') { zMaskBuild(); zEmbBuild(); } zMeshUpdate(false); zDraw(); }
 
 // ── SCULPT: dabs along the stroke on the delta map (soft falloff, hardness, flow, per-stroke opacity cap) ──
 let zStroke = null;
@@ -2505,27 +2521,89 @@ function zDab(cx, cy) {
 
 // ── MESH: a closed solid — top from the final map, flat bottom, side walls; sizes in mm ──
 let zMesh = null, zR = null;
+const zMMpx = () => ZN.size.w / (ZN.W - 1);   // millimetres per working pixel
+function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture's own shape (its middle and front polygons) — minus the holes
+  const { W, H } = ZN, m = new Uint8Array(W * H), cx = (W - 1) / 2, cy = (H - 1) / 2, rr = Math.min(W, H) / 2 * 0.98, ax = W / 2 * 0.98, ay = H / 2 * 0.98;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = 1;
+    if (ZN.shape === 'circle') v = Math.hypot(x - cx, y - cy) <= rr ? 1 : 0; else if (ZN.shape === 'oval') v = ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1 ? 1 : 0;
+    else if (ZN.shape === 'image' && ZN.labels) { const p = ZN.polys[ZN.labels[i]]; v = p && p.depthGroup >= 1 ? 1 : 0; } m[i] = v; }
+  const px = zMMpx(); for (const h of ZN.holes) { const r = h.d / 2 / px; for (let y = Math.max(0, Math.floor(h.y - r - 1)); y <= Math.min(H - 1, h.y + r + 1); y++) for (let x = Math.max(0, Math.floor(h.x - r - 1)); x <= Math.min(W - 1, h.x + r + 1); x++) if (Math.hypot(x - h.x, y - h.y) <= r) m[y * W + x] = 0; }
+  ZN.mask = m; ZN.maskV = (ZN.maskV || 0) + 1;
+}
+function zOutline() {   // the medal's outer edge as a path (working pixels)
+  const { W, H } = ZN, cx = (W - 1) / 2, cy = (H - 1) / 2, P = [];
+  if (ZN.shape === 'rect') return [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
+  if (ZN.shape === 'circle' || ZN.shape === 'oval') { const ax = ZN.shape === 'circle' ? Math.min(W, H) / 2 * 0.98 : W / 2 * 0.98, ay = ZN.shape === 'circle' ? ax : H / 2 * 0.98; for (let k = 0; k < 180; k++) { const t = k / 180 * Math.PI * 2; P.push([cx + Math.cos(t) * ax, cy + Math.sin(t) * ay]); } return P; }
+  const lab = new Int16Array(W * H); let any = false; for (let i = 0; i < lab.length; i++) { const p = ZN.polys[ZN.labels[i]]; lab[i] = p && p.depthGroup >= 1 ? 1 : 0; any ||= lab[i] === 1; }
+  return any ? zTrace(1, lab).vertices : [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
+}
+// ── embroidery: her brush picture laid along the stitch path (the outline shrunk by inset %), black faded or ignored ──
+const EMB_COLORS = ['#f4ead2', '#e6f0f8', '#f7dede', '#e4f3df', '#f5efc9', '#ece2f6'];
+function zEmbBuild() {
+  const { W, H } = ZN, n = W * H, hMM = new Float32Array(n), layers = []; ZN.embH = hMM; ZN.embLayers = layers;
+  for (const E of ZN.emb) { const I = E._img; if (!I || !E.on) continue;
+    const O = zOutline(), c = O.reduce((a, p) => [a[0] + p[0] / O.length, a[1] + p[1] / O.length], [0, 0]), sc = 1 - E.inset / 100, path = O.map(p => [c[0] + (p[0] - c[0]) * sc, c[1] + (p[1] - c[1]) * sc]); path.push(path[0]);
+    const seg = [], cum = [0]; for (let k = 0; k + 1 < path.length; k++) { const a = path[k], b = path[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); cum.push(cum[k] + l); }
+    const w = Math.max(2, Math.min(W, H) * 0.08 * E.size / 100), tile = w * I.h / I.w, half = w / 2, wt = new Float32Array(n);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of path) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    for (let y = Math.max(0, Math.floor(y0 - half - 1)); y <= Math.min(H - 1, y1 + half + 1); y++) for (let x = Math.max(0, Math.floor(x0 - half - 1)); x <= Math.min(W - 1, x1 + half + 1); x++) {
+      let bd = 1e9, bs = 0, bn = 0; for (let k = 0; k < seg.length; k++) { const [a, b, l] = seg[k]; if (l < 1e-9) continue; const vx = (b[0] - a[0]) / l, vy = (b[1] - a[1]) / l, t = clamp((x - a[0]) * vx + (y - a[1]) * vy, 0, l), dx = x - a[0] - vx * t, dy = y - a[1] - vy * t, d = Math.hypot(dx, dy); if (d < bd) { bd = d; bs = cum[k] + t; bn = dx * -vy + dy * vx; } }
+      if (bd > half) continue; const u = clamp(bn / w + 0.5, 0, 1), v = ((bs / tile) % 1 + 1) % 1, fx = Math.min(I.w - 1, Math.floor(u * I.w)), fy = Math.min(I.h - 1, Math.floor(v * I.h)); let g = I.data[fy * I.w + fx];
+      if (E.black === 'ignore') g = g < E.thr / 100 ? 0 : g; else g = g * zSm((g - E.thr / 100 * 0.5) / Math.max(0.02, E.thr / 100));   // fade the dark out softly, or drop it
+      if (g <= 0) continue; const i = y * W + x; wt[i] = Math.max(wt[i], g); hMM[i] = Math.max(hMM[i], g * E.h); }
+    layers.push({ wt, col: new THREE.Color(E.color), a: E.alpha / 100, path });
+  }
+}
 function zMeshBuild() {
-  const { W, H, size: Z } = ZN, st = Math.max(1, Math.round(Z.res)), nx = Math.floor((W - 1) / st) + 1, ny = Math.floor((H - 1) / st) + 1, sx = Z.w / (W - 1), wmm = Z.w, hmm = (H - 1) * sx;
-  const top = nx * ny, pos = new Float32Array(top * 2 * 3), idx = [];
-  const V = (i, j, b) => (b ? top : 0) + j * nx + i;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const X = i * st * sx - wmm / 2, Y = hmm / 2 - j * st * sx; pos.set([X, Y, 0], V(i, j, 0) * 3); pos.set([X, Y, -Z.base], V(i, j, 1) * 3); }
-  for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) { const a = V(i, j, 0), b = V(i + 1, j, 0), c = V(i, j + 1, 0), d = V(i + 1, j + 1, 0); idx.push(a, c, b, b, c, d); const A = V(i, j, 1), B = V(i + 1, j, 1), C = V(i, j + 1, 1), D = V(i + 1, j + 1, 1); idx.push(A, B, C, B, D, C); }
-  const ring = []; for (let i = 0; i < nx; i++) ring.push([i, 0]); for (let j = 1; j < ny; j++) ring.push([nx - 1, j]); for (let i = nx - 2; i >= 0; i--) ring.push([i, ny - 1]); for (let j = ny - 2; j > 0; j--) ring.push([0, j]);
-  for (let k = 0; k < ring.length; k++) { const p = ring[k], q = ring[(k + 1) % ring.length], a = V(p[0], p[1], 0), b = V(q[0], q[1], 0), A = V(p[0], p[1], 1), B = V(q[0], q[1], 1); idx.push(a, b, A, b, B, A); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
-  return { g, nx, ny, st, top };
+  const { W, H, size: Z, mask } = ZN, st = Math.max(1, Math.round(Z.res)), nx = Math.floor((W - 1) / st) + 1, ny = Math.floor((H - 1) / st) + 1, sx = zMMpx(), wmm = Z.w, hmm = (H - 1) * sx;
+  const inside = (i, j) => i >= 0 && j >= 0 && i < nx - 1 && j < ny - 1 && mask[Math.min(H - 1, Math.round((j + 0.5) * st)) * W + Math.min(W - 1, Math.round((i + 0.5) * st))] === 1;
+  const vid = new Int32Array(nx * ny).fill(-1), pos = [], grid = []; const V = (i, j) => { const k = j * nx + i; if (vid[k] < 0) { vid[k] = pos.length / 6; pos.push(i * st * sx - wmm / 2, hmm / 2 - j * st * sx, 0, i * st * sx - wmm / 2, hmm / 2 - j * st * sx, -Z.base); grid.push(i, j); } return vid[k]; };
+  const idx = [], T = v => v * 2, B = v => v * 2 + 1;
+  for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) { if (!inside(i, j)) continue; const a = V(i, j), b = V(i + 1, j), c = V(i, j + 1), d = V(i + 1, j + 1);
+    idx.push(T(a), T(c), T(b), T(b), T(c), T(d), B(a), B(b), B(c), B(b), B(d), B(c));
+    const wall = (p, q) => idx.push(T(p), T(q), B(p), T(q), B(q), B(p));   // outward: going round the cell the same way every time
+    if (!inside(i, j - 1)) wall(a, b); if (!inside(i + 1, j)) wall(b, d); if (!inside(i, j + 1)) wall(d, c); if (!inside(i - 1, j)) wall(c, a); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+  return { g, st, grid: Int32Array.from(grid) };
 }
 function zMeshUpdate(rebuild) {
-  if (!ZN.final || !zR) return;
-  if (rebuild || !zMesh || zMesh.W !== ZN.W || zMesh.res !== ZN.size.res || zMesh.base !== ZN.size.base || zMesh.w !== ZN.size.w) { if (zMesh) { zMesh.mesh.geometry.dispose(); zR.scene.remove(zMesh.mesh); }
-    const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); zFit(); }
-  const { nx, ny, st } = zMesh, pos = zMesh.g.attributes.position.array, f = ZN.final, mx = ZN.size.max;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pos[(j * nx + i) * 3 + 2] = f[(j * st) * ZN.W + i * st] * mx;
-  zMesh.g.attributes.position.needsUpdate = true; zMesh.g.computeVertexNormals(); zMesh.g.computeBoundingSphere();
+  if (!ZN.final || !zR) return; if (!ZN.mask || ZN.mask.length !== ZN.W * ZN.H) zMaskBuild(); if (!ZN.embH || ZN.embH.length !== ZN.W * ZN.H) zEmbBuild();
+  if (rebuild || !zMesh || zMesh.W !== ZN.W || zMesh.res !== ZN.size.res || zMesh.base !== ZN.size.base || zMesh.w !== ZN.size.w || zMesh.maskV !== ZN.maskV) { if (zMesh) { zMesh.mesh.geometry.dispose(); zR.scene.remove(zMesh.mesh); }
+    const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w, maskV: ZN.maskV }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); if (!zMesh.fitted) zFit(); zMesh.fitted = true; }
+  const { st, grid } = zMesh, pos = zMesh.g.attributes.position.array, col = zMesh.g.attributes.color.array, f = ZN.final, mx = ZN.size.max, W = ZN.W, eh = ZN.embH;
+  const base = new THREE.Color(ZN.mode3 === '3d-relief' ? '#cfc8bc' : METALS[ZN.metal][1]).convertSRGBToLinear(), tmp = new THREE.Color();
+  for (let v = 0; v < grid.length / 2; v++) { const i = grid[v * 2], j = grid[v * 2 + 1], p = Math.min(ZN.H - 1, j * st) * W + Math.min(W - 1, i * st); pos[v * 6 + 2] = f[p] * mx + (eh ? eh[p] : 0);
+    let r = base.r, g = base.g, b = base.b; for (const L of ZN.embLayers || []) { const w = L.wt[p] * L.a; if (w <= 0) continue; tmp.copy(L.col).convertSRGBToLinear(); r = 1 - (1 - r) * (1 - tmp.r * w); g = 1 - (1 - g) * (1 - tmp.g * w); b = 1 - (1 - b) * (1 - tmp.b * w); }   // screen: always lighter, on any colour
+    col.set([r, g, b, r, g, b], v * 6); }
+  zMesh.g.attributes.position.needsUpdate = true; zMesh.g.attributes.color.needsUpdate = true; zMesh.g.computeVertexNormals(); zMesh.g.computeBoundingSphere(); zAttBuild();
+}
+// ── ready hardware and thread, threaded through a hole: the ring stands across the medal, pointing away from its middle ──
+const HW = { ring: 'حلقة دائرية', oval: 'حلقة بيضاوية', d: 'حلقة D', link: 'رابط سلسلة', split: 'حلقة مفاتيح', thread: 'خيط' };
+let zAttG = null;
+function zHwGeo(A) {
+  const R = A.size / 2, r = A.wire / 2, loop = (pts, rad, seg = 120) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0)), true), seg, rad, 12, true);
+  const ell = (ax, ay, n = 48, z = 0) => Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2; return [Math.cos(t) * ax, Math.sin(t) * ay, z]; });
+  if (A.kind === 'ring') return [new THREE.TorusGeometry(R, r, 14, 64)];
+  if (A.kind === 'oval') return [loop(ell(R * 1.7, R), r)];   // long outwards, like her picture
+  if (A.kind === 'd') { const P = []; for (let k = 0; k <= 24; k++) { const t = -Math.PI / 2 + k / 24 * Math.PI; P.push([Math.cos(t) * R, Math.sin(t) * R]); } P.push([-R * 0.15, R], [-R * 0.15, -R]); return [loop(P, r)]; }
+  if (A.kind === 'link') { const a = loop(ell(R * 1.3, R * 0.75), r), b = loop(ell(R * 1.3, R * 0.75), r); b.rotateX(Math.PI / 2); b.translate(R * 1.9, 0, 0); return [a, b]; }
+  if (A.kind === 'split') { const P = []; for (let k = 0; k < 96; k++) { const t = k / 48 * Math.PI * 2; P.push([Math.cos(t) * R, Math.sin(t) * R, (k / 96 - 0.5) * r * 2.2]); } return [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(p => new THREE.Vector3(...p)), false), 160, r, 10, false)]; }
+  // thread: a loop through the hole hanging out by its length
+  const L = A.len, P = [[-r * 2, 0], [L * 0.25, R * 0.6], [L * 0.7, R * 0.3], [L, 0], [L * 0.7, -R * 0.3], [L * 0.25, -R * 0.6]]; return [loop(P, r, 160)];
+}
+function zAttBuild() {
+  if (!zR) return; if (zAttG) { zAttG.traverse(o => o.geometry?.dispose()); zR.scene.remove(zAttG); } zAttG = new THREE.Group(); zAttG.rotation.x = -Math.PI / 2; zR.scene.add(zAttG);
+  const sx = zMMpx(), wmm = ZN.size.w, hmm = (ZN.H - 1) * sx, zc = -ZN.size.base / 2;
+  for (const A of ZN.att) { const h = ZN.holes.find(o => o.id === A.hole); if (!h) continue; const X = h.x * sx - wmm / 2, Y = hmm / 2 - h.y * sx, out = new THREE.Vector2(X, Y); if (out.length() < 1e-6) out.set(0, 1); out.normalize();
+    const mat = A.kind === 'thread' ? new THREE.MeshStandardMaterial({ color: A.color, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: A.color, metalness: 1, roughness: 0.25 });
+    const grp = new THREE.Group(); for (const g of zHwGeo(A)) { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.name = A.kind; grp.add(m); }
+    // local frame: y = outwards from the medal's middle, z = up out of the medal; the ring/loop lies in the plane of y and z, its wire through the hole
+    const yAx = new THREE.Vector3(out.x, out.y, 0), zAx = new THREE.Vector3(0, 0, 1), xAx = new THREE.Vector3().crossVectors(yAx, zAx);
+    const M = new THREE.Matrix4().makeBasis(yAx, zAx, xAx); grp.applyMatrix4(M);   // shape's x → outward, shape's y → up: the loop stands across the medal
+    const R = A.size / 2, off = { ring: R, oval: R * 1.7, d: R * 0.15, link: R * 1.3, split: R, thread: 0 }[A.kind] - (A.kind === 'thread' || A.kind === 'd' ? 0 : A.wire / 2); /* the near side of the wire passes through the hole */ grp.position.set(X + out.x * off, Y + out.y * off, zc); zAttG.add(grp); }
 }
 const METALS = { gold: ['ذهب', '#d4af37', 1, 0.28], silver: ['فضة', '#c9ccd1', 1, 0.22], copper: ['نحاس', '#b87333', 1, 0.3], bronze: ['برونز', '#a97142', 1, 0.42], matte: ['معدن مطفي', '#9a9a9a', 0.9, 0.75], polished: ['معدن مصقول', '#e6e6e6', 1, 0.05] };
-function zMaterial() { if (ZN.mode3 === '3d-relief') return new THREE.MeshStandardMaterial({ color: '#cfc8bc', roughness: 0.85, metalness: 0 }); const m = METALS[ZN.metal]; return new THREE.MeshStandardMaterial({ color: m[1], metalness: m[2], roughness: m[3] }); }
+function zMaterial() { if (ZN.mode3 === '3d-relief') return new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.85, metalness: 0 }); const m = METALS[ZN.metal]; return new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, metalness: m[2], roughness: m[3] }); }
 function zInit3D() {
   const host = zg('#z3d'), r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; host.append(r.domElement);
   const scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -2560,22 +2638,33 @@ function zDrawNow() {
       if (i === ZN.sel) { g.lineWidth = 3 / k * d; g.strokeStyle = '#2ea8d8'; g.stroke(path); } });
     if (ZN.sel >= 0 && ZN.tool === 'points') { const P = ZN.polys[ZN.sel]; g.fillStyle = '#2ea8d8'; for (const L of [P.vertices, ...(P.holes || [])]) for (const p of L) { g.beginPath(); g.arc(p[0], p[1], 3.2 / k * d, 0, 7); g.fill(); } }
     g.restore(); }
+  { g.save(); g.translate(ox, oy); g.scale(k, k);
+    if (ZN.shape !== 'rect') { const O = zOutline(); g.setLineDash([5 / k * d, 4 / k * d]); g.strokeStyle = '#c9b27a'; g.lineWidth = 1.5 / k * d; g.beginPath(); O.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke(); g.setLineDash([]); }
+    for (const L of ZN.embLayers || []) { g.setLineDash([3 / k * d, 3 / k * d]); g.strokeStyle = '#' + L.col.getHexString(); g.lineWidth = 1.2 / k * d; g.beginPath(); L.path.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.setLineDash([]); }
+    const px = zMMpx(); ZN.holes.forEach((h, i) => { g.beginPath(); g.arc(h.x, h.y, h.d / 2 / px, 0, 7); g.fillStyle = '#262626'; g.fill(); g.strokeStyle = i === ZN.selHole ? '#2ea8d8' : '#c9b27a'; g.lineWidth = 2 / k * d; g.stroke(); });
+    g.restore(); }
+  if (ZN.embLayers && ZN.embLayers.length && V !== 'original') {   // embroidery, screened over the view in each addition's own colour
+    const e = document.createElement('canvas'); e.width = ZN.W; e.height = ZN.H; const eg = e.getContext('2d'), ed = eg.createImageData(ZN.W, ZN.H);
+    for (const L of ZN.embLayers) { const c = L.col; for (let i = 0; i < L.wt.length; i++) { const w = L.wt[i] * L.a; if (w <= 0) continue; ed.data[i * 4] = Math.max(ed.data[i * 4], c.r * 255); ed.data[i * 4 + 1] = Math.max(ed.data[i * 4 + 1], c.g * 255); ed.data[i * 4 + 2] = Math.max(ed.data[i * 4 + 2], c.b * 255); ed.data[i * 4 + 3] = Math.max(ed.data[i * 4 + 3], w * 255); } }
+    eg.putImageData(ed, 0, 0); g.save(); g.globalCompositeOperation = 'screen'; g.drawImage(e, ox, oy, ZN.W * k, ZN.H * k); g.restore(); }
   if (zSplitA) { g.strokeStyle = '#ffcf6b'; g.lineWidth = 2 * d; g.setLineDash([6 * d, 4 * d]); g.beginPath(); g.moveTo(ox + zSplitA[0] * k, oy + zSplitA[1] * k); g.lineTo(ox + zHover[0] * k, oy + zHover[1] * k); g.stroke(); g.setLineDash([]); }
   if (zHover && /^(g0|g1|g2|lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * k, 0, 7); g.stroke(); }
 }
 function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
 
 // ── undo / redo, and the session (kept in the browser) ──
-function zSnap() { return { polys: JSON.stringify(ZN.polys), delta: ZN.delta ? ZN.delta.slice() : null }; }
+const zAddState = () => JSON.stringify({ shape: ZN.shape, holes: ZN.holes, att: ZN.att, emb: ZN.emb.map(e => Object.assign({}, e, { _img: undefined })) });
+function zSnap() { return { polys: JSON.stringify(ZN.polys), delta: ZN.delta ? ZN.delta.slice() : null, add: zAddState() }; }
 function zPush() { ZN.undo.push(zSnap()); if (ZN.undo.length > 40) ZN.undo.shift(); ZN.redo = []; zSaveSoon(); }
-function zRestore(s) { ZN.polys = JSON.parse(s.polys); ZN.sel = -1; zRaster(); zDist(); zBase(); zProcess(); ZN.delta = s.delta ? s.delta.slice() : new Float32Array(ZN.W * ZN.H); zFinal(); zMeshUpdate(true); zDraw(); zStat(); zRenderProps(); zSaveSoon(); }
+async function zRestoreAdd(j) { if (!j) return; const A = JSON.parse(j); ZN.shape = A.shape || 'rect'; ZN.holes = A.holes || []; ZN.att = A.att || []; ZN.emb = A.emb || []; for (const e of ZN.emb) e._img = await loadGray(e.img); zMaskBuild(); zEmbBuild(); }
+async function zRestore(s) { await zRestoreAdd(s.add); ZN.polys = JSON.parse(s.polys); ZN.sel = -1; zRaster(); zDist(); zBase(); zProcess(); ZN.delta = s.delta ? s.delta.slice() : new Float32Array(ZN.W * ZN.H); zFinal(); zMeshUpdate(true); zDraw(); zStat(); zRenderProps(); zSaveSoon(); }
 zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()); zRestore(ZN.undo.pop()); };
 zg('#zRedo').onclick = () => { if (!ZN.redo.length) return; ZN.undo.push(zSnap()); zRestore(ZN.redo.pop()); };
 addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); zg('#zUndo').click(); } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); zg('#zRedo').click(); } });
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N }; }
+  return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState() }; }
 async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; zWorkImage(im);
-  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || [];
+  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; await zRestoreAdd(P.add);
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
 let zSaveT = 0; function zSaveSoon() { clearTimeout(zSaveT); zSaveT = setTimeout(() => idbSet('ornament', JSON.stringify(zProject())), 800); }
@@ -2592,6 +2681,9 @@ function zReindexAndRetrace(touched, dropped) {   // labels changed for some pol
 zCv.addEventListener('pointerdown', e => {
   if (!ZN.labels || !zGeom) return; const p = zXY(e), l = zLabelAt(p), T = ZN.tool; try { zCv.setPointerCapture(e.pointerId); } catch (er) {}
   if (T === 'select') { ZN.sel = l; zDraw(); zRenderProps(); return; }
+  if (T === 'hole') { const px = zMMpx(), hit = ZN.holes.findIndex(h => Math.hypot(h.x - p[0], h.y - p[1]) <= h.d / 2 / px + 2);
+    if (hit >= 0) { ZN.selHole = hit; zRenderProps(); zDraw(); return; }
+    zPush(); ZN.holes.push({ id: uid(), x: +p[0].toFixed(2), y: +p[1].toFixed(2), d: ZN.holeD }); ZN.selHole = ZN.holes.length - 1; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zRenderProps(); zDraw(); return; }
   if (T === 'points') { if (ZN.sel < 0) { ZN.sel = l; zDraw(); zRenderProps(); return; } const P = ZN.polys[ZN.sel], tol = 6 / zGeom.k * devicePixelRatio; let hit = null;
     for (const Lp of [P.vertices, ...(P.holes || [])]) for (const v of Lp) if (Math.hypot(v[0] - p[0], v[1] - p[1]) < tol) hit = v;
     if (!hit) { ZN.sel = l; zDraw(); zRenderProps(); return; }
@@ -2627,12 +2719,35 @@ function zRenderProps() {
   $$('#zTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === ZN.tool));
   $$('#zMode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.view)); $$('#z3mode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.mode3));
   zg('#zMetals').innerHTML = Object.entries(METALS).map(([k, m]) => `<button data-m="${k}" style="background:${m[1]}"${k === ZN.metal ? ' class="on"' : ''}>${m[0]}</button>`).join('');
-  $$('#zMetals [data-m]').forEach(b => b.onclick = () => { ZN.metal = b.dataset.m; ZN.mode3 = 'metal-preview'; if (zMesh) zMesh.mesh.material = zMaterial(); zRenderProps(); zSaveSoon(); });
+  $$('#zMetals [data-m]').forEach(b => b.onclick = () => { ZN.metal = b.dataset.m; ZN.mode3 = 'metal-preview'; if (zMesh) zMesh.mesh.material = zMaterial(); zMeshUpdate(false); zRenderProps(); zSaveSoon(); });
   const P = ZN.polys[ZN.sel]; zg('#zPolyInfo').textContent = P ? `المضلع ${ZN.sel + 1} · ${P.vertices.length} نقطة · ارتفاعه ${Math.round(zPolyH(P) * 100)}% = ${fmt(zPolyH(P) * ZN.size.max, 2)} مم` : 'اختاري مضلعًا بأداة «تحديد مضلع».';
   $$('#zpG [data-g]').forEach(b => { b.classList.toggle('on', P && P.depthGroup === +b.dataset.g); b.onclick = () => { if (!P) return; zPush(); P.depthGroup = +b.dataset.g; zReheight(); zRenderProps(); zStat(); }; });
   const t = zg('#zpT'); t.value = P ? Math.round(P.t * 100) : 70; t.nextElementSibling.textContent = t.value + '%'; t.onpointerdown = () => P && zPush(); t.oninput = () => { if (!P) return; P.t = +t.value / 100; t.nextElementSibling.textContent = t.value + '%'; zReheight(); zRenderProps(); };
+  zRenderAdd();
   zg('#zpSharp').checked = !!(P && P.sharp); zg('#zpSharp').onchange = e => { if (!P) return; zPush(); P.sharp = e.target.checked; zProcess(); zFinal(); zMeshUpdate(false); zDraw(); };
 }
+function zRenderAdd() {
+  $$('#zShape [data-s]').forEach(b => { b.classList.toggle('on', b.dataset.s === ZN.shape); b.onclick = () => { zPush(); ZN.shape = b.dataset.s; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zRenderAdd(); zDraw(); }; });
+  const hd = zg('#zHoleD'); hd.value = fmt(ZN.holeD, 2); hd.onchange = () => { const v = num(hd.value); if (v > 0) { ZN.holeD = v; const h = ZN.holes[ZN.selHole]; if (h) { zPush(); h.d = v; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zDraw(); } } hd.value = fmt(ZN.holeD, 2); zSaveSoon(); };
+  zg('#zHoles').innerHTML = ZN.holes.map((h, i) => `<span class="chip${i === ZN.selHole ? ' on' : ''}" data-hs="${i}">خرم ${i + 1} · ${fmt(h.d, 1)} مم <b data-hd="${i}" style="cursor:pointer">×</b></span>`).join(' ') || '<span class="hint">ما فيه خروم بعد.</span>';
+  $$('[data-hs]').forEach(c => c.onclick = e => { if (e.target.dataset.hd != null) { zPush(); const h = ZN.holes.splice(+e.target.dataset.hd, 1)[0]; ZN.att = ZN.att.filter(a => a.hole !== h.id); ZN.selHole = -1; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); } else ZN.selHole = +c.dataset.hs; zRenderAdd(); zDraw(); });
+  $$('#zHw [data-k]').forEach(b => b.onclick = () => { const h = ZN.holes[ZN.selHole] || ZN.holes[ZN.holes.length - 1]; if (!h) { zStat('اخرمي الشكل أول (أداة «خرم الشكل»)'); return; } zPush();
+    const kind = b.dataset.k; ZN.att.push({ id: uid(), kind, hole: h.id, size: kind === 'split' ? 25 : kind === 'thread' ? 6 : Math.max(8, h.d * 2.6), wire: kind === 'thread' ? 0.6 : 1.2, len: 45, color: kind === 'thread' ? '#f2ead8' : '#c9ccd1' }); zAttBuild(); zRenderAdd(); zSaveSoon(); });
+  zg('#zAtt').innerHTML = ZN.att.map((A, i) => `<div class="rlay"><b class="front">${HW[A.kind]}</b><span class="hint" style="margin:0">خرم ${ZN.holes.findIndex(h => h.id === A.hole) + 1}</span><label>${A.kind === 'thread' ? 'عرض العروة' : 'المقاس'} <input data-as="${i}" value="${fmt(A.size, 1)}"></label><label>السلك <input data-aw="${i}" value="${fmt(A.wire, 2)}"></label>${A.kind === 'thread' ? `<label>الطول <input data-al="${i}" value="${fmt(A.len, 1)}"></label>` : ''}<i>مم</i><input type="color" data-ac="${i}" value="${A.color}" aria-label="اللون"><button class="b" data-ad="${i}" aria-label="حذف">×</button></div>`).join('');
+  const upd = (sel, key) => $$(sel).forEach(el => el.onchange = () => { const A = ZN.att[+el.dataset[Object.keys(el.dataset)[0]]]; const v = key === 'color' ? el.value : num(el.value); if (key === 'color' || v > 0) { zPush(); A[key] = v; zAttBuild(); zSaveSoon(); } });
+  upd('[data-as]', 'size'); upd('[data-aw]', 'wire'); upd('[data-al]', 'len'); upd('[data-ac]', 'color');
+  $$('[data-ad]').forEach(b => b.onclick = () => { zPush(); ZN.att.splice(+b.dataset.ad, 1); zAttBuild(); zRenderAdd(); });
+  zg('#zEmbs').innerHTML = ZN.emb.map((E, i) => `<div class="rlay" style="display:grid;grid-template-columns:auto 1fr;gap:3px 6px"><img src="${E.img}" alt="" style="width:34px;height:34px;object-fit:cover;grid-row:span 3">
+    <div class="f2" style="margin:0"><input type="color" data-ec="${i}" value="${E.color}" aria-label="لون التطريز"><label>الشفافية <input data-ea="${i}" value="${E.alpha}"></label><label>الحجم <input data-es="${i}" value="${E.size}"></label><i>%</i><label>التصغير <input data-ei="${i}" value="${E.inset}"></label><i>%</i><label>البروز <input data-eh="${i}" value="${fmt(E.h, 2)}"></label><i>مم</i></div>
+    <div class="f2" style="margin:0"><span class="seg"><button data-eb="${i}" data-v="fade"${E.black === 'fade' ? ' class="on"' : ''}>تضاؤل الأسود</button><button data-eb="${i}" data-v="ignore"${E.black === 'ignore' ? ' class="on"' : ''}>لا تقرأ الأسود</button></span><label>الحد <input data-et="${i}" value="${E.thr}"></label><i>%</i><label><input type="checkbox" data-eo="${i}"${E.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ed="${i}" aria-label="حذف">×</button></div></div>`).join('') || '<span class="hint">ما فيه تطريز بعد.</span>';
+  const eupd = (sel, key, isNum = true) => $$(sel).forEach(el => el.onchange = () => { const E = ZN.emb[+el.dataset[Object.keys(el.dataset)[0]]]; const v = el.type === 'checkbox' ? el.checked : isNum ? num(el.value) : el.value; if (!isNum || el.type === 'checkbox' || isFinite(v)) { zPush(); E[key] = v; zEmbBuild(); zMeshUpdate(false); zDraw(); zSaveSoon(); } });
+  eupd('[data-ec]', 'color', false); eupd('[data-ea]', 'alpha'); eupd('[data-es]', 'size'); eupd('[data-ei]', 'inset'); eupd('[data-eh]', 'h'); eupd('[data-et]', 'thr'); eupd('[data-eo]', 'on');
+  $$('[data-eb]').forEach(b => b.onclick = () => { zPush(); ZN.emb[+b.dataset.eb].black = b.dataset.v; zEmbBuild(); zMeshUpdate(false); zRenderAdd(); zDraw(); });
+  $$('[data-ed]').forEach(b => b.onclick = () => { zPush(); ZN.emb.splice(+b.dataset.ed, 1); zEmbBuild(); zMeshUpdate(false); zRenderAdd(); zDraw(); });
+}
+zg('#zEmbAdd').onclick = () => zg('#zEmbIn').click();
+zg('#zEmbIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await fileToSmallURL(f, 400); e.target.value = ''; const I = await loadGray(url); if (!I || !ZN.W) return; zPush();
+  ZN.emb.push({ id: uid(), img: I.url, _img: I, size: 100, inset: 5, black: 'fade', thr: 25, h: 0.4, color: EMB_COLORS[ZN.emb.length % EMB_COLORS.length], alpha: 85, on: true }); zEmbBuild(); zMeshUpdate(false); zRenderAdd(); zDraw(); zSaveSoon(); };
 function zBind() {
   const B = ZN.brush, E = ZN.edge, Z = ZN.size;
   zSlider('#zN', ZN, 'N', () => zg('#zNv').textContent = ZN.N); zg('#zNv').textContent = ZN.N;
@@ -2648,7 +2763,7 @@ function zBind() {
 }
 $$('#zTools [data-tool]').forEach(b => b.onclick = () => { ZN.tool = b.dataset.tool; zSplitA = null; if (/^(lighten|darken|smooth|flatten|restore)$/.test(ZN.tool) && ZN.view !== 'sculpting' && ZN.view !== 'height-map') ZN.view = 'sculpting'; if (/^g[012]$/.test(ZN.tool)) ZN.view = 'depth-groups'; zRenderProps(); zDraw(); });
 $$('#zMode [data-v]').forEach(b => b.onclick = () => { ZN.view = b.dataset.v; zRenderProps(); zDraw(); });
-$$('#z3mode [data-v]').forEach(b => b.onclick = () => { ZN.mode3 = b.dataset.v; if (zMesh) zMesh.mesh.material = zMaterial(); zRenderProps(); });
+$$('#z3mode [data-v]').forEach(b => b.onclick = () => { ZN.mode3 = b.dataset.v; if (zMesh) zMesh.mesh.material = zMaterial(); zMeshUpdate(false); zRenderProps(); });
 zg('#zSideView').onclick = () => zFit(true); zg('#zTopView').onclick = () => zFit(false);
 zg('#zAdd').onclick = () => zg('#zIn').click();
 zg('#zIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
