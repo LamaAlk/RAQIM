@@ -441,9 +441,9 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <button class="ztool" data-tool="split">تقسيم بخط</button>
 <button class="ztool" data-tool="delete">حذف مضلع</button>
 <div class="sub">مستويات البروز</div>
-<button class="ztool" data-tool="g0"><span class="sw" style="background:#1a1a1a"></span>فرشاة الخلفية ٠–٣٠</button>
-<button class="ztool" data-tool="g1"><span class="sw" style="background:#7a7a7a"></span>فرشاة الوسط ٣٠–٦٠</button>
-<button class="ztool" data-tool="g2"><span class="sw" style="background:#f2f2f2"></span>فرشاة المقدمة ٦٠–١٠٠</button>
+<button class="ztool" data-tool="g0"><span class="sw" style="background:#1a1a1a"></span>فرشاة الخلفية 0–30%</button>
+<button class="ztool" data-tool="g1"><span class="sw" style="background:#7a7a7a"></span>فرشاة الوسط 30–60%</button>
+<button class="ztool" data-tool="g2"><span class="sw" style="background:#f2f2f2"></span>فرشاة المقدمة 60–100%</button>
 <button class="b" id="zAuto">تصنيف آلي مقترح</button>
 <div class="sub">فرش النحت</div>
 <button class="ztool" data-tool="lighten">تفتيح (رفع)</button>
@@ -2315,17 +2315,18 @@ function zSegment(N) {
     sum.forEach((s, k) => { if (s[3]) cent[k] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; }); }
   // connected pieces
   const lab = new Int32Array(n).fill(-1), regs = []; const st = [];
-  for (let i = 0; i < n; i++) { if (lab[i] >= 0) continue; const id = regs.length, r = { id, area: 0, col: [0, 0, 0], nb: new Map(), alive: true, parent: id }; regs.push(r); lab[i] = id; st.push(i);
+  for (let i = 0; i < n; i++) { if (lab[i] >= 0) continue; const id = regs.length, r = { id, area: 0, per: 0, col: [0, 0, 0], nb: new Map(), alive: true, parent: id }; regs.push(r); lab[i] = id; st.push(i);
     while (st.length) { const p = st.pop(), x = p % W, y = (p - x) / W; r.area++; r.col[0] += px[p * 3]; r.col[1] += px[p * 3 + 1]; r.col[2] += px[p * 3 + 2];
       for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (q >= 0 && lab[q] < 0 && asg[q] === asg[p]) { lab[q] = id; st.push(q); } } }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x, a = lab[p]; for (const q of [x < W - 1 ? p + 1 : -1, y < H - 1 ? p + W : -1]) { if (q < 0) continue; const b = lab[q]; if (a === b) continue; regs[a].nb.set(b, (regs[a].nb.get(b) || 0) + 1); regs[b].nb.set(a, (regs[b].nb.get(a) || 0) + 1); } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x, a = lab[p]; for (const q of [x < W - 1 ? p + 1 : -1, y < H - 1 ? p + W : -1]) { if (q < 0) continue; const b = lab[q]; if (a === b) continue; regs[a].nb.set(b, (regs[a].nb.get(b) || 0) + 1); regs[b].nb.set(a, (regs[b].nb.get(a) || 0) + 1); regs[a].per++; regs[b].per++; } }
   // merge: smallest into its best neighbour, until at most N remain
   let alive = regs.length; const find = i => { while (regs[i].parent !== i) i = regs[i].parent = regs[regs[i].parent].parent; return i; };
   const target = clamp(Math.round(N), 1, ZMAXP);
-  while (alive > target) { let s = null; for (const r of regs) if (r.alive && (!s || r.area < s.area)) s = r;
+  const pri = r => r.area * Math.min(1, 4 * Math.PI * r.area / Math.max(1, r.per * r.per) * 4);
+  while (alive > target) { let s = null, sp = 1e18; for (const r of regs) if (r.alive) { const p = pri(r); if (p < sp) { sp = p; s = r; } }
     let best = -1, bv = -1; for (const [k, v] of s.nb) { const o = regs[k]; if (!o.alive || k === s.id) continue; const cd = Math.hypot(o.col[0] / o.area - s.col[0] / s.area, o.col[1] / o.area - s.col[1] / s.area, o.col[2] / o.area - s.col[2] / s.area); const score = v * 1000 / (1 + cd); if (score > bv) { bv = score; best = k; } }
     if (best < 0) { s.alive = false; alive--; continue; }
-    const t = regs[best]; t.area += s.area; t.col[0] += s.col[0]; t.col[1] += s.col[1]; t.col[2] += s.col[2];
+    const t = regs[best], shared = s.nb.get(best) || 0; t.per = Math.max(0, t.per + s.per - 2 * shared); t.area += s.area; t.col[0] += s.col[0]; t.col[1] += s.col[1]; t.col[2] += s.col[2];
     for (const [k, v] of s.nb) { if (k === best) continue; t.nb.set(k, (t.nb.get(k) || 0) + v); const o = regs[k]; o.nb.set(best, (o.nb.get(best) || 0) + v); o.nb.delete(s.id); }
     t.nb.delete(s.id); s.alive = false; s.parent = best; alive--; }
   const map = new Map(); const out = new Int16Array(n); for (let i = 0; i < n; i++) { const r = find(lab[i]); if (!map.has(r)) map.set(r, map.size); out[i] = map.get(r); }
