@@ -466,12 +466,15 @@ function drawOutliner() {
     const nm = document.createElement('td'); nm.className = 'nm'; nm.textContent = NAMES[k]; nm.title = 'اختيار العنصر'; nm.onclick = () => { select(k); drawElems?.(); }; tr.append(nm);
     FIELDS.forEach(([f, i], j) => {
       const td = document.createElement('td'); if (j === 3) td.className = 'sep';
-      const inp = document.createElement('input'); inp.type = 'number'; inp.lang = 'en'; inp.step = f === 'p' ? '0.005' : '1'; inp.dataset.f = f; inp.dataset.i = i; inp.value = readField(o, f, i);
-      const apply = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return;
+      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.spellcheck = false; inp.dataset.f = f; inp.dataset.i = i; inp.value = readField(o, f, i);
+      const apply = () => { const v = parseFloat(String(inp.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-')); if (!isFinite(v)) return;
         if (f === 'p') o.position.setComponent(i, v * 5); else o.rotation[AX[i]] = THREE.MathUtils.degToRad(v);
         o.updateMatrixWorld(true); if (o !== selected) select(k); edited(); };
       inp.onchange = apply;
-      inp.onkeydown = e => { if (e.key === 'Enter') { apply(); inp.blur(); } e.stopPropagation(); };   // W/E/R stay for the arrows outside the list
+      inp.onkeydown = e => {   // Enter applies; ↑ ↓ step it (Shift ×10) like a number field
+        if (e.key === 'Enter') { apply(); inp.blur(); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const st = (f === 'p' ? 0.005 : 1) * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); inp.value = +((parseFloat(inp.value) || 0) + st).toFixed(f === 'p' ? 3 : 1); apply(); }
+        e.stopPropagation(); };   // W/E/R stay for the arrows outside the list
       td.append(inp); tr.append(td);
     });
     tb.append(tr);
