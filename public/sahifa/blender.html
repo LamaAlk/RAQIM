@@ -783,7 +783,78 @@ const READY = [
   { name: 'الزينة', frame: () => { const box = new THREE.Box3(); for (const c of charms) box.union(new THREE.Box3().setFromObject(c.root, true)); return frameSubject(box.isEmpty() ? boxOf('board_surface') : box, camera, { azimuthDeg: 0, elevationDeg: 8, fov: 34, fill: .8 }); } },
 ];
 /** a station's view now: ready stations are measured each time (the stack moves, the aspect changes) */
-const viewOf = s => (s.frame ? s.frame() : { pos: s.pos, at: s.at, fov: s.fov ?? camera.fov });
+const viewOf = s => fitStage(s.frame ? s.frame() : { pos: s.pos, at: s.at, fov: s.fov ?? camera.fov });
+
+// ── «حدود المشهد» (Lama): what the viewer sees never leaves the desk and the wall ─────────────
+// Camera bounding + frustum fitting + constrained orbit: the edge rays of the camera's frustum must land on the desk
+// top (or its front edge) or on the wall above the desk, inside their widths; otherwise the camera is pulled in along
+// its own line of sight (zoom), and if even that fails it stays at the last allowed view. The target stays on the stage.
+const stage = (() => {
+  const w = boxOf('wall'), d = boxOf('chinese_commode');
+  if (w.isEmpty() || d.isEmpty()) return null;
+  const ws = w.getSize(new THREE.Vector3()); if (ws.z > ws.x) return null;   // the wall faces ±z in desk.glb
+  const dir = d.getCenter(new THREE.Vector3()).z > w.getCenter(new THREE.Vector3()).z ? 1 : -1;   // from the wall toward the desk
+  return { w, d, dir, wallZ: dir > 0 ? w.max.z : w.min.z, frontZ: dir > 0 ? d.max.z : d.min.z, topY: d.max.y, wallTop: w.max.y, edge: .035,
+    good: { p: new THREE.Vector3(), t: new THREE.Vector3(), has: false }, cam: new THREE.PerspectiveCamera(), ray: new THREE.Vector3() };
+})();
+const STAGE_SAMPLES = (() => { const s = []; for (let i = 0; i <= 4; i++) { const u = -1 + i / 2; s.push([u, -1], [u, 1], [-1, u], [1, u]); } return s; })();
+/** does one ray from o along r hit the stage (desk top, its front edge, or the wall above the desk)? */
+function rayOnStage(o, r) {
+  const S = stage, inDeskX = x => x >= S.d.min.x && x <= S.d.max.x, inWallX = x => x >= S.w.min.x && x <= S.w.max.x;
+  if (r.y < 0) { const t = (S.topY - o.y) / r.y; if (t > 0) { const x = o.x + r.x * t, z = o.z + r.z * t; if (inDeskX(x) && (z - S.wallZ) * S.dir >= 0 && (S.frontZ - z) * S.dir >= 0) return true; } }
+  if (r.z * S.dir < 0) {
+    const tf = (S.frontZ - o.z) / r.z; if (tf > 0) { const x = o.x + r.x * tf, y = o.y + r.y * tf; if (inDeskX(x) && y <= S.topY && y >= S.topY - S.edge) return true; }
+    const tw = (S.wallZ - o.z) / r.z; if (tw > 0) { const x = o.x + r.x * tw, y = o.y + r.y * tw; if (inWallX(x) && y >= S.topY - .005 && y <= S.wallTop) return true; }
+  }
+  return false;
+}
+/** every edge ray of a camera at p looking at t (fov, current aspect) lands on the stage */
+function stageOK(p, t, fov = camera.fov) {
+  const S = stage; if ((p.z - S.wallZ) * S.dir < .05 || p.y < S.topY + .01) return false;
+  const c = S.cam; c.fov = fov; c.aspect = camera.aspect; c.near = camera.near; c.far = camera.far; c.updateProjectionMatrix();
+  c.position.copy(p); c.up.set(0, 1, 0); c.lookAt(t); c.updateMatrixWorld(true);
+  for (const [x, y] of STAGE_SAMPLES) { S.ray.set(x, y, .5).unproject(c).sub(p).normalize(); if (!rayOnStage(p, S.ray)) return false; }
+  return true;
+}
+/** the target stays on the stage: within the desk's width, between the desk top and the wall's top, desk depth */
+function clampTarget(t) {
+  const S = stage, z0 = Math.min(S.wallZ, S.frontZ), z1 = Math.max(S.wallZ, S.frontZ);
+  t.x = THREE.MathUtils.clamp(t.x, S.d.min.x, S.d.max.x); t.y = THREE.MathUtils.clamp(t.y, S.topY, S.wallTop); t.z = THREE.MathUtils.clamp(t.z, z0, z1);
+}
+/** the farthest distance along the same line of sight (≤ the given one) whose frustum stays on the stage, or null */
+function pullIn(p, t, fov) {
+  if (stageOK(p, t, fov)) return p.clone();
+  const off = p.clone().sub(t), len = off.length(), lo0 = Math.min(1, .12 / len);
+  if (!stageOK(t.clone().addScaledVector(off, lo0), t, fov)) return null;
+  let lo = lo0, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (stageOK(t.clone().addScaledVector(off, m), t, fov)) lo = m; else hi = m; }
+  return t.clone().addScaledVector(off, lo);
+}
+/** a station's view, fitted to the stage before the camera moves there */
+function fitStage(v) {
+  if (!stage) return v;
+  const t = new THREE.Vector3(...v.at); clampTarget(t);
+  // too oblique to fit at any distance (the wall's end would show): turn toward facing the wall, same height and distance
+  const off = new THREE.Vector3(...v.pos).sub(t), sph = new THREE.Spherical().setFromVector3(off), face = stage.dir > 0 ? 0 : Math.PI;
+  const dTheta = Math.atan2(Math.sin(face - sph.theta), Math.cos(face - sph.theta));
+  for (let k = 0; k <= 12; k++) {
+    const s = sph.clone(); s.theta += dTheta * k / 12;
+    const p = pullIn(t.clone().add(new THREE.Vector3().setFromSpherical(s)), t, v.fov);
+    if (p) return { ...v, at: t.toArray(), pos: p.toArray() };
+  }
+  return { ...v, at: t.toArray() };
+}
+/** every frame after the orbit update (not during a station move): keep the viewer on the stage */
+function clampStage() {
+  if (!stage || tween) return;
+  const p = camera.position, t = controls.target; clampTarget(t);
+  const q = pullIn(p, t, camera.fov);
+  if (q) {
+    if (q.distanceToSquared(p) > 1e-10) { p.copy(q); const dist = p.distanceTo(t); if (controls.minDistance > dist) controls.minDistance = dist * .98; camera.lookAt(t); }
+    stage.good.p.copy(p); stage.good.t.copy(t); stage.good.has = true;
+  } else if (stage.good.has) { p.copy(stage.good.p); t.copy(stage.good.t); camera.lookAt(t); }
+}
+if (stage) console.info('[RAQIM] stage bounds: desk', stage.d.min.toArray().map(n => +n.toFixed(2)), stage.d.max.toArray().map(n => +n.toFixed(2)), 'wall z', +stage.wallZ.toFixed(3));
+else console.warn('[RAQIM] stage bounds off: desk or wall not found');
 const FREE = { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI * .49, minDistance: .3, maxDistance: 14 };
 function relaxBounds() { Object.assign(controls, FREE); if ('maxTargetRadius' in controls) controls.maxTargetRadius = Infinity; }
 /** orbit limits around the station's own offset (yaw/pitch relative to it, a dolly range, a small target radius) */
@@ -1424,7 +1495,7 @@ addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P' || e.key =
 renderer.setAnimationLoop(() => {
   const dt = Math.min(.05, clock.getDelta());
   stepTween(dt);
-  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt); controls.update();
+  stepOpening(dt); mixer.update(dt); settle(dt); stepCharms(charms, dt); controls.update(); clampStage();
   bookCharmsAwake = false; for (const c of bookCharms.values()) if (stepCharm(c, dt, { raycastDown })) bookCharmsAwake = true;
   // nothing moving and no input for 1.5 s: draw only twice a second (picks up late texture updates)
   const moving = somethingMoves();
