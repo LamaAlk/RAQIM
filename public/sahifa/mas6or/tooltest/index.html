@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مولّد الأغلفة بالمسارات</title>
+<meta name="claude:search" content="أداة تبني غلاف الكتاب من مسارات فيكتور: أحد عشر نمطًا لقصّات الجلد والكرتون أو مخطط SVG مفتوح، مع مقطع جانبي للسماكة مثل الكرانيش، ونوع الزوايا، ولوحة منخفضات ومرتفعات من صورة رمادية، ولوحة مرونة ملوّنة بخطوط تُسحب. تعرض معاينة ثلاثية الأبعاد بعدد بوليقونات قابل للزيادة، ولوحة ورق تبدأ بخط بعرض الورقة، وتصدّر SVG بالقص والطي والخطوط الفارغة وخطوط الإطار، وGLB، وأكواد المرونة JSON.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a maker's workbench — quiet, precise, her own grey panels
+   IDEA: the cover is a set of paths (cut, folds, sections) the way a leather pattern is drawn on card
+   PICTURE: the quick 3D preview and the live dieline, large, in the first screen
+   COLOUR and TYPE: her charcoal panels #3d3d3d on #1d1d1d, flex colours green #3fbf35 / wine #8b1020 / navy #0d2545, IBM Plex Sans Arabic
+   LAYOUT: two columns as she drew them — preview · pattern · paper on the right, relief · flex · edges on the left; stacked below 1000px */
+:root{color-scheme:dark;--bg:#1d1d1d;--pn:#3d3d3d;--pn2:#2f2f2f;--ink:#f0f0f0;--mut:#b4b4b4;--line:#5a5a5a;--btn:#7a7a7a;--acc:#2ea8d8;--hi:#3fbf35;--mid:#8b1020;--lo:#0d2545}
+:root[data-theme=light]{--bg:#d9d9d9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1500px;margin:auto}
+.col{display:grid;gap:16px;align-content:start}
+.pn{background:var(--pn);border:1px solid #4a4a4a;border-radius:20px;padding:12px 14px 14px}
+.pn>h2{margin:0 0 10px;text-align:center;font-size:16px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b{background:var(--btn);border:1px solid #9a9a9a;border-radius:7px;padding:6px 12px;min-height:36px;cursor:pointer}
+.b.on{background:#9b8a5e;border-color:#c9b27a}
+.b:focus-visible,.pt:focus-visible,.pf:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-height:34px;font-size:16px}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="cols">
+<div class="col">
+<section class="pn" id="p3d">
+<style>
+#view{position:relative;height:clamp(320px,46vh,520px);border-radius:14px;overflow:hidden;background:#2b2b2b}
+#view canvas{display:block}
+#busy{position:absolute;inset:auto 12px 10px auto;background:#000a;padding:3px 10px;border-radius:9px;font-size:13px}
+.tools{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:6px;flex-wrap:wrap}
+.tools .b{min-height:32px;padding:4px 10px;font-size:13px;background:#555c}
+#stat{font-size:13px;color:var(--mut);margin:8px 2px 0}
+.poly{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;background:var(--pn2);border-radius:12px;padding:8px 10px}
+.poly b{font-size:18px;direction:ltr;font-variant-numeric:tabular-nums}
+.poly input[type=range]{width:100%;accent-color:var(--acc)}
+.exp{margin-top:10px}
+</style>
+<h2>معاينة سريعة ثري دي</h2>
+<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
+<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
+<div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xGlb">المجسّم GLB</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
+<p id="stat">—</p>
+</section>
+
+<section class="pn" id="pLay">
+<style>
+#pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.pt{background:#333;border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;display:grid;gap:2px;justify-items:center;min-height:44px}
+.pt svg{width:100%;height:46px}
+.pt span{font-size:12.5px;text-align:center;line-height:1.3}
+.pt small{font-size:11px;color:var(--mut)}
+.pt.on{border-color:#c9b27a;background:#46412f}
+.pt.svg b{font-size:20px;color:#8fd3ff;margin-top:8px}
+#die{height:clamp(200px,28vh,300px);background:#fafafa;border-radius:10px;margin-top:10px;padding:6px}
+#pfields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin-top:10px}
+#pfields label{display:grid;grid-template-columns:minmax(0,1fr) 84px 22px;gap:6px;align-items:center;font-size:13px}
+#pfields label.tg{display:flex}
+#pfields i{font-style:normal;color:var(--mut);font-size:12px}
+.lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:10px;font-size:13px}
+</style>
+<h2>نوع المخطط · اختيار أو فتح مخطط SVG</h2>
+<div id="pats"></div>
+<input type="file" id="svgIn" accept=".svg,image/svg+xml" hidden>
+<div id="pfields"></div>
+<div id="die" aria-label="المخطط المشرّح"></div>
+<div class="lines"><span>خطوط فارغة لتمرير التأثير (مم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
+<p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p>
+</section>
+
+<section class="pn" id="pPaper">
+<style>
+.pgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+#pmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#pmodes button{background:#333;border:1px solid var(--line);border-radius:8px;padding:4px;cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:44px}
+#pmodes button.on{border-color:var(--acc)}
+#pmodes svg{width:100%;height:58px}
+#pmodes b{font-size:13px}
+.pf2{display:grid;gap:8px}
+.pf2 label{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px;align-items:center;background:#a9a9a9;color:#111;border-radius:7px;padding:4px 10px;font-size:15px}
+.pf2 input{background:#d2d2d2;color:#111;border:0}
+#pflex{display:grid;gap:6px}
+#pflex button{border:0;border-radius:6px;padding:5px;color:#fff;cursor:pointer;min-height:34px}
+#pflex button.on{outline:2px solid #fff}
+.sheets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.sheets canvas{width:100%;display:block;border-radius:8px;background:#2b2b2b}
+</style>
+<h2>لوحة الورق</h2>
+<div class="pgrid">
+<div>
+<div id="pmodes">
+<button data-m="1"><b>1</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="20" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/></g></svg></button>
+<button data-m="2"><b>2</b><svg viewBox="0 0 40 50"><g stroke="#8fd3ff" stroke-width="1"><line x1="4" y1="6" x2="36" y2="6"/><line x1="4" y1="25" x2="36" y2="25"/><line x1="4" y1="44" x2="36" y2="44"/></g><g fill="#fff"><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="6" r="1.6"/><circle cx="36" cy="6" r="1.6"/><circle cx="4" cy="25" r="1.6"/><circle cx="36" cy="44" r="1.6"/></g></svg></button>
+<button data-m="3"><b>3</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/><circle cx="20" cy="25" r="1.6"/><circle cx="4" cy="46" r="1.6"/><circle cx="36" cy="46" r="1.6"/></g></svg></button>
+<button data-m="4"><b>4</b><svg viewBox="0 0 40 50"><defs><linearGradient id="pg"><stop offset="0" stop-color="#0d2545"/><stop offset=".5" stop-color="#8b1020"/><stop offset="1" stop-color="#3fbf35"/></linearGradient></defs><rect x="4" y="4" width="32" height="42" fill="url(#pg)"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g></svg></button>
+</div>
+<div class="sheets"><canvas id="sheetA" aria-label="الورقة شبكة"></canvas><canvas id="sheetB" aria-label="الورقة ملوّنة بالمرونة"></canvas></div>
+<p class="hint">الورقة تبدأ بخط بطول عرضها ثم يمتد بطولها، وتتكرر بعدد الأوراق. ٣ و٤ يقسّمانها شبكة بدقة المسار.</p>
+</div>
+<div class="pf2">
+<label>عدد الورق <input id="pN" inputmode="numeric"></label>
+<label>سماكة الورق <input id="pC" inputmode="decimal"></label>
+<label>↕ الطول <input id="pH" inputmode="decimal"></label>
+<label>↔ العرض <input id="pW" inputmode="decimal"></label>
+<div style="margin-top:6px">نسبة مرونة الحركة</div>
+<div id="pflex"><button data-f="lo" style="background:var(--lo)">ثابت</button><button data-f="mid" style="background:var(--mid)">وسط</button><button data-f="hi" style="background:var(--hi)">حرّ</button></div>
+</div>
+</div>
+</section>
+</div>
+
+<div class="col">
+<section class="pn" id="pRelief">
+<style>
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rnote{flex:1;border:1px solid #9a9a9a;border-radius:7px;padding:5px 10px;font-size:13px;text-align:center}
+#reliefCv{width:100%;display:block;border-radius:10px;background:#2b2b2b}
+.rbar{height:14px;border-radius:8px;margin:12px 0 8px;background:linear-gradient(90deg,#fff,#808080,#000)}
+.rvals{display:flex;justify-content:space-between;gap:10px;direction:ltr}
+.rvals label{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;color:#ddd;direction:rtl}
+.rvals input{width:100%;max-width:120px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:18px;direction:ltr}
+</style>
+<h2>لوحة دليل منخفضات ومرتفعات الغلاف</h2>
+<div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button><span class="rnote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
+<canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas>
+<div class="rbar"></div>
+<div class="rvals"><label><input id="rW" inputmode="decimal">قيم بالموجب</label><label><input id="rM" inputmode="decimal">المستوى الطبيعي</label><label><input id="rB" inputmode="decimal">قيم بالسالب</label></div>
+<div class="row" style="margin-top:10px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
+<input type="file" id="rIn" accept="image/*" hidden>
+</section>
+
+<section class="pn" id="pFlex">
+<style>
+#flexCv{width:100%;display:block;border-radius:10px;touch-action:none}
+.fbar{height:14px;border-radius:8px;margin:12px 0 8px;background:linear-gradient(90deg,var(--hi),var(--mid),var(--lo))}
+.fvals{display:flex;justify-content:space-between;gap:10px;direction:ltr}
+.fvals input{width:96px;text-align:center;color:#fff;border:0;font-size:17px}
+.fl{display:grid;grid-template-columns:16px minmax(0,1fr) auto 36px;gap:8px;align-items:center;margin-top:6px;font-size:13px}
+.fl input{width:64px;text-align:center}
+.fl button{background:#555;border:0;border-radius:7px;min-height:34px;cursor:pointer}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.dot.hi{background:var(--hi)}.dot.mid{background:var(--mid)}.dot.lo{background:var(--lo)}
+</style>
+<h2>لوحة دليل مرونة ردة الفعل الفيزيائية</h2>
+<canvas id="flexCv" aria-label="خريطة المرونة"></canvas>
+<div class="fbar"></div>
+<div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
+<div class="row" style="margin-top:10px"><button class="b" data-addflex="hi">+ خط حرّ</button><button class="b" data-addflex="mid">+ خط وسط</button><button class="b" data-addflex="lo">+ خط ثابت</button><button class="b" id="flexReset">البداية</button></div>
+<div id="flexList"></div>
+<p class="hint">اسحبي نقطتي كل خط. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
+</section>
+
+<section class="pn" id="pEdge">
+<style>
+.egrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}
+#edgeCv{width:100%;display:block;border-radius:10px;background:#2b2b2b;touch-action:none}
+#profs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.pf{background:#333;border:1px solid var(--line);border-radius:8px;padding:3px;cursor:pointer;display:grid;justify-items:center;font-size:11.5px;min-height:44px}
+.pf svg{width:42px;height:42px}
+.pf.on{border-color:#c9b27a}
+#corners{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#corners button{background:none;border:1px solid transparent;border-radius:8px;cursor:pointer;padding:2px;min-height:44px}
+#corners button.on{border-color:var(--acc)}
+#corners svg{width:100%;height:62px}
+.ef{display:grid;grid-template-columns:minmax(0,1fr) 74px 22px;gap:6px;align-items:center;margin-top:6px;font-size:13px}
+.ef input{text-align:center}
+</style>
+<h2>لوحة دليل شكل زوايا سماكة الغلاف من منظور جانبي</h2>
+<div class="egrid">
+<div>
+<canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas>
+<div id="profs"></div>
+<p class="hint">اسحبي النقاط لرسم المقطع، وانقري مرتين لإضافة نقطة.</p>
+</div>
+<div>
+<div style="text-align:center;margin-bottom:6px">نوع الحواف</div>
+<div id="corners">
+<button data-c="concave" aria-label="مقعّرة"><svg viewBox="0 0 60 60"><path d="M14 6H46A8 8 0 0 0 54 14V46A8 8 0 0 0 46 54H14A8 8 0 0 0 6 46V14A8 8 0 0 0 14 6Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
+<button data-c="chamfer" aria-label="مشطوفة"><svg viewBox="0 0 60 60"><path d="M15 6H45L54 15V45L45 54H15L6 45V15Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
+<button data-c="square" aria-label="حادّة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
+<button data-c="round" aria-label="مدوّرة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="9" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
+</div>
+<label class="ef"><span>نصف قطر الزاوية</span><input id="eR" inputmode="decimal"><i>مم</i></label>
+<label class="ef"><span>ارتفاع السماكة</span><input id="eT" inputmode="decimal"><i>مم</i></label>
+<label class="ef"><span>عمق المقطع</span><input id="eD" inputmode="decimal"><i>مم</i></label>
+<button class="b" id="eDel" style="margin-top:8px">حذف نقطة من المقطع</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>
+let Core_F_PAD = 0, Core_ALL = false;
+const Core = (() => {
+  const TAU = Math.PI * 2;
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const smooth = (e0, e1, x) => { if (e1 <= e0) return x >= e1 ? 1 : 0; const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+
+  // ---------- outline helpers ----------
+  function signedArea(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[i], r = p[(i + 1) % n]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; }
+  function arcPts(out, cx, cy, r, a0, a1, step = 0.25) {
+    const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / step));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  }
+  // polygon with per-vertex fillet radius (vertex [x,y,r])
+  function roundedPolygon(V) {
+    const out = [], n = V.length;
+    for (let i = 0; i < n; i++) {
+      const v = V[i], a = V[(i - 1 + n) % n], b = V[(i + 1) % n];
+      let R = v[2] || 0;
+      const d1x = a[0] - v[0], d1y = a[1] - v[1], l1 = Math.hypot(d1x, d1y);
+      const d2x = b[0] - v[0], d2y = b[1] - v[1], l2 = Math.hypot(d2x, d2y);
+      const u1 = [d1x / l1, d1y / l1], u2 = [d2x / l2, d2y / l2];
+      const cos = clamp(u1[0] * u2[0] + u1[1] * u2[1], -1, 1), th = Math.acos(cos);
+      if (R <= 0 || th < 1e-3 || Math.PI - th < 1e-3) { out.push([v[0], v[1]]); continue; }
+      let t = R / Math.tan(th / 2); const tmax = 0.5 * Math.min(l1, l2);
+      if (t > tmax) { t = tmax; R = t * Math.tan(th / 2); }
+      const bx = u1[0] + u2[0], by = u1[1] + u2[1], bl = Math.hypot(bx, by);
+      const dc = R / Math.sin(th / 2);
+      const cx = v[0] + bx / bl * dc, cy = v[1] + by / bl * dc;
+      const p1 = [v[0] + u1[0] * t, v[1] + u1[1] * t], p2 = [v[0] + u2[0] * t, v[1] + u2[1] * t];
+      let a0 = Math.atan2(p1[1] - cy, p1[0] - cx), a1 = Math.atan2(p2[1] - cy, p2[0] - cx);
+      let da = a1 - a0; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+      arcPts(out, cx, cy, R, a0, a0 + da);
+    }
+    return out;
+  }
+
+  // ---------- 10 layout presets ----------
+  const LAYOUTS = [
+    { id: 'rrect', name: 'مستطيل مستدير الزوايا' },
+    { id: 'chamfer', name: 'زوايا مشطوفة' },
+    { id: 'arch', name: 'قوس علوي' },
+    { id: 'pointed', name: 'قوس مدبّب' },
+    { id: 'oval', name: 'بيضاوي' },
+    { id: 'concave', name: 'زوايا مقعّرة' },
+    { id: 'scallop', name: 'حافة مموّجة' },
+    { id: 'stepped', name: 'زوايا مدرّجة' },
+    { id: 'spine', name: 'كعب مستدير' },
+    { id: 'shield', name: 'درع' },
+    // her ten dissected (unfolded) cover layouts — 手账合集 sheet
+    { id: 'dsnap', name: 'قلّاب بكبسولتين', dl: true },
+    { id: 'square', name: 'لسان مربّع', dl: true },
+    { id: 'fullwrap', name: 'لفّة نصف دائرة', dl: true },
+    { id: 'strap', name: 'رباط', dl: true },
+    { id: 'llround', name: 'حلقات بلسان دائري', dl: true },
+    { id: 'llwrap', name: 'حلقات لفّة كاملة', dl: true },
+    { id: 'half', name: 'نصفي بثقوب', dl: true },
+    { id: 'template', name: 'قالب بلسان شريطي', dl: true },
+    { id: 'glitter', name: 'لسان شريطي بكبسولة', dl: true },
+    { id: 'grid4', name: 'أربع فتحات بلسان', dl: true },
+  ];
+  // Unfolded, seen from outside, left → right: [closure] + back + spine + front (front's right end = its fore edge).
+  // Closure lengths in mm from her sheet; a strip that wraps the fore edge is as long as the spine is wide.
+  const DIELINES = {
+    dsnap: { spine: 30, cl: { type: 'flap', len: 30 } },
+    square: { spine: 26, cl: { type: 'tab', len: 60, w: 62 } },
+    fullwrap: { spine: 26, cl: { type: 'semi', r: 65 } },
+    strap: { spine: 26, cl: null },
+    llround: { spine: 26, cl: { type: 'round', len: 56, w: 50 }, rings: true },
+    llwrap: { spine: 26, cl: { type: 'flap', len: 30 }, rings: true },
+    half: { spine: 30, cl: { type: 'flap', len: 30 } },
+    template: { spine: 20, cl: { type: 'round', len: 80, w: 28 } },
+    glitter: { spine: 26, cl: { type: 'round', len: 80, w: 28 } },
+    grid4: { spine: 30, cl: { type: 'round', len: 60, w: 40 } },
+  };
+  const isDieline = id => !!DIELINES[id];
+  /** the unfolded cover: outline, its parts, fold lines and hardware (holes, rivets, snaps), centred on the sheet */
+  function dieline(S) {
+    const D = DIELINES[S.layout], W = S.width, H = S.height, h = H / 2, Ws = Math.max(4, S.spine ?? D.spine);
+    const R = clamp(S.radius, 0, Math.min(W, h) * 0.9), Xend = 2 * W + Ws, cl = D.cl, rj = Math.min(3, R);
+    let V, CL = 0, cy = h;   // CL: closure length to the left of x = 0; cy: closure half height
+    const arcV = (cx, r, a0, a1) => { const a = []; arcPts(a, cx, 0, r, a0, a1, 0.5); return a.map(q => [q[0], q[1], 0]); };
+    if (!cl) V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R]];
+    else if (cl.type === 'flap') { CL = Ws + cl.len; V = [[-CL, -h, R], [Xend, -h, R], [Xend, h, R], [-CL, h, R]]; }
+    else if (cl.type === 'tab') { CL = cl.len; cy = Math.min(h, cl.w / 2); V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R], [0, cy, rj], [-CL, cy, Math.min(8, cy)], [-CL, -cy, Math.min(8, cy)], [0, -cy, rj]]; }
+    else if (cl.type === 'round') { cy = Math.min(h, cl.w / 2); CL = Math.max(cl.len, cy + 1); const xc = -(CL - cy);
+      V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R], [0, cy, rj], [xc, cy, 0], ...arcV(xc, cy, Math.PI / 2, Math.PI * 1.5).slice(1, -1), [xc, -cy, 0], [0, -cy, rj]]; }
+    else if (cl.type === 'semi') { const r = Math.min(cl.r, h); CL = Ws + r;
+      if (r < h - 1) V = [[-Ws, -h, R], [Xend, -h, R], [Xend, h, R], [-Ws, h, R], [-Ws, r, 0], ...arcV(-Ws, r, Math.PI / 2, Math.PI * 1.5).slice(1, -1), [-Ws, -r, 0]];
+      else V = [[Xend, -h, R], [Xend, h, R], ...arcV(-Ws, h, Math.PI / 2, Math.PI * 1.5)]; }
+    // hardware: a closure point d mm from its end lands d mm from the front's fore edge once wrapped (strip = spine)
+    const over = cl ? CL - Ws : 0, hw = [], add = (type, x, y, r) => hw.push({ type, x, y, r: r ?? ({ hole: 2.5, rivet: 3.5, snap: 6 })[type] });
+    const at = d => -(Ws + d), fore = d => Xend - d, sx = W + Ws / 2, q = H / 4;
+    switch (S.layout) {
+      case 'dsnap': for (const y of [-q, q]) { add('snap', at(15), y); add('snap', fore(15), y); add('rivet', sx, y); } break;
+      case 'square': { const d = over / 2; add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-H / 3, 0, H / 3]) add('rivet', sx, y, 4.5); break; }
+      case 'fullwrap': { const d = over * 0.6; add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-44, 44]) add('rivet', sx, clamp(y, -h + 8, h - 8)); break; }
+      case 'strap': for (const y of [-q, 0, q]) add('hole', sx, y); break;
+      case 'llround': { const d = Math.max(6, over - 10); add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-52.5, 52.5]) add('rivet', sx, clamp(y, -h + 8, h - 8)); break; }
+      case 'llwrap': for (const y of [-q, q]) add('hole', at(15), y); add('snap', at(15), 0); add('snap', fore(15), 0); for (const k of [-3, -1, 1, 3]) add('hole', sx, k * H / 8); break;
+      case 'half': for (const y of [-q, q]) { add('hole', at(15), y); add('hole', fore(15), y); } for (const y of [-q, 0, q]) add('hole', sx, y); break;
+      case 'template': break;
+      case 'glitter': { const d = Math.max(8, over - 12); add('snap', at(d), 0); add('snap', fore(d), 0); add('hole', sx, 0); for (const y of [-H / 3, H / 3]) add('rivet', sx, y); break; }
+      case 'grid4': { const d = Math.max(8, over - 10); add('hole', at(d), 0, 3); add('snap', fore(d), 0); for (const k of [-3, -1, 1, 3]) add('hole', sx, k * H / 8); break; }
+    }
+    const folds = [W, W + Ws]; if (cl) folds.push(0); if (cl && (cl.type === 'flap' || cl.type === 'semi')) folds.push(-Ws);
+    const parts = [{ id: 'back', x0: 0, x1: W, y0: -h, y1: h }, { id: 'spine', x0: W, x1: W + Ws, y0: -h, y1: h }, { id: 'front', x0: W + Ws, x1: Xend, y0: -h, y1: h }];
+    if (cl) parts.push({ id: 'closure', x0: -CL, x1: 0, y0: -cy, y1: cy });
+    const cx = (Xend - CL) / 2;   // centre the sheet
+    return { pts: roundedPolygon(V.map(v => [v[0] - cx, v[1], v[2]])), cx, W, H, Ws, CL, Xend, rings: !!D.rings,
+      parts: parts.map(p => Object.assign(p, { x0: p.x0 - cx, x1: p.x1 - cx })), folds: folds.map(x => x - cx), hw: hw.map(o => Object.assign(o, { x: o.x - cx })) };
+  }
+  // a frame for one part of the unfolded layout: distance to that part's rectangle and the path along it
+  function partHeight(PP, x, y) {
+    let hgt = 0;
+    for (const L of PP) {
+      const r = L._rect; if (x < r.x0 - 1e-6 || x > r.x1 + 1e-6 || y < r.y0 - 1e-6 || y > r.y1 + 1e-6) continue;
+      const w = r.x1 - r.x0, hh = r.y1 - r.y0, dl = x - r.x0, dr = r.x1 - x, db = y - r.y0, dt = r.y1 - y;
+      let d, u;
+      if (db <= dl && db <= dr && db <= dt) { d = db; u = dl; } else if (dr <= dl && dr <= dt) { d = dr; u = w + db; } else if (dt <= dl) { d = dt; u = w + hh + dr; } else { d = dl; u = 2 * w + hh + dt; }
+      hgt += heightAt([L], d, u);
+    }
+    return hgt;
+  }
+
+  function rawOutline(S) {
+    const W = S.width, H = S.height, w = W / 2, h = H / 2;
+    const R = clamp(S.radius, 0, Math.min(w, h) * 0.95), p = S.param ?? 0.5;
+    const out = [];
+    if (S.pts) return S.pts;
+    if (DIELINES[S.layout]) return dieline(S).pts;
+    switch (S.layout) {
+      case 'rrect': return roundedPolygon([[-w, -h, R], [w, -h, R], [w, h, R], [-w, h, R]]);
+      case 'chamfer': {
+        const c = Math.max(1, (0.04 + p * 0.22) * Math.min(W, H)), r = Math.min(R, c * 0.4);
+        return roundedPolygon([[-w + c, -h, r], [w - c, -h, r], [w, -h + c, r], [w, h - c, r], [w - c, h, r], [-w + c, h, r], [-w, h - c, r], [-w, -h + c, r]]);
+      }
+      case 'arch': {
+        const cy = Math.max(-h + R + 1, h - w), V = [[-w, -h, R], [w, -h, R]];
+        const arc = []; arcPts(arc, 0, cy, w, 0, Math.PI); arc.forEach(q => V.push([q[0], q[1], 0]));
+        return roundedPolygon(V);
+      }
+      case 'pointed': {
+        const rho = w * (1.0 + p * 1.2), cx = w - rho;
+        const thA = Math.acos(clamp(-cx / rho, -1, 1)), ha = rho * Math.sin(thA);
+        const yc = Math.max(-h + R + 2, h - ha), V = [[-w, -h, R], [w, -h, R]];
+        const a1 = []; arcPts(a1, cx, yc, rho, 0, thA); a1.pop();
+        const a2 = []; arcPts(a2, -cx, yc, rho, Math.PI - thA, Math.PI);
+        a1.concat(a2).forEach(q => V.push([q[0], q[1], 0]));
+        return roundedPolygon(V);
+      }
+      case 'oval': { const n = 720; for (let i = 0; i < n; i++) { const a = TAU * i / n; out.push([w * Math.cos(a), h * Math.sin(a)]); } return out; }
+      case 'concave': {
+        const c = Math.max(2, R);
+        out.push([-w + c, -h]); out.push([w - c, -h]);
+        arcPts(out, w, -h, c, Math.PI, Math.PI / 2); out.push([w, h - c]);
+        arcPts(out, w, h, c, -Math.PI / 2, -Math.PI); out.push([-w + c, h]);
+        arcPts(out, -w, h, c, 0, -Math.PI / 2); out.push([-w, -h + c]);
+        arcPts(out, -w, -h, c, Math.PI / 2, 0);
+        out.pop(); return out;
+      }
+      case 'scallop': {
+        const base = resample(roundedPolygon([[-w, -h, Math.max(R, 6)], [w, -h, Math.max(R, 6)], [w, h, Math.max(R, 6)], [-w, h, Math.max(R, 6)]]), 0.25);
+        const L = base.L, nb = Math.max(6, Math.round(L / (8 + p * 30))), A = 1.2 + p * 3;
+        const P = base.pts, N = P.length, nrm = normals(P, 2);
+        for (let i = 0; i < N; i++) { const s = base.s[i]; const k = Math.abs(Math.sin(Math.PI * s / L * nb)); const d = A * (Math.pow(k * k + 0.02, 0.25) - 1); out.push([P[i][0] + nrm[i][0] * d, P[i][1] + nrm[i][1] * d]); }
+        return out;
+      }
+      case 'stepped': {
+        const c = Math.max(3, (0.03 + p * 0.1) * Math.min(W, H)), r = Math.min(R, c * 0.3);
+        const V = [];
+        const corner = (sx, sy, first) => { // stepped notch at corner (sx,sy)
+          const pts = [[sx * w, sy * (h - 2 * c)], [sx * (w - c), sy * (h - 2 * c)], [sx * (w - c), sy * (h - c)], [sx * (w - 2 * c), sy * (h - c)], [sx * (w - 2 * c), sy * h]];
+          return first ? pts : pts.reverse();
+        };
+        // CCW: bottom-right, top-right, top-left, bottom-left
+        V.push(...corner(1, -1, false)); V.push(...corner(1, 1, true)); V.push(...corner(-1, 1, false)); V.push(...corner(-1, -1, true));
+        return roundedPolygon(V.map(q => [q[0], q[1], r]));
+      }
+      case 'spine': {
+        const S2 = Math.max(4, (0.05 + p * 0.25) * W), V = [[-w + S2, -h, 0], [w, -h, R], [w, h, R]];
+        const n = 400; for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + Math.PI * i / n; V.push([-w + S2 + S2 * Math.cos(a), h * Math.sin(a), 0]); }
+        V.pop(); return roundedPolygon(V);
+      }
+      case 'shield': {
+        const k = 0.2 + p * 0.4;
+        const pts = [[-w, h, R], [-w, -h + H * k, Math.max(R, W * 0.35)], [0, -h, Math.max(R, 3)], [w, -h + H * k, Math.max(R, W * 0.35)], [w, h, R]];
+        return roundedPolygon(pts);
+      }
+    }
+    return roundedPolygon([[-w, -h, R], [w, -h, R], [w, h, R], [-w, h, R]]);
+  }
+
+  function resample(pts, step) {
+    let P = pts.filter((q, i) => { const r = pts[(i + 1) % pts.length]; return Math.hypot(r[0] - q[0], r[1] - q[1]) > 1e-6; });
+    if (signedArea(P) < 0) P = P.reverse();
+    const n = P.length, cum = [0];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const L = cum[n], m = Math.max(16, Math.round(L / step)), st = L / m;
+    const out = [], s = []; let j = 0;
+    for (let k = 0; k < m; k++) {
+      const t = k * st; while (cum[j + 1] < t) j++;
+      const a = P[j], b = P[(j + 1) % n], f = (t - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+      out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); s.push(t);
+    }
+    return { pts: out, s, L, step: st };
+  }
+  // outward normals for CCW loop, tangent averaged over +-win samples
+  function normals(P, win) {
+    const n = P.length, N = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[(i - win + n * 4) % n], b = P[(i + win) % n];
+      let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+      N.push([ty, -tx]);
+    }
+    return N;
+  }
+
+  // ---------- edge (moulding) profiles: x 0=outer edge → 1=inner, y 0=edge bottom → 1=face level ----------
+  const PROFILES = (() => {
+    const mk = (name, build) => { const P = []; const B = {
+      L: (x, y) => P.push([x, y]),
+      A: (cx, cy, r, a0, a1, sx = 1) => { const n = 24; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; P.push([cx + r * sx * Math.cos(a), cy + r * Math.sin(a)]); } } };
+      build(B);
+      // monotone in x, finished flush with the face
+      const Q = []; let mx = -1; for (const [x, y] of P) { const xx = Math.max(x, mx + 1e-4); Q.push([clamp(xx, 0, 1), y]); mx = xx; }
+      if (Q[Q.length - 1][0] < 1) Q.push([1, Q[Q.length - 1][1]]);
+      return { name, pts: Q };
+    };
+    return {
+      none: mk('بدون', b => { b.L(0, 1); b.L(1, 1); }),
+      round: mk('ربع دائرة', b => b.A(1, 0, 1, 180, 90)),
+      cove: mk('مقعّر', b => b.A(0, 1, 1, -90, 0)),
+      chamfer: mk('شطفة', b => { b.L(0, 0); b.L(1, 1); }),
+      ogee: mk('أوجي (S)', b => { b.A(0.5, 0, 0.5, 180, 90); b.A(0.5, 1, 0.5, -90, 0); }),
+      roman: mk('أوجي معكوس', b => { b.A(0, 0.5, 0.5, -90, 0); b.A(1, 0.5, 0.5, 180, 90); }),
+      step: mk('درجات', b => { b.L(0, .35); b.L(.33, .35); b.L(.3301, .7); b.L(.66, .7); b.L(.6601, 1); b.L(1, 1); }),
+      ovolo: mk('ربعية بدرجة', b => { b.L(0, .3); b.L(.15, .3); b.A(.85, .3, .7, 180, 90); b.L(1, 1); }),
+      bead: mk('حبة وتجويف', b => { b.L(0, .25); b.A(.25, .25, .2, 180, 0); b.A(.45 + .55, .45, .55, 180, 90, 1); }),
+      double: mk('حبتان', b => { b.L(0, .3); b.A(.2, .3, .2, 180, 0); b.A(.6, .3, .2, 180, 0); b.L(.8, .3); b.A(1, .3, .2, 180, 90); b.L(1, 1); }),
+      cyma: mk('سيما بحبة', b => { b.L(0, .2); b.A(.12, .2, .12, 180, 0); b.L(.26, .2); b.A(.63, .2, .37, 180, 90); b.A(.63, .95, .38, -90, 0); }),
+      raised: mk('حبة بارزة', b => { b.L(0, .45); b.L(.15, .45); b.A(.15, .75, .3, -90, 0); b.L(.45, .75); b.A(.7, .75, .3, 180, 0); b.A(1, 1.05, .05, 180, 270); b.L(1, 1); }),
+      thumb: mk('إبهام', b => { b.A(.4, .6, .4, 180, 90); b.L(.7, 1); b.L(1, 1); }),
+      classic: mk('كلاسيكي مركّب', b => { b.L(0, .18); b.L(.1, .18); b.A(.25, .18, .15, 180, 90); b.A(.4, .58, .25, -90, 0); b.L(.68, .58); b.A(.84, .58, .16, 180, 0); b.L(1, .58); b.L(1, 1); }),
+      bevelstep: mk('شطفة بدرجة', b => { b.L(0, .25); b.L(.2, .25); b.L(.7, .85); b.L(.7001, 1); b.L(1, 1); }),
+    };
+  })();
+  function profileY(prof, x) {
+    const P = prof.pts; if (x <= P[0][0]) return P[0][1]; if (x >= 1) return P[P.length - 1][1];
+    let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] <= x) lo = m; else hi = m; }
+    const a = P[lo], b = P[hi], t = (x - a[0]) / ((b[0] - a[0]) || 1); return a[1] + (b[1] - a[1]) * t;
+  }
+
+  // ---------- height-map sampling with grid tiling ----------
+  function sampleImg(img, x, y) { // x,y in [0,1), wraps
+    const w = img.w, h = img.h, d = img.data;
+    x = x - Math.floor(x); y = y - Math.floor(y);
+    const fx = x * w - 0.5, fy = y * h - 0.5;
+    let x0 = Math.floor(fx), y0 = Math.floor(fy); const tx = fx - x0, ty = fy - y0;
+    const xa = (x0 + w) % w, xb = (x0 + 1 + w) % w, ya = (y0 + h) % h, yb = (y0 + 1 + h) % h;
+    const a = d[ya * w + xa], b = d[ya * w + xb], c = d[yb * w + xa], e = d[yb * w + xb];
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + e * tx) * ty;
+  }
+  // layer: across a in [0,1] (band), along u (mm). returns displacement mm.
+  function layerHeight(L, img, a, u) {
+    const nx = Math.max(1, L.tilesAcross | 0);
+    const tileLen = L.tileLenEff;
+    let tx = a * nx, ty = (u + (L.phase || 0)) / tileLen;
+    const ix = Math.floor(tx), iy = Math.floor(ty);
+    let fx = tx - ix, fy = ty - iy;
+    if ((L.mirror === 'h' || L.mirror === 'hv') && (ix & 1)) fx = 1 - fx;
+    if ((L.mirror === 'v' || L.mirror === 'hv') && (iy & 1)) fy = 1 - fy;
+    if (L.flipX) fx = 1 - fx;
+    const S = (X, Y) => L.rotate ? sampleImg(img, Y, X) : sampleImg(img, X, Y);
+    let g = S(fx, fy);
+    const sb = L.seamBlend || 0;
+    if (sb > 0) { // cross-fade with half-shifted copy near tile seams
+      const wy = 1 - smooth(0, sb, Math.min(fy, 1 - fy));
+      if (wy > 0) g = g * (1 - wy) + S(fx, fy + 0.5) * wy;
+      if (nx > 1) { const wx = 1 - smooth(0, sb, Math.min(fx, 1 - fx)); if (wx > 0) g = g * (1 - wx) + S(fx + 0.5, fy) * wx; }
+    }
+    if (L.invert) g = 1 - g;
+    let h = L.black + g * (L.white - L.black);
+    const ea = L.edgeAlpha || 0;
+    if (ea > 0) { let al = smooth(0, ea, fy) * smooth(0, ea, 1 - fy); if (nx > 1) al *= smooth(0, ea, fx) * smooth(0, ea, 1 - fx); h *= al; }
+    return h;
+  }
+  function prepLayers(layers, imgs, perim) {
+    return layers.filter(l => l.enabled !== false && (l.kind === 'profile' ? PROFILES[l.prof] : imgs[l.img]) && l.width > 0).map(l => {
+      if (l.kind === 'profile') return Object.assign({}, l, { _prof: PROFILES[l.prof] });
+      const img = imgs[l.img]; const ar = l.rotate ? img.w / img.h : img.h / img.w;
+      let t = l.tileLen > 0 ? l.tileLen : (l.width / Math.max(1, l.tilesAcross | 0)) * ar;
+      t = Math.max(0.2, t);
+      if (l.fitLoop !== false) t = perim / Math.max(1, Math.round(perim / t));
+      return Object.assign({}, l, { tileLenEff: t, _img: img });
+    });
+  }
+  // sum of layers at band coordinate d (mm from edge / from top) and u
+  function heightAt(PL, d, u) {
+    let h = 0;
+    for (const L of PL) {
+      const f = Math.max(0.0001, L.feather || 0);
+      const lo = L.offset, hi = L.offset + L.width;
+      if (L.kind === 'profile') { if (d <= hi) h += -L.depth * (1 - profileY(L._prof, (d - lo) / L.width)); continue; }
+      if (d < lo - 1e-9 || d > hi + 1e-9) continue;
+      const env = smooth(0, f, d - lo) * smooth(0, f, hi - d);
+      if (env <= 0) continue;
+      h += env * layerHeight(L, L._img, (d - lo) / L.width, u);
+    }
+    return h;
+  }
+
+  // ---------- distance field (EDT with feature tracking) ----------
+  function dt1d(f, n, d, arg, v, z) {
+    let k = 0; v[0] = 0; z[0] = -1e30; z[1] = 1e30;
+    for (let q = 1; q < n; q++) {
+      let s;
+      while (true) { const vk = v[k]; s = ((f[q] + q * q) - (f[vk] + vk * vk)) / (2 * q - 2 * vk); if (s <= z[k] && k > 0) k--; else break; }
+      if (s <= z[k]) { v[0] = q; z[0] = -1e30; z[1] = 1e30; k = 0; continue; }
+      k++; v[k] = q; z[k] = s; z[k + 1] = 1e30;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const vk = v[k]; d[q] = (q - vk) * (q - vk) + f[vk]; arg[q] = vk; }
+  }
+
+  function buildField(fine, g, maxOff) {
+    const P = fine.pts, n = P.length;
+    let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (const q of P) { minx = Math.min(minx, q[0]); miny = Math.min(miny, q[1]); maxx = Math.max(maxx, q[0]); maxy = Math.max(maxy, q[1]); }
+    const pad = 2 * g + (Core_F_PAD || 0); minx -= pad; miny -= pad; maxx += pad; maxy += pad;
+    const nx = Math.ceil((maxx - minx) / g) + 1, ny = Math.ceil((maxy - miny) / g) + 1, N = nx * ny;
+    const seed = new Int32Array(N).fill(-1);
+    for (let i = 0; i < n; i++) { const ix = Math.round((P[i][0] - minx) / g), iy = Math.round((P[i][1] - miny) / g); seed[iy * nx + ix] = i; }
+    const INF = 1e20, m = Math.max(nx, ny);
+    const f = new Float64Array(m), d = new Float64Array(m), arg = new Int32Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
+    const D1 = new Float64Array(N), AY = new Int32Array(N);
+    for (let x = 0; x < nx; x++) {
+      for (let y = 0; y < ny; y++) f[y] = seed[y * nx + x] >= 0 ? 0 : INF;
+      dt1d(f, ny, d, arg, v, z);
+      for (let y = 0; y < ny; y++) { D1[y * nx + x] = d[y]; AY[y * nx + x] = arg[y]; }
+    }
+    const near = new Int32Array(N), dist = new Float32Array(N), U = new Float32Array(N);
+    for (let y = 0; y < ny; y++) {
+      for (let x = 0; x < nx; x++) f[x] = D1[y * nx + x];
+      dt1d(f, nx, d, arg, v, z);
+      for (let x = 0; x < nx; x++) { const sx = arg[x], sy = AY[y * nx + sx]; near[y * nx + x] = seed[sy * nx + sx]; dist[y * nx + x] = Math.sqrt(d[x]) * g; }
+    }
+    // inside test by scanline
+    const inside = new Uint8Array(N);
+    for (let y = 0; y < ny; y++) {
+      const yy = miny + y * g, xs = [];
+      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if ((a[1] > yy) !== (b[1] > yy)) xs.push(a[0] + (yy - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) { const x0 = Math.ceil((xs[k] - minx) / g), x1 = Math.floor((xs[k + 1] - minx) / g); for (let x = Math.max(0, x0); x <= Math.min(nx - 1, x1); x++) inside[y * nx + x] = 1; }
+    }
+    const F = { nx, ny, g, minx, miny, near, dist, inside, U, fine };
+    const lim = maxOff + 3 * g;
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      const id = y * nx + x;
+      if (dist[id] <= lim) { const r = project(F, minx + x * g, miny + y * g, near[id]); dist[id] = r.d; U[id] = r.u; }
+      else U[id] = fine.s[near[id]];
+      if (!inside[id]) dist[id] = -dist[id];
+    }
+    return F;
+  }
+  function project(F, px, py, hint) {
+    const P = F.fine.pts, s = F.fine.s, n = P.length, L = F.fine.L;
+    const W = Math.ceil(3 * F.g / F.fine.step) + 4;
+    let best = 1e30, bu = 0;
+    for (let k = -W; k <= W; k++) {
+      const i = ((hint + k) % n + n) % n, j = (i + 1) % n;
+      const ax = P[i][0], ay = P[i][1], bx = P[j][0] - ax, by = P[j][1] - ay;
+      const ll = bx * bx + by * by; let t = ll > 0 ? ((px - ax) * bx + (py - ay) * by) / ll : 0; t = clamp(t, 0, 1);
+      const dx = px - ax - bx * t, dy = py - ay - by * t, dd = dx * dx + dy * dy;
+      if (dd < best) { best = dd; bu = s[i] + t * Math.sqrt(ll); }
+    }
+    return { d: Math.sqrt(best), u: bu % L };
+  }
+  function nearestParam(F, px, py) {
+    let ix = Math.round((px - F.minx) / F.g), iy = Math.round((py - F.miny) / F.g);
+    ix = clamp(ix, 0, F.nx - 1); iy = clamp(iy, 0, F.ny - 1);
+    return project(F, px, py, F.near[iy * F.nx + ix]);
+  }
+
+  // ---------- marching squares contours for many levels ----------
+  function contours(F, levels) {
+    const { nx, ny, g, minx, miny, dist } = F;
+    const segs = levels.map(() => []);
+    const lmin = levels[0], lmax = levels[levels.length - 1];
+    const ex = (i, j, L, horiz) => { // interpolate point on edge
+      const a = dist[j * nx + i], b = horiz ? dist[j * nx + i + 1] : dist[(j + 1) * nx + i];
+      const t = (L - a) / (b - a);
+      return horiz ? [minx + (i + t) * g, miny + j * g] : [minx + i * g, miny + (j + t) * g];
+    };
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = dist[j * nx + i], b = dist[j * nx + i + 1], c = dist[(j + 1) * nx + i + 1], e = dist[(j + 1) * nx + i];
+      const lo = Math.min(a, b, c, e), hi = Math.max(a, b, c, e);
+      if (hi < lmin || lo > lmax) continue;
+      // levels in (lo, hi]
+      let k0 = 0, k1 = levels.length; while (k0 < k1) { const mid = (k0 + k1) >> 1; if (levels[mid] < lo) k0 = mid + 1; else k1 = mid; }
+      for (let k = k0; k < levels.length && levels[k] <= hi; k++) {
+        const L = levels[k];
+        const cs = (a > L ? 1 : 0) | (b > L ? 2 : 0) | (c > L ? 4 : 0) | (e > L ? 8 : 0);
+        if (cs === 0 || cs === 15) continue;
+        const B = (j * nx + i) * 2, R = (j * nx + i + 1) * 2 + 1, T = ((j + 1) * nx + i) * 2, Lf = (j * nx + i) * 2 + 1;
+        const P = { [B]: () => ex(i, j, L, true), [R]: () => ex(i + 1, j, L, false), [T]: () => ex(i, j + 1, L, true), [Lf]: () => ex(i, j, L, false) };
+        const add = (p, q) => segs[k].push(p, P[p](), q, P[q]());
+        const ctr = (a + b + c + e) / 4;
+        switch (cs) {
+          case 1: case 14: add(Lf, B); break;
+          case 2: case 13: add(B, R); break;
+          case 3: case 12: add(Lf, R); break;
+          case 4: case 11: add(R, T); break;
+          case 6: case 9: add(B, T); break;
+          case 7: case 8: add(Lf, T); break;
+          case 5: if (ctr > L) { add(B, R); add(Lf, T); } else { add(Lf, B); add(R, T); } break;
+          case 10: if (ctr > L) { add(Lf, B); add(R, T); } else { add(B, R); add(T, Lf); } break;
+        }
+      }
+    }
+    // chain each level into loops, keep the longest
+    return segs.map(S => {
+      const m = S.length / 4; if (!m) return null;
+      const adj = new Map(), pt = new Map();
+      for (let s = 0; s < m; s++) {
+        const e0 = S[s * 4], e1 = S[s * 4 + 2]; pt.set(e0, S[s * 4 + 1]); pt.set(e1, S[s * 4 + 3]);
+        (adj.get(e0) || adj.set(e0, []).get(e0)).push(s); (adj.get(e1) || adj.set(e1, []).get(e1)).push(s);
+      }
+      const used = new Uint8Array(m); let best = null, bestLen = 0;
+      for (let s0 = 0; s0 < m; s0++) {
+        if (used[s0]) continue;
+        const loop = []; let s = s0, from = S[s0 * 4], len = 0, prev = null;
+        while (!used[s]) {
+          used[s] = 1; const e0 = S[s * 4], e1 = S[s * 4 + 2]; const to = e0 === from ? e1 : e0;
+          const p = pt.get(to); if (prev) len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); loop.push(p); prev = p;
+          const nb = adj.get(to); const nx2 = nb.find(t => t !== s); if (nx2 === undefined) break; s = nx2; from = to;
+        }
+        if (loop.length > 3 && len > bestLen) { bestLen = len; best = loop; }
+        if (loop.length > 3 && Core_ALL) (S.__all ||= []).push(loop);
+      }
+      const all = S.__all; delete S.__all; return Core_ALL ? (all || []) : best;
+    });
+  }
+
+  // ---------- intervals → sample list ----------
+  function sampleRange(maxV, intervals, fine, coarse) {
+    const set = [0];
+    const iv = intervals.map(([a, b]) => [Math.max(0, a), Math.min(maxV, b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+    let x = 0;
+    const inDense = t => iv.some(([a, b]) => t >= a - 1e-9 && t < b - 1e-9);
+    while (x < maxV - 1e-9) {
+      let st = inDense(x) ? fine : coarse;
+      // don't jump over a dense interval start
+      for (const [a] of iv) if (a > x + 1e-9 && a < x + st) st = a - x;
+      x = Math.min(maxV, x + st); set.push(x);
+    }
+    return set;
+  }
+
+  // project ring B onto previous ring A to carry the path parameter inward (smooth flow lines)
+  function propagate(A, B, perim) {
+    const nA = A.p.length, nB = B.length;
+    const ax = i => A.p[i % nA], as = i => A.u[i % nA] + (i >= nA ? perim : 0);
+    // start B at the vertex nearest to A[0]
+    let bi = 0, bd = 1e30; for (let j = 0; j < nB; j++) { const d = (B[j][0] - A.p[0][0]) ** 2 + (B[j][1] - A.p[0][1]) ** 2; if (d < bd) { bd = d; bi = j; } }
+    const P2 = B.slice(bi).concat(B.slice(0, bi)), U2 = new Array(nB);
+    let ptr = 0; const W = 60;
+    for (let j = 0; j < nB; j++) {
+      const px = P2[j][0], py = P2[j][1]; let best = 1e30, bs = 0, bp = ptr;
+      const lo = j === 0 ? -W : Math.max(0, ptr - 3), hi = ptr + W;
+      for (let i = lo; i <= hi; i++) {
+        const ii = ((i % nA) + nA) % nA, a = ax(ii), b = ax(ii + 1);
+        const bx = b[0] - a[0], by = b[1] - a[1], ll = bx * bx + by * by;
+        let t = ll > 0 ? ((px - a[0]) * bx + (py - a[1]) * by) / ll : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = px - a[0] - bx * t, dy = py - a[1] - by * t, d = dx * dx + dy * dy;
+        if (d < best) { best = d; bp = i; const off = Math.floor(i / nA) * perim; bs = as(ii) + off + t * (as(ii + 1) - as(ii)); }
+      }
+      if (j > 0) ptr = Math.max(ptr, bp); else ptr = Math.max(0, bp);
+      U2[j] = bs;
+    }
+    for (let j = 1; j < nB; j++) if (U2[j] < U2[j - 1]) U2[j] = U2[j - 1];
+    const cap = U2[0] + perim; for (let j = 0; j < nB; j++) if (U2[j] > cap) U2[j] = cap;
+    return { p: P2, u: U2 };
+  }
+
+  // ---------- main build ----------
+  // S: {layout,width,height,radius,param,thickness}, layers[], imgs{}, res (mm), triangulate(fn)
+  // opts.fill: rings all the way in (needed to bend the sheet at its folds, and for frames per part)
+  function build(S, layers, imgs, res, triangulate, opts = {}) {
+    const T = Math.max(0.5, S.thickness);
+    const fineStep = Math.min(0.15, res / 2);
+    const DL = !S.pts && DIELINES[S.layout] ? dieline(S) : null;
+    const fine = resample(DL ? DL.pts : rawOutline(S), fineStep);
+    const perim = fine.L;
+    const onPart = l => DL && l.part && l.part !== 'all' && l.target !== 'side' && l.kind !== 'profile';
+    const PL = prepLayers(layers.filter(l => !onPart(l)), imgs, perim);
+    const PP = [];   // frames on one part each
+    if (DL) for (const l of layers.filter(onPart)) { const r = DL.parts.find(p => p.id === l.part); if (!r) continue; const q = prepLayers([l], imgs, 2 * (r.x1 - r.x0 + r.y1 - r.y0))[0]; if (q) PP.push(Object.assign(q, { _rect: r })); }
+    const front = PL.filter(l => l.target === 'front'), back = PL.filter(l => l.target === 'back'), side = PL.filter(l => l.target === 'side');
+    const frontP = PP.filter(l => l.target === 'front'), backP = PP.filter(l => l.target === 'back');
+    const fill = !!opts.fill || PP.length > 0 || !!opts.relief;
+    // mesh outline (ring 0) on the fine parametrisation
+    const m0 = Math.max(24, Math.round(perim / res)), st0 = perim / m0;
+    const ring0 = [], u0 = [];
+    { let j = 0; for (let k = 0; k < m0; k++) { const t = k * st0; while (j + 1 < fine.s.length && fine.s[j + 1] <= t) j++; const a = fine.pts[j], b = fine.pts[(j + 1) % fine.pts.length], f = (t - fine.s[j]) / fine.step; ring0.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); u0.push(t); } }
+    const nrm0 = normals(ring0, Math.max(1, Math.round(0.6 / st0)));
+
+    const faceLayers = front.concat(back);
+    let rings = [{ o: 0, p: ring0, u: u0 }];
+    let F = null;
+    if (faceLayers.length || fill) {
+      const maxEnd = Math.max(0, ...faceLayers.map(l => l.offset + l.width));
+      const coarse = Math.max(1.2, res * 4);
+      let bb = [1e9, -1e9]; for (const q of fine.pts) { bb[0] = Math.min(bb[0], q[1]); bb[1] = Math.max(bb[1], q[1]); }
+      const maxOff = fill ? Math.max(maxEnd, (bb[1] - bb[0]) / 2) + coarse : maxEnd + coarse;
+      const dense = faceLayers.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]); if (fill) dense.push([0, maxOff]);
+      const offs = sampleRange(maxOff, dense, fill ? Math.max(res, 0.5) : res, coarse).filter(o => o > 0);
+      F = buildField(fine, Math.max(0.1, res * 0.8), maxOff);
+      const loops = contours(F, offs);
+      for (let k = 0; k < offs.length; k++) {
+        const lp = loops[k]; if (!lp) break;
+        const rs = resample(lp, res).pts; // CCW
+        const prev = rings[rings.length - 1];
+        const { p: P2, u: U2 } = propagate(prev, rs, perim);
+        rings.push({ o: offs[k], p: P2, u: U2 });
+      }
+    }
+    // side rows (z from top)
+    // the side wall's own section (like a plaster moulding): opts.sideProfile(t) → mm out (+) or in (−), t 0 top … 1 bottom
+    const SP = opts.sideProfile || null;
+    const zs = SP ? sampleRange(T, [[0, T]], Math.max(0.05, Math.min(res, T / 48)), res) : sampleRange(T, side.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, Math.max(1.5, res * 4));
+    const sideH = (zt, u) => heightAt(side, zt, u) + (SP ? SP(zt / T) : 0);
+
+    const rel = opts.relief || null;   // «لوحة دليل منخفضات ومرتفعات الغلاف»: rel(x, y, isFront) in mm
+    const fH = i => heightAt(front, 0, u0[i]) + (frontP.length ? partHeight(frontP, ring0[i][0], ring0[i][1]) : 0) + (rel ? rel(ring0[i][0], ring0[i][1], true) : 0);
+    const bH = i => heightAt(back, 0, u0[i]) + (backP.length ? partHeight(backP, ring0[i][0], ring0[i][1]) : 0) + (rel ? rel(ring0[i][0], ring0[i][1], false) : 0);
+    const ring0Pos = (i, top) => {
+      const zt = top ? 0 : T, hs = sideH(zt, u0[i]);
+      const hz = top ? T + fH(i) : -bH(i);
+      return [ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, hz];
+    };
+
+    const meshes = [];
+    // --- face meshes ---
+    const faceMesh = (isTop, PLf, PPf) => {
+      const pos = [], idx = [], base = [];
+      rings.forEach((R, k) => {
+        base.push(pos.length / 3);
+        for (let i = 0; i < R.p.length; i++) {
+          if (k === 0) { const q = ring0Pos(i, isTop); pos.push(q[0], q[1], q[2]); }
+          else { const h = heightAt(PLf, R.o, ((R.u[i] % perim) + perim) % perim) + (PPf.length ? partHeight(PPf, R.p[i][0], R.p[i][1]) : 0) + (rel ? rel(R.p[i][0], R.p[i][1], isTop) : 0); pos.push(R.p[i][0], R.p[i][1], isTop ? T + h : -h); }
+        }
+      });
+      const tri = (a, b, c) => isTop ? idx.push(a, b, c) : idx.push(a, c, b);
+      for (let k = 0; k + 1 < rings.length; k++) {
+        const A = rings[k], B = rings[k + 1], nA = A.p.length, nB = B.p.length, bA = base[k], bB = base[k + 1];
+        const ua = i => i < nA ? A.u[i] : A.u[0] + perim, ub = j => j < nB ? B.u[j] : B.u[0] + perim;
+        let i = 0, j = 0;
+        while (i < nA || j < nB) {
+          const advA = j >= nB || (i < nA && ua(i + 1) <= ub(j + 1));
+          if (advA) { tri(bA + i % nA, bA + (i + 1) % nA, bB + j % nB); i++; }
+          else { tri(bA + i % nA, bB + (j + 1) % nB, bB + j % nB); j++; }
+        }
+      }
+      // cap
+      const last = rings.length - 1, LR = rings[last], bl = base[last];
+      const pts2 = LR.p.map((q, i) => last === 0 ? [pos[(bl + i) * 3], pos[(bl + i) * 3 + 1]] : q);
+      const faces = triangulate(pts2);
+      for (const f of faces) {
+        const [a, b, c] = f; const A = pts2[a], B = pts2[b], C = pts2[c];
+        const cr = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+        if (cr >= 0) tri(bl + a, bl + b, bl + c); else tri(bl + a, bl + c, bl + b);
+      }
+      return { name: isTop ? 'front' : 'back', pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+    };
+    meshes.push(faceMesh(true, front, frontP));
+    meshes.push(faceMesh(false, back, backP));
+    // --- side mesh ---
+    {
+      const pos = [], idx = [], n = ring0.length;
+      zs.forEach((zt, r) => {
+        for (let i = 0; i < n; i++) {
+          if (r === 0) { const q = ring0Pos(i, true); pos.push(...q); }
+          else if (r === zs.length - 1) { const q = ring0Pos(i, false); pos.push(...q); }
+          else { const hs = sideH(zt, u0[i]); const zT = T + fH(i), zB = -bH(i); pos.push(ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, zT + (zB - zT) * (zt / T)); }
+        }
+      });
+      for (let r = 0; r + 1 < zs.length; r++) for (let i = 0; i < n; i++) {
+        const a = r * n + i, b = r * n + (i + 1) % n, c = (r + 1) * n + i, d = (r + 1) * n + (i + 1) % n;
+        idx.push(c, d, b, c, b, a);
+      }
+      meshes.push({ name: 'side', pos: new Float32Array(pos), idx: new Uint32Array(idx) });
+    }
+    return { meshes, perim, rings: rings.length, field: F, fine, front, back, side, T, PL: PL.concat(PP), DL };
+  }
+
+  function volume(meshes) {
+    let v = 0; for (const m of meshes) { const p = m.pos, I = m.idx; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3; v += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6; } }
+    return v;
+  }
+
+  return { buildField, contours, roundedPolygon, arcPts, PROFILES, profileY, LAYOUTS, DIELINES, isDieline, dieline, partHeight, rawOutline, resample, normals, build, heightAt, layerHeight, prepLayers, sampleImg, volume, signedArea, nearestParam };
+})();
+
+</script>
+<script>
+// ── the eleven cover patterns as vector paths (mm; x left → right as cut, seen from outside; y up, centred) ──
+// Each returns { V: [[x, y, kind]] (kind 1 = outer corner, 2 = a soft junction, 0 = sharp), parts, folds, holes,
+// layers: { name: [{ pts, closed, dash }] } }. Corners get her corner type afterwards (cornerize).
+const PATTERNS = [
+  { id: 'tn', name: 'دفتر المسافر', mat: 'جلد' },
+  { id: 'lap', name: 'بقلّاب إضافي', mat: 'جلد' },
+  { id: 'tri', name: 'ثلاثي الطيّات', mat: 'جلد' },
+  { id: 'long', name: 'الغرزة الطويلة بلسان', mat: 'جلد' },
+  { id: 'yapp', name: 'ليّن بحواف ياب', mat: 'جلد' },
+  { id: 'girdle', name: 'كتاب الحزام', mat: 'جلد' },
+  { id: 'limp', name: 'ليّن مخيط في الكعب', mat: 'جلد' },
+  { id: 'case', name: 'المقوّى الكامل', mat: 'كرتون' },
+  { id: 'quarter', name: 'ربعي / نصفي', mat: 'كرتون' },
+  { id: 'flaps', name: 'مقوّى بقلّابات', mat: 'كرتون' },
+  { id: 'hooks', name: 'المسافر بخطاطيف الكعب', mat: 'جلد' },
+];
+const PDEF = { W: 110, H: 210, S: 20, L: 110, Y: 12, E: 160, G: 8, T: 15, Q: 30, K: 22, flapL: true, flapR: true, FL: 70, hooks: 3, hookGap: 8, hookEdge: 10, hookLen: 6 };
+
+function pattern(id, P) {
+  const W = P.W, H = P.H, h = H / 2, S = P.S, out = { V: [], parts: [], folds: [], holes: [], layers: {} };
+  const part = (pid, name, x0, x1, y0 = -h, y1 = h) => out.parts.push({ id: pid, name, x0, x1, y0, y1 });
+  const fold = (x1, y1, x2, y2, dash = true) => out.folds.push({ x1, y1, x2, y2, dash });
+  const vfold = (x, y0 = -h, y1 = h) => fold(x, y0, x, y1);
+  const hole = (x, y, r = 1.5) => out.holes.push({ x, y, r });
+  const layer = (name, pts, closed = false, dash = false) => (out.layers[name] ||= []).push({ pts, closed, dash });
+  const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const box = (x0, x1, k = 1) => [[x0, -h, k], [x1, -h, k], [x1, h, k], [x0, h, k]];
+  switch (id) {
+    case 'tn': case 'hooks': {
+      const X = 2 * W + S; out.V = box(0, X);
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, X); vfold(W); vfold(W + S);
+      const cx = W + S / 2;
+      if (id === 'tn') { for (const y of [h - 12, 0, -h + 12]) hole(cx, y, 1.6); }
+      else {
+        const n = Math.max(1, P.hooks | 0);
+        for (let k = 0; k < n; k++) { const x = cx + (k - (n - 1) / 2) * P.hookGap;
+          for (const sy of [1, -1]) { hole(x, sy * (h - P.hookEdge), 1.2); hole(x, sy * (h - P.hookEdge - P.hookLen), 1.2); } }
+        layer('مسار السلسلة', Array.from({ length: 25 }, (_, i) => { const t = i / 24; return [cx + Math.sin(t * Math.PI) * S * 0.35, h - P.hookEdge - P.hookLen - t * (H * 0.45)]; }), false, true);
+        layer('حبل المطاط', [[0, 0], [X, 0]], false, true);
+      }
+      break;
+    }
+    case 'lap': {   // her drawing: front · spine (6 holes at the head, 6 at the tail) · back · extra lap
+      const X = W + S + W + P.L; out.V = box(0, X);
+      part('front', 'الأمامي', 0, W); part('spine', 'الكعب', W, W + S); part('back', 'الخلفي', W + S, 2 * W + S); part('closure', 'القلّاب', 2 * W + S, X);
+      vfold(W); vfold(W + S); vfold(2 * W + S);
+      for (const sy of [1, -1]) for (let r = 0; r < 3; r++) for (const dx of [-S * 0.22, S * 0.22]) hole(W + S / 2 + dx, sy * (h - 5 - r * 6), 1.3);
+      break;
+    }
+    case 'tri': {
+      const X = 3 * W + 2 * S; out.V = box(0, X);
+      part('back', 'لوحة ١', 0, W); part('spine', 'كعب ١', W, W + S); part('front', 'لوحة ٢', W + S, 2 * W + S); part('closure', 'لوحة ٣', 2 * W + 2 * S, X);
+      for (const x of [W, W + S, 2 * W + S, 2 * W + 2 * S]) vfold(x);
+      for (const cx of [W + S / 2, 2 * W + 1.5 * S]) for (const y of [h - 12, -h + 12]) hole(cx, y, 1.6);
+      break;
+    }
+    case 'long': {   // long stitch with a self-locking wrap: back · spine (sewing stations) · front · fore-edge turn · tab
+      const F = Math.max(6, S * 0.6), Xf = 2 * W + S + F, Tl = W * 0.45, th = H * 0.35;
+      out.V = [[0, -h, 1], [Xf, -h, 1], [Xf, -th / 2, 2], [Xf + Tl, -th / 2, 3], [Xf + Tl, th / 2, 3], [Xf, th / 2, 2], [Xf, h, 1], [0, h, 1]];
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, 2 * W + S); part('closure', 'اللسان', 2 * W + S, Xf + Tl, -th / 2, th / 2);
+      vfold(W); vfold(W + S); vfold(2 * W + S); vfold(Xf, -th / 2, th / 2);
+      const st = 5; for (let k = 0; k < st; k++) hole(W + S / 2, -h + 20 + k * (H - 40) / (st - 1), 1.2);
+      layer('شق اللسان', [[W + S + 14, -th / 2 - 3], [W + S + 14, th / 2 + 3]]);
+      break;
+    }
+    case 'yapp': {   // covers overlap the head, tail and fore edge; the spine has no flaps
+      const Y = P.Y, X = 2 * W + S;
+      out.V = [[0, -h - Y, 1], [W, -h - Y, 1], [W, -h, 0], [W + S, -h, 0], [W + S, -h - Y, 1], [X, -h - Y, 0], [X + Y, -h, 0], [X + Y, h, 0], [X, h + Y, 0],
+        [W + S, h + Y, 1], [W + S, h, 0], [W, h, 0], [W, h + Y, 1], [0, h + Y, 0], [-Y, h, 0], [-Y, -h, 0]];
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, X);
+      vfold(0); vfold(W); vfold(W + S); vfold(X); for (const y of [-h, h]) { fold(0, y, W, y); fold(W + S, y, X, y); }
+      break;
+    }
+    case 'girdle': {   // a long tail of leather from the tail of the book, ending in a knot
+      const X = 2 * W + S, E = P.E, k = Math.max(8, X * 0.06);
+      out.V = [[0, h, 1], [0, -h, 0], [X / 2 - k, -h - E, 3], [X / 2 + k, -h - E, 3], [X, -h, 0], [X, h, 1]];
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, X);
+      vfold(W); vfold(W + S); fold(0, -h, X, -h); hole(X / 2, -h - E + 9, 3);
+      break;
+    }
+    case 'limp': {
+      const X = 2 * W + S; out.V = box(0, X);
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, X); vfold(W); vfold(W + S);
+      const n = 8; for (let k = 0; k < n; k++) hole(W + S * (k % 2 ? 0.7 : 0.3), -h + 12 + k * (H - 24) / (n - 1), 1.2);
+      break;
+    }
+    case 'case': case 'quarter': {   // boards · hinge gap · spine · hinge gap · boards, the cover turned in all round
+      const G = P.G, T = P.T, X = 2 * W + 2 * G + S, c = T + 2;
+      out.V = [[-T, -h - T, 4], [X + T, -h - T, 4], [X + T, h + T, 4], [-T, h + T, 4]]; out.chamfer = c;
+      part('back', 'اللوح الخلفي', 0, W); part('spine', 'الكعب', W + G, W + G + S); part('front', 'اللوح الأمامي', W + 2 * G + S, X);
+      fold(0, -h, X, -h); fold(X, -h, X, h); fold(X, h, 0, h); fold(0, h, 0, -h);
+      for (const [x0, x1] of [[0, W], [W + G, W + G + S], [W + 2 * G + S, X]]) layer('الألواح', rect(x0, -h, x1, h), true);
+      if (id === 'quarter') {
+        layer('جلد الكعب والزوايا', rect(W - P.Q, -h - T, W + 2 * G + S + P.Q, h + T), true);
+        const K = P.K; for (const [x, sx] of [[0, 1], [X, -1]]) for (const sy of [1, -1]) layer('جلد الكعب والزوايا', [[x - sx * T, sy * (h + T)], [x + sx * K, sy * (h + T)], [x - sx * T, sy * (h - K)]], true);
+      }
+      break;
+    }
+    case 'flaps': {   // her drawing: [inner flap?] · board · hinge gap · spine board · hinge gap · board · [inner flap?]
+      const G = P.G, FL = P.FL, a = P.flapL ? FL : 0, b = P.flapR ? FL : 0, X = 2 * W + 2 * G + S;
+      out.V = [[-a, -h, a ? 1 : 0], [X + b, -h, b ? 1 : 0], [X + b, h, b ? 1 : 0], [-a, h, a ? 1 : 0]];
+      part('back', 'اللوح', 0, W); part('spine', 'لوح الكعب', W + G, W + G + S); part('front', 'اللوح', W + 2 * G + S, X);
+      if (a) { part('closure', 'قلّاب داخلي', -a, 0); vfold(0); }
+      if (b) vfold(X);
+      for (const x of [W, W + G, W + G + S, W + 2 * G + S]) fold(x, -h, x, h, false);   // the hinge gaps, solid as she drew them
+      break;
+    }
+  }
+  return out;
+}
+
+/** her corner type on the outer corners: round, chamfer, concave or square (r mm); junctions get a small fillet */
+function cornerize(V, type, r, chamfer) {
+  const out = [], n = V.length, unit = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  for (let i = 0; i < n; i++) {
+    const v = V[i], k = v[2] || 0, A = V[(i - 1 + n) % n], B = V[(i + 1) % n];
+    if (k === 2) { out.push([v[0], v[1], Math.min(3, r || 3)]); continue; }
+    if (k === 3) { out.push([v[0], v[1], 1e6]); continue; }   // a fully round end (clamped by the polygon)
+    if (k === 4) { const c = chamfer || 10, u1 = unit(A, v), u2 = unit(B, v); out.push([v[0] + u1[0] * c, v[1] + u1[1] * c, 0], [v[0] + u2[0] * c, v[1] + u2[1] * c, 0]); continue; }
+    if (k !== 1 || type === 'square' || r <= 0) { out.push([v[0], v[1], 0]); continue; }
+    if (type === 'round') { out.push([v[0], v[1], r]); continue; }
+    const u1 = unit(A, v), u2 = unit(B, v);
+    if (type === 'chamfer') { out.push([v[0] + u1[0] * r, v[1] + u1[1] * r, 0], [v[0] + u2[0] * r, v[1] + u2[1] * r, 0]); continue; }
+    // concave: an arc around the corner point, bitten inward
+    let a0 = Math.atan2(u1[1], u1[0]), a1 = Math.atan2(u2[1], u2[0]), da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const m = 12; for (let j = 0; j <= m; j++) { const a = a0 + da * j / m; out.push([v[0] + r * Math.cos(a), v[1] + r * Math.sin(a), 0]); }
+  }
+  return out;
+}
+
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const KEY = 'kitab-paths-v1', uid = () => Math.random().toString(36).slice(2, 8);
+const num = t => parseFloat(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-'));
+const fmt = (v, d = 2) => String(+(+v).toFixed(d));
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+
+// ── state ──
+const PROFILES = {   // side sections, t 0 = top face … 1 = bottom face; d in units of the depth (her plaster mouldings)
+  straight: { name: 'مستقيم', f: () => 0 },
+  half: { name: 'نصف دائرة', f: t => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) },
+  bead: { name: 'حبة فوق درجة', f: t => t >= 0.5 ? 1 : 0.6 * Math.sqrt(Math.max(0, 1 - ((t - 0.25) / 0.25) ** 2)) },
+  ogee: { name: 'أوجي (S)', f: t => 3 * t * t - 2 * t * t * t },
+  beadslope: { name: 'حبة ومنحدر', f: t => t < 0.3 ? 0.35 * Math.sqrt(Math.max(0, 1 - ((t - 0.15) / 0.15) ** 2)) : 0.3 + (t - 0.3) / 0.7 * 0.7 },
+  steps: { name: 'درجتين', f: t => { const s = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }; return 0.5 * s(0.28, 0.38) + 0.5 * s(0.61, 0.71); } },
+};
+const profilePts = id => Array.from({ length: 11 }, (_, i) => { const t = i / 10; return [t, PROFILES[id].f(t)]; });
+const defaults = () => ({
+  pat: 'tn', P: Object.assign({}, PDEF), svg: null,
+  guides: '3, 6, 9, -3', frames: '6:10, 22:4',
+  res: 1.5, showFlex: false, showPaper: true, wire: false,
+  edge: { T: 8, D: 3, prof: 'half', pts: profilePts('half'), corner: 'round', r: 6 },
+  relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front' },
+  flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
+  paper: { n: 120, cal: 0.1, W: 0, H: 0, mode: 4, flex: 'hi' },
+});
+let ST = defaults();
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {}); } } catch (e) {}
+let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }, 300); };
+
+// ── the cover as paths ──
+let SHAPE = null;   // { pts, bb, parts, folds, holes, layers }
+const bbOf = pts => { const b = [1e9, 1e9, -1e9, -1e9]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; };
+function makeShape() {
+  let o;
+  if (ST.pat === 'svg' && ST.svg) o = JSON.parse(JSON.stringify(ST.svg));
+  else { o = pattern(ST.pat, ST.P); o.pts = Core.roundedPolygon(cornerize(o.V, ST.edge.corner, ST.edge.r, o.chamfer)); }
+  const b0 = bbOf(o.pts), cx = (b0[0] + b0[2]) / 2, cy = (b0[1] + b0[3]) / 2, mv = p => [p[0] - cx, p[1] - cy];
+  o.pts = o.pts.map(mv);
+  o.parts = (o.parts || []).map(q => Object.assign(q, { x0: q.x0 - cx, x1: q.x1 - cx, y0: q.y0 - cy, y1: q.y1 - cy }));
+  o.folds = (o.folds || []).map(f => Object.assign(f, { x1: f.x1 - cx, x2: f.x2 - cx, y1: f.y1 - cy, y2: f.y2 - cy }));
+  o.holes = (o.holes || []).map(h => Object.assign(h, { x: h.x - cx, y: h.y - cy }));
+  for (const k in (o.layers || {})) o.layers[k] = o.layers[k].map(L => Object.assign(L, { pts: L.pts.map(mv) }));
+  o.layers ||= {}; o.bb = bbOf(o.pts); SHAPE = o; return o;
+}
+/** offset loops of the outline (+ inward, − outward), each a closed path */
+function offsetLoops(levels) {
+  const fine = Core.resample(SHAPE.pts, 0.25), maxIn = Math.max(1, ...levels.map(v => v)), maxOut = Math.max(0, ...levels.map(v => -v));
+  Core_F_PAD = maxOut + 4; Core_ALL = true;
+  let L; try { const F = Core.buildField(fine, 0.35, maxIn + 2); L = Core.contours(F, levels.slice().sort((a, b) => a - b)); }
+  finally { Core_ALL = false; Core_F_PAD = 0; }
+  const sorted = levels.slice().sort((a, b) => a - b);
+  return levels.map(v => stitch(L[sorted.indexOf(v)] || [], 1.0).filter(p => p.pts.length > 6));
+}
+function stitch(pieces, tol) {   // join open pieces of a level; a path closes when its ends meet
+  const P = pieces.filter(p => p.length > 1).map(p => p.slice()), out = [], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  while (P.length) { let cur = P.shift();
+    for (;;) { const e = cur[cur.length - 1], s = cur[0]; if (cur.length > 3 && d(e, s) < tol) { out.push({ pts: cur, closed: true }); cur = null; break; }
+      let bi = -1, bd = tol, rev = false, front = false;
+      P.forEach((q, i) => { const c = [[q[0], false, false], [q[q.length - 1], true, false], [q[q.length - 1], false, true], [q[0], true, true]];
+        for (const [qq, r, f] of c) { const dd = d(f ? s : e, qq); if (dd < bd) { bd = dd; bi = i; rev = r; front = f; } } });
+      if (bi < 0) break; let q = P.splice(bi, 1)[0]; if (rev) q = q.slice().reverse(); cur = front ? q.concat(cur) : cur.concat(q); }
+    if (cur) out.push({ pts: cur, closed: false }); }
+  return out;
+}
+const parseList = s => String(s).split(/[,،\s]+/).map(num).filter(v => isFinite(v) && v !== 0);
+const parseFrames = s => String(s).split(/[,،]+/).map(t => t.split(':').map(num)).filter(a => a.length === 2 && a.every(isFinite) && a[1] > 0);
+
+// ── SVG: the cut, its dissection, the empty vector lines and the frame lines ──
+function svgOf(onlyFrames = false) {
+  const S = SHAPE, b = S.bb, m = 12, Wd = b[2] - b[0] + 2 * m, Hd = b[3] - b[1] + 2 * m, X = x => (x - b[0] + m).toFixed(3), Y = y => (b[3] - y + m).toFixed(3);
+  const path = (pts, closed) => 'M' + pts.map(p => X(p[0]) + ',' + Y(p[1])).join('L') + (closed ? 'Z' : '');
+  const g = (label, body) => `<g inkscape:groupmode="layer" inkscape:label="${label}" id="L-${uid()}">${body}</g>`;
+  let out = '';
+  out += g('القص', `<path d="${path(S.pts, true)}" fill="none" stroke="#e53935" stroke-width="0.3"/>`);
+  if (!onlyFrames) {
+    out += g('الطي', S.folds.map(f => `<line x1="${X(f.x1)}" y1="${Y(f.y1)}" x2="${X(f.x2)}" y2="${Y(f.y2)}" stroke="#1e88e5" stroke-width="0.25"${f.dash !== false ? ' stroke-dasharray="2 1.2"' : ''}/>`).join(''));
+    out += g('الثقوب', S.holes.map(h => `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${h.r}" fill="none" stroke="#111" stroke-width="0.25"/>`).join(''));
+    for (const [name, ls] of Object.entries(S.layers)) out += g(name, ls.map(L => `<path d="${path(L.pts, L.closed)}" fill="none" stroke="#6d4c41" stroke-width="0.25"${L.dash ? ' stroke-dasharray="1.5 1"' : ''}/>`).join(''));
+    out += g('الأجزاء', S.parts.map(q => `<text x="${X((q.x0 + q.x1) / 2)}" y="${Y((q.y0 + q.y1) / 2)}" font-size="4" text-anchor="middle" fill="#888" font-family="sans-serif">${q.name}</text>`).join(''));
+    const lv = parseList(ST.guides), loops = lv.length ? offsetLoops(lv) : [];
+    out += g('خطوط فارغة لتمرير التأثير', loops.map((ls, i) => ls.map(p => `<path d="${path(p.pts, p.closed)}" fill="none" stroke="#9e9e9e" stroke-width="0.2" data-offset="${lv[i]}"/>`).join('')).join(''));
+  }
+  const fr = parseFrames(ST.frames);
+  if (fr.length) {
+    const lv = [...new Set(fr.flatMap(([o, w]) => [o, o + w, o + w / 2]))], loops = offsetLoops(lv), at = v => loops[lv.indexOf(v)] || [];
+    out += g('خطوط الإطار', fr.map(([o, w], k) => `<g id="frame-${k + 1}" data-offset="${o}" data-width="${w}">` + at(o).concat(at(o + w)).map(p => `<path d="${path(p.pts, p.closed)}" fill="none" stroke="#d9a441" stroke-width="0.25"/>`).join('')
+      + at(o + w / 2).map(p => `<path d="${path(p.pts, p.closed)}" fill="none" stroke="#8e24aa" stroke-width="0.2" stroke-dasharray="1.5 1" data-role="مسار المنتصف"/>`).join('') + '</g>').join(''));
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${Wd.toFixed(2)}mm" height="${Hd.toFixed(2)}mm" viewBox="0 0 ${Wd.toFixed(3)} ${Hd.toFixed(3)}">${out}</svg>`;
+}
+
+// ── opening her own SVG: the largest closed shape is the cut, open lines are folds, small circles are holes ──
+async function openSVG(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml'), root = doc.documentElement;
+  const host = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); host.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden';
+  host.innerHTML = root.innerHTML; const vb = root.getAttribute('viewBox'); if (vb) host.setAttribute('viewBox', vb); document.body.append(host);
+  let mm = 25.4 / 96; const w = root.getAttribute('width') || ''; if (/mm$/.test(w) && vb) mm = parseFloat(w) / parseFloat(vb.split(/[\s,]+/)[2]); else if (vb && !w) mm = 1;
+  const shapes = [], folds = [], holes = [];
+  for (const el of host.querySelectorAll('path,rect,polygon,polyline,line,circle,ellipse')) {
+    try {
+      const L = el.getTotalLength(); if (!(L > 0)) continue; const n = clamp(Math.round(L / 0.8), 8, 4000), M = el.getCTM(), pts = [];
+      for (let i = 0; i <= n; i++) { const p = el.getPointAtLength(L * i / n), q = M ? p.matrixTransform(M) : p; pts.push([q.x * mm, -q.y * mm]); }
+      const tag = el.tagName.toLowerCase(), closed = /circle|ellipse|rect|polygon/.test(tag) || /z\s*$/i.test(el.getAttribute('d') || '');
+      if (tag === 'circle' && el.r.baseVal.value * mm < 6) { const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]); holes.push({ x: c[0], y: c[1], r: el.r.baseVal.value * mm }); continue; }
+      if (closed) shapes.push(pts.slice(0, -1)); else if (pts.length > 1) folds.push({ x1: pts[0][0], y1: pts[0][1], x2: pts[pts.length - 1][0], y2: pts[pts.length - 1][1], dash: true, pts });
+    } catch (e) {}
+  }
+  host.remove();
+  if (!shapes.length) throw new Error('لم أجد شكلًا مغلقًا في الملف');
+  shapes.sort((a, b) => Math.abs(Core.signedArea(b)) - Math.abs(Core.signedArea(a)));
+  const pts = shapes[0], extra = shapes.slice(1).filter(s => Math.abs(Core.signedArea(s)) > 4);
+  ST.svg = { pts, parts: [], folds: folds.map(({ pts, ...f }) => f), holes, layers: extra.length ? { 'أشكال من الملف': extra.map(p => ({ pts: p, closed: true })) } : {} };
+  ST.pat = 'svg';
+}
+
+// ── «لوحة دليل مرونة ردة الفعل الفيزيائية»: lines of stiffness and freedom, a falloff curve, per-vertex codes ──
+function defaultFlexItems() {
+  const S = SHAPE, b = S.bb, W = b[2] - b[0], H = b[3] - b[1], sp = S.parts.find(p => p.id === 'spine');
+  const u = x => (x - b[0]) / W, items = [];
+  if (sp) { const x = u((sp.x0 + sp.x1) / 2); items.push({ id: uid(), v: 'lo', a: [x, 0.02], b: [x, 0.98], r: Math.max(12, (sp.x1 - sp.x0) * 1.2) }); }
+  items.push({ id: uid(), v: 'mid', a: [0.25, 0.9], b: [0.42, 0.1], r: 30 }, { id: uid(), v: 'mid', a: [0.75, 0.9], b: [0.58, 0.1], r: 30 });
+  items.push({ id: uid(), v: 'hi', a: [-0.04, 0.5], b: [0.01, 0.02], r: 45 }, { id: uid(), v: 'hi', a: [1.04, 0.5], b: [0.99, 0.02], r: 45 });
+  return items;
+}
+function curveAt(c, x) {   // cubic from (0,1) to (1,0) with her two handles; y at x
+  const bx = t => 3 * (1 - t) ** 2 * t * c[0] + 3 * (1 - t) * t * t * c[2] + t ** 3, by = t => (1 - t) ** 3 + 3 * (1 - t) ** 2 * t * c[1] + 3 * (1 - t) * t * t * c[3];
+  let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bx(m) < x) lo = m; else hi = m; } return clamp(by((lo + hi) / 2), 0, 1);
+}
+function flexAt(x, y) {   // % at a sheet point (mm)
+  const F = ST.flex, b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1];
+  let v = F.base;
+  for (const it of F.items || []) {
+    const ax = b[0] + it.a[0] * W, ay = b[1] + it.a[1] * H, bx = b[0] + it.b[0] * W, by = b[1] + it.b[1] * H;
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
+    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t), w = d >= it.r ? 0 : curveAt(F.curve, d / it.r);
+    v += (F[it.v] - v) * w;
+  }
+  return v;
+}
+const C_HI = [0.25, 0.85, 0.2], C_MID = [0.55, 0.06, 0.12], C_LO = [0.05, 0.14, 0.27];
+function flexColor(v) {
+  const F = ST.flex, mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * clamp(t, 0, 1));
+  return v <= F.mid ? mix(C_LO, C_MID, (v - F.lo) / ((F.mid - F.lo) || 1)) : mix(C_MID, C_HI, (v - F.mid) / ((F.hi - F.mid) || 1));
+}
+
+// ── 3D ──
+const host = $('#view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; host.append(renderer.domElement);
+const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(Object.assign(new THREE.DirectionalLight(0xfff3e0, 1.4), { position: new THREE.Vector3(-200, 400, 300) }));
+const coverMat = new THREE.MeshStandardMaterial({ color: '#8a5a44', roughness: 0.55 }), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+const coverG = new THREE.Group(), paperG = new THREE.Group(); root.add(coverG, paperG);
+function size() { const r = host.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+new ResizeObserver(size).observe(host);
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); camera.position.set(c.x - s * 0.15, c.y + s * 0.75, c.z + s * 0.7); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
+const triangulate = pts => THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+
+let RELIEF = null, lastTris = 0, firstFit = true;
+function sideProfileFn() {
+  const E = ST.edge, P = E.pts.slice().sort((a, b) => a[0] - b[0]); if (!P.length || E.D <= 0) return null;
+  const mn = Math.min(...P.map(p => p[1]));
+  if (P.every(p => Math.abs(p[1] - mn) < 1e-6)) return null;
+  return t => { let i = 1; while (i < P.length - 1 && P[i][0] < t) i++; const a = P[i - 1], b = P[i], k = clamp((t - a[0]) / ((b[0] - a[0]) || 1), 0, 1); return ((a[1] + (b[1] - a[1]) * k) - mn) * E.D; };
+}
+function reliefFn() {
+  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], I = RELIEF;
+  const blk = R.black > 0 ? -R.black : R.black;
+  return (x, y, isFront) => {
+    if (R.face === 'front' && !isFront || R.face === 'back' && isFront) return 0;
+    let u = (x - b[0]) / W, v = (b[3] - y) / H; if (!isFront) u = 1 - u;
+    const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
+    let g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
+    if (R.invert) g = 1 - g; return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk);
+  };
+}
+function setFlexAttr(g) {
+  const P = g.attributes.position, n = P.count, f = new Float32Array(n), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const v = flexAt(P.getX(i), P.getY(i)); f[i] = v / 100; const k = flexColor(v); c[i * 3] = k[0]; c[i * 3 + 1] = k[1]; c[i * 3 + 2] = k[2]; }
+  g.setAttribute('flex', new THREE.BufferAttribute(f, 1)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+}
+let buildT = 0; function rebuildSoon() { clearTimeout(buildT); $('#busy').hidden = false; buildT = setTimeout(rebuild, 90); }
+function rebuild() {
+  const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
+  coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
+  let B;
+  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, ST.res, triangulate, { fill: true, relief: reliefFn(), sideProfile: sideProfileFn() }); }
+  catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
+  lastTris = 0;
+  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
+    const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
+  buildPaper();
+  for (const m of [coverMat, flexMat]) m.wireframe = ST.wire;
+  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
+  $('#stat').textContent = `${(SHAPE.bb[2] - SHAPE.bb[0]).toFixed(1)} × ${(SHAPE.bb[3] - SHAPE.bb[1]).toFixed(1)} مم · سماكة ${ST.edge.T} مم · دقة ${fmt(ST.res)} مم · ${Math.round(performance.now() - t0)} م.ث`;
+  $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
+  drawDie(); drawFlex(); drawRelief(); drawPaperPanels();
+}
+function recolor() { for (const m of coverG.children) { setFlexAttr(m.geometry); m.material = ST.showFlex ? flexMat : coverMat; } buildPaper(); }
+
+// ── paper: a line as wide as the sheet, drawn out along its height, repeated for every sheet ──
+let paperTris = 0;
+function paperSize() { const P = ST.paper, sp = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts[0]; const w = P.W > 0 ? P.W : sp ? (sp.x1 - sp.x0) - 3 : (SHAPE.bb[2] - SHAPE.bb[0]) / 2; const h = P.H > 0 ? P.H : sp ? (sp.y1 - sp.y0) - 6 : SHAPE.bb[3] - SHAPE.bb[1]; return [w, h]; }
+function sheetGeo(w, h, segW, segH, colors) {
+  const g = new THREE.PlaneGeometry(w, h, segW, segH); g.translate(w / 2, 0, 0);   // the spine edge at x = 0
+  if (colors) { const P = g.attributes.position, c = new Float32Array(P.count * 3), lo = ST.flex.lo, to = ST.flex[ST.paper.flex];
+    for (let i = 0; i < P.count; i++) { const k = flexColor(lo + (to - lo) * (P.getX(i) / w)); c.set(k, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  return g;
+}
+function buildPaper() {
+  paperG.children.slice().forEach(m => { m.geometry?.dispose(); paperG.remove(m); }); paperTris = 0;
+  if (!ST.showPaper) return;
+  const P = ST.paper, [w, h] = paperSize(), T = Math.max(0.01, P.n * P.cal), x0 = SHAPE.bb[2] + 30, segW = Math.max(1, Math.round(w / Math.max(2, ST.res * 4))), segH = Math.max(1, Math.round(h / Math.max(2, ST.res * 4)));
+  paperG.position.set(x0, 0, 0);
+  if (P.mode === 1) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, T), paperMat); m.position.set(w / 2, 0, T / 2); m.name = 'paper_block'; paperG.add(m); paperTris = 12; return; }
+  const shown = Math.min(P.n, 60), step = T / shown;
+  for (let k = 0; k < shown; k++) {
+    const g = sheetGeo(w, h, P.mode >= 3 ? segW : 1, P.mode >= 3 ? segH : 1, P.mode === 4);
+    const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.position.z = step * (k + 0.5); m.name = 'sheet_' + (k + 1); paperG.add(m); paperTris += g.index.count / 3;
+    if (P.mode >= 2) { const e = new THREE.LineSegments(P.mode === 2 ? new THREE.EdgesGeometry(g) : new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({ color: P.mode === 2 ? 0x8a8478 : 0x2ea8d8, transparent: true, opacity: P.mode === 2 ? 0.9 : 0.35 })); e.position.z = m.position.z + 0.01; paperG.add(e); }
+  }
+}
+
+// ── 2D drawings in the panels ──
+function drawDie() {
+  const svg = svgOf(); const el = $('#die'); el.innerHTML = svg.replace(/^<\?xml[^>]*>\s*/, '').replace(/width="[^"]*mm" height="[^"]*mm"/, 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
+}
+const fitCanvas = (cv, aspect, maxH = 300) => { const w = cv.clientWidth || 400, h = Math.min(maxH, Math.round(w / aspect)); cv.width = Math.round(w * devicePixelRatio); cv.height = Math.round(h * devicePixelRatio); cv.style.height = h + 'px'; return [cv.width, cv.height]; };
+function clipOutline(g, W, H, k, b) { g.beginPath(); SHAPE.pts.forEach((p, i) => { const X = (p[0] - b[0]) * k, Y = (b[3] - p[1]) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); }
+
+// flex panel: map + draggable lines + yellow curve
+const flexCv = $('#flexCv'); let flexGeom = null, drag = null;
+function drawFlex() {
+  if (!SHAPE) return; const b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], pad = 0.1;
+  const [W, H] = fitCanvas(flexCv, (BW * (1 + 2 * pad)) / (BH * (1 + 2 * pad)), 340);
+  const k = Math.min(W / (BW * (1 + 2 * pad)), H / (BH * (1 + 2 * pad))), ox = (W - BW * k) / 2, oy = (H - BH * k) / 2;
+  flexGeom = { k, ox, oy, b, BW, BH };
+  const g = flexCv.getContext('2d'); g.clearRect(0, 0, W, H); g.fillStyle = '#262626'; g.fillRect(0, 0, W, H);
+  const lw = 160, lh = Math.max(2, Math.round(lw * BH / BW)), off = document.createElement('canvas'); off.width = lw; off.height = lh; const og = off.getContext('2d'), id = og.createImageData(lw, lh);
+  for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const c = flexColor(flexAt(b[0] + (x + .5) / lw * BW, b[3] - (y + .5) / lh * BH)), i = (y * lw + x) * 4; id.data[i] = c[0] * 255; id.data[i + 1] = c[1] * 255; id.data[i + 2] = c[2] * 255; id.data[i + 3] = 255; }
+  og.putImageData(id, 0, 0);
+  g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(off, 0, 0, BW * k, BH * k); g.restore();
+  const P = (u, v) => [ox + u * BW * k, oy + (1 - v) * BH * k], col = { hi: '#3fbf35', mid: '#8b1020', lo: '#0d2545' };
+  for (const it of ST.flex.items || []) { const a = P(...it.a), c = P(...it.b);
+    g.setLineDash([6 * devicePixelRatio, 5 * devicePixelRatio]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); g.setLineDash([]);
+    for (const p of [a, c]) { g.beginPath(); g.arc(p[0], p[1], 9 * devicePixelRatio, 0, 7); g.fillStyle = col[it.v]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * devicePixelRatio; g.stroke(); } }
+  // the falloff curve, drawn across the map like her yellow line (distance → influence)
+  const cr = [ox, oy + BH * k * 0.15, BW * k * 0.5, BH * k * 0.8], cv = ST.flex.curve, CP = (x, y) => [cr[0] + x * cr[2], cr[1] + (1 - y) * cr[3]];
+  g.strokeStyle = '#ffe14d'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = i / 40, p = CP(x, curveAt(cv, x)); i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
+  for (const [x, y] of [[cv[0], cv[1]], [cv[2], cv[3]]]) { const p = CP(x, y); g.beginPath(); g.arc(p[0], p[1], 6 * devicePixelRatio, 0, 7); g.fillStyle = '#ffe14d'; g.fill(); }
+  flexGeom.CP = CP; flexGeom.cr = cr;
+}
+function flexHit(e) {
+  const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom; if (!G) return null;
+  const P = (u, v) => [G.ox + u * G.BW * G.k, G.oy + (1 - v) * G.BH * G.k], near = p => Math.hypot(p[0] - x, p[1] - y) < 14 * devicePixelRatio;
+  const cv = ST.flex.curve; for (const j of [0, 2]) if (near(G.CP(cv[j], cv[j + 1]))) return { curve: j, x, y };
+  for (const it of ST.flex.items || []) { if (near(P(...it.a))) return { it, end: 'a' }; if (near(P(...it.b))) return { it, end: 'b' }; }
+  return null;
+}
+flexCv.addEventListener('pointerdown', e => { drag = flexHit(e); if (drag) { flexCv.setPointerCapture(e.pointerId); e.preventDefault(); } });
+flexCv.addEventListener('pointermove', e => {
+  if (!drag) { flexCv.style.cursor = flexHit(e) ? 'grab' : 'default'; return; }
+  const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom;
+  if (drag.curve !== undefined) { const cr = G.cr; ST.flex.curve[drag.curve] = clamp((x - cr[0]) / cr[2], 0, 1); ST.flex.curve[drag.curve + 1] = clamp(1 - (y - cr[1]) / cr[3], -0.2, 1.2); }
+  else drag.it[drag.end] = [clamp((x - G.ox) / (G.BW * G.k), -0.2, 1.2), clamp(1 - (y - G.oy) / (G.BH * G.k), -0.2, 1.2)];
+  drawFlex();
+});
+flexCv.addEventListener('pointerup', () => { if (drag) { drag = null; save(); recolor(); renderFlexList(); } });
+function renderFlexList() {
+  const F = ST.flex, box = $('#flexList'), name = { hi: 'حرّ', mid: 'وسط', lo: 'ثابت' };
+  box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><label>نصف القطر <input data-i="${i}" data-k="r" value="${fmt(it.r, 1)}" inputmode="decimal"> مم</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
+  box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') it.v = el.value; else { const v = num(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { F.items.splice(+b.dataset.del, 1); save(); renderFlexList(); drawFlex(); recolor(); });
+  for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
+}
+$$('[data-addflex]').forEach(b => b.onclick = () => { ST.flex.items.push({ id: uid(), v: b.dataset.addflex, a: [0.4, 0.7], b: [0.6, 0.3], r: 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
+$('#flexReset').onclick = () => { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; save(); renderFlexList(); drawFlex(); recolor(); };
+
+// relief panel (her first drawing)
+function drawRelief() {
+  const cv = $('#reliefCv'), b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], [W, H] = fitCanvas(cv, BW / BH, 300), k = Math.min(W / BW, H / BH), g = cv.getContext('2d'), fn = reliefFn();
+  g.clearRect(0, 0, W, H); const R = ST.relief, blk = R.black > 0 ? -R.black : R.black, lo = Math.min(blk, R.mid, R.white), span = (Math.max(blk, R.mid, R.white) - lo) || 1;
+  const lw = 220, lh = Math.max(2, Math.round(lw * BH / BW)), off = document.createElement('canvas'); off.width = lw; off.height = lh; const og = off.getContext('2d'), id = og.createImageData(lw, lh);
+  for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const v = fn ? (fn(b[0] + (x + .5) / lw * BW, b[3] - (y + .5) / lh * BH, true) - lo) / span : 0.5, i = (y * lw + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = v * 255; id.data[i + 3] = 255; }
+  og.putImageData(id, 0, 0); const ox = (W - BW * k) / 2, oy = (H - BH * k) / 2;
+  g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.clip(); g.drawImage(off, 0, 0, BW * k, BH * k); g.restore();
+  if (!fn) { g.fillStyle = '#9a9a9a'; g.font = `${13 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText('أضيفي صورة: الأبيض يرتفع، والأسود ينخفض', W / 2, H / 2); }
+}
+function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null; return res(); } const im = new Image();
+  im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
+    RELIEF = { w: c.width, h: c.height, data: a }; res(); }; im.onerror = () => { RELIEF = null; res(); }; im.src = url; }); }
+$('#rAdd').onclick = () => $('#rIn').click();
+$('#rIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); await loadRelief(url);
+  if (RELIEF) { const c = document.createElement('canvas'); c.width = RELIEF.w; c.height = RELIEF.h; const g = c.getContext('2d'), id = g.createImageData(c.width, c.height); RELIEF.data.forEach((v, i) => { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v * 255; id.data[i * 4 + 3] = 255; }); g.putImageData(id, 0, 0); ST.relief.img = c.toDataURL('image/png'); ST.relief.on = true; }
+  e.target.value = ''; save(); renderRelief(); rebuildSoon(); };
+$('#rInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); renderRelief(); rebuildSoon(); };
+function renderRelief() {
+  const R = ST.relief; $('#rInv').classList.toggle('on', R.invert);
+  for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = k === 'black' && v > 0 ? -v : v; el.value = fmt(R[k]); save(); rebuildSoon(); }; }
+  $('#rOn').checked = R.on; $('#rOn').onchange = e => { R.on = e.target.checked; save(); rebuildSoon(); };
+  $('#rFace').value = R.face; $('#rFace').onchange = e => { R.face = e.target.value; save(); rebuildSoon(); };
+  $('#rDel').hidden = !R.img; $('#rDel').onclick = async () => { R.img = null; await loadRelief(null); save(); renderRelief(); rebuildSoon(); };
+}
+
+// edge panel: the side section (drawn or picked) and the corner type
+const edgeCv = $('#edgeCv'); let edgeDrag = -1, edgeGeom = null;
+function drawEdge() {
+  const E = ST.edge, [W, H] = fitCanvas(edgeCv, 1.25, 220), g = edgeCv.getContext('2d'), pad = 22 * devicePixelRatio;
+  g.clearRect(0, 0, W, H); const x0 = pad * 1.6, x1 = W - pad, y0 = pad, y1 = H - pad, P = E.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), mx = Math.max(1, ...P.map(p => p[1] - mn));
+  const X = d => x0 + (d - mn) / mx * (x1 - x0) * 0.85, Y = t => y0 + t * (y1 - y0);
+  edgeGeom = { x0, x1, y0, y1, mn, mx };
+  g.fillStyle = '#5c5c5c'; g.beginPath(); g.moveTo(x0 - pad, Y(0)); P.forEach(p => g.lineTo(X(p[1]), Y(p[0]))); g.lineTo(x0 - pad, Y(1)); g.closePath(); g.fill();
+  g.strokeStyle = '#e8e8e8'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.stroke();
+  P.forEach(p => { g.beginPath(); g.arc(X(p[1]), Y(p[0]), 5 * devicePixelRatio, 0, 7); g.fillStyle = '#2ea8d8'; g.fill(); });
+  g.strokeStyle = '#2a7fb8'; g.beginPath(); g.moveTo(pad * 0.6, Y(0)); g.lineTo(pad * 0.6, Y(1)); g.stroke();
+  g.fillStyle = '#ddd'; g.font = `${11 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.save(); g.translate(pad * 0.35, (y0 + y1) / 2); g.fillText(`${fmt(E.T)} مم`, 0, 0); g.restore();
+  ST.edge.pts = P;
+}
+edgeCv.addEventListener('pointerdown', e => {
+  const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = edgeGeom, E = ST.edge;
+  const X = d => G.x0 + (d - G.mn) / G.mx * (G.x1 - G.x0) * 0.85, Y = t => G.y0 + t * (G.y1 - G.y0);
+  edgeDrag = E.pts.findIndex(p => Math.hypot(X(p[1]) - x, Y(p[0]) - y) < 12 * devicePixelRatio);
+  if (edgeDrag < 0 && e.detail >= 2) { const t = clamp((y - G.y0) / (G.y1 - G.y0), 0, 1); E.pts.push([t, G.mn + (x - G.x0) / ((G.x1 - G.x0) * 0.85) * G.mx]); E.prof = 'custom'; drawEdge(); renderEdge(); rebuildSoon(); return; }
+  if (edgeDrag >= 0) edgeCv.setPointerCapture(e.pointerId);
+});
+edgeCv.addEventListener('pointermove', e => { if (edgeDrag < 0) return; const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = edgeGeom, p = ST.edge.pts[edgeDrag];
+  const ends = edgeDrag === 0 || edgeDrag === ST.edge.pts.length - 1; if (!ends) p[0] = clamp((y - G.y0) / (G.y1 - G.y0), 0.01, 0.99);
+  p[1] = G.mn + (x - G.x0) / ((G.x1 - G.x0) * 0.85) * G.mx; ST.edge.prof = 'custom'; drawEdge(); });
+edgeCv.addEventListener('pointerup', () => { if (edgeDrag >= 0) { edgeDrag = -1; save(); renderEdge(); rebuildSoon(); } });
+function renderEdge() {
+  const E = ST.edge;
+  $('#profs').innerHTML = Object.entries(PROFILES).map(([k, p]) => { const pts = Array.from({ length: 21 }, (_, i) => { const t = i / 20; return `${(6 + p.f(t) * 30).toFixed(1)},${(4 + t * 36).toFixed(1)}`; }).join(' ');
+    return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}"><svg viewBox="0 0 44 44"><polyline points="0,4 ${pts} 0,40" fill="#6b6b6b" stroke="#eee" stroke-width="1.5"/></svg><span>${p.name}</span></button>`; }).join('');
+  $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.pts = profilePts(E.prof); save(); renderEdge(); drawEdge(); rebuildSoon(); });
+  $$('#corners [data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === E.corner); b.onclick = () => { E.corner = b.dataset.c; save(); renderEdge(); ST.flex.items = null; rebuildSoon(); }; });
+  for (const [id, k] of [['#eT', 'T'], ['#eD', 'D'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); drawEdge(); rebuildSoon(); }; }
+  $('#eDel').onclick = () => { if (E.pts.length > 3) { E.pts.splice(Math.floor(E.pts.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
+}
+
+// layout panel: the eleven patterns, sizes, opened SVG, the empty lines and frame lines
+const FIELDS = { W: 'عرض اللوح', H: 'الطول', S: 'عرض الكعب (سماكة الدفتر)', L: 'عرض القلّاب', Y: 'حافة ياب', E: 'طول ذيل الحزام', G: 'فراغ المفصل', T: 'منطقة اللفّ', Q: 'جلد الكعب على اللوح', K: 'ساق الزاوية', FL: 'عرض القلّاب الداخلي', hooks: 'خطاطيف في الصف', hookGap: 'المسافة بين الخطاطيف', hookEdge: 'بُعد الصف عن الحافة', hookLen: 'بين رجلي الخطاف' };
+const USES = { tn: 'WHS', lap: 'WHSL', tri: 'WHS', long: 'WHS', yapp: 'WHSY', girdle: 'WHSE', limp: 'WHS', case: 'WHSGT', quarter: 'WHSGTQK', flaps: 'WHSG', hooks: 'WHS' };
+function renderLayout() {
+  $('#pats').innerHTML = PATTERNS.map(p => { const o = pattern(p.id, PDEF), pts = Core.roundedPolygon(cornerize(o.V, 'round', 5, o.chamfer)), b = bbOf(pts);
+    const d = 'M' + pts.map(q => `${(q[0] - b[0]).toFixed(1)},${(b[3] - q[1]).toFixed(1)}`).join('L') + 'Z', fl = o.folds.map(f => `<line x1="${(f.x1 - b[0]).toFixed(1)}" y1="${(b[3] - f.y1).toFixed(1)}" x2="${(f.x2 - b[0]).toFixed(1)}" y2="${(b[3] - f.y2).toFixed(1)}"/>`).join('');
+    return `<button class="pt${ST.pat === p.id ? ' on' : ''}" data-id="${p.id}"><svg viewBox="-6 -6 ${(b[2] - b[0] + 12).toFixed(0)} ${(b[3] - b[1] + 12).toFixed(0)}"><path d="${d}" fill="#5a5a5a" stroke="#ddd" stroke-width="3"/><g stroke="#8fd3ff" stroke-width="2" stroke-dasharray="6 5">${fl}</g></svg><span>${p.name}</span><small>${p.mat}</small></button>`; }).join('')
+    + `<button class="pt svg${ST.pat === 'svg' ? ' on' : ''}" id="svgOpen"><b>SVG</b><span>${ST.pat === 'svg' ? 'مخططك المفتوح' : 'فتح مخطط SVG'}</span></button>`;
+  $$('#pats [data-id]').forEach(b => b.onclick = () => { ST.pat = b.dataset.id; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true; save(); renderLayout(); rebuildSoon(); });
+  $('#svgOpen').onclick = () => $('#svgIn').click();
+  const f = $('#pfields'); f.innerHTML = '';
+  if (ST.pat !== 'svg') {
+    const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' ? ['FL'] : []);
+    for (const k of keys) { const l = document.createElement('label'); l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${fmt(ST.P[k], 1)}"><i>${k === 'hooks' ? '' : 'مم'}</i>`;
+      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = fmt(ST.P[k], 1); ST.flex.items = null; save(); rebuildSoon(); }; f.append(l); }
+    if (ST.pat === 'flaps') for (const k of ['flapL', 'flapR']) { const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = `<input type="checkbox"${ST.P[k] ? ' checked' : ''}> ${k === 'flapL' ? 'قلّاب الجهة اليسرى' : 'قلّاب الجهة اليمنى'}`; l.querySelector('input').onchange = e => { ST.P[k] = e.target.checked; save(); rebuildSoon(); }; f.append(l); }
+  }
+  $('#guides').value = ST.guides; $('#guides').onchange = e => { ST.guides = e.target.value; save(); drawDie(); };
+  $('#frames').value = ST.frames; $('#frames').onchange = e => { ST.frames = e.target.value; save(); drawDie(); };
+}
+$('#svgIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await openSVG(await f.text()); ST.flex.items = null; firstFit = true; save(); renderLayout(); rebuildSoon(); } catch (err) { $('#stat').textContent = 'تعذّر فتح الملف: ' + err.message; } e.target.value = ''; };
+
+// paper panel
+function drawPaperPanels() {
+  const [w, h] = paperSize(), P = ST.paper, segW = 4, segH = 4;
+  for (const [id, colored] of [['#sheetA', false], ['#sheetB', true]]) {
+    const cv = $(id), [W, H] = fitCanvas(cv, w / h, 230), g = cv.getContext('2d'), k = Math.min((W - 24) / w, (H - 24) / h), ox = (W - w * k) / 2, oy = (H - h * k) / 2;
+    g.clearRect(0, 0, W, H);
+    if (colored) { const gr = g.createLinearGradient(ox, 0, ox + w * k, 0), lo = ST.flex.lo, to = ST.flex[P.flex]; for (let i = 0; i <= 8; i++) { const c = flexColor(lo + (to - lo) * i / 8); gr.addColorStop(i / 8, `rgb(${c.map(v => v * 255 | 0)})`); } g.fillStyle = gr; }
+    else g.fillStyle = '#2a6f8f';
+    g.fillRect(ox, oy, w * k, h * k); g.strokeStyle = '#3cc3f0'; g.lineWidth = 1;
+    for (let i = 0; i <= segW * 2; i++) { const x = ox + w * k * i / (segW * 2); g.beginPath(); g.moveTo(x, oy); g.lineTo(x, oy + h * k); g.stroke(); }
+    for (let j = 0; j <= segH * 2; j++) { const y = oy + h * k * j / (segH * 2); g.beginPath(); g.moveTo(ox, y); g.lineTo(ox + w * k, y); g.stroke(); }
+    g.fillStyle = '#fff'; for (let i = 0; i <= segW / 2; i++) for (let j = 0; j <= segH / 2; j++) { g.beginPath(); g.arc(ox + w * k * i / (segW / 2), oy + h * k * j / (segH / 2), 4 * devicePixelRatio, 0, 7); g.fill(); }
+  }
+  $$('#pmodes [data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === P.mode));
+  $$('#pflex [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === P.flex));
+  $('#pW').placeholder = fmt(w, 1); $('#pH').placeholder = fmt(h, 1);
+}
+function renderPaper() {
+  const P = ST.paper;
+  for (const [id, k] of [['#pN', 'n'], ['#pC', 'cal'], ['#pW', 'W'], ['#pH', 'H']]) { const el = $(id); el.value = P[k] ? fmt(P[k], 3) : ''; el.onchange = () => { const v = num(el.value); P[k] = isFinite(v) && v >= 0 ? (k === 'n' ? Math.round(v) : v) : 0; save(); rebuildSoon(); }; }
+  $$('#pmodes [data-m]').forEach(b => b.onclick = () => { P.mode = +b.dataset.m; save(); buildPaper(); drawPaperPanels(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); });
+  $$('#pflex [data-f]').forEach(b => b.onclick = () => { P.flex = b.dataset.f; save(); buildPaper(); drawPaperPanels(); });
+}
+
+// 3D toolbar, polygons and exports
+$('#tWire').onclick = () => { ST.wire = !ST.wire; save(); for (const m of [coverMat, flexMat]) m.wireframe = ST.wire; $('#tWire').classList.toggle('on', ST.wire); };
+$('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
+$('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); $('#tPaper').classList.toggle('on', ST.showPaper); };
+$('#tFit').onclick = fit;
+$('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fmt(ST.res) + ' مم'; save(); rebuildSoon(); };
+$('#reAct').onclick = () => rebuild();
+$('#more').onclick = () => { ST.res = Math.max(0.25, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم'; save(); rebuildSoon(); };
+let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
+async function give(name, blob) {
+  if (DL) { try { await DL.save({ filename: name, data: blob }); $('#stat').textContent = 'حُفظ: ' + name; return; } catch (e) { if (e?.code === 'declined') return; } }
+  if (blob.type.startsWith('image/svg') || blob.type === 'application/json') { try { await navigator.clipboard.writeText(await blob.text()); $('#stat').textContent = 'التنزيل غير متاح هنا: نُسخ المحتوى إلى الحافظة'; return; } catch (e) {} }
+  $('#stat').textContent = 'التنزيل غير متاح في هذا العرض';
+}
+const fname = ext => `${ST.pat}-${Math.round(SHAPE.bb[2] - SHAPE.bb[0])}x${Math.round(SHAPE.bb[3] - SHAPE.bb[1])}.${ext}`;
+$('#xSvg').onclick = () => give(fname('svg'), new Blob([svgOf()], { type: 'image/svg+xml' }));
+$('#xFrames').onclick = () => give(fname('frames.svg'), new Blob([svgOf(true)], { type: 'image/svg+xml' }));
+$('#xGlb').onclick = async () => { const g = new THREE.Group(); g.rotation.x = -Math.PI / 2; g.scale.setScalar(0.001);
+  for (const m of [...coverG.children, ...paperG.children.filter(o => o.isMesh)]) { const c = m.clone(); c.material = m.material === flexMat ? coverMat : m.material === paperFlexMat ? paperMat : m.material; g.add(c); }
+  const data = await new GLTFExporter().parseAsync(g, { binary: true }); give(fname('glb'), new Blob([data], { type: 'model/gltf-binary' })); };
+$('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve, and a value on every vertex of the cover
+  const verts = coverG.children.map(m => { const P = m.geometry.attributes.position, f = m.geometry.attributes.flex, a = []; for (let i = 0; i < P.count; i++) a.push([+P.getX(i).toFixed(2), +P.getY(i).toFixed(2), +P.getZ(i).toFixed(2), +f.getX(i).toFixed(3)]); return { mesh: m.name, vertices: a }; });
+  const codes = { type: 'kitab-flex', version: 1, units: 'mm', pattern: ST.pat, stops: { free: ST.flex.hi, middle: ST.flex.mid, fixed: ST.flex.lo }, base: ST.flex.base, curve: ST.flex.curve,
+    lines: ST.flex.items.map(it => ({ value: ST.flex[it.v], from: it.a, to: it.b, radius_mm: it.r })), paper: { sheets: ST.paper.n, caliper_mm: ST.paper.cal, spine: ST.flex.lo, fore_edge: ST.flex[ST.paper.flex] }, meshes: verts };
+  give(fname('flex.json'), new Blob([JSON.stringify(codes)], { type: 'application/json' })); };
+
+// start
+(async () => {
+  $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم';
+  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper]]) $(id).classList.toggle('on', on);
+  await loadRelief(ST.relief.img); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
+  renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
+  new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }).observe($('.cols'));
+})();
+
+</script>
+</body>
+</html>
