@@ -181,6 +181,7 @@ function applyMode(id) {
 
 // ── post: bloom, lens (fisheye 3 %, lateral CA) — then the view transform ──
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);   // its own target starts at 1 × 1: without this the whole picture is one pixel
 const rasterPass = new RenderPass(scene, camera); composer.addPass(rasterPass);
 const tracerPass = new TexturePass(null); tracerPass.enabled = false; composer.addPass(tracerPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0, .4, .9); composer.addPass(bloom);
