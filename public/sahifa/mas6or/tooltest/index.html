@@ -124,8 +124,12 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rvals{display:flex;justify-content:space-between;gap:5px;direction:ltr}
 .rvals label{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:9px;color:#ddd;direction:rtl}
 .rvals label:first-child{align-items:flex-start}.rvals label:last-child{align-items:flex-end}
-.rplace{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 8px;margin-top:6px;align-items:center}
-.rplace label{display:grid;grid-template-columns:minmax(0,1fr) 62px 16px;gap:4px;align-items:center;font-size:9.5px}
+.rplace{display:flex;gap:10px;margin-top:5px;align-items:flex-start}
+.rtab{display:grid;grid-template-columns:repeat(2,auto);gap:3px 10px}
+.rtab label,.rside label{display:grid;grid-template-columns:16px 58px 16px;gap:3px;align-items:center;font-size:10px}
+.rtab span{font-weight:600;text-align:center;color:#e8d9b0}
+.rside{margin-inline-start:auto;display:grid;gap:3px;justify-items:end}
+.rside label{grid-template-columns:auto 58px 16px}
 .rplace input{text-align:center;direction:ltr}
 .rplace i{font-style:normal;color:var(--mut)}
 .rvals input{width:60px;min-height:15px;height:15px;padding:0 3px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:10px;direction:ltr}
@@ -137,12 +141,16 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="rbar"></div>
 <div class="rvals"><label><input id="rW" inputmode="decimal">قيم بالموجب (مم)</label><label><input id="rM" inputmode="decimal">المستوى الطبيعي (مم)</label><label><input id="rB" inputmode="decimal">قيم بالسالب (مم)</label></div>
 <div class="rplace">
-<label><span>عرض الصورة</span><input id="rIW" inputmode="decimal"><i>مم</i></label>
-<label><span>طول الصورة</span><input id="rIH" inputmode="decimal"><i>مم</i></label>
-<label><span>إزاحة محور X</span><input id="rOX" inputmode="decimal"><i>مم</i></label>
-<label><span>إزاحة محور Y</span><input id="rOY" inputmode="decimal"><i>مم</i></label>
+<div class="rtab">
+<label title="عرض الصورة"><span>↔</span><input id="rIW" inputmode="decimal" aria-label="عرض الصورة"><i>مم</i></label>
+<label title="طول الصورة"><span>↕</span><input id="rIH" inputmode="decimal" aria-label="طول الصورة"><i>مم</i></label>
+<label title="إزاحة محور X"><span>X</span><input id="rOX" inputmode="decimal" aria-label="إزاحة محور X"><i>مم</i></label>
+<label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>مم</i></label>
+</div>
+<div class="rside">
 <label><span>التباين</span><input id="rCt" inputmode="decimal"><i>%</i></label>
 <button class="b" id="rFit">ملء الألواح</button>
+</div>
 </div>
 <p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
 <div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
@@ -1500,7 +1508,7 @@ function sheetGeo(w, h, segW, segH, colors) {
   return g;
 }
 // ── the open book: every sheet is the paper's line drawn out into a grid, hinged at the spine; she can grab a page and turn it ──
-let PAPER = null;
+var PAPER = null;
 const paperMatW = new THREE.MeshBasicMaterial({ color: 0x2ea8d8, wireframe: true, transparent: true, opacity: 0.35 });
 function buildPaper() {
   paperG.children.slice().forEach(m => { if (!m.userData.sharedGeo) m.geometry?.dispose(); paperG.remove(m); }); paperTris = 0; PAPER = null;
@@ -1562,9 +1570,9 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 const dropPage = () => { const G = PAPER?.grab; if (!G) return; G.S.target = G.S.th > Math.PI / 2 ? Math.PI : 0; PAPER.grab = null; controls.enabled = true; paperFloors(); };
 renderer.domElement.addEventListener('pointerup', dropPage); renderer.domElement.addEventListener('pointercancel', dropPage);
-let lastT = performance.now();
+var lastT = 0;
 function stepPaper() {
-  const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (!PAPER) return; let landed = false;
+  const now = performance.now(), dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0; lastT = now; if (!PAPER) return; let landed = false;
   for (const S of PAPER.sheets) { if (S.target == null) continue; const d = S.target - S.th; S.th += d * Math.min(1, dt * 7); S.bend *= Math.pow(0.02, dt);
     if (Math.abs(d) < 0.002 && Math.abs(S.bend) < 0.01) { S.th = S.target; S.bend = 0; S.target = null; landed = true; } shapeSheet(S); }
   if (landed) { paperFloors(); for (const S of PAPER.sheets) shapeSheet(S); }
