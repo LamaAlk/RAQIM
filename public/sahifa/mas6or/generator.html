@@ -97,7 +97,7 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
   <h1>مولّد الكتب <small>مجسّم كتاب بإطارات تضاريسية من صور Alpha</small></h1>
   <nav class="steps" id="steps">
     <button data-s="0" class="on"><b>1</b>التخطيط والغلاف</button>
-    <button data-s="1"><b>2</b>السماكة</button>
+    <button data-s="1"><b>2</b>السماكة والكتاب</button>
     <button data-s="2"><b>3</b>الإطارات التضاريسية</button>
     <button data-s="3"><b>4</b>التصدير</button>
   </nav>
@@ -116,10 +116,10 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
     <div id="edgeCtl"></div>
   </section>
   <section class="stage" id="st1">
-    <h2>المرحلة ٢ — السماكة</h2>
-    <p class="hint">سماكة المجسّم هي ارتفاع السطح الجانبي (صفحة السماكة) الذي يحمل الإطار الرأسي المحيطي.</p>
+    <h2>المرحلة ٢ — السماكة والكتاب</h2>
+    <p class="hint">لوح الغلاف وحده، أو كتاب كامل: غلافان وكتلة ورق وتجليد — والمخطط المفرود يُطوى حول الورق عند خطوط الطيّ.</p>
     <div id="thickCtl"></div>
-    <div class="note">الوجه الأمامي في الأعلى، والخلفي في الأسفل، والسطح الجانبي يلتف حول المحيط كاملًا. قيم التضاريس تُضاف فوق هذه السماكة.</div>
+    <div class="note" id="bookInfo" hidden></div>
   </section>
   <section class="stage" id="st2">
     <h2>المرحلة ٣ — الإطارات التضاريسية</h2>
@@ -230,12 +230,87 @@ const Core = (() => {
     { id: 'stepped', name: 'زوايا مدرّجة' },
     { id: 'spine', name: 'كعب مستدير' },
     { id: 'shield', name: 'درع' },
+    // her ten dissected (unfolded) cover layouts — 手账合集 sheet
+    { id: 'dsnap', name: 'قلّاب بكبسولتين', dl: true },
+    { id: 'square', name: 'لسان مربّع', dl: true },
+    { id: 'fullwrap', name: 'لفّة نصف دائرة', dl: true },
+    { id: 'strap', name: 'رباط', dl: true },
+    { id: 'llround', name: 'حلقات بلسان دائري', dl: true },
+    { id: 'llwrap', name: 'حلقات لفّة كاملة', dl: true },
+    { id: 'half', name: 'نصفي بثقوب', dl: true },
+    { id: 'template', name: 'قالب بلسان شريطي', dl: true },
+    { id: 'glitter', name: 'لسان شريطي بكبسولة', dl: true },
+    { id: 'grid4', name: 'أربع فتحات بلسان', dl: true },
   ];
+  // Unfolded, seen from outside, left → right: [closure] + back + spine + front (front's right end = its fore edge).
+  // Closure lengths in mm from her sheet; a strip that wraps the fore edge is as long as the spine is wide.
+  const DIELINES = {
+    dsnap: { spine: 30, cl: { type: 'flap', len: 30 } },
+    square: { spine: 26, cl: { type: 'tab', len: 60, w: 62 } },
+    fullwrap: { spine: 26, cl: { type: 'semi', r: 65 } },
+    strap: { spine: 26, cl: null },
+    llround: { spine: 26, cl: { type: 'round', len: 56, w: 50 }, rings: true },
+    llwrap: { spine: 26, cl: { type: 'flap', len: 30 }, rings: true },
+    half: { spine: 30, cl: { type: 'flap', len: 30 } },
+    template: { spine: 20, cl: { type: 'round', len: 80, w: 28 } },
+    glitter: { spine: 26, cl: { type: 'round', len: 80, w: 28 } },
+    grid4: { spine: 30, cl: { type: 'round', len: 60, w: 40 } },
+  };
+  const isDieline = id => !!DIELINES[id];
+  /** the unfolded cover: outline, its parts, fold lines and hardware (holes, rivets, snaps), centred on the sheet */
+  function dieline(S) {
+    const D = DIELINES[S.layout], W = S.width, H = S.height, h = H / 2, Ws = Math.max(4, S.spine ?? D.spine);
+    const R = clamp(S.radius, 0, Math.min(W, h) * 0.9), Xend = 2 * W + Ws, cl = D.cl, rj = Math.min(3, R);
+    let V, CL = 0, cy = h;   // CL: closure length to the left of x = 0; cy: closure half height
+    const arcV = (cx, r, a0, a1) => { const a = []; arcPts(a, cx, 0, r, a0, a1, 0.5); return a.map(q => [q[0], q[1], 0]); };
+    if (!cl) V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R]];
+    else if (cl.type === 'flap') { CL = Ws + cl.len; V = [[-CL, -h, R], [Xend, -h, R], [Xend, h, R], [-CL, h, R]]; }
+    else if (cl.type === 'tab') { CL = cl.len; cy = Math.min(h, cl.w / 2); V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R], [0, cy, rj], [-CL, cy, Math.min(8, cy)], [-CL, -cy, Math.min(8, cy)], [0, -cy, rj]]; }
+    else if (cl.type === 'round') { cy = Math.min(h, cl.w / 2); CL = Math.max(cl.len, cy + 1); const xc = -(CL - cy);
+      V = [[0, -h, R], [Xend, -h, R], [Xend, h, R], [0, h, R], [0, cy, rj], [xc, cy, 0], ...arcV(xc, cy, Math.PI / 2, Math.PI * 1.5).slice(1, -1), [xc, -cy, 0], [0, -cy, rj]]; }
+    else if (cl.type === 'semi') { const r = Math.min(cl.r, h); CL = Ws + r;
+      if (r < h - 1) V = [[-Ws, -h, R], [Xend, -h, R], [Xend, h, R], [-Ws, h, R], [-Ws, r, 0], ...arcV(-Ws, r, Math.PI / 2, Math.PI * 1.5).slice(1, -1), [-Ws, -r, 0]];
+      else V = [[Xend, -h, R], [Xend, h, R], ...arcV(-Ws, h, Math.PI / 2, Math.PI * 1.5)]; }
+    // hardware: a closure point d mm from its end lands d mm from the front's fore edge once wrapped (strip = spine)
+    const over = cl ? CL - Ws : 0, hw = [], add = (type, x, y, r) => hw.push({ type, x, y, r: r ?? ({ hole: 2.5, rivet: 3.5, snap: 6 })[type] });
+    const at = d => -(Ws + d), fore = d => Xend - d, sx = W + Ws / 2, q = H / 4;
+    switch (S.layout) {
+      case 'dsnap': for (const y of [-q, q]) { add('snap', at(15), y); add('snap', fore(15), y); add('rivet', sx, y); } break;
+      case 'square': { const d = over / 2; add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-H / 3, 0, H / 3]) add('rivet', sx, y, 4.5); break; }
+      case 'fullwrap': { const d = over * 0.6; add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-44, 44]) add('rivet', sx, clamp(y, -h + 8, h - 8)); break; }
+      case 'strap': for (const y of [-q, 0, q]) add('hole', sx, y); break;
+      case 'llround': { const d = Math.max(6, over - 10); add('snap', at(d), 0); add('snap', fore(d), 0); for (const y of [-52.5, 52.5]) add('rivet', sx, clamp(y, -h + 8, h - 8)); break; }
+      case 'llwrap': for (const y of [-q, q]) add('hole', at(15), y); add('snap', at(15), 0); add('snap', fore(15), 0); for (const k of [-3, -1, 1, 3]) add('hole', sx, k * H / 8); break;
+      case 'half': for (const y of [-q, q]) { add('hole', at(15), y); add('hole', fore(15), y); } for (const y of [-q, 0, q]) add('hole', sx, y); break;
+      case 'template': break;
+      case 'glitter': { const d = Math.max(8, over - 12); add('snap', at(d), 0); add('snap', fore(d), 0); add('hole', sx, 0); for (const y of [-H / 3, H / 3]) add('rivet', sx, y); break; }
+      case 'grid4': { const d = Math.max(8, over - 10); add('hole', at(d), 0, 3); add('snap', fore(d), 0); for (const k of [-3, -1, 1, 3]) add('hole', sx, k * H / 8); break; }
+    }
+    const folds = [W, W + Ws]; if (cl) folds.push(0); if (cl && (cl.type === 'flap' || cl.type === 'semi')) folds.push(-Ws);
+    const parts = [{ id: 'back', x0: 0, x1: W, y0: -h, y1: h }, { id: 'spine', x0: W, x1: W + Ws, y0: -h, y1: h }, { id: 'front', x0: W + Ws, x1: Xend, y0: -h, y1: h }];
+    if (cl) parts.push({ id: 'closure', x0: -CL, x1: 0, y0: -cy, y1: cy });
+    const cx = (Xend - CL) / 2;   // centre the sheet
+    return { pts: roundedPolygon(V.map(v => [v[0] - cx, v[1], v[2]])), cx, W, H, Ws, CL, Xend, rings: !!D.rings,
+      parts: parts.map(p => Object.assign(p, { x0: p.x0 - cx, x1: p.x1 - cx })), folds: folds.map(x => x - cx), hw: hw.map(o => Object.assign(o, { x: o.x - cx })) };
+  }
+  // a frame for one part of the unfolded layout: distance to that part's rectangle and the path along it
+  function partHeight(PP, x, y) {
+    let hgt = 0;
+    for (const L of PP) {
+      const r = L._rect; if (x < r.x0 - 1e-6 || x > r.x1 + 1e-6 || y < r.y0 - 1e-6 || y > r.y1 + 1e-6) continue;
+      const w = r.x1 - r.x0, hh = r.y1 - r.y0, dl = x - r.x0, dr = r.x1 - x, db = y - r.y0, dt = r.y1 - y;
+      let d, u;
+      if (db <= dl && db <= dr && db <= dt) { d = db; u = dl; } else if (dr <= dl && dr <= dt) { d = dr; u = w + db; } else if (dt <= dl) { d = dt; u = w + hh + dr; } else { d = dl; u = 2 * w + hh + dt; }
+      hgt += heightAt([L], d, u);
+    }
+    return hgt;
+  }
 
   function rawOutline(S) {
     const W = S.width, H = S.height, w = W / 2, h = H / 2;
     const R = clamp(S.radius, 0, Math.min(w, h) * 0.95), p = S.param ?? 0.5;
     const out = [];
+    if (DIELINES[S.layout]) return dieline(S).pts;
     switch (S.layout) {
       case 'rrect': return roundedPolygon([[-w, -h, R], [w, -h, R], [w, h, R], [-w, h, R]]);
       case 'chamfer': {
@@ -591,13 +666,20 @@ const Core = (() => {
 
   // ---------- main build ----------
   // S: {layout,width,height,radius,param,thickness}, layers[], imgs{}, res (mm), triangulate(fn)
-  function build(S, layers, imgs, res, triangulate) {
+  // opts.fill: rings all the way in (needed to bend the sheet at its folds, and for frames per part)
+  function build(S, layers, imgs, res, triangulate, opts = {}) {
     const T = Math.max(0.5, S.thickness);
     const fineStep = Math.min(0.15, res / 2);
-    const fine = resample(rawOutline(S), fineStep);
+    const DL = DIELINES[S.layout] ? dieline(S) : null;
+    const fine = resample(DL ? DL.pts : rawOutline(S), fineStep);
     const perim = fine.L;
-    const PL = prepLayers(layers, imgs, perim);
+    const onPart = l => DL && l.part && l.part !== 'all' && l.target !== 'side' && l.kind !== 'profile';
+    const PL = prepLayers(layers.filter(l => !onPart(l)), imgs, perim);
+    const PP = [];   // frames on one part each
+    if (DL) for (const l of layers.filter(onPart)) { const r = DL.parts.find(p => p.id === l.part); if (!r) continue; const q = prepLayers([l], imgs, 2 * (r.x1 - r.x0 + r.y1 - r.y0))[0]; if (q) PP.push(Object.assign(q, { _rect: r })); }
     const front = PL.filter(l => l.target === 'front'), back = PL.filter(l => l.target === 'back'), side = PL.filter(l => l.target === 'side');
+    const frontP = PP.filter(l => l.target === 'front'), backP = PP.filter(l => l.target === 'back');
+    const fill = !!opts.fill || PP.length > 0;
     // mesh outline (ring 0) on the fine parametrisation
     const m0 = Math.max(24, Math.round(perim / res)), st0 = perim / m0;
     const ring0 = [], u0 = [];
@@ -607,11 +689,13 @@ const Core = (() => {
     const faceLayers = front.concat(back);
     let rings = [{ o: 0, p: ring0, u: u0 }];
     let F = null;
-    if (faceLayers.length) {
-      const maxEnd = Math.max(...faceLayers.map(l => l.offset + l.width));
+    if (faceLayers.length || fill) {
+      const maxEnd = Math.max(0, ...faceLayers.map(l => l.offset + l.width));
       const coarse = Math.max(1.2, res * 4);
-      const maxOff = maxEnd + coarse;
-      const offs = sampleRange(maxOff, faceLayers.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, coarse).filter(o => o > 0);
+      let bb = [1e9, -1e9]; for (const q of fine.pts) { bb[0] = Math.min(bb[0], q[1]); bb[1] = Math.max(bb[1], q[1]); }
+      const maxOff = fill ? Math.max(maxEnd, (bb[1] - bb[0]) / 2) + coarse : maxEnd + coarse;
+      const dense = faceLayers.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]); if (fill) dense.push([0, maxOff]);
+      const offs = sampleRange(maxOff, dense, fill ? Math.max(res, 0.5) : res, coarse).filter(o => o > 0);
       F = buildField(fine, Math.max(0.1, res * 0.8), maxOff);
       const loops = contours(F, offs);
       for (let k = 0; k < offs.length; k++) {
@@ -626,21 +710,23 @@ const Core = (() => {
     const zs = sampleRange(T, side.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, Math.max(1.5, res * 4));
     const sideH = (zt, u) => heightAt(side, zt, u);
 
+    const fH = i => heightAt(front, 0, u0[i]) + (frontP.length ? partHeight(frontP, ring0[i][0], ring0[i][1]) : 0);
+    const bH = i => heightAt(back, 0, u0[i]) + (backP.length ? partHeight(backP, ring0[i][0], ring0[i][1]) : 0);
     const ring0Pos = (i, top) => {
       const zt = top ? 0 : T, hs = sideH(zt, u0[i]);
-      const hz = top ? T + heightAt(front, 0, u0[i]) : -heightAt(back, 0, u0[i]);
+      const hz = top ? T + fH(i) : -bH(i);
       return [ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, hz];
     };
 
     const meshes = [];
     // --- face meshes ---
-    const faceMesh = (isTop, PLf) => {
+    const faceMesh = (isTop, PLf, PPf) => {
       const pos = [], idx = [], base = [];
       rings.forEach((R, k) => {
         base.push(pos.length / 3);
         for (let i = 0; i < R.p.length; i++) {
           if (k === 0) { const q = ring0Pos(i, isTop); pos.push(q[0], q[1], q[2]); }
-          else { const h = heightAt(PLf, R.o, ((R.u[i] % perim) + perim) % perim); pos.push(R.p[i][0], R.p[i][1], isTop ? T + h : -h); }
+          else { const h = heightAt(PLf, R.o, ((R.u[i] % perim) + perim) % perim) + (PPf.length ? partHeight(PPf, R.p[i][0], R.p[i][1]) : 0); pos.push(R.p[i][0], R.p[i][1], isTop ? T + h : -h); }
         }
       });
       const tri = (a, b, c) => isTop ? idx.push(a, b, c) : idx.push(a, c, b);
@@ -665,8 +751,8 @@ const Core = (() => {
       }
       return { name: isTop ? 'front' : 'back', pos: new Float32Array(pos), idx: new Uint32Array(idx) };
     };
-    meshes.push(faceMesh(true, front));
-    meshes.push(faceMesh(false, back));
+    meshes.push(faceMesh(true, front, frontP));
+    meshes.push(faceMesh(false, back, backP));
     // --- side mesh ---
     {
       const pos = [], idx = [], n = ring0.length;
@@ -674,7 +760,7 @@ const Core = (() => {
         for (let i = 0; i < n; i++) {
           if (r === 0) { const q = ring0Pos(i, true); pos.push(...q); }
           else if (r === zs.length - 1) { const q = ring0Pos(i, false); pos.push(...q); }
-          else { const hs = sideH(zt, u0[i]); const zT = T + heightAt(front, 0, u0[i]), zB = -heightAt(back, 0, u0[i]); pos.push(ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, zT + (zB - zT) * (zt / T)); }
+          else { const hs = sideH(zt, u0[i]); const zT = T + fH(i), zB = -bH(i); pos.push(ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, zT + (zB - zT) * (zt / T)); }
         }
       });
       for (let r = 0; r + 1 < zs.length; r++) for (let i = 0; i < n; i++) {
@@ -683,7 +769,7 @@ const Core = (() => {
       }
       meshes.push({ name: 'side', pos: new Float32Array(pos), idx: new Uint32Array(idx) });
     }
-    return { meshes, perim, rings: rings.length, field: F, fine, front, back, side, T, PL };
+    return { meshes, perim, rings: rings.length, field: F, fine, front, back, side, T, PL: PL.concat(PP), DL };
   }
 
   function volume(meshes) {
@@ -691,7 +777,7 @@ const Core = (() => {
     return v;
   }
 
-  return { PROFILES, profileY, LAYOUTS, rawOutline, resample, normals, build, heightAt, layerHeight, prepLayers, sampleImg, volume, signedArea, nearestParam };
+  return { PROFILES, profileY, LAYOUTS, DIELINES, isDieline, dieline, partHeight, rawOutline, resample, normals, build, heightAt, layerHeight, prepLayers, sampleImg, volume, signedArea, nearestParam };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -701,6 +787,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { buildBook, bookMaterials, bookDefaults, BINDINGS, PRESETS } from './book.js?v=1';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const SKEY = 'kitab-generator-v1';
@@ -763,7 +850,8 @@ function thumb(key, size = 64) {
 
 // ================= State =================
 const defaults = () => ({
-  shape: { layout: 'rrect', width: 150, height: 210, radius: 10, param: 0.5, thickness: 28 },
+  shape: { layout: 'rrect', width: 150, height: 210, radius: 10, param: 0.5, thickness: 28, spine: 26 },
+  mode: 'slab', book: bookDefaults(),
   edge: { same: true, front: { prof: 'ogee', width: 6, depth: 4 }, back: { prof: 'ogee', width: 6, depth: 4 } },
   layers: [
     L('front', 'غرزة الإطار', 'stitch2', { offset: 6, width: 10, white: 1.0, black: -0.5 }),
@@ -774,12 +862,18 @@ const defaults = () => ({
 });
 function L(target, name, img, o = {}) {
   return Object.assign({ id: uid(), target, name, img, enabled: true, white: 1, black: -0.4, offset: 4, width: 8, feather: 0.4,
-    tileLen: 0, tilesAcross: 1, mirror: 'none', edgeAlpha: 0, seamBlend: 0, phase: 0, fitLoop: true, invert: false, flipX: false, rotate: false }, o);
+    part: 'all', tileLen: 0, tilesAcross: 1, mirror: 'none', edgeAlpha: 0, seamBlend: 0, phase: 0, fitLoop: true, invert: false, flipX: false, rotate: false }, o);
 }
 let ST = defaults();
 let curSurf = 'front', openLayer = ST.layers[0].id;
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(ST)); } catch (e) {} }
-function loadSaved() { try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && s.shape && s.layers) ST = Object.assign(defaults(), s); } catch (e) {} }
+function loadSaved() { try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && s.shape && s.layers) ST = Object.assign(defaults(), s); } catch (e) {} fixState(); }
+function fixState() { ST.shape.spine ??= 26; ST.book = Object.assign(bookDefaults(), ST.book || {}); ST.mode ??= 'slab'; }
+function colorRow(parent, label, obj, key, onCh) {
+  const r = document.createElement('div'); r.className = 'row';
+  r.innerHTML = `<label>${label}</label><input type="color" style="grid-column:2/4;width:100%;height:26px;background:none;border:1px solid var(--line);border-radius:5px">`;
+  const c = r.querySelector('input'); c.value = obj[key]; c.oninput = () => { obj[key] = c.value; onCh && onCh(); }; parent.appendChild(r);
+}
 
 // ================= UI helpers =================
 function row(parent, label, obj, key, min, max, step, onCh, unit = '') {
@@ -805,25 +899,47 @@ $$('#steps button').forEach(b => b.onclick = () => { $$('#steps button').forEach
 
 // ---- stage 1 ----
 function outlineSVG(layout) {
+  if (Core.isDieline(layout)) {
+    const D = Core.dieline(Object.assign({}, ST.shape, { layout, width: 95, height: 125, radius: 6, spine: Core.DIELINES[layout].spine }));
+    const P = Core.resample(D.pts, 3).pts; let b = [1e9, 1e9, -1e9, -1e9]; P.forEach(p => { b = [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; });
+    const pad = 8, vb = `${b[0] - pad} ${-b[3] - pad} ${b[2] - b[0] + 2 * pad} ${b[3] - b[1] + 2 * pad}`;
+    return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><path d="M${P.map(p => `${p[0].toFixed(1)},${(-p[1]).toFixed(1)}`).join('L')}Z" fill="#3a4048" stroke="currentColor" stroke-width="5"/>${D.folds.map(x => `<line x1="${x}" x2="${x}" y1="${-D.H / 2}" y2="${D.H / 2}" stroke="currentColor" stroke-width="3" stroke-dasharray="8 6" opacity=".7"/>`).join('')}${D.hw.map(h => `<circle cx="${h.x}" cy="${-h.y}" r="${h.r + 3}" fill="currentColor" opacity=".8"/>`).join('')}</svg>`;
+  }
   const S = Object.assign({}, ST.shape, { layout, width: 100, height: 140, radius: 9 });
   const P = Core.resample(Core.rawOutline(S), 2).pts;
   return `<svg viewBox="-60 -80 120 160"><path d="M${P.map(p => `${p[0].toFixed(1)},${(-p[1]).toFixed(1)}`).join('L')}Z" fill="#3a4048" stroke="currentColor" stroke-width="4"/><path d="M${Core.resample(Core.rawOutline(Object.assign({}, S, { width: 70, height: 110, radius: 5 })), 2).pts.map(p => `${p[0].toFixed(1)},${(-p[1]).toFixed(1)}`).join('L')}Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="5 4" opacity=".6"/></svg>`;
 }
 function renderLayouts() {
-  $('#layouts').innerHTML = Core.LAYOUTS.map(l => `<button data-l="${l.id}" class="${l.id === ST.shape.layout ? 'on' : ''}">${outlineSVG(l.id)}<span>${l.name}</span></button>`).join('');
-  $$('#layouts button').forEach(b => b.onclick = () => { ST.shape.layout = b.dataset.l; renderLayouts(); changed(); });
+  const btn = l => `<button data-l="${l.id}" class="${l.id === ST.shape.layout ? 'on' : ''}"${l.dl ? ' style="grid-column:span 5;flex-direction:row;justify-content:flex-start;gap:10px;padding:4px 10px"' : ''}>${outlineSVG(l.id)}<span>${l.name}</span></button>`;
+  const one = Core.LAYOUTS.filter(l => !l.dl), dl = Core.LAYOUTS.filter(l => l.dl);
+  $('#layouts').innerHTML = `<div class="sub" style="grid-column:1/-1;border:none;margin:0">غلاف مفرد</div>${one.map(btn).join('')}<div class="sub" style="grid-column:1/-1">غلاف مفرود — المخطط المشرّح (لسان + خلفي + كعب + أمامي)</div>${dl.map(btn).join('')}`;
+  $$('#layouts button svg').forEach(v => { if (v.closest('button').dataset.l && Core.isDieline(v.closest('button').dataset.l)) { v.style.width = '120px'; v.style.height = '46px'; } });
+  $$('#layouts button').forEach(b => b.onclick = () => {
+    const was = Core.isDieline(ST.shape.layout), now = Core.isDieline(b.dataset.l);
+    ST.shape.layout = b.dataset.l;
+    if (now && !was) { Object.assign(ST.shape, { width: 95, height: 125, radius: Math.min(ST.shape.radius, 6) }); if (ST.shape.thickness > 6) ST.shape.thickness = 2.2; }
+    if (now) ST.shape.spine = Core.DIELINES[b.dataset.l].spine;
+    if (!now && was) Object.assign(ST.shape, { width: 148, height: 210 });
+    if (now !== was) firstFit = true;
+    renderLayouts(); renderShapeCtl(); renderThick(); renderLayers(); changed();
+  });
 }
 const SIZES = [['A5', 148, 210], ['A4', 210, 297], ['B5', 176, 250], ['مربع', 180, 180], ['جيب', 110, 178], ['أفقي', 240, 170]];
+// her sheet: m5 h 12.5 cm, a7 h 14.8 (10 + 2.6 + 10), a6 h 19 (9.5 wide), a5 — panel width, height, spine
+const DL_SIZES = [['M5', 95, 125, 30], ['A7', 100, 148, 26], ['A6', 95, 190, 30], ['A5', 148, 210, 30]];
 function renderShapeCtl() {
-  $('#sizes').innerHTML = SIZES.map(([n, w, h]) => `<button class="chip" data-w="${w}" data-h="${h}">${n}</button>`).join('');
-  $$('#sizes button').forEach(b => b.onclick = () => { ST.shape.width = +b.dataset.w; ST.shape.height = +b.dataset.h; renderShapeCtl(); changed(); });
+  const dl = Core.isDieline(ST.shape.layout);
+  $('#sizes').innerHTML = (dl ? DL_SIZES : SIZES).map(([n, w, h, sp]) => `<button class="chip${ST.shape.width === w && ST.shape.height === h ? ' on' : ''}" data-w="${w}" data-h="${h}" data-s="${sp || ''}">${n}</button>`).join('');
+  $$('#sizes button').forEach(b => b.onclick = () => { ST.shape.width = +b.dataset.w; ST.shape.height = +b.dataset.h; if (b.dataset.s) ST.shape.spine = +b.dataset.s; firstFit = true; renderShapeCtl(); changed(); });
   const c = $('#shapeCtl'); c.innerHTML = '';
-  row(c, 'العرض', ST.shape, 'width', 40, 400, 1, changed, 'مم');
+  row(c, dl ? 'عرض الغلاف الواحد' : 'العرض', ST.shape, 'width', 40, 400, 1, changed, 'مم');
   row(c, 'الطول', ST.shape, 'height', 40, 500, 1, changed, 'مم');
+  if (dl) row(c, 'عرض الكعب', ST.shape, 'spine', 4, 80, 0.5, () => { renderLayouts(); changed(); }, 'مم');
   row(c, 'تدوير الزوايا', ST.shape, 'radius', 0, 60, 0.5, () => { changed(); }, 'مم');
-  row(c, 'معامل النمط', ST.shape, 'param', 0, 1, 0.01, () => { renderLayouts(); changed(); });
+  if (!dl) row(c, 'معامل النمط', ST.shape, 'param', 0, 1, 0.01, () => { renderLayouts(); changed(); });
   const n = document.createElement('p'); n.className = 'hint'; n.style.marginTop = '8px';
-  n.textContent = 'معامل النمط يغيّر خاصية كل شكل: عمق الشطف، حدة القوس، عدد التموجات، عمق التدرّج، بروز الكعب، وانحناء الدرع.'; c.appendChild(n);
+  n.textContent = dl ? 'المخطط مفرود كما يُقصّ من الجلد: من اليسار اللسان أو القلّاب ثم الغلاف الخلفي ثم الكعب ثم الأمامي. الخطوط المتقطعة خطوط الطيّ، والدوائر مواضع الكبسولات والمسامير والثقوب. القلّاب الذي يلتف على الحافة طوله بعرض الكعب.'
+    : 'معامل النمط يغيّر خاصية كل شكل: عمق الشطف، حدة القوس، عدد التموجات، عمق التدرّج، بروز الكعب، وانحناء الدرع.'; c.appendChild(n);
 }
 let curEdge = 'front';
 $$('#edgeTabs button').forEach(b => b.onclick = () => { curEdge = b.dataset.e; $$('#edgeTabs button').forEach(x => x.classList.toggle('on', x === b)); renderEdge(); });
@@ -845,13 +961,58 @@ function renderEdge() {
   row(c, 'عرض المقطع', side, 'width', 0.5, 40, 0.1, changed, 'مم');
   row(c, 'عمق المقطع', side, 'depth', 0, 30, 0.1, changed, 'مم');
 }
-function edgeLayers() {
+function edgeLayers(T = ST.shape.thickness) {
   const E = ST.edge, out = [];
   for (const t of ['front', 'back']) { const s = t === 'back' && E.same ? E.front : E[t]; if (!s || s.prof === 'none' || !(s.width > 0)) continue;
-    out.push({ id: 'edge-' + t, kind: 'profile', target: t, prof: s.prof, offset: 0, width: s.width, depth: Math.min(s.depth, ST.shape.thickness * 0.45), enabled: true }); }
+    out.push({ id: 'edge-' + t, kind: 'profile', target: t, prof: s.prof, offset: 0, width: s.width, depth: Math.min(s.depth, T * 0.45), enabled: true }); }
   return out;
 }
-function renderThick() { const c = $('#thickCtl'); c.innerHTML = ''; row(c, 'السماكة', ST.shape, 'thickness', 2, 120, 0.5, () => { renderLayers(); changed(); }, 'مم'); }
+function renderThick() {
+  const c = $('#thickCtl'); c.innerHTML = ''; const dl = Core.isDieline(ST.shape.layout), Bk = ST.book, book = ST.mode === 'book';
+  const modes = document.createElement('div'); modes.className = 'chips'; modes.style.margin = '0 0 10px';
+  modes.innerHTML = `<button class="chip${book ? '' : ' on'}" data-m="slab">${dl ? 'الغلاف مفرودًا' : 'لوح الغلاف وحده'}</button><button class="chip${book ? ' on' : ''}" data-m="book">كتاب كامل</button>`;
+  modes.querySelectorAll('button').forEach(b => b.onclick = () => { ST.mode = b.dataset.m; firstFit = true; renderThick(); renderLayers(); changed(); });
+  c.appendChild(modes);
+  const sub = t => c.insertAdjacentHTML('beforeend', `<div class="sub">${t}</div>`), hint = t => c.insertAdjacentHTML('beforeend', `<p class="hint">${t}</p>`);
+  $('#bookInfo').hidden = !book;
+  if (!book) { row(c, dl ? 'سماكة الجلد' : 'السماكة', ST.shape, 'thickness', dl ? 0.5 : 2, 120, dl ? 0.1 : 0.5, () => { renderLayers(); changed(); }, 'مم'); hint('سماكة المجسّم هي ارتفاع السطح الجانبي (صفحة السماكة) الذي يحمل الإطار الرأسي المحيطي. الوجه الأمامي في الأعلى، والخلفي في الأسفل.'); return; }
+  if (dl) {
+    hint('الغلاف المفرود يُطوى عند خطوط الطيّ حول كتلة الورق: الخلفي في الأسفل، ثم الكعب، ثم الأمامي في الأعلى، ويلتف القلّاب أو اللسان على الحافة الأمامية فوق الغلاف، فتقع الكبسولات فوق بعضها. عرض الكعب هو سماكة الكتلة.');
+    row(c, 'سماكة الجلد', ST.shape, 'thickness', 0.5, 6, 0.1, changed, 'مم');
+    row(c, 'بروز الغلاف عن الورق', Bk, 'square', 0, 8, 0.5, changed, 'مم');
+    row(c, 'وزن الورق', Bk, 'gsm', 50, 300, 5, changed, 'غم/م²');
+    if (Core.DIELINES[ST.shape.layout].rings) toggle(c, 'الحلقات المعدنية داخل الكعب (ورق منفصل)', Bk, 'rings', changed);
+  } else {
+    sub('قاعدة أجندة شاروكا');
+    const pr = document.createElement('div'); pr.className = 'chips';
+    pr.innerHTML = Object.entries(PRESETS).map(([k, P]) => `<button class="chip${Bk.preset === k ? ' on' : ''}" data-k="${k}">${P.name}<br><small style="color:var(--mut)">${P.w}×${P.h} · ${P.T} مم · ${P.pages} ص · ${P.gsm} غ</small></button>`).join('') + `<button class="chip${Bk.preset === 'custom' ? ' on' : ''}" data-k="custom">مخصّص</button>`;
+    pr.querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.k; Bk.preset = k; const P = PRESETS[k];
+      if (P) { Object.assign(ST.shape, { width: P.w, height: P.h, radius: P.radius }); if (Core.isDieline(ST.shape.layout)) ST.shape.layout = 'rrect'; Object.assign(Bk, { pages: P.pages, gsm: P.gsm, binding: P.binding, target: P.T }); firstFit = true; }
+      renderLayouts(); renderShapeCtl(); renderThick(); changed(); });
+    c.appendChild(pr);
+    const custom = () => { Bk.preset = 'custom'; changed(); };
+    sub('التجليد');
+    selectRow(c, 'نوع التجليد', Bk, 'binding', BINDINGS, () => { renderThick(); changed(); });
+    if (Bk.binding === 'spiral' || Bk.binding === 'wireo') selectRow(c, 'خطوة الثقوب', Bk, 'pitch', [['3:1', '3:1 — 8.47 مم'], ['2:1', '2:1 — 12.7 مم']], changed);
+    if (Bk.binding === 'thermal') { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<label>العنوان على الكعب</label><input type="text" style="grid-column:2/4;background:#111316;border:1px solid var(--line);border-radius:5px;padding:4px">'; const i = r.querySelector('input'); i.value = Bk.title; i.onchange = () => { Bk.title = i.value; changed(); }; c.appendChild(r); }
+    sub('الورق والسماكة');
+    row(c, 'عدد الصفحات', Bk, 'pages', 4, 1000, 2, custom);
+    row(c, 'وزن الورق', Bk, 'gsm', 50, 300, 5, custom, 'غم/م²');
+    row(c, 'معامل الانتفاخ', Bk, 'bulk', 0.8, 2, 0.01, custom);
+    row(c, 'السماكة الكلية المطلوبة', Bk, 'target', 0, 90, 0.5, custom, 'مم، 0=من الورق');
+    row(c, 'سماكة اللوح', Bk, 'board', 0.3, 6, 0.1, changed, 'مم');
+    row(c, 'بروز الغلاف عن الورق', Bk, 'square', 0, 8, 0.5, changed, 'مم');
+    if (Bk.binding === 'saddle' && Bk.pages % 4) hint('الدبوس على الطيّة يحتاج عدد صفحات من مضاعفات ٤ — سيُقرّب إلى ' + (Math.ceil(Bk.pages / 4) * 4) + '.');
+    sub('حماية الزوايا');
+    toggle(c, 'زوايا معدنية على زاويتي الحافة الأمامية (الغلافان)', Bk, 'corners', () => { renderThick(); changed(); });
+    if (Bk.corners) { row(c, 'طول ساق الزاوية', Bk, 'cornerS', 8, 50, 0.5, changed, 'مم'); row(c, 'سماكة المعدن', Bk, 'cornerT', 0.2, 2, 0.05, changed, 'مم'); }
+  }
+  sub('الرباط المطاطي');
+  toggle(c, 'رباط رأسي قرب الحافة الأمامية', Bk, 'elastic', () => { renderThick(); changed(); });
+  if (Bk.elastic) { row(c, 'عرض الرباط', Bk, 'elasticW', 3, 25, 0.5, changed, 'مم'); row(c, 'بعده عن الحافة', Bk, 'elasticInset', 0, 80, 0.5, changed, 'مم'); colorRow(c, 'لون الرباط', Bk, 'elasticColor', changed); }
+  sub('الألوان');
+  colorRow(c, 'لون الورق', Bk, 'paperColor', changed); colorRow(c, 'لون المعدن', Bk, 'metalColor', changed);
+}
 
 // ---- stage 3: layers ----
 $$('#surfTabs button').forEach(b => b.onclick = () => { curSurf = b.dataset.t; $$('#surfTabs button').forEach(x => x.classList.toggle('on', x === b)); renderLayers(); });
@@ -923,6 +1084,11 @@ function renderLayers() {
       const pv = document.createElement('canvas'); pv.className = 'tilepv'; lb.appendChild(pv);
       // band placement
       lb.insertAdjacentHTML('beforeend', `<div class="sub">${isSide ? 'موضع الإطار الرأسي على صفحة السماكة' : 'موضع الإطار المحيطي على الوجه'}</div>`);
+      if (!isSide && Core.isDieline(ST.shape.layout)) {
+        l.part ??= 'all';
+        selectRow(lb, 'الجزء', l, 'part', [['all', 'المخطط كله — إطار حول المحيط'], ['front', 'الغلاف الأمامي وحده'], ['spine', 'الكعب وحده'], ['back', 'الغلاف الخلفي وحده'], ['closure', 'اللسان / القلّاب وحده']], () => { renderLayers(); upd(); });
+        if (l.part !== 'all') lb.insertAdjacentHTML('beforeend', '<p class="hint" style="margin:2px 0 4px">البعد يُقاس من حواف هذا الجزء، والمسار يدور حوله.</p>');
+      }
       row(lb, isSide ? 'البعد من الحافة العليا' : 'البعد من الحافة', l, 'offset', 0, isSide ? ST.shape.thickness : 80, 0.1, upd, 'مم');
       row(lb, isSide ? 'ارتفاع الإطار' : 'عرض الإطار', l, 'width', 0.5, isSide ? ST.shape.thickness : 60, 0.1, upd, 'مم');
       row(lb, 'نعومة حواف الإطار', l, 'feather', 0, 5, 0.05, upd, 'مم');
@@ -966,7 +1132,35 @@ function fitView() { const b = new THREE.Box3().setFromObject(group), s = b.getS
 
 function triangulate(pts) { return THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); }
 function toGeo(m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); return g; }
-function makeBuild(res) { return Core.build(ST.shape, edgeLayers().concat(ST.layers), IMGS, res, triangulate); }
+function coverShape() { const S = Object.assign({}, ST.shape); if (ST.mode === 'book' && !Core.isDieline(S.layout)) S.thickness = ST.book.board; return S; }
+function makeBuild(res) { const S = coverShape(); return Core.build(S, edgeLayers(S.thickness).concat(ST.layers), IMGS, res, triangulate, { fill: ST.mode === 'book' && Core.isDieline(S.layout) }); }
+// the whole book around a cover build (z up, mm)
+let bookMats = null;
+function makeBook(B) {
+  const S = coverShape(), geos = B.meshes.map(toGeo);
+  let topZ = 0; const fp = B.meshes[0].pos; for (let i = 2; i < fp.length; i += 3) topZ = Math.max(topZ, fp[i]);
+  if (bookMats) for (const k of ['paper', 'metal', 'coil', 'dark', 'elastic', 'tape', 'tapeDark', 'edge']) { bookMats[k].map?.dispose(); bookMats[k].dispose(); }
+  bookMats = bookMaterials(ST.book, mat);
+  const outline = Core.resample(Core.rawOutline(S), 1).pts;
+  return buildBook({ B: ST.book, cover: { geos, T: S.thickness, topZ, radius: S.radius }, outline, DL: B.DL, mats: bookMats });
+}
+/** every mesh of a group with its transform baked in, as {name,pos,idx} (for STL, OBJ and the volume) */
+function bakeMeshes(root) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), out = [];
+  root.traverse(o => { if (!o.isMesh) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), g = o.geometry.clone().applyMatrix4(m);
+    const pos = Float32Array.from(g.attributes.position.array);
+    let idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
+    if (m.determinant() < 0) for (let t = 0; t < idx.length; t += 3) { const a = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = a; }
+    out.push({ name: o.name || o.parent?.name || 'part', pos, idx }); g.dispose(); });
+  return out;
+}
+const AR = n => n.toLocaleString('ar', { maximumFractionDigits: 2 });
+function showBookInfo(I) {
+  const el = $('#bookInfo'); if (!el) return;
+  el.innerHTML = I.wrap ? `الكتلة بين الغلافين ${AR(I.block)} مم ≈ <b>${AR(I.sheets)}</b> ورقة (${AR(I.sheets * 2)} صفحة) بورق ${AR(ST.book.gsm)} غ · سماكة الكتاب ${AR(I.total)} مم`
+    : `${AR(I.sheets)} ورقة (${AR(ST.book.pages)} صفحة) · سماكة الورقة <b>${AR(I.caliper)}</b> مم${I.fromTarget ? ' (من السماكة المطلوبة)' : ''} · الكتلة ${AR(I.block)} مم · <b>المجموع ${AR(I.total)} مم</b>${I.holes ? ` · ${AR(I.holes)} ثقب بخطوة ${AR(I.pitch || 0)} مم` : ''}${I.R ? ` · قطر الحلقة ${AR(2 * I.R)} مم` : ''}`;
+}
 
 let pending = null, firstFit = true;
 function changed() { save(); clearTimeout(pending); $('#busy').style.display = 'block'; pending = setTimeout(rebuild, 120); }
@@ -974,10 +1168,16 @@ function rebuild() {
   const t0 = performance.now(); let B;
   try { B = makeBuild(ST.pvRes); } catch (e) { console.error(e); $('#status').textContent = 'تعذّر التوليد: ' + e.message; $('#busy').style.display = 'none'; return; }
   lastBuild = B;
-  group.children.slice().forEach(c => { c.geometry.dispose(); group.remove(c); });
-  B.meshes.forEach(m => { const mesh = new THREE.Mesh(toGeo(m), mat); mesh.name = m.name; group.add(mesh); });
-  const tris = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0);
-  $('#status').textContent = `المحيط ${B.perim.toFixed(1)} مم · ${tris.toLocaleString('ar')} مثلث · ${Math.round(performance.now() - t0)} م.ث`;
+  group.children.slice().forEach(c => { c.traverse(o => o.geometry?.dispose()); group.remove(c); });
+  let tris = 0, extra = '';
+  if (ST.mode === 'book') {
+    try { const R = makeBook(B); group.add(R.root); R.root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); showBookInfo(R.info); extra = ` · سماكة الكتاب ${R.info.total.toFixed(1)} مم`; }
+    catch (e) { console.error(e); $('#status').textContent = 'تعذّر بناء الكتاب: ' + e.message; $('#busy').style.display = 'none'; return; }
+  } else {
+    B.meshes.forEach(m => { const mesh = new THREE.Mesh(toGeo(m), mat); mesh.name = m.name; group.add(mesh); });
+    tris = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0);
+  }
+  $('#status').textContent = `المحيط ${B.perim.toFixed(1)} مم · ${Math.round(tris).toLocaleString('ar')} مثلث${extra} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').style.display = 'none';
   if (firstFit) { fitView(); firstFit = false; }
   if (view === '2d') drawSheet();
@@ -1018,7 +1218,7 @@ function drawSheet(forExport = false) {
   const cv = $('#sheet'), host2 = $('#view2d');
   const range = B.PL.reduce((r, l) => l.kind === 'profile' ? [Math.min(r[0], -l.depth), Math.max(r[1], l.depth * 0.1)] : [Math.min(r[0], l.black, 0), Math.max(r[1], l.white, 0)], [-0.01, 0.01]);
   const lo = range[0], hi = range[1];
-  const W0 = ST.shape.width, H0 = ST.shape.height, gap = 30;
+  const W0 = B.DL ? B.DL.Xend + B.DL.CL : ST.shape.width, H0 = ST.shape.height, gap = 30;
   const avail = forExport ? 2400 : Math.max(600, host2.clientWidth - 40);
   const pxmm = Math.min(6, (avail - 80) / (2 * W0 + gap + 40));
   const front = faceHeightImage(B.meshes[0], B.T, 1, pxmm, lo, hi, false);
@@ -1034,9 +1234,19 @@ function drawSheet(forExport = false) {
   g.fillStyle = '#e8e6e1'; g.font = '600 18px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'right'; g.direction = 'rtl';
   g.fillText('المخطط المشرّح — ' + (Core.LAYOUTS.find(l => l.id === ST.shape.layout)?.name || ''), sheetW - 40, 34);
   g.font = '12px "IBM Plex Sans Arabic",sans-serif'; g.fillStyle = '#8d939b';
-  g.fillText(`${W0} × ${H0} مم · سماكة ${ST.shape.thickness} مم · محيط المسار ${B.perim.toFixed(1)} مم`, sheetW - 40, 54);
+  g.fillText(`${+W0.toFixed(1)} × ${H0} مم${B.DL ? ` · كعب ${B.DL.Ws} مم` : ''} · سماكة ${B.T} مم · محيط المسار ${B.perim.toFixed(1)} مم`, sheetW - 40, 54);
   const fx = sheetW - 40 - front.cv.width, bx = 40;
   g.drawImage(front.cv, fx, top); g.drawImage(back.cv, bx, top);
+  if (B.DL) {   // folds, parts and hardware over the outside face
+    const X = x => fx + (x - front.bb.min.x) * pxmm, Y = y => top + (front.bb.max.y - y) * pxmm, D = B.DL;
+    g.save(); g.setLineDash([6, 5]); g.strokeStyle = 'rgba(217,178,106,.85)'; g.lineWidth = 1.2;
+    for (const x of D.folds) { g.beginPath(); g.moveTo(X(x), Y(D.H / 2)); g.lineTo(X(x), Y(-D.H / 2)); g.stroke(); }
+    g.setLineDash([]); g.fillStyle = '#d9b26a'; g.font = '600 12px "IBM Plex Sans Arabic",sans-serif'; g.textAlign = 'center';
+    const PN = { back: 'الخلفي', spine: 'الكعب', front: 'الأمامي', closure: 'اللسان' };
+    for (const q of D.parts) g.fillText(PN[q.id], X((q.x0 + q.x1) / 2), Y(D.H / 2) - 6);
+    for (const h of D.hw) { g.beginPath(); g.arc(X(h.x), Y(h.y), Math.max(3, h.r * pxmm), 0, 7); g.strokeStyle = h.type === 'snap' ? '#e0c38a' : h.type === 'rivet' ? '#b9c3cc' : '#ffffff'; g.lineWidth = 2; g.stroke(); }
+    g.restore();
+  }
   g.fillStyle = '#d9b26a'; g.font = '600 13px "IBM Plex Sans Arabic",sans-serif';
   g.fillText('الوجه الأمامي', fx + front.cv.width, top + faceH + 22); g.fillText('الوجه الخلفي (معكوس)', bx + back.cv.width, top + faceH + 22);
   let y = top + faceH + 60;
@@ -1079,7 +1289,14 @@ async function download(blob, name) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); return true; } catch (e) { if (e && e.code === 'declined') return false; $('#expInfo').textContent = 'تعذّر الحفظ: ' + (e?.message || e?.code || e); return false; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); return true;
 }
-const fname = ext => `kitab-${ST.shape.layout}-${ST.shape.width}x${ST.shape.height}x${ST.shape.thickness}.${ext}`;
+const fname = ext => `kitab-${ST.shape.layout}-${ST.shape.width}x${ST.shape.height}x${ST.mode === 'book' ? 'book-' + (Core.isDieline(ST.shape.layout) ? 'wrap' : ST.book.binding) : ST.shape.thickness}.${ext}`;
+/** what is exported: the cover alone, or the whole book (z up, mm) */
+function exportModel(res) {
+  const B = makeBuild(res);
+  if (ST.mode !== 'book') { const root = new THREE.Group(); B.meshes.forEach(m => { const ms = new THREE.Mesh(toGeo(m), new THREE.MeshStandardMaterial({ color: ST.color, roughness: .58 })); ms.name = m.name; root.add(ms); }); return { root, meshes: B.meshes }; }
+  const R = makeBook(B); return { root: R.root, meshes: bakeMeshes(R.root) };
+}
+async function glbOf(root) { const gr = new THREE.Group(); gr.rotation.x = -Math.PI / 2; gr.add(root); gr.scale.setScalar(0.001); return new GLTFExporter().parseAsync(gr, { binary: true }); }
 function stl(B) {
   const nt = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0), buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
   dv.setUint32(80, nt, true); let o = 84;
@@ -1101,12 +1318,11 @@ function obj(B) {
 async function doExport(kind) {
   $('#ovl').style.display = 'grid'; $('#ovlTxt').textContent = 'جاري التوليد بالدقة العالية…'; await new Promise(r => setTimeout(r, 60));
   try {
-    const t0 = performance.now(), B = makeBuild(ST.expRes), nt = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0);
+    const t0 = performance.now(), M = exportModel(ST.expRes), B = { meshes: M.meshes }, nt = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0);
     $('#ovlTxt').textContent = 'جاري كتابة الملف…'; await new Promise(r => setTimeout(r, 30));
     if (kind === 'stl') download(stl(B), fname('stl'));
     if (kind === 'obj') download(obj(B), fname('obj'));
-    if (kind === 'glb') { const gr = new THREE.Group(); gr.rotation.x = -Math.PI / 2; B.meshes.forEach(m => { const ms = new THREE.Mesh(toGeo(m), new THREE.MeshStandardMaterial({ color: ST.color, roughness: .58 })); ms.name = m.name; gr.add(ms); }); gr.scale.setScalar(0.001);
-      const data = await new GLTFExporter().parseAsync(gr, { binary: true }); download(new Blob([data], { type: 'model/gltf-binary' }), fname('glb')); }
+    if (kind === 'glb') { const data = await glbOf(M.root); download(new Blob([data], { type: 'model/gltf-binary' }), fname('glb')); }
     const vol = Core.volume(B.meshes) / 1000;
     $('#expInfo').innerHTML = `آخر تصدير: <b>${kind.toUpperCase()}</b> · ${nt.toLocaleString('ar')} مثلث · الحجم ${vol.toFixed(1)} سم³ · ${((performance.now() - t0) / 1000).toFixed(1)} ث<br>الوحدة: ملّيمتر، والمحور Z للأعلى (GLB بالمتر وY للأعلى).`;
   } catch (e) { console.error(e); $('#expInfo').textContent = 'تعذّر التصدير: ' + e.message; }
@@ -1119,11 +1335,9 @@ if (window.parent !== window) {
   $('#toMas6or').onclick = async () => {
     $('#ovl').style.display = 'grid'; $('#ovlTxt').textContent = 'جاري التوليد بالدقة العالية…'; await new Promise(r => setTimeout(r, 60));
     try {
-      const B = makeBuild(ST.expRes), gr = new THREE.Group(); gr.rotation.x = -Math.PI / 2;
-      B.meshes.forEach(m => { const ms = new THREE.Mesh(toGeo(m), new THREE.MeshStandardMaterial({ color: ST.color, roughness: .58 })); ms.name = m.name; gr.add(ms); });
-      gr.scale.setScalar(0.001);
-      const data = await new GLTFExporter().parseAsync(gr, { binary: true });
-      window.parent.postMessage({ type: 'mas6or-book', glb: data, name: 'كتاب' }, location.origin, [data]);
+      const M = exportModel(ST.expRes), data = await glbOf(M.root);
+      const nm = ST.mode === 'book' ? (Core.LAYOUTS.find(l => l.id === ST.shape.layout)?.name || 'كتاب') : 'غلاف';
+      window.parent.postMessage({ type: 'mas6or-book', glb: data, name: nm }, location.origin, [data]);
     } catch (e) { console.error(e); $('#expInfo').textContent = 'تعذّر الإرسال: ' + e.message; }
     $('#ovl').style.display = 'none';
   };
@@ -1135,7 +1349,7 @@ $('#expSheet').onclick = () => { const r = drawSheet(true); $('#sheet').toBlob(b
 $('#expHM').onclick = async () => { const r = drawSheet(true); const png = cv => new Promise(res => cv.toBlob(async b => res(new Uint8Array(await b.arrayBuffer())))); const z = zipStore([{ name: 'front-height.png', data: await png(r.front.cv) }, { name: 'back-height.png', data: await png(r.back.cv) }, { name: 'side-height-unrolled.png', data: await png(r.strip) }]); await download(z, fname('heightmaps.zip')); if (view !== '2d') drawSheet(); };
 $('#saveProj').onclick = () => download(new Blob([JSON.stringify(ST, null, 1)], { type: 'application/json' }), 'kitab-project.json');
 $('#loadProj').onclick = () => $('#projIn').click();
-$('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const s = JSON.parse(await f.text()); ST = Object.assign(defaults(), s); await loadCustom(); boot2(); } catch (err) { $('#expInfo').textContent = 'ملف المشروع غير صالح.'; } e.target.value = ''; };
+$('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const s = JSON.parse(await f.text()); ST = Object.assign(defaults(), s); fixState(); await loadCustom(); boot2(); } catch (err) { $('#expInfo').textContent = 'ملف المشروع غير صالح.'; } e.target.value = ''; };
 let armReset = 0; $('#resetProj').onclick = e => { if (Date.now() - armReset > 4000) { armReset = Date.now(); e.target.textContent = 'اضغطي مجددًا للتأكيد'; setTimeout(() => e.target.textContent = 'إعادة الضبط', 4000); return; } armReset = 0; e.target.textContent = 'إعادة الضبط'; ST = defaults(); boot2(); };
 
 async function loadCustom() { for (const [k, v] of Object.entries(ST.custom || {})) await loadDataUrl(k, v.name, v.url); }
