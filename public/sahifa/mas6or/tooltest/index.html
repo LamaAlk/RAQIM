@@ -122,12 +122,13 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #reliefCv{width:100%;display:block;border-radius:10px;background:#2b2b2b}
 .rbar{height:14px;border-radius:8px;margin:6px 0 4px;background:linear-gradient(90deg,#fff,#808080,#000)}
 .rvals{display:flex;justify-content:space-between;gap:5px;direction:ltr}
-.rvals label{flex:1;display:flex;flex-direction:column;align-items:center;gap:1.5px;font-size:9px;color:#ddd;direction:rtl}
+.rvals label{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:9px;color:#ddd;direction:rtl}
+.rvals label:first-child{align-items:flex-start}.rvals label:last-child{align-items:flex-end}
 .rplace{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 8px;margin-top:6px;align-items:center}
 .rplace label{display:grid;grid-template-columns:minmax(0,1fr) 62px 16px;gap:4px;align-items:center;font-size:9.5px}
 .rplace input{text-align:center;direction:ltr}
 .rplace i{font-style:normal;color:var(--mut)}
-.rvals input{width:100%;max-width:120px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:11.9px;direction:ltr}
+.rvals input{width:60px;min-height:15px;height:15px;padding:0 3px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:10px;direction:ltr}
 </style>
 <div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true">دليل منخفضات ومرتفعات الغلاف</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false">دليل مرونة ردة الفعل الفيزيائية</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false">الورق</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false">المخطط المشرّح</button></div>
 <div id="tRel" class="tpane">
@@ -357,11 +358,12 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="seg" id="bType"><button data-b="none">بدون ثقوب</button><button data-b="stitch">خياطة</button><button data-b="zip">سستة / حلقات</button></div>
 <div class="f2"><span>جهة التجليد</span><span class="seg" id="bSide"><button data-s="auto">تلقائي</button><button data-s="right">يمين</button><button data-s="left">يسار</button><button data-s="top">أعلى</button></span></div>
 <div id="bStitch">
-<div class="f2"><span>عدد الغرز</span><input id="bN" inputmode="numeric"><span>قطر الخرم</span><input id="bD" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>قطر الخرم</span><input id="bD" inputmode="decimal"><i>مم</i></div>
 </div>
 <div id="bZip">
-<div class="f2"><span>حجم السستة</span><input id="bZ" inputmode="decimal"><i>مم</i><span>= خرم</span><b id="bZh" style="direction:ltr"></b><i>مم</i><span>كل</span><b id="bZp" style="direction:ltr"></b><i>مم</i></div>
+<div class="f2"><span>حجم السستة</span><input id="bZ" inputmode="decimal"><i>مم</i><span>= خرم</span><b id="bZh" style="direction:ltr"></b><i>مم</i></div>
 </div>
+<div class="f2"><span>عدد الثقوب</span><input id="bN" inputmode="numeric"></div>
 <div class="f2"><span>بُعد الثقوب عن الحافة</span><input id="bE" inputmode="decimal"><i>مم</i></div>
 <p class="hint">الثقوب تنقص من الورقة فعلًا (تشوفين الخلفية من خلالها)، وتطلع في ملف SVG دوائر قصّ.</p>
 </div>
@@ -1212,7 +1214,7 @@ const SECTIONS = {
 const secMax = sec => Math.max(0, ...sec.map(p => p[0]));
 /** her worked example: A4 paper (210 × 297) + 5 mm margin on every side → boards 220 × 307; spine = 120 sheets × 0.1 + 3 mm ease = 15;
  *  a flap a third of the page wide (70) before the first board. Order: flap · board · spine · board → 70 + 220 + 15 + 220 = 525 × 307 mm */
-const A4 = { pw: 210, ph: 297, m: 5, sheets: 120, cal: 0.1, ease: 3 };
+const A4 = { pw: 210, ph: 297, m: 5, sheets: 60, cal: 0.1, ease: 3 };
 function applyA4(st) {
   const W = A4.pw + 2 * A4.m, H = A4.ph + 2 * A4.m, S = +(A4.sheets * A4.cal + A4.ease).toFixed(1);
   st.pat = 'flaps'; st.P = Object.assign({}, PDEF, st.P || {}, { W, H, S, G: 0, FL: Math.round(A4.pw / 3), flapL: true, flapR: false });
@@ -1221,15 +1223,15 @@ function applyA4(st) {
 const defaults = () => ({
   pat: 'flaps', P: Object.assign({}, PDEF, { W: 220, H: 307, S: 15, G: 0, FL: 70, flapL: true, flapR: false }), svg: null,
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
-  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 3,
+  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 4,
   edge: { T: 8, sx: 1, prof: 's5', sec: SECTIONS.s5.sec.map(p => p.slice()), corner: 'round', r: 6 },
   relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
-  paper: { n: 120, cal: 0.1, W: 210, H: 297, mode: 4, flex: 'hi' },
+  paper: { n: 60, cal: 0.1, W: 210, H: 297, mode: 4, flex: 'hi' },
 });
 let ST = defaults();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {});
-    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3) { applyA4(ST); ST.v = 3; } } } catch (e) {}
+    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3 && s.v !== 4) applyA4(ST); if (s.v !== 4) { ST.paper.n = 60; ST.showPaper = true; ST.v = 4; } } } catch (e) {}
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }, 300); };
 
 // ── the cover as paths ──
@@ -1427,7 +1429,7 @@ function buildDiv() {
 }
 function size() { const r = host.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(host);
-(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+(function loop() { requestAnimationFrame(loop); stepPaper(); controls.update(); renderer.render(scene, camera); })();
 function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); const dist = (s * 0.5) / Math.tan(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect) * 1.05, dir = new THREE.Vector3(-0.18, 0.9, 0.85).normalize(); camera.position.copy(c).addScaledVector(dir, dist); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
 const triangulate = pts => THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
 const triangulateHoles = (c, holes) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(p[0], p[1])), holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
@@ -1490,25 +1492,82 @@ function recolor() { for (const m of coverG.children) { setFlexAttr(m.geometry);
 
 // ── paper: a line as wide as the sheet, drawn out along its height, repeated for every sheet ──
 let paperTris = 0;
-function paperSize() { const P = ST.paper, sp = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts[0]; const w = P.W > 0 ? P.W : sp ? (sp.x1 - sp.x0) - 3 : (SHAPE.bb[2] - SHAPE.bb[0]) / 2; const h = P.H > 0 ? P.H : sp ? (sp.y1 - sp.y0) - 6 : SHAPE.bb[3] - SHAPE.bb[1]; return [w, h]; }
+function paperSize() { const P = ST.paper, sp0 = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts[0], sp = sp0 && ST.rot ? { x0: sp0.y0, x1: sp0.y1, y0: sp0.x0, y1: sp0.x1 } : sp0; const w = P.W > 0 ? P.W : sp ? (sp.x1 - sp.x0) - 3 : (SHAPE.bb[2] - SHAPE.bb[0]) / 2; const h = P.H > 0 ? P.H : sp ? (sp.y1 - sp.y0) - 6 : SHAPE.bb[3] - SHAPE.bb[1]; return [w, h]; }
 function sheetGeo(w, h, segW, segH, colors) {
   const g = new THREE.PlaneGeometry(w, h, segW, segH); g.translate(w / 2, 0, 0);   // the spine edge at x = 0
   if (colors) { const P = g.attributes.position, c = new Float32Array(P.count * 3), lo = ST.flex.lo, to = ST.flex[ST.paper.flex];
     for (let i = 0; i < P.count; i++) { const k = flexColor(lo + (to - lo) * (P.getX(i) / w)); c.set(k, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
   return g;
 }
+// ── the open book: every sheet is the paper's line drawn out into a grid, hinged at the spine; she can grab a page and turn it ──
+let PAPER = null;
+const paperMatW = new THREE.MeshBasicMaterial({ color: 0x2ea8d8, wireframe: true, transparent: true, opacity: 0.35 });
 function buildPaper() {
-  paperG.children.slice().forEach(m => { m.geometry?.dispose(); paperG.remove(m); }); paperTris = 0;
-  if (!ST.showPaper) return;
-  const P = ST.paper, [w, h] = paperSize(), T = Math.max(0.01, P.n * P.cal), x0 = SHAPE.bb[2] + 30, segW = Math.max(1, Math.round(w / Math.max(2, ST.res * 4))), segH = Math.max(1, Math.round(h / Math.max(2, ST.res * 4)));
-  paperG.position.set(x0, 0, 0);
-  if (P.mode === 1) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, T), paperMat); m.position.set(w / 2, 0, T / 2); m.name = 'paper_block'; paperG.add(m); paperTris = 12; return; }
-  const shown = Math.min(P.n, 60), step = T / shown;
-  for (let k = 0; k < shown; k++) {
-    const g = sheetGeo(w, h, P.mode >= 3 ? segW : 1, P.mode >= 3 ? segH : 1, P.mode === 4);
-    const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.position.z = step * (k + 0.5); m.name = 'sheet_' + (k + 1); m.castShadow = m.receiveShadow = true; paperG.add(m); paperTris += g.index.count / 3;
-    if (P.mode >= 2) { const e = new THREE.LineSegments(P.mode === 2 ? new THREE.EdgesGeometry(g) : new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({ color: P.mode === 2 ? 0x8a8478 : 0x2ea8d8, transparent: true, opacity: P.mode === 2 ? 0.9 : 0.35 })); e.position.z = m.position.z + 0.01; paperG.add(e); }
+  paperG.children.slice().forEach(m => { if (!m.userData.sharedGeo) m.geometry?.dispose(); paperG.remove(m); }); paperTris = 0; PAPER = null;
+  if (!ST.showPaper || !SHAPE) return;
+  const P = ST.paper, [w, h] = paperSize(), N = clamp(Math.round(P.n), 1, 300), cal = Math.max(0.05, P.cal), Tc = Math.max(0.3, ST.edge.T);
+  const nu = Math.max(10, Math.round(w / Math.max(3, ST.res * 3))), nv = Math.max(4, Math.round(h / Math.max(8, ST.res * 8)));
+  const sp = SHAPE.parts.find(p => p.id === 'spine'), b = SHAPE.bb, cx = sp ? (sp.x0 + sp.x1) / 2 : (b[0] + b[2]) / 2, cy = sp ? (sp.y0 + sp.y1) / 2 : (b[1] + b[3]) / 2;
+  paperG.position.set(cx, cy, 0); paperG.rotation.set(0, 0, ST.rot ? Math.PI / 2 : 0);
+  const fore = ST.flex[P.flex] ?? 80, lo = ST.flex.lo, base = Tc + 0.4, zH = base + N * cal / 2 + 3;
+  const lam = w * (0.025 + 0.11 * (1 - fore / 100));   // floppier paper settles flat sooner after the spine
+  const half = Math.floor(N / 2), sheets = [];
+  // shared index + colours (every sheet has the same grid)
+  const idx = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const col = new Float32Array((nu + 1) * (nv + 1) * 3); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) col.set(flexColor(lo + (fore - lo) * i / nu), (j * (nu + 1) + i) * 3);
+  for (let k = 0; k < N; k++) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((nu + 1) * (nv + 1) * 3), 3)); g.setIndex(idx); if (P.mode === 4) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.name = 'sheet_' + (k + 1); m.castShadow = k % 6 === 0; m.receiveShadow = true; m.userData.k = k; paperG.add(m);
+    if (P.mode === 3) { const wm = new THREE.Mesh(g, paperMatW); wm.userData.sharedGeo = true; wm.raycast = () => {}; paperG.add(wm); }
+    sheets.push({ k, g, m, th: k < half ? Math.PI : 0, target: null, bend: 0, f0: 0, f1: 0 });
+    paperTris += idx.length / 3;
   }
+  PAPER = { sheets, w, h, nu, nv, N, cal, base, zH, lam, grab: null };
+  paperFloors(); for (const S of sheets) shapeSheet(S);
+}
+function paperFloors() {   // where each sheet would lie on the right stack (θ = 0) and on the left (θ = π), stacked in order
+  const S = PAPER.sheets, onL = S.map(s => s.target != null ? s.target > 1.5 : s.th > Math.PI / 2);
+  for (const s of S) { let r = 0, l = 0; for (const t of S) { if (t === s) continue; const L = onL[S.indexOf(t)]; if (!L && t.k > s.k) r++; if (L && t.k < s.k) l++; } s.f0 = PAPER.base + r * PAPER.cal; s.f1 = PAPER.base + l * PAPER.cal; }
+}
+function shapeSheet(S) {
+  const { w, h, nu, nv, zH, lam } = PAPER, pos = S.g.attributes.position.array, th = S.th, c = Math.cos(th), sn = Math.sin(th), zt = S.f0 + (S.f1 - S.f0) * (1 - c) / 2;
+  for (let i = 0; i <= nu; i++) {
+    const s = w * i / nu, drop = (zt - zH) * (1 - Math.exp(-s / lam)), lag = S.bend * w * 0.35 * (s / w) ** 2;   // the free edge trails behind while she pulls
+    const x = s * c + lag * sn, z = zH + s * sn + drop * Math.abs(c) - Math.abs(lag) * c * c * 0.4;
+    for (let j = 0; j <= nv; j++) { const q = (j * (nu + 1) + i) * 3; pos[q] = x; pos[q + 1] = -h / 2 + h * j / nv; pos[q + 2] = z; }
+  }
+  S.g.attributes.position.needsUpdate = true; S.g.computeVertexNormals(); S.g.computeBoundingSphere();
+}
+// grab a page: the top sheet of the side she touched follows her pointer; let go and it settles on the nearer side
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!PAPER || !ST.showPaper || e.button !== 0) return; const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(PAPER.sheets.map(s => s.m), false)[0]; if (!hit) return;
+  const lp = paperG.worldToLocal(hit.point.clone()), right = lp.x >= 0, S = PAPER.sheets;
+  const side = S.filter(s => (s.th > Math.PI / 2) === !right); if (!side.length) return;
+  const top = right ? side.reduce((a, b2) => b2.k < a.k ? b2 : a) : side.reduce((a, b2) => b2.k > a.k ? b2 : a);
+  // how far across the screen one page spans, to turn her drag into an angle
+  const A = paperG.localToWorld(new THREE.Vector3(0, 0, PAPER.zH)).project(camera), B = paperG.localToWorld(new THREE.Vector3(PAPER.w, 0, PAPER.zH)).project(camera);
+  const span = new THREE.Vector2((B.x - A.x) * r.width / 2, -(B.y - A.y) * r.height / 2);
+  PAPER.grab = { S: top, x: e.clientX, y: e.clientY, th0: top.th, span, last: e.clientX, lastY: e.clientY, t: performance.now() }; top.target = null;
+  controls.enabled = false; renderer.domElement.setPointerCapture(e.pointerId); e.stopPropagation();
+}, true);
+renderer.domElement.addEventListener('pointermove', e => {
+  const G = PAPER?.grab; if (!G) return; const L = Math.hypot(G.span.x, G.span.y) || 1, ux = G.span.x / L, uy = G.span.y / L;
+  const along = ((e.clientX - G.x) * ux + (e.clientY - G.y) * uy) / L;   // + towards the right stack's free edge
+  G.S.th = clamp(G.th0 - along * Math.PI * 0.9, 0, Math.PI);
+  const now = performance.now(), v = ((e.clientX - G.last) * ux + (e.clientY - G.lastY) * uy) / Math.max(1, now - G.t); G.S.bend = clamp(G.S.bend * 0.6 + v * 0.25, -0.6, 0.6); G.last = e.clientX; G.lastY = e.clientY; G.t = now;
+  shapeSheet(G.S);
+});
+const dropPage = () => { const G = PAPER?.grab; if (!G) return; G.S.target = G.S.th > Math.PI / 2 ? Math.PI : 0; PAPER.grab = null; controls.enabled = true; paperFloors(); };
+renderer.domElement.addEventListener('pointerup', dropPage); renderer.domElement.addEventListener('pointercancel', dropPage);
+let lastT = performance.now();
+function stepPaper() {
+  const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (!PAPER) return; let landed = false;
+  for (const S of PAPER.sheets) { if (S.target == null) continue; const d = S.target - S.th; S.th += d * Math.min(1, dt * 7); S.bend *= Math.pow(0.02, dt);
+    if (Math.abs(d) < 0.002 && Math.abs(S.bend) < 0.01) { S.th = S.target; S.bend = 0; S.target = null; landed = true; } shapeSheet(S); }
+  if (landed) { paperFloors(); for (const S of PAPER.sheets) shapeSheet(S); }
 }
 
 // ── 2D drawings in the panels ──
@@ -1765,12 +1824,12 @@ const PAGE_DEF = () => ({
   fx: { grain: 35, fib: 25, age: 20, spot: 8, seed: 7 },
   vec: { type: 'dots', fs: 11, lead: 1.6, per: 2, col: '#7f8ea6', w: 0.25, op: 70, blend: 'multiply', m: { t: 14, b: 12, i: 16, o: 10 } },
   font: { all: true, text: 'هذا سطر تجريبي يوضّح شكل الخط على الأسطر\nوالسطر الثاني يكمل الفكرة بهدوء', lines: 2, col: '#27221c', fx: 'vary', op: 88, vary: 40 },
-  bind: { type: 'stitch', side: 'auto', n: 5, d: 1.6, z: 5, e: 6 },
+  bind: { type: 'stitch', side: 'auto', n: 6, d: 1.6, z: 5, e: 6 },
   secs: [{ id: uid(), name: 'القسم الأول', pages: 40 }, { id: uid(), name: 'القسم الثاني', pages: 40 }, { id: uid(), name: 'القسم الثالث', pages: 40 }],
   div: { col: '#8a5a44', h: 22, out: 9, in: 18, name: true, img: null, cut: true, tol: 40, mask: true, grow: 3, frame: 1.5, leather: true, die: false, sc: 100, x: 0, y: 0, pins: [] },
   view: { mode: 'page', side: 'r', sec: 0 },
 });
-ST.page = (() => { const d = PAGE_DEF(), s = ST.page || {}; const o = Object.assign(d, s); for (const k of ['fx', 'vec', 'font', 'bind', 'div', 'view']) o[k] = Object.assign(PAGE_DEF()[k], s[k] || {}); o.vec.m = Object.assign(PAGE_DEF().vec.m, (s.vec || {}).m || {}); if (!Array.isArray(o.secs) || !o.secs.length) o.secs = PAGE_DEF().secs; return o; })();
+ST.page = (() => { const d = PAGE_DEF(), s = ST.page || {}; const o = Object.assign(d, s); for (const k of ['fx', 'vec', 'font', 'bind', 'div', 'view']) o[k] = Object.assign(PAGE_DEF()[k], s[k] || {}); o.vec.m = Object.assign(PAGE_DEF().vec.m, (s.vec || {}).m || {}); if (!Array.isArray(o.secs) || !o.secs.length) o.secs = PAGE_DEF().secs; if (!o.v6) { o.bind.n = 6; o.v6 = 1; } return o; })();
 const PG = ST.page;
 const pgCv = $('#pgCv'), PT_MM = 25.4 / 72;
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -1826,7 +1885,7 @@ function holes(W, H) {   // the binding holes, along the binding edge
   const B = PG.bind; if (B.type === 'none') return []; const s = bindSide(), L = s === 'top' ? W : H, out = [];
   let d, pos = [];
   if (B.type === 'stitch') { d = B.d; const n = Math.max(2, Math.round(B.n)), m = Math.min(25, L * 0.12); for (let i = 0; i < n; i++) pos.push(m + (L - 2 * m) * i / (n - 1)); }
-  else { d = B.z + 1; const p = B.z * 2.5, n = Math.max(2, Math.floor((L - 2 * p) / p) + 1), st = (L - (n - 1) * p) / 2; for (let i = 0; i < n; i++) pos.push(st + i * p); }
+  else { d = B.z + 1; const n = Math.max(2, Math.round(B.n)), m = Math.min(25, L * 0.12); for (let i = 0; i < n; i++) pos.push(m + (L - 2 * m) * i / (n - 1)); }   // one hole for every ring / zipper stop
   for (const t of pos) out.push(s === 'left' ? [B.e, t, d / 2] : s === 'right' ? [W - B.e, t, d / 2] : [t, B.e, d / 2]);
   return out;
 }
@@ -1857,7 +1916,7 @@ function drawTab(g, r, k, name) {
   if (D.name && name) { g.fillStyle = '#f3e6cc'; g.font = `600 ${Math.min(r.f === 'bottom' ? r.w : r.h, 22) * 0.36 * k}px ${famAll()}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
     const outMid = r.f === 'right' ? x + w - (D.out * k) / 2 - 1 * k : r.f === 'left' ? x + (D.out * k) / 2 + 1 * k : 0;
     if (r.f === 'bottom') { g.translate(x + w / 2, y + h - (D.out * k) / 2); g.rotate(-Math.PI / 2); g.fillText(name, 0, 0); }
-    else { const tw = g.measureText(name).width, room = (D.out + D.in - 4) * k; g.fillText(name, tw > D.out * k ? x + w / 2 : outMid, y + h / 2, room); } }
+    else { g.font = `600 ${Math.min(r.h * 0.34, 7) * k}px ${famAll()}`; const tw = g.measureText(name).width, room = (D.out + D.in - 3) * k; g.fillText(name, tw > (D.out - 2) * k ? x + w / 2 : outMid, y + h / 2, room); } }
   g.restore();
 }
 // ── the picture on the divider page: background cut away, a mask around it (extra size + frame), optionally in the tab's leather ──
@@ -1967,7 +2026,7 @@ function renderPageCtl() {
   segIn('#bType', 'data-b', () => B.type, v => B.type = v); segIn('#bSide', 'data-s', () => B.side, v => B.side = v);
   $('#bStitch').hidden = B.type !== 'stitch'; $('#bZip').hidden = B.type !== 'zip';
   numIn('#bN', () => B.n, v => B.n = Math.max(2, Math.round(v))); numIn('#bD', () => B.d, v => B.d = v); numIn('#bZ', () => B.z, v => B.z = Math.max(1, v)); numIn('#bE', () => B.e, v => B.e = v);
-  $('#bZh').textContent = fmt(B.z + 1, 1); $('#bZp').textContent = fmt(B.z * 2.5, 1);
+  $('#bZh').textContent = fmt(B.z + 1, 1);
   $('#secList').innerHTML = PG.secs.map((s, i) => `<div class="srow"><input value="${s.name.replace(/"/g, '&quot;')}" data-sn="${i}" aria-label="اسم القسم"><input value="${s.pages}" data-sp="${i}" inputmode="numeric" aria-label="عدد الصفحات"><button class="b" data-sd="${i}" aria-label="حذف القسم">×</button></div>`).join('');
   $$('[data-sn]').forEach(el => el.onchange = () => { PG.secs[+el.dataset.sn].name = el.value; save(); renderPageCtl(); drawPage(); });
   $$('[data-sp]').forEach(el => el.onchange = () => { const v = Math.round(num(el.value)); if (v > 0) PG.secs[+el.dataset.sp].pages = v; save(); renderPageCtl(); });
