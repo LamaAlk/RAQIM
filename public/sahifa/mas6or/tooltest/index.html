@@ -148,7 +148,9 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rplace i{font-style:normal;color:var(--mut)}
 .rvals input{width:100%;max-width:120px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:11.9px;direction:ltr}
 </style>
-<h2>لوحة دليل منخفضات ومرتفعات الغلاف</h2>
+<h2>دليل المنخفضات والمرونة</h2>
+<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true">دليل منخفضات ومرتفعات الغلاف</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false">دليل مرونة ردة الفعل الفيزيائية</button></div>
+<div id="tRel" class="tpane">
 <div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button><span class="rnote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
 <canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas>
 <div class="rbar"></div>
@@ -164,9 +166,8 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
 <div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
-</section>
-
-<section class="pn" id="pFlex">
+</div>
+<div id="tFlx" class="tpane" hidden>
 <style>
 #flexCv{width:100%;display:block;border-radius:10px;touch-action:none}
 .fbar{height:14px;border-radius:8px;margin:6px 0 4px;background:linear-gradient(90deg,var(--hi),var(--mid),var(--lo))}
@@ -177,13 +178,13 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .fl button{background:#555;border:0;border-radius:7px;min-height:20px;cursor:pointer}
 .dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.dot.hi{background:var(--hi)}.dot.mid{background:var(--mid)}.dot.lo{background:var(--lo)}
 </style>
-<h2>لوحة دليل مرونة ردة الفعل الفيزيائية</h2>
 <canvas id="flexCv" aria-label="خريطة المرونة"></canvas>
 <div class="fbar"></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
 <div class="row" style="margin-top:5px"><button class="b" data-addflex="hi">+ خط حرّ</button><button class="b" data-addflex="mid">+ خط وسط</button><button class="b" data-addflex="lo">+ خط ثابت</button><button class="b" id="flexReset">البداية</button></div>
 <div id="flexList"></div>
 <p class="hint">اسحبي نقطتي كل خط. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
+</div>
 </section>
 
 <section class="pn" id="pEdge">
@@ -191,7 +192,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .egrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6px}
 #edgeCv{width:100%;display:block;border-radius:10px;background:#2b2b2b;touch-action:none}
 #profs2{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:4px}
-#profs2[hidden],#pats[hidden]{display:none}
+#profs2[hidden],#pats[hidden],.tpane[hidden]{display:none}
 #profs2 .pf{min-height:70px;align-content:center}
 #profs2 .pf svg{width:48px;height:48px}
 .tabs{display:flex;gap:3px;margin:0 0 5px;border-bottom:1px solid var(--line)}
@@ -1535,7 +1536,7 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
-$$('.tabs .tab').forEach(t => t.onclick = () => { $$('.tabs .tab').forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); });
+$$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); drawFlex(); drawRelief(); });
 $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
