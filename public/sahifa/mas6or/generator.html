@@ -158,6 +158,11 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
       <button class="btn ghost" data-exp="glb">GLB</button>
     </div>
     <div class="btns" id="m6Row" hidden><button class="btn" id="toMas6or">ضعه على الطاولة في مسطور</button></div>
+    <h3>نوماد Sculpt على الآيباد</h3>
+    <p class="hint">ملف GLB بالمقاس الحقيقي (بالمتر)، كل جزء من الكتاب مجسّم مستقل في مشهد نوماد. على الآيباد: «جهّزي» ثم «افتحيه في نوماد» واختاري <b>Nomad Sculpt</b> من قائمة المشاركة.</p>
+    <label class="tog"><input type="checkbox" id="nomadColor"> لوّني الغلاف بشبكية الغلاف (ألوان رؤوس يقرؤها نوماد)</label>
+    <div class="btns"><button class="btn ghost" id="nomadPrep">جهّزي الملف لنوماد</button><button class="btn" id="nomadGo" hidden>افتحيه في نوماد</button></div>
+    <p class="hint" id="nomadHint" hidden></p>
     <h3>المخطط والخرائط</h3>
     <div class="btns">
       <button class="btn ghost" id="expSheet">المخطط المشرّح PNG</button>
@@ -1395,6 +1400,38 @@ if (window.parent !== window) {
     $('#ovl').style.display = 'none';
   };
 }
+// ── Nomad Sculpt on the iPad: build the GLB first, then hand it over with the share sheet (Safari only allows sharing
+// right after a tap, and building takes seconds); elsewhere the .glb is saved as it is (not zipped) for Nomad's Import ──
+let nomadFile = null;
+$('#nomadPrep').onclick = async () => {
+  $('#ovl').style.display = 'grid'; $('#ovlTxt').textContent = 'جاري تجهيز الملف لنوماد…'; await new Promise(r => setTimeout(r, 60));
+  try {
+    const M = exportModel(ST.expRes);
+    if ($('#nomadColor').checked) M.root.traverse(o => {   // the grid as vertex colours (COLOR_0), on the cover only
+      const f = o.isMesh && o.geometry.getAttribute('flex'); if (!f) return;
+      const c = new Float32Array(f.count * 3); for (let i = 0; i < f.count; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = f.getX(i);
+      o.geometry = o.geometry.clone(); o.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      o.material = o.material.clone(); o.material.vertexColors = true; o.material.color.set('#ffffff');
+    });
+    const data = await glbOf(M.root), name = fname('glb').replace(/[^\w.\-]+/g, '-');
+    nomadFile = new File([data], name, { type: 'model/gltf-binary' });
+    const canShare = !!navigator.canShare?.({ files: [nomadFile] });
+    $('#nomadGo').hidden = false; $('#nomadGo').textContent = canShare ? 'افتحيه في نوماد' : 'نزّلي ملف GLB';
+    $('#nomadHint').hidden = false;
+    $('#nomadHint').innerHTML = `جاهز: ${name} · ${(data.byteLength / 1048576).toFixed(1)} MB. ` + (canShare
+      ? 'اضغطي «افتحيه في نوماد» واختاري Nomad Sculpt. إن لم يظهر: «حفظ في الملفات» ثم من نوماد: الملفات ← Import.'
+      : 'على هذا الجهاز لا توجد قائمة مشاركة للملفات: نزّليه ثم افتحيه في نوماد من Files ← Import.');
+  } catch (e) { console.error(e); $('#nomadHint').hidden = false; $('#nomadHint').textContent = 'تعذّر التجهيز: ' + e.message; }
+  $('#ovl').style.display = 'none';
+};
+$('#nomadGo').onclick = async () => {
+  if (!nomadFile) return;
+  if (navigator.canShare?.({ files: [nomadFile] })) {
+    try { await navigator.share({ files: [nomadFile], title: 'مولّد الكتب' }); return; }
+    catch (e) { if (e.name === 'AbortError') return; console.warn('[kitab] share', e); }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(nomadFile); a.download = nomadFile.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+};
 $('#expRes').value = String(ST.expRes); $('#pvRes').value = String(ST.pvRes);
 $('#expRes').onchange = e => { ST.expRes = +e.target.value; save(); };
 $('#pvRes').onchange = e => { ST.pvRes = +e.target.value; changed(); };
