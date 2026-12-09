@@ -99,7 +99,8 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
     <button data-s="0" class="on"><b>1</b>التخطيط والغلاف</button>
     <button data-s="1"><b>2</b>السماكة والكتاب</button>
     <button data-s="2"><b>3</b>الإطارات التضاريسية</button>
-    <button data-s="3"><b>4</b>التصدير</button>
+    <button data-s="3"><b>4</b>شبكية الغلاف</button>
+    <button data-s="4"><b>5</b>التصدير</button>
   </nav>
 </header>
 <aside id="side">
@@ -133,8 +134,14 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
     <button class="addbtn" id="addLayer">+ إضافة طبقة إطار لهذا السطح</button>
     <input type="file" id="fileIn" accept="image/*" hidden>
   </section>
+  <section class="stage" id="stFlex">
+    <h2>المرحلة ٤ — شبكية الغلاف</h2>
+    <p class="hint">خريطة حركة الغلاف: <b style="color:var(--pos)">الأبيض</b> يتحرّك وينثني بحرية، و<b style="color:#9fb6cc">الأسود</b> ثابت لا يتحرّك، والرمادي بينهما. تُبنى من تدرّجات خطية وشعاعية فوق قيمة أساس، كل تدرّج يمزج قيمته فوق ما قبله.</p>
+    <canvas id="flexPv" style="width:100%;height:auto;border-radius:8px;background:#000;display:block;margin:4px 0 8px"></canvas>
+    <div id="flexCtl"></div>
+  </section>
   <section class="stage" id="st3">
-    <h2>المرحلة ٤ — التصدير</h2>
+    <h2>المرحلة ٥ — التصدير</h2>
     <p class="hint">المعاينة تعمل بدقة خفيفة. عند التصدير يُعاد توليد المجسّم بالدقة المختارة ويخرج مغلقًا (Watertight) وجاهزًا للطباعة أو للبلندر.</p>
     <div class="row"><label>دقة التصدير</label><select id="expRes">
       <option value="0.4">متوسطة — 0.4 مم</option>
@@ -155,6 +162,7 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
     <div class="btns">
       <button class="btn ghost" id="expSheet">المخطط المشرّح PNG</button>
       <button class="btn ghost" id="expHM">خرائط الارتفاع PNG</button>
+      <button class="btn ghost" id="expFlex">شبكية الغلاف PNG</button>
     </div>
     <h3>المشروع</h3>
     <div class="btns">
@@ -851,7 +859,7 @@ function thumb(key, size = 64) {
 // ================= State =================
 const defaults = () => ({
   shape: { layout: 'rrect', width: 150, height: 210, radius: 10, param: 0.5, thickness: 28, spine: 26 },
-  mode: 'slab', book: bookDefaults(),
+  mode: 'slab', book: bookDefaults(), flex: flexDefaults(),
   edge: { same: true, front: { prof: 'ogee', width: 6, depth: 4 }, back: { prof: 'ogee', width: 6, depth: 4 } },
   layers: [
     L('front', 'غرزة الإطار', 'stitch2', { offset: 6, width: 10, white: 1.0, black: -0.5 }),
@@ -868,7 +876,36 @@ let ST = defaults();
 let curSurf = 'front', openLayer = ST.layers[0].id;
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(ST)); } catch (e) {} }
 function loadSaved() { try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && s.shape && s.layers) ST = Object.assign(defaults(), s); } catch (e) {} fixState(); }
-function fixState() { ST.shape.spine ??= 26; ST.book = Object.assign(bookDefaults(), ST.book || {}); ST.mode ??= 'slab'; }
+// «شبكية الغلاف»: how the cover moves — white moves freely, black stays put; linear and radial gradients over a base
+function flexDefaults() {   // like her leather notebook: free corners, a stiff spine and a stiff band where the elastic presses
+  return { show: false, base: 0.82, items: [
+    { id: uid(), type: 'radial', name: 'زوايا حرّة', cx: 0, cy: 0, r: 60, soft: 1, value: 1, on: true, mirror: 'xy' },
+    { id: uid(), type: 'linear', name: 'الكعب', axis: 'x', at: 'spine', pos: 0.5, width: 26, falloff: 14, value: 0.5, on: true },
+    { id: uid(), type: 'linear', name: 'رباط المطاط', axis: 'y', pos: 0.5, width: 8, falloff: 22, value: 0.5, on: true },
+  ] };
+}
+/** the map at a sheet point (mm); bb = the outline's bounds, DL = the unfolded layout (for «at the spine») */
+function flexAt(F, x, y, bb, DL) {
+  const sm = (a, b, t) => { if (b <= a) return t >= b ? 1 : 0; const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const W = bb[2] - bb[0], H = bb[3] - bb[1];
+  let v = F.base;
+  for (const g of F.items) {
+    if (g.on === false) continue;
+    let w = 0;
+    if (g.type === 'linear') {
+      let c; if (g.at === 'spine') c = g.axis === 'x' ? (DL ? (DL.parts.find(p => p.id === 'spine').x0 + DL.parts.find(p => p.id === 'spine').x1) / 2 : bb[0]) : (bb[1] + bb[3]) / 2;
+      else c = g.axis === 'x' ? bb[0] + g.pos * W : bb[1] + g.pos * H;
+      const d = Math.abs((g.axis === 'x' ? x : y) - c);
+      w = 1 - sm(g.width / 2, g.width / 2 + g.falloff, d);
+    } else {
+      const pts = [[g.cx, g.cy]]; if (g.mirror === 'xy') pts.push([1 - g.cx, g.cy], [g.cx, 1 - g.cy], [1 - g.cx, 1 - g.cy]); else if (g.mirror === 'x') pts.push([1 - g.cx, g.cy]); else if (g.mirror === 'y') pts.push([g.cx, 1 - g.cy]);
+      for (const [cx, cy] of pts) { const d = Math.hypot(x - (bb[0] + cx * W), y - (bb[1] + cy * H)); w = Math.max(w, 1 - sm(g.r * (1 - g.soft), g.r, d)); }
+    }
+    v = v + (g.value - v) * w;
+  }
+  return Math.min(1, Math.max(0, v));
+}
+function fixState() { ST.flex = ST.flex && ST.flex.items ? ST.flex : flexDefaults(); ST.shape.spine ??= 26; ST.book = Object.assign(bookDefaults(), ST.book || {}); ST.mode ??= 'slab'; }
 function colorRow(parent, label, obj, key, onCh) {
   const r = document.createElement('div'); r.className = 'row';
   r.innerHTML = `<label>${label}</label><input type="color" style="grid-column:2/4;width:100%;height:26px;background:none;border:1px solid var(--line);border-radius:5px">`;
@@ -895,6 +932,7 @@ function toggle(parent, label, obj, key, onCh) {
 }
 
 // ---- stage nav ----
+$$('#steps button').forEach(b => b.addEventListener('click', () => requestAnimationFrame(drawFlexPv)));
 $$('#steps button').forEach(b => b.onclick = () => { $$('#steps button').forEach(x => x.classList.toggle('on', x === b)); $$('.stage').forEach((s, i) => s.classList.toggle('on', i == b.dataset.s)); });
 
 // ---- stage 1 ----
@@ -1131,16 +1169,29 @@ function fitView() { const b = new THREE.Box3().setFromObject(group), s = b.getS
 (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
 
 function triangulate(pts) { return THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); }
+const flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+const bbOf = pts => { const b = [1e9, 1e9, -1e9, -1e9]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } return b; };
+/** the cover's meshes with the map on every vertex: 'flex' (0 fixed … 1 free, exported in the GLB as _FLEX), and the
+ *  grey colours when she shows it on the model */
+function coverGeos(B) {
+  const bb = bbOf(B.fine.pts), F = ST.flex;
+  return B.meshes.map(m => { const g = toGeo(m), P = m.pos, n = P.length / 3, f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = flexAt(F, P[i * 3], P[i * 3 + 1], bb, B.DL);
+    g.setAttribute('flex', new THREE.BufferAttribute(f, 1));
+    if (F.show) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = Math.pow(f[i], 2.2); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    g.name = m.name; return g; });
+}
+const coverMat = () => ST.flex.show ? flexMat : mat;
 function toGeo(m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); return g; }
 function coverShape() { const S = Object.assign({}, ST.shape); if (ST.mode === 'book' && !Core.isDieline(S.layout)) S.thickness = ST.book.board; return S; }
 function makeBuild(res) { const S = coverShape(); return Core.build(S, edgeLayers(S.thickness).concat(ST.layers), IMGS, res, triangulate, { fill: ST.mode === 'book' && Core.isDieline(S.layout) }); }
 // the whole book around a cover build (z up, mm)
 let bookMats = null;
 function makeBook(B) {
-  const S = coverShape(), geos = B.meshes.map(toGeo);
+  const S = coverShape(), geos = coverGeos(B);
   let topZ = 0; const fp = B.meshes[0].pos; for (let i = 2; i < fp.length; i += 3) topZ = Math.max(topZ, fp[i]);
   if (bookMats) for (const k of ['paper', 'metal', 'coil', 'dark', 'elastic', 'tape', 'tapeDark', 'edge']) { bookMats[k].map?.dispose(); bookMats[k].dispose(); }
-  bookMats = bookMaterials(ST.book, mat);
+  bookMats = bookMaterials(ST.book, coverMat());
   const outline = Core.resample(Core.rawOutline(S), 1).pts;
   return buildBook({ B: ST.book, cover: { geos, T: S.thickness, topZ, radius: S.radius }, outline, DL: B.DL, mats: bookMats });
 }
@@ -1174,13 +1225,14 @@ function rebuild() {
     try { const R = makeBook(B); group.add(R.root); R.root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); showBookInfo(R.info); extra = ` · سماكة الكتاب ${R.info.total.toFixed(1)} مم`; }
     catch (e) { console.error(e); $('#status').textContent = 'تعذّر بناء الكتاب: ' + e.message; $('#busy').style.display = 'none'; return; }
   } else {
-    B.meshes.forEach(m => { const mesh = new THREE.Mesh(toGeo(m), mat); mesh.name = m.name; group.add(mesh); });
+    coverGeos(B).forEach(g => { const mesh = new THREE.Mesh(g, coverMat()); mesh.name = g.name; group.add(mesh); });
     tris = B.meshes.reduce((s, m) => s + m.idx.length / 3, 0);
   }
   $('#status').textContent = `المحيط ${B.perim.toFixed(1)} مم · ${Math.round(tris).toLocaleString('ar')} مثلث${extra} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').style.display = 'none';
   if (firstFit) { fitView(); firstFit = false; }
   if (view === '2d') drawSheet();
+  drawFlexPv();
 }
 $('#wire').onclick = e => { mat.wireframe = !mat.wireframe; e.target.classList.toggle('on'); };
 $('#flip').onclick = () => { flipped = !flipped; group.rotation.x = flipped ? Math.PI / 2 : -Math.PI / 2; };
@@ -1293,8 +1345,9 @@ const fname = ext => `kitab-${ST.shape.layout}-${ST.shape.width}x${ST.shape.heig
 /** what is exported: the cover alone, or the whole book (z up, mm) */
 function exportModel(res) {
   const B = makeBuild(res);
-  if (ST.mode !== 'book') { const root = new THREE.Group(); B.meshes.forEach(m => { const ms = new THREE.Mesh(toGeo(m), new THREE.MeshStandardMaterial({ color: ST.color, roughness: .58 })); ms.name = m.name; root.add(ms); }); return { root, meshes: B.meshes }; }
-  const R = makeBook(B); return { root: R.root, meshes: bakeMeshes(R.root) };
+  if (ST.mode !== 'book') { const root = new THREE.Group(), m0 = new THREE.MeshStandardMaterial({ color: ST.color, roughness: .58 }); coverGeos(B).forEach(g => { g.deleteAttribute('color'); const ms = new THREE.Mesh(g, m0); ms.name = g.name; root.add(ms); }); return { root, meshes: B.meshes }; }
+  const show = ST.flex.show; ST.flex.show = false; const R = makeBook(B); ST.flex.show = show;
+  return { root: R.root, meshes: bakeMeshes(R.root) };
 }
 async function glbOf(root) { const gr = new THREE.Group(); gr.rotation.x = -Math.PI / 2; gr.add(root); gr.scale.setScalar(0.001); return new GLTFExporter().parseAsync(gr, { binary: true }); }
 function stl(B) {
@@ -1353,7 +1406,65 @@ $('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return
 let armReset = 0; $('#resetProj').onclick = e => { if (Date.now() - armReset > 4000) { armReset = Date.now(); e.target.textContent = 'اضغطي مجددًا للتأكيد'; setTimeout(() => e.target.textContent = 'إعادة الضبط', 4000); return; } armReset = 0; e.target.textContent = 'إعادة الضبط'; ST = defaults(); boot2(); };
 
 async function loadCustom() { for (const [k, v] of Object.entries(ST.custom || {})) await loadDataUrl(k, v.name, v.url); }
-function boot2() { mat.color.set(ST.color); $('#matColor').value = ST.color; openLayer = ST.layers[0]?.id; renderLayouts(); renderShapeCtl(); renderEdge(); renderThick(); renderLayers(); firstFit = true; changed(); }
+// ── the cover grid stage: preview on the cover's outline, and its gradients ──
+function flexCanvas(maxW) {
+  const B = lastBuild; if (!B) return null;
+  const bb = bbOf(B.fine.pts), W = bb[2] - bb[0], H = bb[3] - bb[1], k = Math.min(maxW / W, 2.5), cw = Math.max(2, Math.round(W * k)), ch = Math.max(2, Math.round(H * k));
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d'), id = g.createImageData(cw, ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const v = flexAt(ST.flex, bb[0] + (x + .5) / k, bb[3] - (y + .5) / k, bb, B.DL) * 255, i = (y * cw + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  // only inside the cover; fold lines on top
+  g.globalCompositeOperation = 'destination-in'; g.beginPath(); B.fine.pts.forEach((p, i) => { const X = (p[0] - bb[0]) * k, Y = (bb[3] - p[1]) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.fill();
+  g.globalCompositeOperation = 'source-over';
+  if (B.DL) { g.setLineDash([5, 4]); g.strokeStyle = 'rgba(217,178,106,.8)'; for (const fx of B.DL.folds) { g.beginPath(); g.moveTo((fx - bb[0]) * k, 0); g.lineTo((fx - bb[0]) * k, ch); g.stroke(); } }
+  return cv;
+}
+function drawFlexPv() {
+  const pv = $('#flexPv'); if (!pv || !pv.offsetParent) return; const cv = flexCanvas(Math.max(200, pv.clientWidth * 1.5)); if (!cv) return;
+  pv.width = cv.width; pv.height = cv.height; const g = pv.getContext('2d'); g.fillStyle = '#121417'; g.fillRect(0, 0, pv.width, pv.height); g.drawImage(cv, 0, 0);
+}
+let openFlex = null;
+function renderFlex() {
+  const c = $('#flexCtl'); c.innerHTML = ''; const F = ST.flex;
+  const re = () => { save(); drawFlexPv(); if (F.show) changed(); };
+  toggle(c, 'إظهارها على المجسّم (رمادي من الأسود إلى الأبيض)', F, 'show', () => { save(); changed(); });
+  row(c, 'قيمة الأساس', F, 'base', 0, 1, 0.01, re, '0 أسود · 1 أبيض');
+  const btns = document.createElement('div'); btns.className = 'btns'; btns.style.margin = '8px 0';
+  btns.innerHTML = '<button class="btn ghost" data-a="linear">+ تدرّج خطي</button><button class="btn ghost" data-a="radial">+ تدرّج شعاعي</button><button class="btn ghost" data-a="preset">مثل الدفتر الجلدي</button>';
+  btns.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.a === 'preset') { ST.flex = Object.assign(flexDefaults(), { show: F.show }); renderFlex(); re(); changed(); return; }
+    const g = b.dataset.a === 'linear' ? { id: uid(), type: 'linear', name: 'تدرّج خطي', axis: 'x', pos: 0.5, width: 10, falloff: 20, value: 0, on: true } : { id: uid(), type: 'radial', name: 'تدرّج شعاعي', cx: 0.5, cy: 0.5, r: 40, soft: 1, value: 0, on: true, mirror: 'none' };
+    F.items.push(g); openFlex = g.id; renderFlex(); re();
+  });
+  c.appendChild(btns);
+  F.items.forEach((g, k) => {
+    const el = document.createElement('div'); el.className = 'layer' + (openFlex === g.id ? ' open' : '') + (g.on === false ? ' off' : '');
+    el.innerHTML = `<div class="lh"><span style="width:26px;height:26px;border-radius:${g.type === 'radial' ? '50%' : '4px'};background:${g.type === 'radial' ? 'radial-gradient(#fff,#000)' : 'linear-gradient(90deg,#000,#fff,#000)'};flex:none"></span><input class="nm" value="${g.name.replace(/"/g, '&quot;')}"><button class="ib" data-a="en">${g.on === false ? 'إظهار' : 'إخفاء'}</button><button class="ib" data-a="up">▲</button><button class="ib" data-a="del">✕</button></div><div class="lb"></div>`;
+    const nm = el.querySelector('.nm'); nm.onclick = e => e.stopPropagation(); nm.onchange = () => { g.name = nm.value; save(); };
+    el.querySelector('.lh').onclick = e => { if (e.target.closest('button')) return; openFlex = openFlex === g.id ? null : g.id; renderFlex(); };
+    el.querySelectorAll('.lh button').forEach(b => b.onclick = () => { const a = b.dataset.a;
+      if (a === 'en') g.on = g.on === false; if (a === 'del') F.items.splice(k, 1); if (a === 'up' && k > 0) { F.items[k] = F.items[k - 1]; F.items[k - 1] = g; }
+      renderFlex(); re(); });
+    const lb = el.querySelector('.lb');
+    if (openFlex === g.id) {
+      row(lb, 'القيمة', g, 'value', 0, 1, 0.01, re, '0 ثابت · 1 حرّ');
+      if (g.type === 'linear') {
+        selectRow(lb, 'الاتجاه', g, 'axis', [['x', 'شريط رأسي (عبر العرض)'], ['y', 'شريط أفقي (عبر الطول)']], () => { renderFlex(); re(); });
+        if (g.axis === 'x' && lastBuild?.DL) toggle(lb, 'على منتصف الكعب', g, 'at', () => { g.at = g.at ? 'spine' : undefined; renderFlex(); re(); });
+        if (g.at !== 'spine') row(lb, 'الموضع', g, 'pos', 0, 1, 0.005, re, '0–1');
+        row(lb, 'عرض الشريط', g, 'width', 0, 300, 0.5, re, 'مم'); row(lb, 'التدرّج حوله', g, 'falloff', 0, 300, 0.5, re, 'مم');
+      } else {
+        row(lb, 'المركز أفقيًّا', g, 'cx', -0.5, 1.5, 0.005, re, '0–1'); row(lb, 'المركز رأسيًّا', g, 'cy', -0.5, 1.5, 0.005, re, '0–1');
+        row(lb, 'نصف القطر', g, 'r', 1, 400, 0.5, re, 'مم'); row(lb, 'النعومة', g, 'soft', 0, 1, 0.01, re, '0 حادّ · 1 ناعم');
+        selectRow(lb, 'تكرار معكوس', g, 'mirror', [['none', 'بلا'], ['x', 'يمين ويسار'], ['y', 'أعلى وأسفل'], ['xy', 'الزوايا الأربع']], re);
+      }
+    }
+    c.appendChild(el);
+  });
+  requestAnimationFrame(drawFlexPv);
+}
+$('#expFlex').onclick = () => { const cv = flexCanvas(2400); if (cv) cv.toBlob(b => download(b, fname('cover-grid.png'))); };
+function boot2() { mat.color.set(ST.color); $('#matColor').value = ST.color; openLayer = ST.layers[0]?.id; renderFlex(); renderLayouts(); renderShapeCtl(); renderEdge(); renderThick(); renderLayers(); firstFit = true; changed(); }
 (async function boot() {
   buildLibrary();
   await loadDataUrl('a1', 'غرزة جانبية — صورتك', window.USER_ALPHAS.a1);
