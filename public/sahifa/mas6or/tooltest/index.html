@@ -50,7 +50,6 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
   #pRelief{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
   #pRelief .tpane{flex:1 1 0;min-height:0;overflow:auto}
   #pLay,#pEdge{flex:0 0 auto}
-  #pLay .lgrid{max-height:34vh;overflow:auto}
 }
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.cvbox{flex:none;height:260px}.sheets{flex:none;height:220px}#die{flex:none;height:260px}}
 </style>
@@ -803,7 +802,9 @@ const Core = (() => {
       const g = Math.max(0.25, res);
       const axis = (a, b, extra) => { const br = [a, b, ...(extra || []).filter(v => v > a + 1e-6 && v < b - 1e-6)].sort((p, q) => p - q), out = [a];
         for (let i = 0; i + 1 < br.length; i++) { const L = br[i + 1] - br[i]; if (L < 1e-6) continue; const n = Math.max(1, Math.ceil(L / g - 1e-9)); for (let k = 1; k <= n; k++) out.push(br[i] + L * k / n); } return out; };
-      const xs = axis(x0, x1, opts.gridX), ys = axis(y0, y1, opts.gridY), nx = xs.length, ny = ys.length;
+      // one square size everywhere: exactly g × g, laid from the middle of the cover outwards, so nothing is squeezed or stretched
+      const even = (a, b) => { const m = (a + b) / 2, n = Math.floor((b - m) / g + 1e-9), out = []; for (let k = -n; k <= n; k++) out.push(m + k * g); return out; };
+      const xs = opts.gridEven === false ? axis(x0, x1, opts.gridX) : even(x0, x1), ys = opts.gridEven === false ? axis(y0, y1, opts.gridY) : even(y0, y1), nx = xs.length, ny = ys.length;
       // corners usable: inside the inner ring and clear of it (so the strip between them triangulates cleanly)
       const segs = IR.map((p, i) => [p, IR[(i + 1) % IR.length]]);
       const inside = (x, y) => { let c = false; for (const [a, b] of segs) if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) c = !c; return c; };
