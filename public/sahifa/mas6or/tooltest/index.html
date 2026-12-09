@@ -69,7 +69,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .exp{margin-top:5px}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xGlb">المجسّم GLB</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -228,7 +228,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="lhead">حافة زاوية السمك</div>
 <div id="profs"></div>
 <div class="cvbox fixed"><canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas></div>
-<p class="hint">اسحبي النقاط لرسم المقطع، وانقري مرتين لإضافة نقطة.</p>
+<p class="hint">مقطع الحافة بنسبه الحقيقية. اسحبي النقاط، وانقري مرتين على الخط لإضافة نقطة.</p>
 </div>
 <div>
 <div class="lhead">حواف مخطط الهيكل من منظور رأسي</div>
@@ -782,8 +782,10 @@ const Core = (() => {
     // side rows (z from top)
     // the side wall's own section (like a plaster moulding): opts.sideProfile(t) → mm out (+) or in (−), t 0 top … 1 bottom
     const SP = opts.sideProfile || null;
-    const zs = SP ? sampleRange(T, [[0, T]], Math.max(0.05, Math.min(res, T / 48)), res) : sampleRange(T, side.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, Math.max(1.5, res * 4));
-    const sideH = (zt, u) => heightAt(side, zt, u) + (SP ? SP(zt / T) : 0);
+    // opts.section: her edge drawn as a path [[out mm, z 0 top … 1 bottom], …] from the top face round to the bottom face (it may lip past either)
+    const SEC = opts.section && opts.section.length >= 2 ? opts.section : null;
+    const zs = SEC ? SEC.map(p => p[1] * T) : SP ? sampleRange(T, [[0, T]], Math.max(0.05, Math.min(res, T / 48)), res) : sampleRange(T, side.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, Math.max(1.5, res * 4));
+    const sideH = (zt, u) => heightAt(side, zt, u) + (SEC ? (zt <= T / 2 ? SEC[0][0] : SEC[SEC.length - 1][0]) : SP ? SP(zt / T) : 0);
 
     const rel = opts.relief || null;   // «لوحة دليل منخفضات ومرتفعات الغلاف»: rel(x, y, isFront) in mm
     const fH = i => heightAt(front, 0, u0[i]) + (frontP.length ? partHeight(frontP, ring0[i][0], ring0[i][1]) : 0) + (rel ? rel(ring0[i][0], ring0[i][1], true) : 0);
@@ -887,7 +889,7 @@ const Core = (() => {
         for (let i = 0; i < n; i++) {
           if (r === 0) { const q = ring0Pos(i, true); pos.push(...q); }
           else if (r === zs.length - 1) { const q = ring0Pos(i, false); pos.push(...q); }
-          else { const hs = sideH(zt, u0[i]); const zT = T + fH(i), zB = -bH(i); pos.push(ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, zT + (zB - zT) * (zt / T)); }
+          else { const hs = SEC ? heightAt(side, zt, u0[i]) + SEC[r][0] : sideH(zt, u0[i]); const zT = T + fH(i), zB = -bH(i); pos.push(ring0[i][0] + nrm0[i][0] * hs, ring0[i][1] + nrm0[i][1] * hs, zT + (zB - zT) * (zt / T)); }
         }
       });
       for (let r = 0; r + 1 < zs.length; r++) for (let i = 0; i < n; i++) {
@@ -1053,15 +1055,15 @@ const fmt = (v, d = 2) => String(+(+v).toFixed(d));
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 // ── state ──
-const PROFILES = {   // side sections, t 0 = top face … 1 = bottom face; d in units of the depth (her plaster mouldings)
-  straight: { name: 'مستقيم', f: () => 0 },
-  half: { name: 'نصف دائرة', f: t => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) },
-  bead: { name: 'حبة فوق درجة', f: t => t >= 0.5 ? 1 : 0.6 * Math.sqrt(Math.max(0, 1 - ((t - 0.25) / 0.25) ** 2)) },
-  ogee: { name: 'أوجي (S)', f: t => 3 * t * t - 2 * t * t * t },
-  beadslope: { name: 'حبة ومنحدر', f: t => t < 0.3 ? 0.35 * Math.sqrt(Math.max(0, 1 - ((t - 0.15) / 0.15) ** 2)) : 0.3 + (t - 0.3) / 0.7 * 0.7 },
-  steps: { name: 'درجتين', f: t => { const s = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }; return 0.5 * s(0.28, 0.38) + 0.5 * s(0.61, 0.71); } },
+/** side sections drawn by her (صورة4/5/6.svg) plus the straight one: the edge's own cross-section from the top junction round to the bottom one.
+ *  Each point [o, z] in units of the cover's thickness: o outward from the board's edge, z 0 = top face … 1 = bottom face (may lip past both). */
+const SECTIONS = {
+  straight: { name: 'مستقيم', sec: [[0, 0], [0, 1]] },
+  s4: { name: 'رأسين وبطن', sec: [[0.0, 0.0], [0.0163, -0.0155], [0.0358, -0.027], [0.0571, -0.0346], [0.0794, -0.0379], [0.102, -0.0369], [0.124, -0.0317], [0.1446, -0.0222], [0.163, -0.009], [0.1785, 0.0074], [0.1906, 0.0266], [0.1987, 0.0476], [0.2027, 0.0699], [0.2023, 0.0925], [0.1977, 0.1147], [0.1888, 0.1355], [0.1753, 0.1535], [0.1762, 0.1699], [0.1921, 0.1861], [0.2065, 0.2035], [0.2188, 0.2224], [0.2298, 0.2423], [0.2395, 0.2627], [0.2481, 0.2837], [0.2556, 0.3051], [0.2621, 0.3268], [0.2676, 0.3487], [0.2723, 0.3709], [0.2761, 0.3932], [0.2792, 0.4157], [0.2813, 0.4382], [0.2828, 0.4608], [0.2834, 0.4834], [0.2834, 0.5061], [0.2826, 0.5287], [0.281, 0.5513], [0.2786, 0.5739], [0.2755, 0.5963], [0.2714, 0.6186], [0.2666, 0.6407], [0.2609, 0.6626], [0.2542, 0.6843], [0.2465, 0.7056], [0.2377, 0.7264], [0.2278, 0.7468], [0.2165, 0.7665], [0.2039, 0.7852], [0.1889, 0.8022], [0.173, 0.8183], [0.183, 0.835], [0.1938, 0.8548], [0.2006, 0.8764], [0.203, 0.8989], [0.2012, 0.9214], [0.1951, 0.9432], [0.1849, 0.9634], [0.171, 0.9812], [0.154, 0.9961], [0.1344, 1.0075], [0.113, 1.0148], [0.0907, 1.018], [0.0681, 1.0168], [0.0461, 1.0113], [0.0267, 1.0]] },
+  s5: { name: 'نصف دائرة', sec: [[0.0, 0.0], [0.0304, -0.0165], [0.0618, -0.0308], [0.0945, -0.042], [0.1279, -0.0511], [0.1618, -0.058], [0.196, -0.0629], [0.2305, -0.0655], [0.2651, -0.0658], [0.2996, -0.0642], [0.334, -0.0605], [0.368, -0.0546], [0.4017, -0.0466], [0.4347, -0.0363], [0.467, -0.024], [0.4985, -0.0097], [0.529, 0.0066], [0.5584, 0.0248], [0.5866, 0.0448], [0.6135, 0.0665], [0.639, 0.0899], [0.663, 0.1147], [0.6854, 0.1411], [0.7061, 0.1688], [0.725, 0.1977], [0.742, 0.2278], [0.7571, 0.2589], [0.7702, 0.2909], [0.7813, 0.3236], [0.7903, 0.357], [0.7971, 0.3909], [0.8018, 0.4251], [0.8044, 0.4596], [0.8048, 0.4942], [0.8032, 0.5287], [0.7993, 0.5631], [0.7933, 0.5971], [0.7852, 0.6307], [0.775, 0.6637], [0.7626, 0.696], [0.7482, 0.7275], [0.7318, 0.7579], [0.7136, 0.7873], [0.6935, 0.8155], [0.6718, 0.8424], [0.6484, 0.8678], [0.6234, 0.8917], [0.597, 0.9141], [0.5693, 0.9347], [0.5403, 0.9535], [0.5102, 0.9705], [0.4791, 0.9856], [0.447, 0.9986], [0.4143, 1.0096], [0.3809, 1.0185], [0.347, 1.0252], [0.3127, 1.0298], [0.2782, 1.0323], [0.2437, 1.0329], [0.2091, 1.0311], [0.1748, 1.0271], [0.1409, 1.0205], [0.1078, 1.0103], [0.0748, 1.0]] },
+  s6: { name: 'دائرة بحزّين', sec: [[0.0, 0.0], [0.0295, 0.033], [0.068, 0.0553], [0.1109, 0.0677], [0.1554, 0.0697], [0.1991, 0.061], [0.2389, 0.041], [0.2699, 0.0093], [0.3048, -0.0144], [0.3454, -0.0327], [0.388, -0.0464], [0.4315, -0.0565], [0.4757, -0.063], [0.5203, -0.0659], [0.565, -0.0651], [0.6095, -0.061], [0.6534, -0.053], [0.6966, -0.0415], [0.7387, -0.0267], [0.7795, -0.0085], [0.8186, 0.0132], [0.8558, 0.0379], [0.891, 0.0654], [0.9239, 0.0957], [0.9539, 0.1287], [0.9814, 0.164], [1.006, 0.2012], [1.0274, 0.2404], [1.0454, 0.2813], [1.0601, 0.3235], [1.0715, 0.3667], [1.0792, 0.4107], [1.0831, 0.4552], [1.0835, 0.4999], [1.0804, 0.5445], [1.0739, 0.5886], [1.0636, 0.6321], [1.0497, 0.6746], [1.0324, 0.7158], [1.012, 0.7555], [0.9883, 0.7934], [0.9615, 0.8291], [0.932, 0.8626], [0.8999, 0.8938], [0.8654, 0.9221], [0.8286, 0.9475], [0.79, 0.9699], [0.7497, 0.9893], [0.7079, 1.0049], [0.6649, 1.0172], [0.6211, 1.026], [0.5768, 1.0313], [0.5321, 1.033], [0.4875, 1.0311], [0.4431, 1.0255], [0.3999, 1.0145], [0.3572, 1.0012], [0.3245, 0.9742], [0.2862, 0.9515], [0.2431, 0.9402], [0.1985, 0.9399], [0.1551, 0.9499], [0.1153, 0.9699], [0.0826, 1.0]] },
 };
-const profilePts = id => Array.from({ length: 11 }, (_, i) => { const t = i / 10; return [t, PROFILES[id].f(t)]; });
+const secMax = sec => Math.max(0, ...sec.map(p => p[0]));
 /** her worked example: A4 paper (210 × 297) + 5 mm margin on every side → boards 220 × 307; spine = 120 sheets × 0.1 + 3 mm ease = 15;
  *  a flap a third of the page wide (70) before the first board. Order: flap · board · spine · board → 70 + 220 + 15 + 220 = 525 × 307 mm */
 const A4 = { pw: 210, ph: 297, m: 5, sheets: 120, cal: 0.1, ease: 3 };
@@ -1074,13 +1076,14 @@ const defaults = () => ({
   pat: 'flaps', P: Object.assign({}, PDEF, { W: 220, H: 307, S: 15, G: 0, FL: 70, flapL: true, flapR: false }), svg: null,
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
   res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 3,
-  edge: { T: 8, D: 3, prof: 'half', pts: profilePts('half'), corner: 'round', r: 6 },
+  edge: { T: 8, sx: 1, prof: 's5', sec: SECTIONS.s5.sec.map(p => p.slice()), corner: 'round', r: 6 },
   relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
   paper: { n: 120, cal: 0.1, W: 210, H: 297, mode: 4, flex: 'hi' },
 });
 let ST = defaults();
-try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {}); if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3) { applyA4(ST); ST.v = 3; } } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {});
+    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3) { applyA4(ST); ST.v = 3; } } } catch (e) {}
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }, 300); };
 
 // ── the cover as paths ──
@@ -1090,6 +1093,14 @@ function makeShape() {
   let o;
   if (ST.pat === 'svg' && ST.svg) o = JSON.parse(JSON.stringify(ST.svg));
   else { o = pattern(ST.pat, ST.P); o.pts = Core.roundedPolygon(cornerize(o.V, ST.edge.corner, ST.edge.r, o.chamfer)); }
+  if (ST.rot) {   // 90°: the spine runs across, the pages open upward
+    const r = p => [-p[1], p[0]];
+    o.pts = o.pts.map(r);
+    o.parts = (o.parts || []).map(q => Object.assign(q, { x0: -q.y1, x1: -q.y0, y0: q.x0, y1: q.x1 }));
+    o.folds = (o.folds || []).map(f => Object.assign(f, { x1: -f.y1, y1: f.x1, x2: -f.y2, y2: f.x2 }));
+    o.holes = (o.holes || []).map(h => Object.assign(h, { x: -h.y, y: h.x }));
+    for (const k in (o.layers || {})) o.layers[k] = o.layers[k].map(L => Object.assign(L, { pts: L.pts.map(r) }));
+  }
   const b0 = bbOf(o.pts), cx = (b0[0] + b0[2]) / 2, cy = (b0[1] + b0[3]) / 2, mv = p => [p[0] - cx, p[1] - cy];
   o.pts = o.pts.map(mv);
   o.parts = (o.parts || []).map(q => Object.assign(q, { x0: q.x0 - cx, x1: q.x1 - cx, y0: q.y0 - cy, y1: q.y1 - cy }));
@@ -1210,7 +1221,8 @@ const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000), controls = new Orbit
 // soft light and a light shadow: a warm sun from the upper left, a faint sky/ground fill, and a ground that only catches the shadow
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.15); sun.position.set(-200, 400, 300); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xfff8ee, 0x3a3028, 0.35));
+const fill = new THREE.DirectionalLight(0xe6efff, 0.45); fill.position.set(300, 180, -200);   // a soft second light from the other side
+scene.add(sun, sun.target, fill, new THREE.HemisphereLight(0xfff8ee, 0x3a3028, 0.35));
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 function placeLight() {   // the sun and its shadow box follow whatever is shown
   const b = new THREE.Box3().setFromObject(coverG); if (paperG.children.length) b.union(new THREE.Box3().setFromObject(paperG)); if (b.isEmpty()) return;
@@ -1275,11 +1287,10 @@ const triangulate = pts => THREE.ShapeUtils.triangulateShape(pts.map(p => new TH
 const triangulateHoles = (c, holes) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(p[0], p[1])), holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
 
 let RELIEF = null, lastTris = 0, firstFit = true;
-function sideProfileFn() {
-  const E = ST.edge, P = E.pts.slice().sort((a, b) => a[0] - b[0]); if (!P.length || E.D <= 0) return null;
-  const mn = Math.min(...P.map(p => p[1]));
-  if (P.every(p => Math.abs(p[1] - mn) < 1e-6)) return null;
-  return t => { let i = 1; while (i < P.length - 1 && P[i][0] < t) i++; const a = P[i - 1], b = P[i], k = clamp((t - a[0]) / ((b[0] - a[0]) || 1), 0, 1); return ((a[1] + (b[1] - a[1]) * k) - mn) * E.D; };
+function sectionMM() {   // her section in mm: same proportions as drawn (scaled with the thickness), widened only by «عمق المقطع»
+  const E = ST.edge, T = Math.max(0.3, E.T), sec = E.sec && E.sec.length >= 2 ? E.sec : SECTIONS.straight.sec;
+  if (sec.every(p => Math.abs(p[0]) < 1e-6) && sec.every(p => p[1] >= 0 && p[1] <= 1)) return null;
+  return sec.map(([o, z]) => [o * T * (E.sx || 1), z]);
 }
 /** where the image sits on the cover (mm): its width and height (0 = the cover's), and its offset from the middle */
 /** where the picture sits: by default stretched to fill each board and repeated on the board beside it; or once over the whole cover.
@@ -1318,7 +1329,7 @@ function rebuild() {
   const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
-  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, ST.res, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), sideProfile: sideProfileFn() }); }
+  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, ST.res, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM() }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
@@ -1466,37 +1477,46 @@ function renderRelief() {
 
 // edge panel: the side section (drawn or picked) and the corner type
 const edgeCv = $('#edgeCv'); let edgeDrag = -1, edgeGeom = null;
+function edgeMap() {
+  const E = ST.edge, W = edgeCv.width, H = edgeCv.height, pad = 14 * devicePixelRatio, sec = E.sec, sx = E.sx || 1;
+  const oMax = Math.max(0.25, ...sec.map(p => p[0] * sx)), zMin = Math.min(0, ...sec.map(p => p[1])), zMax = Math.max(1, ...sec.map(p => p[1])), body = 0.9;
+  const k = Math.min((W - 2 * pad) / (body + oMax), (H - 2 * pad) / (zMax - zMin)), x0 = pad + body * k, y0 = pad - zMin * k + ((H - 2 * pad) - (zMax - zMin) * k) / 2;
+  return { k, x0, y0, sx, X: o => x0 + o * sx * k, Y: z => y0 + z * k, O: x => (x - x0) / (k * sx), Z: y => (y - y0) / k, pad, body };
+}
 function drawEdge() {
-  const E = ST.edge, [W, H] = fitCanvas(edgeCv, 1.25, 220), g = edgeCv.getContext('2d'), pad = 22 * devicePixelRatio;
-  g.clearRect(0, 0, W, H); const x0 = pad * 1.6, x1 = W - pad, y0 = pad, y1 = H - pad, P = E.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), mx = Math.max(1, ...P.map(p => p[1] - mn));
-  const X = d => x0 + (d - mn) / mx * (x1 - x0) * 0.85, Y = t => y0 + t * (y1 - y0);
-  edgeGeom = { x0, x1, y0, y1, mn, mx };
-  g.fillStyle = '#5c5c5c'; g.beginPath(); g.moveTo(x0 - pad, Y(0)); P.forEach(p => g.lineTo(X(p[1]), Y(p[0]))); g.lineTo(x0 - pad, Y(1)); g.closePath(); g.fill();
-  g.strokeStyle = '#e8e8e8'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.stroke();
-  P.forEach(p => { g.beginPath(); g.arc(X(p[1]), Y(p[0]), 5 * devicePixelRatio, 0, 7); g.fillStyle = '#2ea8d8'; g.fill(); });
-  g.strokeStyle = '#2a7fb8'; g.beginPath(); g.moveTo(pad * 0.6, Y(0)); g.lineTo(pad * 0.6, Y(1)); g.stroke();
-  g.fillStyle = '#ddd'; g.font = `${9 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.save(); g.translate(pad * 0.35, (y0 + y1) / 2); g.fillText(`${fmt(E.T)} مم`, 0, 0); g.restore();
-  ST.edge.pts = P;
+  const E = ST.edge; fitCanvas(edgeCv, 1.6, 140); const W = edgeCv.width, H = edgeCv.height, g = edgeCv.getContext('2d'), M = edgeMap(), d = devicePixelRatio; edgeGeom = M;
+  g.clearRect(0, 0, W, H);
+  // the board (body) and the section, filled as one piece — no squash: one scale both ways
+  g.fillStyle = '#6b6b6b'; g.beginPath(); g.moveTo(M.X(0) - M.body * M.k, M.Y(0)); E.sec.forEach(p => g.lineTo(M.X(p[0]), M.Y(p[1]))); g.lineTo(M.X(0) - M.body * M.k, M.Y(1)); g.closePath(); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.6 * d; g.beginPath(); E.sec.forEach((p, i) => i ? g.lineTo(M.X(p[0]), M.Y(p[1])) : g.moveTo(M.X(p[0]), M.Y(p[1]))); g.stroke();
+  g.setLineDash([3 * d, 3 * d]); g.strokeStyle = '#2a7fb8'; g.beginPath(); g.moveTo(M.X(0), M.Y(0)); g.lineTo(M.X(0), M.Y(1)); g.stroke(); g.setLineDash([]);
+  const step = E.sec.length > 24 ? 2 : 1; E.sec.forEach((p, i) => { if (i % step && i !== E.sec.length - 1) return; g.beginPath(); g.arc(M.X(p[0]), M.Y(p[1]), 3.2 * d, 0, 7); g.fillStyle = '#2ea8d8'; g.fill(); });
+  g.fillStyle = '#ddd'; g.font = `${9 * d}px sans-serif`; g.textAlign = 'center'; g.fillText(`${fmt(E.T)} مم`, M.X(0) - M.body * M.k / 2, (M.Y(0) + M.Y(1)) / 2 + 3 * d);
 }
 edgeCv.addEventListener('pointerdown', e => {
-  const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = edgeGeom, E = ST.edge;
-  const X = d => G.x0 + (d - G.mn) / G.mx * (G.x1 - G.x0) * 0.85, Y = t => G.y0 + t * (G.y1 - G.y0);
-  edgeDrag = E.pts.findIndex(p => Math.hypot(X(p[1]) - x, Y(p[0]) - y) < 12 * devicePixelRatio);
-  if (edgeDrag < 0 && e.detail >= 2) { const t = clamp((y - G.y0) / (G.y1 - G.y0), 0, 1); E.pts.push([t, G.mn + (x - G.x0) / ((G.x1 - G.x0) * 0.85) * G.mx]); E.prof = 'custom'; drawEdge(); renderEdge(); rebuildSoon(); return; }
+  const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, M = edgeGeom, E = ST.edge; if (!M) return;
+  edgeDrag = -1; let bd = 10 * devicePixelRatio; E.sec.forEach((p, i) => { const dd = Math.hypot(M.X(p[0]) - x, M.Y(p[1]) - y); if (dd < bd) { bd = dd; edgeDrag = i; } });
+  if (edgeDrag < 0 && e.detail >= 2) {   // a new point on the nearest piece of the section
+    let bi = 0, bD = 1e9; for (let i = 0; i + 1 < E.sec.length; i++) { const a = E.sec[i], b = E.sec[i + 1], ax = M.X(a[0]), ay = M.Y(a[1]), bx = M.X(b[0]), by = M.Y(b[1]), vx = bx - ax, vy = by - ay, t = clamp(((x - ax) * vx + (y - ay) * vy) / ((vx * vx + vy * vy) || 1), 0, 1), dd = Math.hypot(x - ax - vx * t, y - ay - vy * t); if (dd < bD) { bD = dd; bi = i; } }
+    E.sec.splice(bi + 1, 0, [M.O(x), M.Z(y)]); E.prof = 'custom'; save(); drawEdge(); renderEdge(); rebuildSoon(); return; }
   if (edgeDrag >= 0) edgeCv.setPointerCapture(e.pointerId);
 });
-edgeCv.addEventListener('pointermove', e => { if (edgeDrag < 0) return; const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = edgeGeom, p = ST.edge.pts[edgeDrag];
-  const ends = edgeDrag === 0 || edgeDrag === ST.edge.pts.length - 1; if (!ends) p[0] = clamp((y - G.y0) / (G.y1 - G.y0), 0.01, 0.99);
-  p[1] = G.mn + (x - G.x0) / ((G.x1 - G.x0) * 0.85) * G.mx; ST.edge.prof = 'custom'; drawEdge(); });
+edgeCv.addEventListener('pointermove', e => { if (edgeDrag < 0) return; const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, M = edgeGeom, E = ST.edge, p = E.sec[edgeDrag];
+  const ends = edgeDrag === 0 || edgeDrag === E.sec.length - 1;   // the two junctions stay on the board's edge, at the top and bottom faces
+  p[0] = ends ? Math.max(0, M.O(x)) : M.O(x); if (!ends) p[1] = M.Z(y); E.prof = 'custom'; drawEdge(); });
 edgeCv.addEventListener('pointerup', () => { if (edgeDrag >= 0) { edgeDrag = -1; save(); renderEdge(); rebuildSoon(); } });
 function renderEdge() {
   const E = ST.edge;
-  $('#profs').innerHTML = Object.entries(PROFILES).map(([k, p]) => { const pts = Array.from({ length: 21 }, (_, i) => { const t = i / 20; return `${(6 + p.f(t) * 30).toFixed(1)},${(4 + t * 36).toFixed(1)}`; }).join(' ');
-    return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}"><svg viewBox="0 0 44 44"><polyline points="0,4 ${pts} 0,40" fill="#6b6b6b" stroke="#eee" stroke-width="1.5"/></svg><span>${p.name}</span></button>`; }).join('');
-  $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.pts = profilePts(E.prof); save(); renderEdge(); drawEdge(); rebuildSoon(); });
+  $('#profs').innerHTML = Object.entries(SECTIONS).map(([k, p]) => {   // her drawings as thumbnails: the board's end and its section, one scale
+    const zMin = Math.min(0, ...p.sec.map(q => q[1])), zMax = Math.max(1, ...p.sec.map(q => q[1])), oMax = Math.max(0.2, secMax(p.sec)), sc = Math.min(40 / (0.6 + oMax), 40 / (zMax - zMin)), X = o => 2 + (0.6 + o) * sc, Y = z => 2 + (z - zMin) * sc;
+    const d = `M2 ${Y(0).toFixed(1)}` + p.sec.map(q => `L${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join('') + `L2 ${Y(1).toFixed(1)}Z`;
+    return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}" title="${p.name}"><svg viewBox="0 0 44 44"><path d="${d}" fill="#6b6b6b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>${p.name}</span></button>`; }).join('');
+  $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.sec = SECTIONS[E.prof].sec.map(p => p.slice()); E.sx = 1; save(); renderEdge(); drawEdge(); rebuildSoon(); });
   $$('#corners [data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === E.corner); b.onclick = () => { E.corner = b.dataset.c; save(); renderEdge(); ST.flex.items = null; rebuildSoon(); }; });
-  for (const [id, k] of [['#eT', 'T'], ['#eD', 'D'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
-  $('#eDel').onclick = () => { if (E.pts.length > 3) { E.pts.splice(Math.floor(E.pts.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
+  for (const [id, k] of [['#eT', 'T'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); renderEdge(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
+  { const el = $('#eD'), nat = secMax(E.sec) * E.T; el.value = fmt(nat * (E.sx || 1)); el.disabled = nat <= 0;   // depth = how far the section reaches out (mm); changing it widens/narrows only
+    el.onchange = () => { const v = num(el.value); if (isFinite(v) && v > 0 && nat > 0) E.sx = v / nat; el.value = fmt(nat * (E.sx || 1)); save(); drawEdge(); rebuildSoon(); }; }
+  $('#eDel').onclick = () => { if (E.sec.length > 3) { E.sec.splice(Math.floor(E.sec.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
 }
 
 // layout panel: the eleven patterns, sizes, opened SVG, the empty lines and frame lines
@@ -1552,6 +1572,7 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
+$('#tRot').onclick = () => { ST.rot = !ST.rot; ST.flex.items = null; firstFit = true; save(); $('#tRot').classList.toggle('on', !!ST.rot); rebuildSoon(); };
 $$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); drawFlex(); drawRelief(); drawPaperPanels(); });
 $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
@@ -1585,7 +1606,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 // start
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم';
-  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
