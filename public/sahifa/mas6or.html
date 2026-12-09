@@ -69,6 +69,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { TexelManager } from './mas6or/pipeline.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { TexturePass } from 'three/addons/postprocessing/TexturePass.js';
@@ -102,6 +103,8 @@ const pose = DATA.cameraPose;   // RAQIM's own station camera in her Blender fil
 camera.position.set(...pose.pos); camera.up.set(...pose.up);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = .08;
+// the reference's limits (0.35–2.8 m, never under the desk's horizon), in the scene's units (5 = 1 m)
+controls.minDistance = .35 * 5; controls.maxDistance = 2.8 * 5; controls.maxPolarAngle = Math.PI / 2.15;
 controls.target.set(...pose.pos.map((v, i) => v + pose.dir[i] * 3));
 controls.update();
 
@@ -242,22 +245,45 @@ function resize() {
   camera.updateProjectionMatrix(); tracer?.updateCamera();
 }
 addEventListener('resize', resize);
+const texels = new TexelManager(renderer);   // every texture at twice its pixels on screen (pipeline.js)
+texels.onChange = () => tracer?.updateMaterials();
 
 // ── Lama's first shapes: the wall, the table and the board frame — 10,000 faces (quads) each, plain clay until
 // their materials come. Placed on the site desk frame (5 units = 1 m): table top at y .91, its back edge at z −1.02.
 const clay = new THREE.MeshPhysicalMaterial({ color: 0xbdb6ad, roughness: .8 });
+// Bevel with weighted normals (the reference's rule: 2-segment bevel, flat faces keep their flat normal, no Decimate).
+// The box keeps its exact face count: the outer ring of each axis becomes the bevel and every vertex is moved onto
+// the rounded box (inner box + radius r); its normal is the true normal there, so the flat faces stay perfectly flat
+// and only the edges turn, catching the lamp's highlight.
+function bevelBox(w, h, d, a, b, c, r) {
+  const g = new THREE.BoxGeometry(w, h, d, a, b, c), P = g.attributes.position, N = g.attributes.normal;
+  const L = [w, h, d], n = [a, b, c], half = L.map(l => l / 2), inner = half.map(v => v - r);
+  const grid = (v, k) => {                       // uniform grid index → bevel ring + even middle
+    const i = Math.round((v + half[k]) / L[k] * n[k]);
+    if (i === 0) return -half[k]; if (i === n[k]) return half[k];
+    return -inner[k] + (i - 1) / (n[k] - 2) * 2 * inner[k];
+  };
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    p.set(grid(P.getX(i), 0), grid(P.getY(i), 1), grid(P.getZ(i), 2));
+    q.set(THREE.MathUtils.clamp(p.x, -inner[0], inner[0]), THREE.MathUtils.clamp(p.y, -inner[1], inner[1]), THREE.MathUtils.clamp(p.z, -inner[2], inner[2]));
+    o.subVectors(p, q).normalize();
+    P.setXYZ(i, q.x + o.x * r, q.y + o.y * r, q.z + o.z * r); N.setXYZ(i, o.x, o.y, o.z);
+  }
+  P.needsUpdate = N.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
 const faces = g => (g.index ? g.index.count : g.attributes.position.count) / 6;   // two triangles a face
 const shapes = new THREE.Group(); shapes.name = 'shapes';
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 9, 125, 80), clay);   // 125 × 80 = 10,000
 wall.name = 'wall'; wall.position.set(0, 4.5, -1.1);
-const table = new THREE.Mesh(new THREE.BoxGeometry(10, .3, 2.72, 128, 4, 34), clay);   // 2(128·4 + 4·34 + 34·128) = 10,000
+const table = new THREE.Mesh(bevelBox(10, .3, 2.72, 128, 4, 34, .025), clay);   // 2(128·4 + 4·34 + 34·128) = 10,000 · 5 mm bevel
 table.name = 'table'; table.position.set(0, .76, .34);
 const frame = new THREE.Group(); frame.name = 'board_frame';   // a 4 × 4 square frame on the wall: four bars of 2,500
 const S = 4, B = .3, Dp = .12, cy = 3.6, fz = -1.1 + Dp / 2;
 for (const [w, h, d, a, b, c, x, y] of [
-  [S, B, Dp, 112, 9, 2, 0, cy + (S - B) / 2], [S, B, Dp, 112, 9, 2, 0, cy - (S - B) / 2],
+  [S, B, Dp, 80, 10, 5, 0, cy + (S - B) / 2], [S, B, Dp, 80, 10, 5, 0, cy - (S - B) / 2],   // 2(80·10 + 10·5 + 5·80) = 2,500
   [B, S - 2 * B, Dp, 10, 80, 5, -(S - B) / 2, cy], [B, S - 2 * B, Dp, 10, 80, 5, (S - B) / 2, cy]]) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d, a, b, c), clay); m.position.set(x, y, fz); frame.add(m);
+  const m = new THREE.Mesh(bevelBox(w, h, d, a, b, c, .02), clay); m.position.set(x, y, fz); frame.add(m);
 }
 for (const o of [wall, table, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
 shapes.add(wall, table, frame); scene.add(shapes);
@@ -329,6 +355,7 @@ renderer.setAnimationLoop(() => {
     tracerPass.map = tracer.target.texture; tracerPass.enabled = true; rasterPass.enabled = false;
     ptNote.textContent = `تصوير واقعي · ${Math.floor(tracer.samples)} / ${current.render.samples} عيّنة`;
   }
+  texels.update(camera);
   composer.render();
   if (selected) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
 });
