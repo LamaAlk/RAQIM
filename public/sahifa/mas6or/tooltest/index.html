@@ -1126,7 +1126,13 @@ const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000), controls = new Orbit
 const coverMat = new THREE.MeshStandardMaterial({ color: '#8a5a44', roughness: 0.55 }), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
-const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(); root.add(coverG, paperG, divG);
+const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(), triG = new THREE.Group(); root.add(coverG, paperG, divG, triG);
+const triMat = new THREE.LineBasicMaterial({ color: 0x2a160a, transparent: true, opacity: 0.55 });
+function buildTris() {   // «شبكة»: the cover's triangles as lines on top of the solid cover
+  triG.children.slice().forEach(o => { o.geometry.dispose(); triG.remove(o); });
+  if (!ST.wire) return;
+  for (const m of coverG.children) { const l = new THREE.LineSegments(new THREE.WireframeGeometry(m.geometry), triMat); l.name = m.name + '_tris'; triG.add(l); }
+}
 // «رسم التقسيمة» on the brown cover itself: part borders, fold lines and part names, riding the relief on both faces
 const divMat = { fold: new THREE.LineDashedMaterial({ color: 0xffcf6b, dashSize: 3, gapSize: 2, depthTest: true }), part: new THREE.LineBasicMaterial({ color: 0xfff6e6, transparent: true, opacity: 0.85 }), edge: new THREE.LineBasicMaterial({ color: 0x2ea8d8 }) };
 function label3D(text) {
@@ -1200,8 +1206,7 @@ function rebuild() {
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
-  buildPaper(); buildDiv();
-  for (const m of [coverMat, flexMat]) m.wireframe = ST.wire;
+  buildPaper(); buildDiv(); buildTris();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
   $('#stat').textContent = `${(SHAPE.bb[2] - SHAPE.bb[0]).toFixed(1)} × ${(SHAPE.bb[3] - SHAPE.bb[1]).toFixed(1)} مم · سماكة ${ST.edge.T} مم · دقة ${fmt(ST.res)} مم · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
@@ -1420,7 +1425,7 @@ function renderPaper() {
 }
 
 // 3D toolbar, polygons and exports
-$('#tWire').onclick = () => { ST.wire = !ST.wire; save(); for (const m of [coverMat, flexMat]) m.wireframe = ST.wire; $('#tWire').classList.toggle('on', ST.wire); };
+$('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire').classList.toggle('on', ST.wire); };
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
