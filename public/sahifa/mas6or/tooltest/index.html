@@ -1087,10 +1087,12 @@ async function openSVG(text) {
 // ── «لوحة دليل مرونة ردة الفعل الفيزيائية»: lines of stiffness and freedom, a falloff curve, per-vertex codes ──
 function defaultFlexItems() {
   const S = SHAPE, b = S.bb, W = b[2] - b[0], H = b[3] - b[1], sp = S.parts.find(p => p.id === 'spine');
-  const u = x => (x - b[0]) / W, items = [];
+  const u = x => (x - b[0]) / W, items = [], pg = S.parts.filter(p => p.id === 'front' || p.id === 'back');
+  // the two pages side by side: lines sit on them, not on tabs or flaps
+  const L = pg.length ? u(Math.min(...pg.map(p => p.x0))) : 0, R = pg.length ? u(Math.max(...pg.map(p => p.x1))) : 1, at = t => L + (R - L) * t;
   if (sp) { const x = u((sp.x0 + sp.x1) / 2); items.push({ id: uid(), v: 'lo', a: [x, 0.02], b: [x, 0.98], r: Math.max(12, (sp.x1 - sp.x0) * 1.2) }); }
-  items.push({ id: uid(), v: 'mid', a: [0.25, 0.9], b: [0.42, 0.1], r: 30 }, { id: uid(), v: 'mid', a: [0.75, 0.9], b: [0.58, 0.1], r: 30 });
-  items.push({ id: uid(), v: 'hi', a: [-0.04, 0.5], b: [0.01, 0.02], r: 45 }, { id: uid(), v: 'hi', a: [1.04, 0.5], b: [0.99, 0.02], r: 45 });
+  items.push({ id: uid(), v: 'mid', a: [at(0.25), 0.9], b: [at(0.42), 0.1], r: 30 }, { id: uid(), v: 'mid', a: [at(0.75), 0.9], b: [at(0.58), 0.1], r: 30 });
+  items.push({ id: uid(), v: 'hi', a: [at(0) - 0.04, 0.5], b: [at(0) + 0.01, 0.02], r: 45 }, { id: uid(), v: 'hi', a: [at(1) + 0.04, 0.5], b: [at(1) - 0.01, 0.02], r: 45 });
   return items;
 }
 function curveAt(c, x) {   // cubic from (0,1) to (1,0) with her two handles; y at x
@@ -1154,7 +1156,7 @@ function buildDiv() {
 function size() { const r = host.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(host);
 (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
-function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); camera.position.set(c.x - s * 0.15, c.y + s * 0.75, c.z + s * 0.7); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
+function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); camera.position.set(c.x - s * 0.18, c.y + s * 0.9, c.z + s * 0.85); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
 const triangulate = pts => THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
 
 let RELIEF = null, lastTris = 0, firstFit = true;
@@ -1249,6 +1251,10 @@ function drawFlex() {
   for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const c = flexColor(flexAt(b[0] + (x + .5) / lw * BW, b[3] - (y + .5) / lh * BH)), i = (y * lw + x) * 4; id.data[i] = c[0] * 255; id.data[i + 1] = c[1] * 255; id.data[i + 2] = c[2] * 255; id.data[i + 3] = 255; }
   og.putImageData(id, 0, 0);
   g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(off, 0, 0, BW * k, BH * k); g.restore();
+  // the mask's own edge and the division (folds), so the heat stays visibly inside the dieline
+  g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.2 * devicePixelRatio; g.stroke();
+  g.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = 'rgba(255,207,107,.8)'; g.lineWidth = 1 * devicePixelRatio;
+  for (const f of SHAPE.folds) { g.beginPath(); g.moveTo((f.x1 - b[0]) * k, (b[3] - f.y1) * k); g.lineTo((f.x2 - b[0]) * k, (b[3] - f.y2) * k); g.stroke(); } g.restore();
   const P = (u, v) => [ox + u * BW * k, oy + (1 - v) * BH * k], col = { hi: '#3fbf35', mid: '#8b1020', lo: '#0d2545' };
   for (const it of ST.flex.items || []) { const a = P(...it.a), c = P(...it.b);
     g.setLineDash([6 * devicePixelRatio, 5 * devicePixelRatio]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); g.setLineDash([]);
