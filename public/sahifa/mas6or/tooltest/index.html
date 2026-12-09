@@ -2339,10 +2339,20 @@ function zTrace(lbl) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (labels[y * W + x] !== lbl) continue;
     if (L(x, y - 1) !== lbl) add(y * nx + x, y * nx + x + 1); if (L(x + 1, y) !== lbl) add(y * nx + x + 1, (y + 1) * nx + x + 1);
     if (L(x, y + 1) !== lbl) add((y + 1) * nx + x + 1, (y + 1) * nx + x); if (L(x - 1, y) !== lbl) add((y + 1) * nx + x, y * nx + x); }
-  const loops = []; for (const [s0] of nxt) { while (nxt.get(s0)?.length) { const loop = []; let a = s0; do { const l = nxt.get(a); if (!l || !l.length) break; const b = l.pop(); loop.push([a % nx, Math.floor(a / nx)]); a = b; } while (a !== s0 && loop.length < 1e6); if (loop.length > 2) loops.push(loop); } }
-  const simp = loop => { const n = loop.length; if (n < 8) return loop; let i0 = 0, i1 = 0, bd = -1; for (let i = 0; i < n; i += Math.max(1, n >> 6)) { const d = Math.hypot(loop[i][0] - loop[0][0], loop[i][1] - loop[0][1]); if (d > bd) { bd = d; i1 = i; } }
-    const dp = (pts, eps) => { if (pts.length < 3) return pts; const a = pts[0], b = pts[pts.length - 1]; let id = 0, md = -1; for (let i = 1; i < pts.length - 1; i++) { const vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy) || 1, d = Math.abs((pts[i][0] - a[0]) * vy - (pts[i][1] - a[1]) * vx) / l; if (d > md) { md = d; id = i; } } return md > eps ? dp(pts.slice(0, id + 1), eps).slice(0, -1).concat(dp(pts.slice(id), eps)) : [a, b]; };
-    const A = loop.slice(i0, i1 + 1), B = loop.slice(i1).concat([loop[0]]); return dp(A, 0.9).slice(0, -1).concat(dp(B, 0.9).slice(0, -1)); };
+  const loops = []; for (const [s0] of nxt) { while (nxt.get(s0)?.length) { const loop = []; let a = s0; do { const l = nxt.get(a); if (!l || !l.length) break; const b = l.pop(); loop.push(a); a = b; } while (a !== s0 && loop.length < 1e6); if (loop.length > 2) loops.push(loop); } }
+  // shared borders must come out identical in both neighbours: cut each loop at the junctions (corners where 3+ labels meet),
+  // and simplify every piece in one canonical direction, so the same pixels always give the same vertices
+  const junction = id => { const x = id % nx, y = Math.floor(id / nx), s = new Set([L(x - 1, y - 1), L(x, y - 1), L(x - 1, y), L(x, y)]); return s.size >= 3; };
+  const XY = id => [id % nx, Math.floor(id / nx)];
+  const dp = (pts, eps) => { if (pts.length < 3) return pts; const a = pts[0], b = pts[pts.length - 1]; let id = 0, md = -1; const vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy);
+    for (let i = 1; i < pts.length - 1; i++) { const d = l > 1e-9 ? Math.abs((pts[i][0] - a[0]) * vy - (pts[i][1] - a[1]) * vx) / l : Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d > md) { md = d; id = i; } }
+    return md > eps ? dp(pts.slice(0, id + 1), eps).slice(0, -1).concat(dp(pts.slice(id), eps)) : [a, b]; };
+  const simpChain = ids => { const rev = ids[0] > ids[ids.length - 1] || (ids[0] === ids[ids.length - 1] && ids.length > 2 && ids[1] > ids[ids.length - 2]); const c = rev ? ids.slice().reverse() : ids; let out = dp(c.map(XY), 0.9); if (rev) out = out.reverse(); return out; };
+  const simp = loop => { const n = loop.length; let cuts = []; for (let i = 0; i < n; i++) if (junction(loop[i])) cuts.push(i);
+    if (cuts.length < 2) { // a ring with no junction (an island): start at its smallest vertex, in one direction
+      let m = 0; for (let i = 1; i < n; i++) if (loop[i] < loop[m]) m = i; const r = loop.slice(m).concat(loop.slice(0, m)); if (cuts.length === 1) { /* keep that junction as the seam */ }
+      const half = Math.floor(n / 2), A = r.slice(0, half + 1), B = r.slice(half).concat([r[0]]); return simpChain(A).slice(0, -1).concat(simpChain(B).slice(0, -1)); }
+    const out = []; for (let k = 0; k < cuts.length; k++) { const a = cuts[k], b = cuts[(k + 1) % cuts.length], piece = []; for (let i = a; ; i = (i + 1) % n) { piece.push(loop[i]); if (i === b && piece.length > 1) break; } out.push(...simpChain(piece).slice(0, -1)); } return out; };
   const S = loops.map(simp).filter(l => l.length >= 3), area = l => { let a = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
   S.sort((a, b) => area(b) - area(a)); return { vertices: S[0] || [], holes: S.slice(1) };
 }
