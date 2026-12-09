@@ -5,16 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0806" />
 <title>مسطور · Mas6or</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/400.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/600.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/400.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/700.css" />
+<link rel="manifest" href="./mas6or.webmanifest" />
+<link rel="apple-touch-icon" href="./mas6or/apple-touch-icon.png" />
+<link rel="icon" href="./mas6or/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="مسطور" />
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root{--ink:#fbefdd;--muted:#c9b59b;--gold:#e8b874;--gold2:#ffd9a0;--glass:rgba(18,13,10,.74);--line:#f3d6ad26}
-  html,body{margin:0;height:100%;background:#050302;overflow:hidden;font-family:Tajawal,system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);font-size:13px}
+  html,body{margin:0;height:100%;background:#050302;overflow:hidden;font-family:Alexandria,system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);font-size:13px}
   canvas.view{display:block;width:100%;height:100%;touch-action:none}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   [hidden]{display:none!important}
   .glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 40px #000a,inset 0 1px 0 #ffffff12,0 0 0 1px var(--line)}
   #load{position:fixed;inset:0;display:grid;place-items:center;z-index:60;transition:opacity .9s,visibility .9s;background:radial-gradient(120% 90% at 50% 40%,#2a1d14 0%,#0b0806 60%,#050302 100%)}
+  #load .first{margin-top:26px;width:min(340px,80vw);text-align:center;color:#d9c3a3;font-size:12.5px}
+  #load .bar{height:6px;border-radius:9px;background:#ffffff14;overflow:hidden;margin:10px 0 6px}
+  #load .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8b874,#ffd9a0);transition:width .2s}
+  #install{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:18px;max-width:calc(100vw - 24px);font-size:13px}
+  #install img{width:40px;height:40px;border-radius:10px}
+  #install button{padding:8px 12px;border-radius:12px}
+  #install .go{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
   #load.done{opacity:0;visibility:hidden;pointer-events:none}
   #load .logo{font-family:"Aref Ruqaa",serif;font-size:clamp(64px,13vw,150px);color:var(--gold2);text-shadow:0 0 30px #ffb45a55}
   #load .en{letter-spacing:.62em;font-size:12px;color:#d9c3a3;direction:ltr;text-align:center}
@@ -60,7 +78,8 @@
 </script>
 </head>
 <body>
-<div id="load"><div><div class="logo">مسطور</div><div class="en">MAS6OR</div></div></div>
+<div id="load"><div><div class="logo">مسطور</div><div class="en">MAS6OR</div><div class="first" id="firstLoad" hidden><div id="firstText">التحميل لأول مرة…</div><div class="bar"><i id="firstBar"></i></div><div id="firstNum" style="direction:ltr;color:#a8937a"></div></div></div></div>
+<div id="install" class="glass" hidden><img src="./mas6or/icon-192.png" alt="" /><div id="installText"></div><button type="button" class="go" id="installGo" hidden>تثبيت</button><button type="button" id="installLater">لاحقاً</button></div>
 <div id="quad">
 <section id="p3d" class="pane" aria-label="المنظور الثلاثي الأبعاد"><span class="tag glass">ثري دي · الكاميرا</span>
 <div id="brand" class="glass"><b>مسطور</b><span>MAS6OR</span></div>
@@ -90,6 +109,57 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { isAdmin, loadPublishedLook, publishLook } from './mas6or/admin.js?v=1';
+
+// ── load once: the first visit downloads everything into the device (at most 1 GB), then mas6or opens from it ──
+const APP_VERSION = 'v1', APP_LIMIT = 1e9;
+const ADDONS = ['controls/OrbitControls.js', 'controls/TransformControls.js', 'libs/meshopt_decoder.module.js', 'lights/RectAreaLightTexturesLib.js', 'lights/RectAreaLightUniformsLib.js', 'loaders/GLTFLoader.js', 'postprocessing/EffectComposer.js', 'postprocessing/MaskPass.js', 'postprocessing/OutputPass.js', 'postprocessing/Pass.js', 'postprocessing/RenderPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/TexturePass.js', 'postprocessing/UnrealBloomPass.js', 'shaders/CopyShader.js', 'shaders/LuminosityHighPassShader.js', 'shaders/OutputShader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js'];
+const APP_FILES = [
+  './mas6or.html', './mas6or/admin.js?v=1', './mas6or/pipeline.js', './mas6or/studios_blender.json?v=1', './mas6or.webmanifest', './mas6or/icon-192.png', './mas6or/icon-512.png', './mas6or/apple-touch-icon.png',
+  'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js',
+  ...ADDONS.map(a => 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/' + a),
+  'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/600.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/700.css',
+  'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.5/build/index.module.js', 'https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.24/build/index.module.js',
+].map(u => new URL(u, location.href).href);
+const mb = b => (b / 1048576).toFixed(1) + ' MB';
+async function loadOnce() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./mas6or-sw.js').catch(e => console.warn('[Mas6or] sw', e));
+  navigator.storage?.persist?.().catch(() => {});   // ask the device to keep it
+  if (!('caches' in window)) return;
+  const cache = await caches.open('mas6or-v1');
+  let ready = false; try { ready = localStorage.getItem('mas6or-ready') === APP_VERSION; } catch {}
+  if (ready && (await Promise.all(APP_FILES.map(u => cache.match(u, { ignoreSearch: u.endsWith('.html') })))).every(Boolean)) return;
+  const box = document.getElementById('firstLoad'), bar = document.getElementById('firstBar'), num = document.getElementById('firstNum');
+  box.hidden = false; document.getElementById('firstText').textContent = 'التحميل لأول مرة فقط — بعدها يفتح مسطور من جهازك مباشرة';
+  let done = 0, bytes = 0; const queue = [...APP_FILES];
+  const one = async () => {
+    for (let u; (u = queue.shift());) {
+      const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(`${r.status} ${u}`);
+      const blob = await r.clone().blob(); bytes += blob.size;
+      if (bytes > APP_LIMIT) throw new Error('حجم مسطور تجاوز 1 GB');
+      await cache.put(u, r); done++;
+      bar.style.width = (done / APP_FILES.length * 100).toFixed(1) + '%'; num.textContent = `${done} / ${APP_FILES.length} · ${mb(bytes)}`;
+    }
+  };
+  try { await Promise.all(Array.from({ length: 6 }, one)); try { localStorage.setItem('mas6or-ready', APP_VERSION); } catch {} }
+  catch (e) { console.warn('[Mas6or] first load', e); num.textContent = 'تعذّر حفظ بعض الملفات — سيُكمَل في الزيارة القادمة'; }
+}
+await loadOnce();
+
+// ── ask to add it to the home screen (iPad: Share → Add to Home Screen; elsewhere: the browser's install) ──
+const STANDALONE = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+const APPLE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvent = null;
+function askInstall() {
+  if (STANDALONE) return; try { if (sessionStorage.getItem('mas6or-later')) return; } catch {}
+  const box = document.getElementById('install'), text = document.getElementById('installText'), go = document.getElementById('installGo');
+  if (APPLE) text.innerHTML = 'ثبّتي مسطور على الشاشة الرئيسية: اضغطي زر المشاركة <b>⬆︎</b> ثم <b>«إضافة إلى الشاشة الرئيسية»</b>';
+  else if (installEvent) { text.textContent = 'ثبّتي مسطور على جهازك ليفتح مثل التطبيق'; go.hidden = false; go.onclick = async () => { installEvent.prompt(); await installEvent.userChoice; box.hidden = true; }; }
+  else return;
+  box.hidden = false;
+  document.getElementById('installLater').onclick = () => { box.hidden = true; try { sessionStorage.setItem('mas6or-later', '1'); } catch {} };
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; askInstall(); });
+addEventListener('appinstalled', () => { document.getElementById('install').hidden = true; });
 
 const DATA = await fetch('./mas6or/studios_blender.json?v=1', { cache: 'no-cache' }).then(r => r.json());
 const MODES = Object.fromEntries(DATA.modes.map(m => [m.id, m]));
@@ -193,7 +263,7 @@ function applyMode(id) {
   bloom.strength = M.post.bloom || 0; bloom.enabled = bloom.strength > 0;
   lens.uniforms.uK.value = C.fisheyeStrength || M.post.lensDistortion || 0; lens.uniforms.uCA.value = (M.post.lateralCA || 0) * .01; lens.enabled = lens.uniforms.uK.value > 0 || lens.uniforms.uCA.value > 0;
   if (tracer) { tracer.bounces = M.render.bounces.max; tracer.transmissiveBounces = M.render.bounces.transmission ?? 12; tracer.filterGlossyFactor = M.render.filterGlossy || 0; tracer.setScene(scene, camera); }
-  drawModes(); drawInfo(); liveCamera(); if (typeof drawLightMarks === 'function' && marks) drawLightMarks();
+  drawModes(); drawInfo(); liveCamera(); showAppSize(); if (typeof drawLightMarks === 'function' && marks) drawLightMarks();
 }
 
 // ── post: bloom, lens (fisheye 3 %, lateral CA) — then the view transform ──
@@ -248,6 +318,7 @@ function drawInfo() {
   <h4>التصيير</h4><table>${row('المحرّك في بلندر', R.engine)}${row('العيّنات', R.samples)}${row('الارتدادات', `max ${R.bounces.max} · diffuse ${R.bounces.diffuse} · glossy ${R.bounces.glossy} · trans ${R.bounces.transmission}`)}${row('تقليم', `direct ${R.clampDirect} · indirect ${R.clampIndirect}`)}${row('تنعيم اللمعة', R.filterGlossy)}${row('عرض المرشّح', R.filterWidth)}${row('إزالة الضجيج', R.denoise ? R.denoiser : 'off')}${R.engine.includes('EEVEE') ? row('EEVEE', `TAA ${R.eevee.taa_render_samples} · GI ${R.eevee.gi_diffuse_bounces} · fast GI ${R.eevee.use_fast_gi}`) : ''}</table>
   <h4>اللون والصورة</h4><table>${row('تحويل العرض', V.transform + (V.transform === 'Filmic' ? ' → AgX' : ''))}${row('المظهر', V.look)}${row('التعريض', V.exposure)}${row('جاما', V.gamma)}${row('الوهج', M.post.bloom)}${row('الخطوط الضوئية', M.post.streaks)}${row('تفرّق الألوان', M.post.lateralCA)}${row('تشوّه العدسة', M.post.lensDistortion)}</table>
   <h4>العالم</h4><table>${M.world.sky ? row('سماء', `${M.world.sky.type} · ارتفاع الشمس ${n(M.world.sky.elevation * 57.2958, 1)}° · قوة ${M.world.strength}`) : row('لون', (M.world.color || []).join(', ') + ' · قوة ' + M.world.strength)}</table>
+  <h4>على الجهاز</h4><table><tr><td>حجم مسطور</td><td id="appSize">…</td></tr></table>
   <p style="color:#8f7b64;margin-top:10px">المواضع بالمتر، Y للأعلى. في المشهد: الجدار والطاولة وإطار السبورة، 10,000 مضلّع لكل واحد. الكتب بعدها.</p>`;
 }
 
@@ -428,6 +499,12 @@ function liveCamera() {
     + row('الدوران', [e.x, e.y, e.z].map(a => THREE.MathUtils.radToDeg(a).toFixed(1) + '°').join(' · ')) + row('زاوية الرؤية', camera.fov.toFixed(1) + '°') + row('البؤرة', ('focusDistance' in camera ? (camera.focusDistance / 5).toFixed(2) + ' m' : '—'));
 }
 let lastLive = 0;
+async function showAppSize() {
+  const el = document.getElementById('appSize'); if (!el || !('caches' in window)) return;
+  let total = 0; const c = await caches.open('mas6or-v1');
+  for (const k of await c.keys()) { const r = await c.match(k); total += (await r.clone().blob()).size; }
+  el.textContent = `${mb(total)} من 1 GB`;
+}
 console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
 
 applyMode(modeId);
@@ -450,6 +527,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); }
 });
 document.getElementById('load').classList.add('done');
+setTimeout(askInstall, 1200);
 </script>
 </body>
 </html>
