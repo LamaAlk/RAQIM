@@ -56,7 +56,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 }
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.cvbox{flex:none;height:260px}.sheets{flex:none;height:220px}#die{flex:none;height:260px}}
 </style>
-<nav class="topbar" role="tablist" aria-label="أقسام الأداة"><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button></nav>
+<nav class="topbar" role="tablist" aria-label="أقسام الأداة"><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button></nav>
 <main class="cols" id="sBunya" role="tabpanel" aria-labelledby="tabBunya">
 <div class="col">
 <section class="pn" id="p3d">
@@ -250,6 +250,147 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 </div>
 </section>
 </div>
+</main>
+
+<main class="pcols" id="sPage" role="tabpanel" aria-labelledby="tabPage" hidden>
+<style>
+.pcols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;padding:8px}
+.pcols[hidden]{display:none}
+#pgView{display:flex;flex-direction:column;min-height:0}
+#pgBox{flex:1 1 0;position:relative;min-height:260px;border-radius:12px;background:#262626;overflow:hidden}
+#pgCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.pgbar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px}
+.chip{background:#333;border:1px solid var(--line);border-radius:14px;padding:2px 9px;font-size:9.5px;cursor:pointer}
+.chip.on{border-color:#c9b27a;background:#46412f}
+#pgCtl{display:flex;flex-direction:column;min-height:0}
+#pgCtl .tpane{flex:1 1 0;min-height:0;overflow:auto;padding:2px}
+.fg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;align-items:center;font-size:9.5px;margin:3px 0}
+.fg input[type=range]{width:100%;accent-color:#c9b27a}
+.fg output{min-width:34px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+.f2{display:flex;gap:6px;align-items:center;font-size:9.5px;margin:3px 0;flex-wrap:wrap}
+.f2 input:not([type=checkbox]):not([type=color]){width:64px;text-align:center}
+.f2 input[type=color]{width:30px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.seg{display:flex;gap:3px;flex-wrap:wrap}
+.seg button{background:#333;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:9.5px;cursor:pointer}
+.seg button.on{border-color:#c9b27a;background:#46412f}
+.sub{font-weight:600;font-size:10px;margin:7px 0 2px;color:#e8d9b0}
+.swatches{display:flex;gap:4px;flex-wrap:wrap}
+.swatches button{width:26px;height:22px;border-radius:6px;border:1px solid #777;cursor:pointer}
+.swatches button.on{outline:2px solid #c9b27a;outline-offset:1px}
+#secList .srow{display:grid;grid-template-columns:minmax(0,1fr) 60px 26px;gap:4px;margin:3px 0}
+textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color:inherit;font:inherit;width:100%;min-height:44px;resize:vertical;padding:3px}
+@media(min-width:1001px){.pcols{height:calc(100vh - 30px);grid-template-rows:minmax(0,1fr)}.pcols>.pn{min-height:0}}
+@media(max-width:1000px){.pcols{grid-template-columns:minmax(0,1fr)}#pgBox{flex:none;height:60vh}}
+</style>
+<section class="pn" id="pgView">
+<h2>الصفحة</h2>
+<div class="pgbar"><span>العرض:</span><span class="seg" id="pgMode"><button data-m="page" class="on">صفحة عادية</button><button data-m="div">صفحة الفاصل</button></span>
+<span class="seg" id="pgSide"><button data-s="r" class="on">يمنى</button><button data-s="l">يسرى</button></span>
+<button class="b" id="pgPin">+ نقطة تثبيت</button><span class="hint" id="pgHint" style="margin:0">اسحبي الصورة لتحريكها، والعجلة تكبّر وتصغّر.</span></div>
+<div id="pgBox" style="margin-top:5px"><canvas id="pgCv" aria-label="معاينة الورقة"></canvas></div>
+<div class="pgbar"><span>الأقسام:</span><span id="secChips" class="seg"></span><span style="flex:1"></span>
+<button class="b" id="pgPng">الصفحة PNG</button><button class="b" id="pgSvg">الفيكتور والثقوب SVG</button></div>
+</section>
+
+<section class="pn" id="pgCtl">
+<div class="tabs" role="tablist">
+<button class="tab on" role="tab" data-tab="gBg" aria-selected="true">الخلفية</button>
+<button class="tab" role="tab" data-tab="gFx" aria-selected="false">المؤثرات</button>
+<button class="tab" role="tab" data-tab="gVec" aria-selected="false">الفيكتور</button>
+<button class="tab" role="tab" data-tab="gFont" aria-selected="false">الخط</button>
+<button class="tab" role="tab" data-tab="gBind" aria-selected="false">التجليد</button>
+<button class="tab" role="tab" data-tab="gSec" aria-selected="false">الأقسام</button>
+<button class="tab" role="tab" data-tab="gDiv" aria-selected="false">الفواصل</button>
+</div>
+
+<div id="gBg" class="tpane">
+<div class="sub">لون الورقة</div>
+<div class="swatches" id="bgSw"></div>
+<div class="f2"><span>لون مخصّص</span><input type="color" id="bgCol"></div>
+<div class="sub">صورة خلفية للورقة (اختياري)</div>
+<div class="f2"><button class="b" id="bgAdd">أضف صورة</button><button class="b" id="bgDel">إزالة</button><input type="file" id="bgIn" accept="image/*" hidden></div>
+<div class="fg"><span>قوّة الصورة</span><input type="range" id="bgOp" min="0" max="100"><output id="bgOpV"></output></div>
+<p class="hint">الصورة تنضرب في لون الورقة فتصير جزءًا منها، مو لاصقة فوقها.</p>
+</div>
+
+<div id="gFx" class="tpane" hidden>
+<div class="sub">طبقة مؤثرات الورقة</div>
+<div class="fg"><span>حبيبات</span><input type="range" id="fxGrain" min="0" max="100"><output></output></div>
+<div class="fg"><span>ألياف</span><input type="range" id="fxFib" min="0" max="100"><output></output></div>
+<div class="fg"><span>تعتيق الأطراف</span><input type="range" id="fxAge" min="0" max="100"><output></output></div>
+<div class="fg"><span>بقع خفيفة</span><input type="range" id="fxSpot" min="0" max="100"><output></output></div>
+<div class="f2"><button class="b" id="fxSeed">توزيع جديد</button></div>
+</div>
+
+<div id="gVec" class="tpane" hidden>
+<div class="sub">نوع الفيكتور</div>
+<div class="seg" id="vType"><button data-v="none">بدون</button><button data-v="dots">نقاط</button><button data-v="grid">مربعات</button><button data-v="lines">أسطر</button></div>
+<div class="sub">ارتفاع السطر من حجم الخط</div>
+<div class="f2"><span>حجم الخط</span><input id="vFs" inputmode="decimal"><i>pt</i><span>تباعد الأسطر</span><input id="vLead" inputmode="decimal"><i>×</i></div>
+<div class="f2"><span>= ارتفاع السطر</span><b id="vLh" style="direction:ltr"></b><i>مم</i></div>
+<div class="sub">شبكية الفيكتور</div>
+<div class="seg" id="vPer"><button data-p="1">كل مربع = سطر</button><button data-p="2">كل مربعين = سطر</button><button data-p="3">كل ٣ مربعات = سطر</button></div>
+<div class="sub">الشكل والتراكب</div>
+<div class="f2"><span>اللون</span><input type="color" id="vCol"><span>السماكة</span><input id="vW" inputmode="decimal"><i>مم</i></div>
+<div class="fg"><span>الشفافية</span><input type="range" id="vOp" min="5" max="100"><output></output></div>
+<div class="f2"><span>نوع التراكب</span><select id="vBlend"><option value="multiply">ضرب (يندمج مع الورقة)</option><option value="color-burn">حرق اللون</option><option value="darken">تغميق</option><option value="soft-light">ضوء ناعم</option><option value="overlay">تراكب</option><option value="source-over">عادي</option></select></div>
+<div class="sub">الهوامش</div>
+<div class="f2"><span>أعلى</span><input id="mT" inputmode="decimal"><span>أسفل</span><input id="mB" inputmode="decimal"><span>جهة التجليد</span><input id="mI" inputmode="decimal"><span>الطرف</span><input id="mO" inputmode="decimal"><i>مم</i></div>
+</div>
+
+<div id="gFont" class="tpane" hidden>
+<div class="sub">الخط</div>
+<div class="f2"><button class="b" id="fAdd">حمّلي خط</button><span id="fName" class="hint" style="margin:0"></span><input type="file" id="fIn" accept=".ttf,.otf,.woff,.woff2,font/*" hidden></div>
+<label class="f2"><input type="checkbox" id="fAll"> اعتماد الخط على كل العناصر المضافة (النص وأسماء الأقسام على الفواصل)</label>
+<div class="sub">نص تجريبي على الأسطر</div>
+<textarea id="fText"></textarea>
+<div class="f2"><span>عدد الأسطر</span><input id="fLines" inputmode="numeric"><span>اللون</span><input type="color" id="fCol"></div>
+<div class="sub">مؤثرات الخط</div>
+<div class="seg" id="fFx"><button data-x="clear">واضح</button><button data-x="vary">يتباين في شفافيته</button></div>
+<div class="fg"><span>الشفافية</span><input type="range" id="fOp" min="10" max="100"><output></output></div>
+<div class="fg"><span>مدى التباين</span><input type="range" id="fVar" min="0" max="90"><output></output></div>
+</div>
+
+<div id="gBind" class="tpane" hidden>
+<div class="sub">نوع التجليد</div>
+<div class="seg" id="bType"><button data-b="none">بدون ثقوب</button><button data-b="stitch">خياطة</button><button data-b="zip">سستة / حلقات</button></div>
+<div class="f2"><span>جهة التجليد</span><span class="seg" id="bSide"><button data-s="auto">تلقائي</button><button data-s="right">يمين</button><button data-s="left">يسار</button><button data-s="top">أعلى</button></span></div>
+<div id="bStitch">
+<div class="f2"><span>عدد الغرز</span><input id="bN" inputmode="numeric"><span>قطر الخرم</span><input id="bD" inputmode="decimal"><i>مم</i></div>
+</div>
+<div id="bZip">
+<div class="f2"><span>حجم السستة</span><input id="bZ" inputmode="decimal"><i>مم</i><span>= خرم</span><b id="bZh" style="direction:ltr"></b><i>مم</i><span>كل</span><b id="bZp" style="direction:ltr"></b><i>مم</i></div>
+</div>
+<div class="f2"><span>بُعد الثقوب عن الحافة</span><input id="bE" inputmode="decimal"><i>مم</i></div>
+<p class="hint">الثقوب تنقص من الورقة فعلًا (تشوفين الخلفية من خلالها)، وتطلع في ملف SVG دوائر قصّ.</p>
+</div>
+
+<div id="gSec" class="tpane" hidden>
+<div class="sub">تقسيم الصفحات إلى أقسام</div>
+<div id="secList"></div>
+<div class="f2"><button class="b" id="secAdd">+ قسم</button><span class="hint" style="margin:0" id="secSum"></span></div>
+<p class="hint">كل قسم يبدأ بصفحة فاصل، ولسان الفاصل ينزل تحت لسان القسم اللي قبله عشان تبان كلها.</p>
+</div>
+
+<div id="gDiv" class="tpane" hidden>
+<div class="sub">لسان الفاصل — شريط جلد جاهز</div>
+<div class="swatches" id="dSw"></div>
+<div class="f2"><span>عرض اللسان</span><input id="dH" inputmode="decimal"><span>يطلع برا الصفحة</span><input id="dOut" inputmode="decimal"><span>طوله داخل الصفحة</span><input id="dIn" inputmode="decimal"><i>مم</i></div>
+<label class="f2"><input type="checkbox" id="dName"> اسم القسم على اللسان</label>
+<div class="sub">صورة على صفحة الفاصل</div>
+<div class="f2"><button class="b" id="dAdd">أضف صورة</button><button class="b" id="dDel">إزالة</button><input type="file" id="dIn2" accept="image/*" hidden></div>
+<label class="f2"><input type="checkbox" id="dCut"> قص خلفية الصورة</label>
+<div class="fg"><span>حساسية القص</span><input type="range" id="dTol" min="2" max="120"><output></output></div>
+<label class="f2"><input type="checkbox" id="dMask"> صنع ماسك من الصورة</label>
+<div class="f2"><span>حجم إضافي حولها</span><input id="dGrow" inputmode="decimal"><span>الإطار</span><input id="dFrame" inputmode="decimal"><i>مم</i></div>
+<label class="f2"><input type="checkbox" id="dLeather"> الماسك بنفس خامة الشريط الجلدي</label>
+<label class="f2"><input type="checkbox" id="dDie"> قصّ الصفحة على شكل الماسك (خط قص)</label>
+<div class="fg"><span>حجم الصورة</span><input type="range" id="dSc" min="10" max="300"><output></output></div>
+<div class="sub">نقاط التثبيت</div>
+<p class="hint">اضغطي «+ نقطة تثبيت» ثم انقري على الماسك أو اللسان. عند النقاط ما يتحرك إلا لفوق، والباقي حر يتدلّى ويرجع لمكانه مثل المغناطيس. تنحفظ مع أكواد المرونة.</p>
+<div class="f2"><button class="b" id="dPinsDel">حذف كل النقاط</button><span id="dPinsN" class="hint" style="margin:0"></span></div>
+</div>
+</section>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>
@@ -1286,7 +1427,7 @@ function buildDiv() {
 function size() { const r = host.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(host);
 (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
-function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); camera.position.set(c.x - s * 0.18, c.y + s * 0.9, c.z + s * 0.85); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
+function fit() { const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()).length(), c = b.getCenter(new THREE.Vector3()); controls.target.copy(c); const dist = (s * 0.5) / Math.tan(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect) * 1.05, dir = new THREE.Vector3(-0.18, 0.9, 0.85).normalize(); camera.position.copy(c).addScaledVector(dir, dist); camera.near = s / 200; camera.far = s * 20; camera.updateProjectionMatrix(); }
 const triangulate = pts => THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
 const triangulateHoles = (c, holes) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(p[0], p[1])), holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
 
@@ -1604,7 +1745,7 @@ $('#xGlb').onclick = async () => { const g = new THREE.Group(); g.rotation.x = -
 $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve, and a value on every vertex of the cover
   const verts = coverG.children.map(m => { const P = m.geometry.attributes.position, f = m.geometry.attributes.flex, a = []; for (let i = 0; i < P.count; i++) a.push([+P.getX(i).toFixed(2), +P.getY(i).toFixed(2), +P.getZ(i).toFixed(2), +f.getX(i).toFixed(3)]); return { mesh: m.name, vertices: a }; });
   const codes = { type: 'kitab-flex', version: 1, units: 'mm', pattern: ST.pat, stops: { free: ST.flex.hi, middle: ST.flex.mid, fixed: ST.flex.lo }, base: ST.flex.base, curve: ST.flex.curve,
-    lines: ST.flex.items.map(it => ({ value: ST.flex[it.v], from: it.a, to: it.b, radius_mm: it.r })), paper: { sheets: ST.paper.n, caliper_mm: ST.paper.cal, spine: ST.flex.lo, fore_edge: ST.flex[ST.paper.flex] }, meshes: verts };
+    lines: ST.flex.items.map(it => ({ value: ST.flex[it.v], from: it.a, to: it.b, radius_mm: it.r })), divider_pins_mm: (ST.page && ST.page.div.pins) || [], divider_pins_rule: 'pinned points move only upward; the rest hangs free and returns like a magnet', paper: { sheets: ST.paper.n, caliper_mm: ST.paper.cal, spine: ST.flex.lo, fore_edge: ST.flex[ST.paper.flex] }, meshes: verts };
   give(fname('flex.json'), new Blob([JSON.stringify(codes)], { type: 'application/json' })); };
 
 // start
@@ -1615,6 +1756,259 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
+
+
+// ══ «الورق»: the page itself — background, its effects, a vector layer that sinks into the paper, her font, binding holes, sections and leather divider tabs ══
+const PAGE_DEF = () => ({
+  bg: '#f4eee0', bgImg: null, bgOp: 60,
+  fx: { grain: 35, fib: 25, age: 20, spot: 8, seed: 7 },
+  vec: { type: 'dots', fs: 11, lead: 1.6, per: 2, col: '#7f8ea6', w: 0.25, op: 70, blend: 'multiply', m: { t: 14, b: 12, i: 16, o: 10 } },
+  font: { all: true, text: 'هذا سطر تجريبي يوضّح شكل الخط على الأسطر\nوالسطر الثاني يكمل الفكرة بهدوء', lines: 2, col: '#27221c', fx: 'vary', op: 88, vary: 40 },
+  bind: { type: 'stitch', side: 'auto', n: 5, d: 1.6, z: 5, e: 6 },
+  secs: [{ id: uid(), name: 'القسم الأول', pages: 40 }, { id: uid(), name: 'القسم الثاني', pages: 40 }, { id: uid(), name: 'القسم الثالث', pages: 40 }],
+  div: { col: '#8a5a44', h: 22, out: 9, in: 18, name: true, img: null, cut: true, tol: 40, mask: true, grow: 3, frame: 1.5, leather: true, die: false, sc: 100, x: 0, y: 0, pins: [] },
+  view: { mode: 'page', side: 'r', sec: 0 },
+});
+ST.page = (() => { const d = PAGE_DEF(), s = ST.page || {}; const o = Object.assign(d, s); for (const k of ['fx', 'vec', 'font', 'bind', 'div', 'view']) o[k] = Object.assign(PAGE_DEF()[k], s[k] || {}); o.vec.m = Object.assign(PAGE_DEF().vec.m, (s.vec || {}).m || {}); if (!Array.isArray(o.secs) || !o.secs.length) o.secs = PAGE_DEF().secs; return o; })();
+const PG = ST.page;
+const pgCv = $('#pgCv'), PT_MM = 25.4 / 72;
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const pageWH = () => [ST.paper.W > 0 ? ST.paper.W : 210, ST.paper.H > 0 ? ST.paper.H : 297];
+const lineH = () => PG.vec.fs * PT_MM * PG.vec.lead;
+function bindSide() { const b = PG.bind.side; if (b !== 'auto') return b; return ST.rot ? 'top' : PG.view.side === 'r' ? 'left' : 'right'; }   // a right-hand page is bound on its left edge
+const foreOf = s => ({ left: 'right', right: 'left', top: 'bottom' })[s];
+function margins() { const m = PG.vec.m, s = bindSide(); const r = { t: m.t, b: m.b, l: m.o, r: m.o };
+  if (s === 'left') { r.l = m.i; r.r = m.o; } else if (s === 'right') { r.r = m.i; r.l = m.o; } else { r.t = m.i; r.b = m.o; r.l = r.r = m.o; } return r; }
+
+// ── her font: kept in the browser's file store so it is still there next time ──
+let USER_FONT = null;
+const idb = () => new Promise((res, rej) => { const q = indexedDB.open('kitab-files', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+async function idbSet(k, v) { try { const d = await idb(); await new Promise(r => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = r; t.onerror = r; }); } catch (e) {} }
+async function idbGet(k) { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch (e) { return null; } }
+async function useFont(buf, name) { try { const f = new FontFace('KitabUser', buf); await f.load(); document.fonts.add(f); USER_FONT = name; $('#fName').textContent = name; } catch (e) { $('#fName').textContent = 'تعذّر قراءة الخط'; } }
+const famText = () => USER_FONT ? '"KitabUser", "IBM Plex Sans Arabic", sans-serif' : '"IBM Plex Sans Arabic", sans-serif';
+const famAll = () => USER_FONT && PG.font.all ? famText() : '"IBM Plex Sans Arabic", sans-serif';
+
+// ── images: kept small, as data, so they survive a reload ──
+const imgCache = new Map();
+function loadImg(url) { if (!url) return Promise.resolve(null); if (imgCache.has(url)) return Promise.resolve(imgCache.get(url)); return new Promise(r => { const im = new Image(); im.onload = () => { imgCache.set(url, im); r(im); }; im.onerror = () => r(null); im.src = url; }); }
+function fileToSmallURL(file, max = 700) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); r(c.toDataURL('image/png')); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
+
+// ── the paper's own effects layer (seeded, so it stays the same until she asks for a new spread) ──
+let noiseTile = null, noiseSeed = -1;
+function getNoise() { if (noiseTile && noiseSeed === PG.fx.seed) return noiseTile; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), id = g.createImageData(256, 256), R = rng(PG.fx.seed);
+  for (let i = 0; i < 256 * 256; i++) { const v = 200 + R() * 55; id.data[i * 4] = v; id.data[i * 4 + 1] = v * 0.985; id.data[i * 4 + 2] = v * 0.96; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); noiseTile = c; noiseSeed = PG.fx.seed; return c; }
+function paperLayer(W, H, k) {   // the bare sheet: colour, picture, grain, fibres, aged edges, faint spots
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k)); const g = c.getContext('2d'), F = PG.fx, R = rng(PG.fx.seed * 31 + 3);
+  g.fillStyle = PG.bg; g.fillRect(0, 0, c.width, c.height);
+  const bi = PG.bgImg && imgCache.get(PG.bgImg); if (bi) { g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = PG.bgOp / 100; const s = Math.max(c.width / bi.width, c.height / bi.height); g.drawImage(bi, (c.width - bi.width * s) / 2, (c.height - bi.height * s) / 2, bi.width * s, bi.height * s); g.restore(); }
+  if (F.grain > 0) { g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = F.grain / 100 * 0.55; g.fillStyle = g.createPattern(getNoise(), 'repeat'); g.fillRect(0, 0, c.width, c.height); g.restore(); }
+  if (F.fib > 0) { g.save(); const n = Math.round(F.fib * W * H / 2500); g.lineCap = 'round';
+    for (let i = 0; i < n; i++) { const x = R() * c.width, y = R() * c.height, L = (1.5 + R() * 5) * k, a = R() * Math.PI * 2, bend = (R() - 0.5) * L;
+      g.strokeStyle = R() < 0.5 ? `rgba(120,100,78,${0.05 + R() * 0.1})` : `rgba(255,255,255,${0.15 + R() * 0.2})`; g.lineWidth = Math.max(0.5, 0.12 * k);
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * bend, y + Math.sin(a) * L / 2 + Math.cos(a) * bend, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } g.restore(); }
+  if (F.spot > 0) { g.save(); g.globalCompositeOperation = 'multiply'; const n = Math.round(F.spot / 6) + 1; for (let i = 0; i < n; i++) { const x = R() * c.width, y = R() * c.height, r = (4 + R() * 18) * k, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(190,160,110,${F.spot / 100 * 0.35})`); gr.addColorStop(1, 'rgba(190,160,110,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } g.restore(); }
+  if (F.age > 0) { g.save(); g.globalCompositeOperation = 'multiply'; const m = Math.min(c.width, c.height), gr = g.createRadialGradient(c.width / 2, c.height / 2, m * 0.35, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(170,130,80,${F.age / 100 * 0.6})`); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); g.restore(); }
+  return c;
+}
+// ── the vector layer, built on the line grid: line height from the font size, each grid square = 1, ½ or ⅓ of a line ──
+function vecItems(W, H) {
+  const V = PG.vec, m = margins(), lh = lineH(), cell = lh / V.per, out = { lines: [], dots: [] }; if (V.type === 'none' || lh <= 0) return out;
+  const x0 = m.l, x1 = W - m.r, y0 = m.t, y1 = H - m.b;
+  if (V.type === 'lines') { for (let y = y0 + lh; y <= y1 + 1e-6; y += lh) out.lines.push([x0, y, x1, y]); return out; }
+  const xs = [], ys = []; for (let x = x0; x <= x1 + 1e-6; x += cell) xs.push(x); for (let y = y0; y <= y1 + 1e-6; y += cell) ys.push(y);
+  if (V.type === 'grid') { for (const x of xs) out.lines.push([x, y0, x, ys[ys.length - 1]]); for (const y of ys) out.lines.push([x0, y, xs[xs.length - 1], y]); }
+  else for (const y of ys) for (const x of xs) out.dots.push([x, y]);
+  return out;
+}
+function holes(W, H) {   // the binding holes, along the binding edge
+  const B = PG.bind; if (B.type === 'none') return []; const s = bindSide(), L = s === 'top' ? W : H, out = [];
+  let d, pos = [];
+  if (B.type === 'stitch') { d = B.d; const n = Math.max(2, Math.round(B.n)), m = Math.min(25, L * 0.12); for (let i = 0; i < n; i++) pos.push(m + (L - 2 * m) * i / (n - 1)); }
+  else { d = B.z + 1; const p = B.z * 2.5, n = Math.max(2, Math.floor((L - 2 * p) / p) + 1), st = (L - (n - 1) * p) / 2; for (let i = 0; i < n; i++) pos.push(st + i * p); }
+  for (const t of pos) out.push(s === 'left' ? [B.e, t, d / 2] : s === 'right' ? [W - B.e, t, d / 2] : [t, B.e, d / 2]);
+  return out;
+}
+// ── the leather tab of a section's divider page ──
+function tabRect(i, W, H) {
+  const D = PG.div, f = foreOf(bindSide()), gap = 2, start = 12, span = (f === 'bottom' ? W : H) - 2 * start, step = D.h + gap, per = Math.max(1, Math.floor(span / step)), j = i % per, a = start + j * step;
+  if (f === 'right') return { x: W - D.in, y: a, w: D.in + D.out, h: D.h, f };
+  if (f === 'left') return { x: -D.out, y: a, w: D.in + D.out, h: D.h, f };
+  return { x: a, y: H - D.in, w: D.h, h: D.in + D.out, f };
+}
+let leatherTile = null, leatherKey = '';
+function leatherPattern(g, col) {
+  if (!leatherTile || leatherKey !== col) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), R = rng(11); x.fillStyle = col; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 2600; i++) { const a = R(); x.fillStyle = a < 0.5 ? `rgba(0,0,0,${0.05 + R() * 0.09})` : `rgba(255,240,220,${0.03 + R() * 0.06})`; x.fillRect(R() * 128, R() * 128, 1 + R() * 1.6, 1 + R() * 1.6); }
+    for (let i = 0; i < 30; i++) { x.strokeStyle = `rgba(0,0,0,${0.06 + R() * 0.06})`; x.lineWidth = 0.6; x.beginPath(); const px = R() * 128, py = R() * 128; x.moveTo(px, py); x.lineTo(px + (R() - .5) * 18, py + (R() - .5) * 18); x.stroke(); }
+    leatherTile = c; leatherKey = col; }
+  return g.createPattern(leatherTile, 'repeat');
+}
+function drawTab(g, r, k, name) {
+  const D = PG.div, rr = Math.min(3, r.w / 3, r.h / 3) * k, x = r.x * k, y = r.y * k, w = r.w * k, h = r.h * k;
+  const path = new Path2D(); // rounded only at the end that sticks out
+  if (r.f === 'right') { path.moveTo(x, y); path.lineTo(x + w - rr, y); path.quadraticCurveTo(x + w, y, x + w, y + rr); path.lineTo(x + w, y + h - rr); path.quadraticCurveTo(x + w, y + h, x + w - rr, y + h); path.lineTo(x, y + h); path.closePath(); }
+  else if (r.f === 'left') { path.moveTo(x + w, y); path.lineTo(x + rr, y); path.quadraticCurveTo(x, y, x, y + rr); path.lineTo(x, y + h - rr); path.quadraticCurveTo(x, y + h, x + rr, y + h); path.lineTo(x + w, y + h); path.closePath(); }
+  else { path.moveTo(x, y); path.lineTo(x + w, y); path.lineTo(x + w, y + h - rr); path.quadraticCurveTo(x + w, y + h, x + w - rr, y + h); path.lineTo(x + rr, y + h); path.quadraticCurveTo(x, y + h, x, y + h - rr); path.closePath(); }
+  g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 1.2 * k; g.shadowOffsetY = 0.4 * k; g.fillStyle = leatherPattern(g, D.col); g.fill(path); g.restore();
+  g.save(); g.clip(path); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.5 * k; g.stroke(path);
+  g.setLineDash([1.1 * k, 0.9 * k]); g.strokeStyle = 'rgba(245,230,205,.75)'; g.lineWidth = 0.25 * k; g.strokeRect(x + 1.4 * k, y + 1.4 * k, w - 2.8 * k, h - 2.8 * k); g.setLineDash([]);
+  if (D.name && name) { g.fillStyle = '#f3e6cc'; g.font = `600 ${Math.min(r.f === 'bottom' ? r.w : r.h, 22) * 0.36 * k}px ${famAll()}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    const outMid = r.f === 'right' ? x + w - (D.out * k) / 2 - 1 * k : r.f === 'left' ? x + (D.out * k) / 2 + 1 * k : 0;
+    if (r.f === 'bottom') { g.translate(x + w / 2, y + h - (D.out * k) / 2); g.rotate(-Math.PI / 2); g.fillText(name, 0, 0); }
+    else { const tw = g.measureText(name).width, room = (D.out + D.in - 4) * k; g.fillText(name, tw > D.out * k ? x + w / 2 : outMid, y + h / 2, room); } }
+  g.restore();
+}
+// ── the picture on the divider page: background cut away, a mask around it (extra size + frame), optionally in the tab's leather ──
+let stickerCache = { key: '', c: null };
+const STK = 4;   // px per mm for the sticker
+function sticker(W) {
+  const D = PG.div, im = D.img && imgCache.get(D.img); if (!im) return null;
+  const key = [D.img.length, D.cut, D.tol, D.mask, D.grow, D.frame, D.leather, D.col, D.sc, W].join('|'); if (stickerCache.key === key) return stickerCache.c;
+  const wmm = W * 0.5 * D.sc / 100, hmm = wmm * im.height / im.width, pad = (D.grow + D.frame + 1.5), cw = Math.round((wmm + 2 * pad) * STK), ch = Math.round((hmm + 2 * pad) * STK);
+  const pic = document.createElement('canvas'); pic.width = cw; pic.height = ch; const pg = pic.getContext('2d'); pg.drawImage(im, pad * STK, pad * STK, wmm * STK, hmm * STK);
+  if (D.cut) {   // background = the colour around its border; everything close to it goes
+    const id = pg.getImageData(0, 0, cw, ch), d = id.data, x0 = Math.round(pad * STK), y0 = Math.round(pad * STK), x1 = Math.round((pad + wmm) * STK) - 1, y1 = Math.round((pad + hmm) * STK) - 1; let r = 0, gg = 0, b = 0, n = 0;
+    const take = (x, y) => { const i = (y * cw + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; };
+    for (let x = x0; x <= x1; x += 2) { take(x, y0); take(x, y1); } for (let y = y0; y <= y1; y += 2) { take(x0, y); take(x1, y); } r /= n; gg /= n; b /= n;
+    const tol = D.tol, soft = tol * 0.35; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const dd = Math.hypot(d[i] - r, d[i + 1] - gg, d[i + 2] - b); d[i + 3] = dd <= tol ? 0 : dd < tol + soft ? Math.round(d[i + 3] * (dd - tol) / soft) : d[i + 3]; }
+    pg.putImageData(id, 0, 0); }
+  const out = document.createElement('canvas'); out.width = cw; out.height = ch; const og = out.getContext('2d');
+  const grown = (rmm, col) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'), R = rmm * STK;
+    if (R > 0) for (const f of [0.34, 0.67, 1]) for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2; g.drawImage(pic, Math.cos(t) * R * f, Math.sin(t) * R * f); } g.drawImage(pic, 0, 0);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, cw, ch); return c; };
+  if (D.mask) {
+    const fill = '#f7f2e6';
+    if (D.frame > 0) og.drawImage(grown(D.grow + D.frame, D.leather ? '#3b2418' : '#8a7a66'), 0, 0);
+    const body = grown(D.grow, '#fff'); if (D.leather) { const bg = body.getContext('2d'); bg.globalCompositeOperation = 'source-in'; bg.fillStyle = leatherPattern(bg, D.col); bg.fillRect(0, 0, cw, ch); } else { const bg = body.getContext('2d'); bg.globalCompositeOperation = 'source-in'; bg.fillStyle = fill; bg.fillRect(0, 0, cw, ch); }
+    og.save(); og.shadowColor = 'rgba(0,0,0,.3)'; og.shadowBlur = 3; og.shadowOffsetY = 1.5; og.drawImage(body, 0, 0); og.restore();
+  }
+  og.drawImage(pic, 0, 0);
+  let cutLine = null; if (D.die && D.mask) { const a = grown(D.grow + D.frame + 0.5, '#c0392b'), b = grown(D.grow + D.frame + 0.2, '#000'); const ag = a.getContext('2d'); ag.globalCompositeOperation = 'destination-out'; ag.drawImage(b, 0, 0); cutLine = a; }
+  stickerCache = { key, c: { out, cutLine, wmm: cw / STK, hmm: ch / STK } }; return stickerCache.c;
+}
+// ── the whole page, in page millimetres, onto a canvas (k px per mm) ──
+let pgGeom = null;
+function composePage(k, W, H) {
+  const c = paperLayer(W, H, k), g = c.getContext('2d'), V = PG.vec, it = vecItems(W, H);
+  // vector layer: drawn on its own, then laid into the paper with her blend mode
+  if (V.type !== 'none') { const v = document.createElement('canvas'); v.width = c.width; v.height = c.height; const vg = v.getContext('2d'); vg.strokeStyle = vg.fillStyle = V.col; vg.lineWidth = Math.max(0.6, V.w * k); vg.lineCap = 'round';
+    vg.beginPath(); for (const [a, b, cc, d] of it.lines) { vg.moveTo(a * k, b * k); vg.lineTo(cc * k, d * k); } vg.stroke();
+    const dr = Math.max(0.7, V.w * 1.3 * k); for (const [x, y] of it.dots) { vg.beginPath(); vg.arc(x * k, y * k, dr, 0, 7); vg.fill(); }
+    g.save(); g.globalCompositeOperation = V.blend; g.globalAlpha = V.op / 100; g.drawImage(v, 0, 0); g.restore(); }
+  // her text on the lines, in her font; ink that varies word by word when she wants it to
+  if (PG.view.mode === 'page' && PG.font.text.trim()) { const F = PG.font, m = margins(), lh = lineH(), R = rng(97), fs = V.fs * PT_MM * k;
+    g.save(); g.font = `${fs}px ${famText()}`; g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = F.col; g.globalCompositeOperation = 'multiply';
+    const words = F.text.split(/\n/).map(l => l.split(/\s+/).filter(Boolean)); let row = 1, li = 0;
+    for (const line of words) { if (li >= F.lines) break; let x = (W - m.r) * k; const y = (m.t + row * lh - lh * 0.22) * k;
+      for (const w of line) { const ww = g.measureText(w).width, sp = g.measureText(' ').width; if (x - ww < m.l * k) { row++; li++; if (li >= F.lines) break; x = (W - m.r) * k; }
+        g.globalAlpha = F.op / 100 * (F.fx === 'vary' ? 1 - F.vary / 100 * R() : 1); g.fillText(w, x, (m.t + row * lh - lh * 0.22) * k); x -= ww + sp; }
+      row++; li++; }
+    g.restore(); }
+  // divider page: the picture and its mask
+  let stk = null;
+  if (PG.view.mode === 'div') { const s = sticker(W); if (s) { const D = PG.div, cx = W / 2 + D.x, cy = H / 2 + D.y; stk = { x: cx - s.wmm / 2, y: cy - s.hmm / 2, w: s.wmm, h: s.hmm };
+      g.drawImage(s.out, stk.x * k, stk.y * k, s.wmm * k, s.hmm * k); if (s.cutLine) g.drawImage(s.cutLine, stk.x * k, stk.y * k, s.wmm * k, s.hmm * k); } }
+  // the binding holes go right through
+  g.save(); g.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of holes(W, H)) { g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); } g.restore();
+  return { c, stk };
+}
+function drawPage() {
+  if ($('#sPage').hidden) return;
+  const box = $('#pgBox'), dpr = devicePixelRatio, BW = box.clientWidth, BH = box.clientHeight; if (!BW || !BH) return;
+  pgCv.width = Math.round(BW * dpr); pgCv.height = Math.round(BH * dpr);
+  const [W, H] = pageWH(), D = PG.div, padMM = D.out + 8, k = Math.min(pgCv.width / (W + 2 * padMM), pgCv.height / (H + 2 * padMM)), ox = (pgCv.width - W * k) / 2, oy = (pgCv.height - H * k) / 2;
+  const g = pgCv.getContext('2d'); g.clearRect(0, 0, pgCv.width, pgCv.height);
+  const { c, stk } = composePage(k, W, H);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10 * dpr; g.shadowOffsetY = 3 * dpr; g.drawImage(c, ox, oy); g.restore();
+  g.save(); g.translate(ox, oy);
+  if (PG.view.mode === 'div') { const i = clamp(PG.view.sec, 0, PG.secs.length - 1), r = tabRect(i, W, H); drawTab(g, r, k, PG.secs[i]?.name);
+    for (const p of D.pins) { const x = p.x * k, y = p.y * k, rr = 1.6 * k, gr = g.createRadialGradient(x - rr * .3, y - rr * .3, rr * .1, x, y, rr); gr.addColorStop(0, '#fff2c2'); gr.addColorStop(0.5, '#c9a24b'); gr.addColorStop(1, '#6d5320'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); } }
+  g.restore();
+  pgGeom = { k, ox, oy, W, H, stk };
+  $('#dPinsN').textContent = D.pins.length ? `${D.pins.length} نقطة` : '';
+}
+// ── interaction on the page: drag the picture, wheel to size it, click to pin ──
+let pinMode = false, pgDrag = null;
+const pgMM = e => { const r = pgCv.getBoundingClientRect(), G = pgGeom; return [((e.clientX - r.left) * devicePixelRatio - G.ox) / G.k, ((e.clientY - r.top) * devicePixelRatio - G.oy) / G.k]; };
+const onSticker = ([x, y]) => { const s = pgGeom?.stk; return s && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h; };
+pgCv.addEventListener('pointerdown', e => { if (!pgGeom) return; const p = pgMM(e);
+  if (pinMode) { PG.div.pins.push({ x: +p[0].toFixed(2), y: +p[1].toFixed(2) }); save(); drawPage(); return; }
+  if (PG.view.mode === 'div' && onSticker(p)) { pgDrag = { p, x: PG.div.x, y: PG.div.y }; pgCv.setPointerCapture(e.pointerId); } });
+pgCv.addEventListener('pointermove', e => { if (!pgGeom) return; const p = pgMM(e); if (!pgDrag) { pgCv.style.cursor = pinMode ? 'crosshair' : PG.view.mode === 'div' && onSticker(p) ? 'grab' : 'default'; return; }
+  PG.div.x = pgDrag.x + p[0] - pgDrag.p[0]; PG.div.y = pgDrag.y + p[1] - pgDrag.p[1]; drawPage(); });
+pgCv.addEventListener('pointerup', () => { if (pgDrag) { pgDrag = null; save(); } });
+pgCv.addEventListener('wheel', e => { if (PG.view.mode !== 'div' || !pgGeom || !onSticker(pgMM(e))) return; e.preventDefault(); PG.div.sc = clamp(PG.div.sc * (e.deltaY < 0 ? 1.06 : 1 / 1.06), 10, 300); $('#dSc').value = PG.div.sc; $('#dSc').nextElementSibling.textContent = Math.round(PG.div.sc) + '%'; save(); drawPage(); }, { passive: false });
+
+// ── the controls ──
+const PAPER_TONES = [['#ffffff', 'أبيض'], ['#f7f3ea', 'عاجي'], ['#f4eee0', 'كريمي'], ['#ece2cc', 'رملي'], ['#d8c3a0', 'كرافت فاتح'], ['#c4a57a', 'كرافت'], ['#2b2b2b', 'أسود']];
+const LEATHER = [['#8a5a44', 'بني'], ['#b5834e', 'عسلي'], ['#5b3a2a', 'قهوة'], ['#6e2430', 'عنابي'], ['#2f2a26', 'أسود'], ['#4f5f48', 'زيتي'], ['#c9b9a0', 'طبيعي']];
+function slider(id, get, set, unit = '') { const el = $(id), o = el.nextElementSibling; el.value = get(); if (o) o.textContent = Math.round(get()) + unit; el.oninput = () => { set(+el.value); if (o) o.textContent = Math.round(+el.value) + unit; drawPage(); }; el.onchange = () => save(); }
+function numIn(id, get, set, min = 0) { const el = $(id); el.value = fmt(get(), 2); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= min) set(v); el.value = fmt(get(), 2); save(); renderPageCtl(); drawPage(); }; }
+function segIn(id, attr, get, set) { $$(`${id} [${attr}]`).forEach(b => { b.classList.toggle('on', String(get()) === b.getAttribute(attr)); b.onclick = () => { set(b.getAttribute(attr)); save(); renderPageCtl(); drawPage(); }; }); }
+function chk(id, get, set) { const el = $(id); el.checked = !!get(); el.onchange = () => { set(el.checked); save(); drawPage(); }; }
+function swatches(id, list, get, set) { $(id).innerHTML = list.map(([c, n]) => `<button style="background:${c}" title="${n}" aria-label="${n}" data-c="${c}"${get() === c ? ' class="on"' : ''}></button>`).join(''); $$(`${id} [data-c]`).forEach(b => b.onclick = () => { set(b.dataset.c); save(); renderPageCtl(); drawPage(); }); }
+function renderPageCtl() {
+  const V = PG.vec, F = PG.font, B = PG.bind, D = PG.div;
+  swatches('#bgSw', PAPER_TONES, () => PG.bg, v => PG.bg = v); $('#bgCol').value = PG.bg; $('#bgCol').oninput = e => { PG.bg = e.target.value; drawPage(); }; $('#bgCol').onchange = () => save();
+  slider('#bgOp', () => PG.bgOp, v => PG.bgOp = v, '%');
+  for (const [id, k] of [['#fxGrain', 'grain'], ['#fxFib', 'fib'], ['#fxAge', 'age'], ['#fxSpot', 'spot']]) slider(id, () => PG.fx[k], v => PG.fx[k] = v, '%');
+  segIn('#vType', 'data-v', () => V.type, v => V.type = v); segIn('#vPer', 'data-p', () => V.per, v => V.per = +v);
+  numIn('#vFs', () => V.fs, v => V.fs = Math.max(4, v)); numIn('#vLead', () => V.lead, v => V.lead = Math.max(1, v)); $('#vLh').textContent = fmt(lineH(), 2);
+  $('#vCol').value = V.col; $('#vCol').oninput = e => { V.col = e.target.value; drawPage(); }; $('#vCol').onchange = () => save();
+  numIn('#vW', () => V.w, v => V.w = Math.max(0.05, v)); slider('#vOp', () => V.op, v => V.op = v, '%');
+  $('#vBlend').value = V.blend; $('#vBlend').onchange = e => { V.blend = e.target.value; save(); drawPage(); };
+  for (const [id, k] of [['#mT', 't'], ['#mB', 'b'], ['#mI', 'i'], ['#mO', 'o']]) numIn(id, () => V.m[k], v => V.m[k] = v);
+  $('#fName').textContent = USER_FONT || 'الخط الافتراضي'; chk('#fAll', () => F.all, v => F.all = v);
+  $('#fText').value = F.text; $('#fText').oninput = e => { F.text = e.target.value; drawPage(); }; $('#fText').onchange = () => save();
+  numIn('#fLines', () => F.lines, v => F.lines = Math.round(v)); $('#fCol').value = F.col; $('#fCol').oninput = e => { F.col = e.target.value; drawPage(); }; $('#fCol').onchange = () => save();
+  segIn('#fFx', 'data-x', () => F.fx, v => F.fx = v); slider('#fOp', () => F.op, v => F.op = v, '%'); slider('#fVar', () => F.vary, v => F.vary = v, '%');
+  segIn('#bType', 'data-b', () => B.type, v => B.type = v); segIn('#bSide', 'data-s', () => B.side, v => B.side = v);
+  $('#bStitch').hidden = B.type !== 'stitch'; $('#bZip').hidden = B.type !== 'zip';
+  numIn('#bN', () => B.n, v => B.n = Math.max(2, Math.round(v))); numIn('#bD', () => B.d, v => B.d = v); numIn('#bZ', () => B.z, v => B.z = Math.max(1, v)); numIn('#bE', () => B.e, v => B.e = v);
+  $('#bZh').textContent = fmt(B.z + 1, 1); $('#bZp').textContent = fmt(B.z * 2.5, 1);
+  $('#secList').innerHTML = PG.secs.map((s, i) => `<div class="srow"><input value="${s.name.replace(/"/g, '&quot;')}" data-sn="${i}" aria-label="اسم القسم"><input value="${s.pages}" data-sp="${i}" inputmode="numeric" aria-label="عدد الصفحات"><button class="b" data-sd="${i}" aria-label="حذف القسم">×</button></div>`).join('');
+  $$('[data-sn]').forEach(el => el.onchange = () => { PG.secs[+el.dataset.sn].name = el.value; save(); renderPageCtl(); drawPage(); });
+  $$('[data-sp]').forEach(el => el.onchange = () => { const v = Math.round(num(el.value)); if (v > 0) PG.secs[+el.dataset.sp].pages = v; save(); renderPageCtl(); });
+  $$('[data-sd]').forEach(el => el.onclick = () => { if (PG.secs.length > 1) { PG.secs.splice(+el.dataset.sd, 1); PG.view.sec = clamp(PG.view.sec, 0, PG.secs.length - 1); save(); renderPageCtl(); drawPage(); } });
+  const tot = PG.secs.reduce((a, s) => a + s.pages, 0); $('#secSum').textContent = `${PG.secs.length} أقسام · ${tot} صفحة · ${PG.secs.length} فواصل`;
+  $('#secChips').innerHTML = PG.secs.map((s, i) => `<button class="chip${i === PG.view.sec ? ' on' : ''}" data-ci="${i}">${s.name}</button>`).join('');
+  $$('[data-ci]').forEach(b => b.onclick = () => { PG.view.sec = +b.dataset.ci; PG.view.mode = 'div'; save(); renderPageCtl(); drawPage(); });
+  swatches('#dSw', LEATHER, () => D.col, v => D.col = v);
+  numIn('#dH', () => D.h, v => D.h = Math.max(6, v)); numIn('#dOut', () => D.out, v => D.out = v); numIn('#dIn', () => D.in, v => D.in = v);
+  chk('#dName', () => D.name, v => D.name = v); chk('#dCut', () => D.cut, v => D.cut = v); chk('#dMask', () => D.mask, v => D.mask = v); chk('#dLeather', () => D.leather, v => D.leather = v); chk('#dDie', () => D.die, v => D.die = v);
+  slider('#dTol', () => D.tol, v => D.tol = v); numIn('#dGrow', () => D.grow, v => D.grow = v); numIn('#dFrame', () => D.frame, v => D.frame = v); slider('#dSc', () => D.sc, v => D.sc = v, '%');
+  segIn('#pgMode', 'data-m', () => PG.view.mode, v => PG.view.mode = v); segIn('#pgSide', 'data-s', () => PG.view.side, v => PG.view.side = v);
+  $('#pgPin').classList.toggle('on', pinMode);
+}
+$('#bgAdd').onclick = () => $('#bgIn').click();
+$('#bgIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; PG.bgImg = await fileToSmallURL(f, 1400); await loadImg(PG.bgImg); e.target.value = ''; save(); drawPage(); };
+$('#bgDel').onclick = () => { PG.bgImg = null; save(); drawPage(); };
+$('#fxSeed').onclick = () => { PG.fx.seed = Math.floor(Math.random() * 1e6); save(); drawPage(); };
+$('#fAdd').onclick = () => $('#fIn').click();
+$('#fIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const buf = await f.arrayBuffer(); await useFont(buf, f.name.replace(/\.[^.]+$/, '')); idbSet('font', { name: USER_FONT, buf }); e.target.value = ''; drawPage(); };
+$('#secAdd').onclick = () => { PG.secs.push({ id: uid(), name: 'قسم ' + (PG.secs.length + 1), pages: 40 }); save(); renderPageCtl(); drawPage(); };
+$('#dAdd').onclick = () => $('#dIn2').click();
+$('#dIn2').onchange = async e => { const f = e.target.files[0]; if (!f) return; PG.div.img = await fileToSmallURL(f, 700); await loadImg(PG.div.img); PG.div.x = PG.div.y = 0; PG.view.mode = 'div'; e.target.value = ''; save(); renderPageCtl(); drawPage(); };
+$('#dDel').onclick = () => { PG.div.img = null; save(); drawPage(); };
+$('#pgPin').onclick = () => { pinMode = !pinMode; if (pinMode && PG.view.mode !== 'div') PG.view.mode = 'div'; renderPageCtl(); drawPage(); };
+$('#dPinsDel').onclick = () => { PG.div.pins = []; save(); drawPage(); };
+$$('#pgCtl .tabs .tab').forEach(t => t.addEventListener('click', () => setTimeout(drawPage)));
+// exports: the page as a picture (≈200 dpi), and its vector layer + holes + cut lines as SVG
+$('#pgPng').onclick = async () => { const [W, H] = pageWH(), k = 8, { c } = composePage(k, W, H); const blob = await new Promise(r => c.toBlob(r, 'image/png')); give(`page-${PG.view.mode === 'div' ? 'divider-' + (PG.view.sec + 1) : 'page'}.png`, blob); };
+$('#pgSvg').onclick = () => { const [W, H] = pageWH(), it = vecItems(W, H), V = PG.vec, f = n => +n.toFixed(3);
+  let s = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">\n<rect id="page" width="${W}" height="${H}" fill="none" stroke="#999" stroke-width="0.2"/>\n<g id="vector" stroke="${V.col}" fill="${V.col}" stroke-width="${V.w}" stroke-linecap="round" style="mix-blend-mode:${V.blend}" opacity="${V.op / 100}">\n`;
+  for (const [a, b, c, d] of it.lines) s += `<line x1="${f(a)}" y1="${f(b)}" x2="${f(c)}" y2="${f(d)}"/>\n`; for (const [x, y] of it.dots) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(V.w * 1.3)}" stroke="none"/>\n`;
+  s += `</g>\n<g id="holes" fill="none" stroke="#e53935" stroke-width="0.15">\n`; for (const [x, y, r] of holes(W, H)) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}"/>\n`; s += `</g>\n`;
+  const tabs = PG.secs.map((sec, i) => tabRect(i, W, H)); s += `<g id="divider-tabs" fill="none" stroke="#8a5a44" stroke-width="0.2">\n` + tabs.map(r => `<rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.h)}" rx="1.5"/>`).join('\n') + `\n</g>\n`;
+  if (PG.div.pins.length) s += `<g id="pins" fill="#c9a24b">` + PG.div.pins.map(p => `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="1.6"/>`).join('') + `</g>\n`;
+  s += '</svg>\n'; give(`page-vector-${Math.round(W)}x${Math.round(H)}.svg`, new Blob([s], { type: 'image/svg+xml' })); };
+// top tabs: البنية · الورق
+function showSection(id) { for (const [t, m] of [['#tabBunya', '#sBunya'], ['#tabPage', '#sPage']]) { const on = m === id; $(t).classList.toggle('on', on); $(t).setAttribute('aria-selected', on); $(m).hidden = !on; }
+  if (id === '#sPage') { renderPageCtl(); requestAnimationFrame(drawPage); } else requestAnimationFrame(() => { size(); drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); }
+$('#tabBunya').onclick = () => showSection('#sBunya'); $('#tabPage').onclick = () => showSection('#sPage');
+new ResizeObserver(() => drawPage()).observe($('#pgBox'));
+(async () => { await Promise.all([loadImg(PG.bgImg), loadImg(PG.div.img)]); const f = await idbGet('font'); if (f && f.buf) await useFont(f.buf, f.name); renderPageCtl(); drawPage(); })();
 
 </script>
 </body>
