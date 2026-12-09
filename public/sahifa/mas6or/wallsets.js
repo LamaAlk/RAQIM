@@ -84,7 +84,7 @@ function placeholder(aspect) {
 }
 /** the photo cropped to cover the frame (no stretching) */
 function coverCrop(img, aspect) {
-  const W = Math.min(2048, img.width), H = Math.round(W / aspect), c = canvas(W, H), g = c.getContext('2d');
+  const W = Math.min(4096, img.width), H = Math.round(W / aspect), c = canvas(W, H), g = c.getContext('2d');
   const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
   g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); return c;
 }

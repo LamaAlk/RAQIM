@@ -176,14 +176,14 @@ const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => db('r
 // ── renderer, camera ──────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.domElement.className = 'view';
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setPixelRatio(Math.min(3, devicePixelRatio));   // Lama: no quality cap — the screen's full sharpness
 renderer.shadowMap.enabled = true;
 // quality presets: integrated GPUs (like her Intel UHD) get fewer shadow taps, lighter AO, no bloom, 2x MSAA
 const QUALITY = (() => {
   const asked = new URLSearchParams(location.search).get('q'); if (['high', 'balanced', 'low'].includes(asked)) return asked;
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-  return /Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader/i.test(gpu) ? 'balanced' : 'high';
+  return 'high';   // Lama: «فك القيد عن الجودة» — full quality on every device unless ?q= asks otherwise
 })();
 const Q = { high: { block: 16, filter: 24, ao: 16, msaa: 4, bloom: true, lampShadows: true }, balanced: { block: 8, filter: 12, ao: 8, msaa: 2, bloom: false, lampShadows: false }, low: { block: 4, filter: 6, ao: 4, msaa: 0, bloom: false, lampShadows: false } }[QUALITY];
 // PCSS (percentage-closer soft shadows): blocker search → penumbra estimate → variable-radius Poisson/Vogel
@@ -299,7 +299,7 @@ const lamp = (name, color, power, dist, down) => {
   const p = worldPos(name); if (!p) return;
   const l = down ? new THREE.SpotLight(color, power, dist, Math.PI / 2.8, .65, 1.6) : new THREE.PointLight(color, power, dist, 1.6);
   l.position.copy(p).add(new THREE.Vector3(0, -.05, .05));
-  if (down) { l.castShadow = Q.lampShadows; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.00015; l.shadow.normalBias = .012; l.shadow.radius = 1.8; l.shadow.camera.near = .2; }   // the lamps cast shadows too
+  if (down) { l.castShadow = Q.lampShadows; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.00015; l.shadow.normalBias = .012; l.shadow.radius = 1.8; l.shadow.camera.near = .2; }   // the lamps cast shadows too
   if (down) { l.target.position.copy(p).add(new THREE.Vector3(0, -2, .8)); scene.add(l.target); }
   scene.add(l); return l;
 };
@@ -1314,7 +1314,7 @@ function wallSlotEditor(sel) {
     box.append(el('div', { class: 'layer' }, el('b', {}, 'الملاحظة'), ta, el('label', { class: 'row' }, el('span', {}, 'اللون'), c, el('span'))));
   } else {
     const f = el('input', { type: 'file', accept: 'image/*', 'aria-label': 'صورتك' });
-    f.onchange = async () => { const file = f.files?.[0]; if (!file) return; const url = URL.createObjectURL(file); const img = await imageOf(url); URL.revokeObjectURL(url); data.src = toDataURL(img, 2048); await commit(); toast('وُضعت صورتك'); drawPanel(); };
+    f.onchange = async () => { const file = f.files?.[0]; if (!file) return; const url = URL.createObjectURL(file); const img = await imageOf(url); URL.revokeObjectURL(url); data.src = toDataURL(img, 4096); await commit(); toast('وُضعت صورتك'); drawPanel(); };
     const layer = el('div', { class: 'layer' }, el('b', {}, 'الصورة'), el('label', { class: 'row' }, el('span', {}, data.src ? 'صورة أخرى' : 'صورتك'), f, el('span')));
     if (data.src) layer.append(el('button', { class: 'act', type: 'button', onclick: async () => { delete data.src; await commit(); drawPanel(); } }, 'إزالة الصورة'));
     if (it.label) { const lab = el('input', { type: 'text', value: data.label || it.label, 'aria-label': 'العنوان' }); let t = 0; lab.oninput = () => { data.label = lab.value; clearTimeout(t); t = setTimeout(commit, 400); }; layer.append(el('label', { class: 'row' }, el('span', {}, 'العنوان'), lab, el('span'))); }
@@ -1783,7 +1783,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 // ── 12: render on demand, adaptive resolution, and a measurements panel (key P) ──
-const perf = { dpr: Math.min(2, devicePixelRatio), max: Math.min(2, devicePixelRatio), active: performance.now(), sinceDraw: 0, acc: 0, n: 0, last: { fps: 0, ms: 0, p90: 0, gpu: null }, t: 0, gaps: [], lastAdapt: 0 };
+const perf = { dpr: Math.min(3, devicePixelRatio), max: Math.min(3, devicePixelRatio), active: performance.now(), sinceDraw: 0, acc: 0, n: 0, last: { fps: 0, ms: 0, p90: 0, gpu: null }, t: 0, gaps: [], lastAdapt: 0 };
 /* GPU time, when the browser exposes it (EXT_disjoint_timer_query_webgl2): one query in flight, read a few frames
  * later, discarded when disjoint. Without it the panel shows CPU submission time and the frame interval only. */
 const gpuTimer = (() => {
@@ -1834,7 +1834,7 @@ renderer.setAnimationLoop(() => {
     // (and the GPU time when it is known), never from the CPU submission time alone
     const load = Math.max(p90, perf.last.gpu ?? 0);
     if (busy && !photo.on && p90 && now - perf.lastAdapt > 1800) {
-      const want = load > 35 ? Math.max(.75, perf.dpr - .25) : load < 20 && perf.dpr < perf.max ? Math.min(perf.max, perf.dpr + .25) : perf.dpr;
+      const want = perf.max;   // no adaptive downscaling: the resolution never drops
       if (want !== perf.dpr) { perf.dpr = want; perf.lastAdapt = now; perf.gaps = []; renderer.setPixelRatio(want); composer.setPixelRatio(want); resize(); }
     }
     perf.acc = perf.n = perf.t = 0;
