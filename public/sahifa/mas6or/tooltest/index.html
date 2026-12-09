@@ -134,7 +134,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rplace i{font-style:normal;color:var(--mut)}
 .rvals input{width:60px;min-height:15px;height:15px;padding:0 3px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:10px;direction:ltr}
 </style>
-<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true">دليل منخفضات ومرتفعات الغلاف</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false">دليل مرونة ردة الفعل الفيزيائية</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false">الورق</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false">المخطط المشرّح</button></div>
+<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true" title="دليل منخفضات ومرتفعات الغلاف">Alpha</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false" title="دليل مرونة ردة الفعل الفيزيائية">Animation</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false" title="لوحة الورق">paper body</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false" title="إطار الهيكل وإطار الورق والتقسيم">تيمبلت</button></div>
 <div id="tRel" class="tpane">
 <div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button><span class="rnote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
 <div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
@@ -1579,8 +1579,22 @@ function stepPaper() {
 }
 
 // ── 2D drawings in the panels ──
-function drawDie() {
-  const svg = svgOf(); const el = $('#die'); el.innerHTML = svg.replace(/^<\?xml[^>]*>\s*/, '').replace(/width="[^"]*mm" height="[^"]*mm"/, 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
+function drawDie() {   // «تيمبلت»: only the cover's frame, the paper's frame and the division (back · spine · front · extras), with clear names
+  const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], pad = Math.max(W, H) * 0.04, f = n => +n.toFixed(2), Y = y => -y;
+  const fs = Math.max(W, H) * 0.03, NAME = { back: 'الخلفي', front: 'الأمامي', spine: 'الكعب' };
+  let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(b[0] - pad)} ${f(-b[3] - pad)} ${f(W + 2 * pad)} ${f(H + 2 * pad)}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" font-family="IBM Plex Sans Arabic, sans-serif">`;
+  for (const q of SHAPE.parts) o += `<rect x="${f(q.x0)}" y="${f(Y(q.y1))}" width="${f(q.x1 - q.x0)}" height="${f(q.y1 - q.y0)}" fill="${PART_COL[q.id] || PART_COL.extra}" fill-opacity="0.22"/>`;
+  o += `<path d="M${SHAPE.pts.map(p => `${f(p[0])} ${f(Y(p[1]))}`).join('L')}Z" fill="none" stroke="#1d1d1d" stroke-width="${f(Math.max(W, H) * 0.004)}"/>`;
+  for (const fd of SHAPE.folds) o += `<line x1="${f(fd.x1)}" y1="${f(Y(fd.y1))}" x2="${f(fd.x2)}" y2="${f(Y(fd.y2))}" stroke="#c98a1b" stroke-width="${f(Math.max(W, H) * 0.0025)}" stroke-dasharray="${f(fs * 0.35)} ${f(fs * 0.25)}"/>`;
+  // the paper's frame: an open sheet each side of the spine, as it lies in the book
+  { const [pw, ph] = paperSize(), sp = SHAPE.parts.find(p => p.id === 'spine'), cx = sp ? (sp.x0 + sp.x1) / 2 : (b[0] + b[2]) / 2, cy = sp ? (sp.y0 + sp.y1) / 2 : (b[1] + b[3]) / 2;
+    const rects = ST.rot ? [[cx - ph / 2, cy, ph, pw], [cx - ph / 2, cy - pw, ph, pw]] : [[cx, cy - ph / 2, pw, ph], [cx - pw, cy - ph / 2, pw, ph]];
+    for (const [x, y, w, h] of rects) o += `<rect x="${f(x)}" y="${f(Y(y + h))}" width="${f(w)}" height="${f(h)}" fill="none" stroke="#2ea8d8" stroke-width="${f(Math.max(W, H) * 0.003)}"/>`;
+    const [x, y, w, h] = rects[0]; o += `<text x="${f(x + w / 2)}" y="${f(Y(y + h) + fs * 1.1)}" font-size="${f(fs * 0.7)}" fill="#2a7fb8" text-anchor="middle">الورق ${fmt(pw, 1)} × ${fmt(ph, 1)} مم</text>`; }
+  for (const q of SHAPE.parts) { const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2, w = q.x1 - q.x0, h = q.y1 - q.y0, thin = w < fs * 3, nm = NAME[q.id] || 'الزائدة';
+    o += `<text x="${f(cx)}" y="${f(Y(cy))}" font-size="${f(Math.min(fs, (thin ? h : w) / 4))}" font-weight="600" fill="#1d1d1d" text-anchor="middle" dominant-baseline="middle"${thin ? ` transform="rotate(-90 ${f(cx)} ${f(Y(cy))})"` : ''}>${nm}</text>`;
+    o += `<text x="${f(cx)}" y="${f(Y(cy) + fs * 1.1)}" font-size="${f(Math.min(fs * 0.6, (thin ? h : w) / 6))}" fill="#555" text-anchor="middle"${thin ? ` transform="rotate(-90 ${f(cx)} ${f(Y(cy))})"` : ''}>${fmt(w, 1)} × ${fmt(h, 1)}</text>`; }
+  $('#die').innerHTML = o + '</svg>';
 }
 const fitCanvas = (cv, aspect, maxH = 300) => { const box = cv.parentElement; if (box && box.classList.contains('cvbox') && box.clientWidth > 0) { cv.width = Math.round(box.clientWidth * devicePixelRatio); cv.height = Math.round(box.clientHeight * devicePixelRatio); return [cv.width, cv.height]; }
   const w = cv.clientWidth || 400, h = Math.min(maxH, Math.round(w / aspect)); cv.width = Math.round(w * devicePixelRatio); cv.height = Math.round(h * devicePixelRatio); cv.style.height = h + 'px'; return [cv.width, cv.height]; };
