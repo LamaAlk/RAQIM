@@ -180,7 +180,7 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
   <div id="busy">جاري التوليد…</div>
 </main>
 </div>
-<div class="overlay" id="ovl"><div id="ovlTxt">جاري التصدير…</div></div>
+<div class="overlay" id="ovl" style="display:grid"><div id="ovlTxt">جاري تجهيز مولّد الكتب…</div></div>
 
 <script>// ===== Book generator geometry core (pure JS, z-up, millimetres) =====
 const Core = (() => {
@@ -1147,6 +1147,7 @@ function boot2() { mat.color.set(ST.color); $('#matColor').value = ST.color; ope
   // put user alphas first
   ALPHA_ORDER.sort((a, b) => (b === 'a1' || b === 'a2') - (a === 'a1' || a === 'a2'));
   loadSaved(); await loadCustom(); resize(); boot2();
+  $('#ovl').style.display = 'none';   // the first start takes a few seconds on a laptop: say so instead of a blank page
 })();
 </script>
 </body>

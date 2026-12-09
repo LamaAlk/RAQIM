@@ -13,8 +13,11 @@ self.addEventListener('fetch', e => {
   if (!mine && !req.url.startsWith(CDN)) return;   // Supabase and anything else: straight to the network
   e.respondWith((async () => {
     const cache = await caches.open(CACHE), hit = await cache.match(req, { ignoreSearch: mine && url.pathname.endsWith('.html') });
-    const fresh = fetch(req).then(r => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => null);
-    if (hit) { e.waitUntil(fresh); return hit; }   // from the device now; the newer copy waits for the next visit
-    return (await fresh) || new Response('', { status: 504 });
+    // the CDN files are pinned versions (never change): from the device first
+    if (!mine && hit) return hit;
+    // her own files change with every publish: the newest copy when online (and kept), the device copy when offline.
+    // (Cache-first here froze her on an old version: new buttons never appeared.)
+    const fresh = await fetch(req, mine ? { cache: 'no-cache' } : undefined).then(r => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => null);
+    return fresh || hit || new Response('', { status: 504 });
   })());
 });

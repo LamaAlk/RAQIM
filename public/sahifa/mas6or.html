@@ -417,6 +417,8 @@ function lookState() { return { mode: modeId, shapes: shapeState(), links: LINKS
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 const gizmo = new TransformControls(camera, renderer.domElement);
 overlay.add(gizmo.getHelper());
+const gizmos = [gizmo];   // the 3D pane's arrows, plus the top and front panes' (added with those views)
+const gAttach = o => gizmos.forEach(g => o ? g.attach(o) : g.detach());
 let selected = null, dragging = false, publishTimer = 0;
 var refreshChips = null;   // set once the elements bar exists
 const editEl = document.getElementById('edit'), selName = document.getElementById('selName'), selNum = document.getElementById('selNum');
@@ -426,10 +428,10 @@ function showNums() {
   const sz = new THREE.Box3().setFromObject(selected).getSize(new THREE.Vector3()).multiplyScalar(20);   // 5 units = 1 m → cm
   selNum.textContent = `${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} cm`;
 }
-function setMode(m) { gizmo.setMode(m); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
+function setMode(m) { gizmos.forEach(g => g.setMode(m)); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
 function select(key) {
   selected = key ? EDITABLE[key] : null;
-  if (selected) gizmo.attach(selected); else gizmo.detach();
+  gAttach(selected);
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
   refreshChips?.();
@@ -453,10 +455,10 @@ if (ADMIN) {
 }
 // which element is under a screen point (3D pane)
 const ray = new THREE.Raycaster();
-function pick(x, y) {
-  const rc = renderer.domElement.getBoundingClientRect();
+function pick(x, y, cam = camera, el = renderer.domElement) {
+  const rc = el.getBoundingClientRect();
   if (x < rc.left || x > rc.right || y < rc.top || y > rc.bottom) return null;
-  ray.setFromCamera(new THREE.Vector2((x - rc.left) / rc.width * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1), camera);
+  ray.setFromCamera(new THREE.Vector2((x - rc.left) / rc.width * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1), cam);
   let o = ray.intersectObject(shapes, true)[0]?.object;
   while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
   return o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null;
@@ -514,14 +516,14 @@ function startDrag(e, id) {
     if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
     if (!ghost) { ghost = document.createElement('div'); ghost.id = 'dragGhost'; ghost.textContent = CMD[id].label; document.body.append(ghost); }
     ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
-    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.chip.el')?.dataset.el || pick(ev.clientX, ev.clientY);
-    if (under !== hot) { hot = under; elemsEl.querySelectorAll('.el').forEach(c => c.classList.toggle('hot', c.dataset.el === hot)); if (hot) gizmo.attach(EDITABLE[hot]); else if (selected) gizmo.attach(selected); else gizmo.detach(); }
+    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.chip.el')?.dataset.el || pick(ev.clientX, ev.clientY) || orthoViews.pick(ev.clientX, ev.clientY);
+    if (under !== hot) { hot = under; elemsEl.querySelectorAll('.el').forEach(c => c.classList.toggle('hot', c.dataset.el === hot)); gAttach(hot ? EDITABLE[hot] : selected); }
   };
   const up = ev => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     if (!ghost) { arm(armed === id ? null : id); return; }
     ghost.remove(); elemsEl.querySelectorAll('.el').forEach(c => c.classList.remove('hot'));
-    if (selected) gizmo.attach(selected); else gizmo.detach();
+    gAttach(selected);
     if (ev.type === 'pointerup' && hot) link(hot, id);
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -644,7 +646,7 @@ function drawCameraMark() {
   seg.push(...camera.position.toArray(), ...controls.target.toArray());   // where she looks
   camLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
 }
-function orthoView(paneId, dir, up) {
+function orthoView(paneId, dir, up, axes) {
   const pane = document.getElementById(paneId), r = new THREE.WebGLRenderer({ antialias: true });
   r.setPixelRatio(Math.min(3, devicePixelRatio)); r.toneMapping = THREE.NoToneMapping; pane.prepend(r.domElement);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 200), span = 11;
@@ -654,19 +656,35 @@ function orthoView(paneId, dir, up) {
   ctl.target.set(0, 2.5, -.2); cam.position.copy(ctl.target).addScaledVector(new THREE.Vector3(...dir), -50); cam.lookAt(ctl.target); ctl.update();
   const size = () => { const w = Math.max(1, pane.clientWidth), h = Math.max(1, pane.clientHeight), a = w / h; r.setSize(w, h, false); cam.left = -span * a / 2; cam.right = span * a / 2; cam.top = span / 2; cam.bottom = -span / 2; cam.updateProjectionMatrix(); };
   size();
-  return { cam, size, render() {
+  // her arrows here too (admin): only the two axes this view shows; dragging here moves the same element
+  const ov = new THREE.Scene(); let g = null;
+  if (ADMIN) {
+    g = new TransformControls(cam, r.domElement); g.showX = axes.includes('x'); g.showY = axes.includes('y'); g.showZ = axes.includes('z');
+    g.setMode(gizmo.mode); if (selected) g.attach(selected); ov.add(g.getHelper()); gizmos.push(g);
+    g.addEventListener('dragging-changed', e => { dragging = e.value; ctl.enabled = !e.value; if (!e.value) edited(); });
+    g.addEventListener('objectChange', showNums);
+    const down = new THREE.Vector2();
+    r.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
+    r.domElement.addEventListener('pointerup', e => {   // a click (not a pan) picks the element here as in the 3D pane
+      if (dragging || g.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+      const key = pick(e.clientX, e.clientY, cam, r.domElement);
+      if (armed && key) { link(key, armed); arm(null); return; }
+      select(key);
+    });
+  }
+  return { cam, size, pick: (x, y) => pick(x, y, cam, r.domElement), render() {
     ctl.update();
     const bg = scene.background, env = scene.environment, ov = scene.overrideMaterial;
     scene.background = new THREE.Color(0x15110e); scene.environment = null; scene.overrideMaterial = solid;
     r.autoClear = true; r.render(scene, cam);
     scene.background = bg; scene.environment = env; scene.overrideMaterial = ov;
-    r.autoClear = false; r.render(marks, cam); r.autoClear = true;
+    r.autoClear = false; r.render(marks, cam); if (g && selected) r.render(ov, cam); r.autoClear = true;
   } };
 }
 var orthoViews = (() => {
-  const views = [orthoView('ptop', [0, -1, 0], [0, 0, -1]), orthoView('pfront', [0, 0, -1], [0, 1, 0])];
+  const views = [orthoView('ptop', [0, -1, 0], [0, 0, -1], 'xz'), orthoView('pfront', [0, 0, -1], [0, 1, 0], 'xy')];
   for (const id of ['ptop', 'pfront']) new ResizeObserver(() => views.forEach(v => v.size())).observe(document.getElementById(id));
-  return { views, resize: () => views.forEach(v => v.size()), render: () => { drawCameraMark(); views.forEach(v => v.render()); } };
+  return { views, pick: (x, y) => views.reduce((k, v) => k || v.pick(x, y), null), resize: () => views.forEach(v => v.size()), render: () => { drawCameraMark(); views.forEach(v => v.render()); } };
 })();
 
 // ── the settings pane: the camera and the lights, where they are (live). Positions in metres (5 units = 1 m), Y up ──
@@ -696,8 +714,11 @@ renderer.setAnimationLoop(() => {
   else if (tracer) {
     if (moved) tracer.updateCamera();
     if (tracer.samples < current.render.samples) tracer.renderSample();   // up to her Blender sample count
-    tracerPass.map = tracer.target.texture; tracerPass.enabled = true; rasterPass.enabled = false;
-    ptNote.textContent = `تصوير واقعي · ${Math.floor(tracer.samples)} / ${current.render.samples} عيّنة`;
+    // until the tracer has one whole sample (minutes on a laptop's built-in GPU) its picture is black:
+    // the scene shows normally meanwhile, then the traced picture takes over
+    const ready = tracer.samples >= 1;
+    tracerPass.map = tracer.target.texture; tracerPass.enabled = ready; rasterPass.enabled = !ready;
+    ptNote.textContent = ready ? `تصوير واقعي · ${Math.floor(tracer.samples)} / ${current.render.samples} عيّنة` : 'تجهيز التصوير الواقعي… (المشهد ظاهر حتى أول عيّنة)';
   }
   texels.update(camera);
   composer.render();
