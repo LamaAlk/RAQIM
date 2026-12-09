@@ -262,6 +262,26 @@ const pct = document.getElementById('pct'), loadBar = document.getElementById('l
 const TIPS = ['يُجهَّز المكتب…', 'تُعلَّق الإطارات على الجدار…', 'تُضبط إضاءة الاستديو…', 'تُرتَّب الكتب…'];
 const gltf = await new GLTFLoader().loadAsync('./desk.glb?v=2', e => { if (e.total) { const p = Math.min(100, Math.round(e.loaded / e.total * 100)); loadBar.style.width = p * .85 + '%'; pct.textContent = TIPS[Math.min(TIPS.length - 1, Math.floor(p / 26))]; } });
 const world = gltf.scene; scene.add(world);
+// ── «الضوء المخبوز»: her Blender studio's light, baked by Cycles (the light that bounces between the desk, the wall
+// and the board) into one texture per studio. The bake ships its own copy of the static parts' geometry with a
+// second UV set for that texture (desk_lightmap_uv_*.glb, same local space); it replaces their geometry before any
+// restyling, so the site's own UVs and materials stay as they are. Books and the main notebook are never baked.
+const BAKE_TAGS = { attic: 's3', station: 's2', greenhouse: 's1' };
+const baked = { meshes: [], meta: {}, tex: {}, ready: false };
+try {
+  const metas = await Promise.all(Object.values(BAKE_TAGS).map(t => fetch(`./bake/lightmap_${t}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)));
+  for (const m of metas) if (m) baked.meta[m.tag] = m;
+  const first = new URLSearchParams(location.search).get('bake') === '0' ? null : Object.values(baked.meta)[0];   // ?bake=0: without it, to compare
+  if (first) {
+    const g = await new GLTFLoader().loadAsync(`./bake/${first.glb}`);
+    const by = new Map(); g.scene.traverse(o => { if (o.isMesh && o.geometry.getAttribute('uv1')) by.set(o.name, o.geometry); });
+    world.traverse(o => { if (!o.isMesh) return; const geo = by.get(o.name); if (!geo) return; o.geometry.dispose(); o.geometry = geo;
+      o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();   // its own material: only baked parts carry the second UV
+      baked.meshes.push(o); });
+    baked.ready = baked.meshes.length > 0;
+    console.info('[RAQIM] baked light:', Object.keys(baked.meta).join(', '), '·', baked.meshes.length, 'parts');
+  }
+} catch (e) { console.warn('[RAQIM] baked light', e); }
 // «بنية الكتاب»: desk.glb's SB books are 8-vertex boxes (a flat-shaded bevel); rebuild each body as a case-bound book
 // (rounded board edges, hinge groove, arched spine, rounded-and-backed text block) in the same frames and boxes
 const bookGeometryReport = {};
@@ -346,7 +366,7 @@ function applyStudio({ refit = false } = {}) {
   scene.background = new THREE.Color(S.background);
   if (S.fog.density > 0) { if (!scene.fog) scene.fog = new THREE.FogExp2(S.fog.color, S.fog.density); scene.fog.color.set(S.fog.color); scene.fog.density = S.fog.density; } else scene.fog = null;
   renderer.toneMappingExposure = S.exposure;
-  hemi.color.set(S.hemi.sky); hemi.groundColor.set(S.hemi.ground); hemi.intensity = lightmapsOn() ? 0 : S.hemi.i;
+  hemi.color.set(S.hemi.sky); hemi.groundColor.set(S.hemi.ground); hemi.intensity = lightmapsOn() ? 0 : S.hemi.i * (baked.ready && baked.meta[BAKE_TAGS[studioId]] ? .35 : 1);   // the baked bounce replaces most of the fake ambient
   keySpot.color.set(S.key.color); keySpot.intensity = S.key.i; keySpot.angle = Math.min(1.2, Math.max(.1, S.key.angle)); keySpot.penumbra = S.key.soft;
   if (keyBase.lengthSq()) { keySpot.target.position.copy(keyBase); keySpot.position.copy(keyBase).add(new THREE.Vector3(...aim(S.key.az, S.key.el, S.key.dist))); keySpot.target.updateMatrixWorld(); }
   keySpot.castShadow = S.key.i > .05; aimBeam();
@@ -359,6 +379,7 @@ function applyStudio({ refit = false } = {}) {
   if (stripBar.userData.glow) { stripBar.userData.glow.material.emissive.set(S.strip.color); stripBar.userData.glow.material.emissiveIntensity = Math.min(4, S.strip.i * .5); }
   panelLight.color.set(S.panel.color); panelLight.intensity = S.panel.i;
   const fit = sun.userData.fit; if (fit) { panelLight.position.copy(fit.c).add(new THREE.Vector3(0, 2.2, fit.r + 3.5)); panelLight.lookAt(fit.c); }
+  applyBake();
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   if (gradePass) {
     gradePass.uniforms.uAmount.value = S.grade; gradePass.uniforms.uTint.value.set(...S.tint); gradePass.uniforms.uVig.value = S.vignette; gradePass.uniforms.uCA.value = S.ca;
@@ -373,6 +394,58 @@ function applyStudio({ refit = false } = {}) {
 }
 const lightmapsOn = () => typeof lightmapsActive !== 'undefined' && lightmapsActive;
 const applyLight = () => applyStudio();   // older call sites
+/* A part lit only by its baked light: Blender computed its direct light, soft shadows and bounces, so the live
+ * lights and the environment's diffuse light must not add to it again (BAKED_ONLY). The environment's reflections
+ * (gloss on the wood and the frame) stay live. Moving things (books, notes, sheets) keep the live lights. */
+const LIGHTS_FRAGMENT_MAPS_NO_IBL_DIFFUSE = THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '');
+// the light loops stay (three counts the lights itself); only what they add is dropped
+const LIGHTS_FRAGMENT_BEGIN_BAKED = `#define RE_Direct_Baked(a, b, c, d, e, f, g)
+#define RE_Direct_RectArea_Baked(a, b, c, d, e, f, g)
+` + THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct(', 'RE_Direct_Baked(').replaceAll('RE_Direct_RectArea(', 'RE_Direct_RectArea_Baked(')
+  .replace(/getHemisphereLightIrradiance\([^;]*\)/g, 'vec3( 0.0 )').replace(/getLightProbeIrradiance\([^;]*\)/g, 'vec3( 0.0 )');
+function bakedOnly(m) {
+  if (m.userData.bakedOnlyPatched) return; m.userData.bakedOnlyPatched = true;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_fragment_begin>', `#ifdef BAKED_ONLY
+${LIGHTS_FRAGMENT_BEGIN_BAKED}
+#else
+#include <lights_fragment_begin>
+#endif`)
+      .replace('#include <lights_fragment_maps>', `#ifdef BAKED_ONLY
+${LIGHTS_FRAGMENT_MAPS_NO_IBL_DIFFUSE}
+#else
+#include <lights_fragment_maps>
+#endif`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|bakedOnly';
+}
+/** the current studio's baked light on the static parts (or none, for a studio not baked yet) */
+function applyBake() {
+  if (!baked.ready) return;
+  const tag = BAKE_TAGS[studioId], meta = baked.meta[tag], k = STUDIO.bake ?? 1;
+  let tex = null;
+  if (meta) {
+    tex = baked.tex[tag];
+    if (!tex) {
+      const file = meta.maps[meta.use || 'indirect'].file;
+      tex = baked.tex[tag] = texLoader.load(`./bake/${file}`, () => { renderer.shadowMap.needsUpdate = true; sceneEdited(); wakeHook(); });
+      tex.channel = 1; tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    }
+  }
+  const use = meta?.use || 'indirect', scale = meta ? meta.maps[use].scale * Math.PI * k : 0;   // Blender's diffuse bake is colour × light; three's light map is divided by π
+  const only = !!meta && use === 'full';
+  for (const o of baked.meshes) for (const m of [].concat(o.material)) {
+    if (!m) continue;
+    bakedOnly(m);
+    const want = only ? '' : undefined;
+    if (m.lightMap !== tex || (m.defines?.BAKED_ONLY) !== want) { m.lightMap = tex; m.defines ||= {}; if (only) m.defines.BAKED_ONLY = ''; else delete m.defines.BAKED_ONLY; m.needsUpdate = true; }
+    m.lightMapIntensity = scale;
+  }
+}
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
 
 // ── her cork on the board and her wood on the table: small tiles with faded seams ──
@@ -390,7 +463,7 @@ const wallMat = blenderMat('wall_cork', { ao: true, ns: .8 });
 const slateMat = blenderMat('board_slate', { rough: false, normal: false, roughness: .55 });   // Blender: roughness .293, bump from its colour
 slateMat.bumpMap = slateMat.map; slateMat.bumpScale = .6;
 const frameMat = blenderMat('frame_wood', { ns: .6 });
-const restyle = (o, mat, tileCM) => { o.geometry = woodFaceUV(o, tileCM); if (mat.aoMap) o.geometry.setAttribute('uv1', o.geometry.getAttribute('uv')); o.material = mat; };
+const restyle = (o, mat, tileCM) => { o.geometry = woodFaceUV(o, tileCM); if (mat.aoMap) mat.aoMap.channel = 0; o.material = mat; };   // AO on the first UV: the second one is the baked light's
 const restyled = { wall: 0, board: 0, frame: 0 };
 world.updateMatrixWorld(true);
 world.traverse(o => {
@@ -1659,7 +1732,7 @@ function applyFocus() {
 // Every change shows at once and is kept as her draft on this device; «نشر للجميع» publishes it to every visitor.
 const studioEl = document.getElementById('studio'), studioBtn = document.getElementById('studioBtn');
 let studioTab = 'light', lightSrc = 'key', matPart = 'wall', dirty = !!draftInUse, pubStatus = '';
-const SOURCES = [['key', 'الضوء الرئيسي'], ['window', 'النافذة'], ['fill', 'التعبئة'], ['rim', 'الخلفي'], ['hemi', 'المحيط'], ['desk', 'مصباح المكتب'], ['board', 'مصباح السبورة'], ['strip', 'ضوء اللوحة'], ['panel', 'اللوح المضيء']];
+const SOURCES = [['hemi', 'المحيط والمخبوز'], ['key', 'الضوء الرئيسي'], ['window', 'النافذة'], ['fill', 'التعبئة'], ['rim', 'الخلفي'], ['desk', 'مصباح المكتب'], ['board', 'مصباح السبورة'], ['strip', 'ضوء اللوحة'], ['panel', 'اللوح المضيء']];
 const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 function setPath(o, p, v) { const ks = p.split('.'); let a = o; for (const k of ks.slice(0, -1)) a = a[k] ||= {}; a[ks[ks.length - 1]] = v; }
 let applyRaf = 0, refitWanted = false;
@@ -1691,7 +1764,7 @@ function drawStudio() {
   if (studioTab === 'light') {
     const src = el('div', { class: 'seg' }); for (const [k, label] of SOURCES) src.append(el('button', { type: 'button', 'aria-pressed': String(lightSrc === k), onclick: () => { lightSrc = k; drawStudio(); } }, label));
     L.append(el('b', {}, 'المصدر'), src, el('div', { style: 'height:8px' }));
-    if (lightSrc === 'hemi') L.append(sColor('لون السماء', 'hemi.sky'), sColor('لون الأرض', 'hemi.ground'), sSlider('الشدة', 'hemi.i', 0, 1, .005), sSlider('انعكاس المحيط', 'env', 0, 1.5, .01), sColor('الخلفية', 'background'));
+    if (lightSrc === 'hemi') L.append(sColor('لون السماء', 'hemi.sky'), sColor('لون الأرض', 'hemi.ground'), sSlider('الشدة', 'hemi.i', 0, 1, .005), sSlider('انعكاس المحيط', 'env', 0, 1.5, .01), sSlider('الضوء المخبوز من بلندر', 'bake', 0, 3, .01), sColor('الخلفية', 'background'));
     else {
       const max = { key: 40, window: 8, fill: 2, rim: 2, desk: 20, board: 12, strip: 20, panel: 8 }[lightSrc];
       L.append(sColor('اللون', `${lightSrc}.color`), sSlider('الشدة', `${lightSrc}.i`, 0, max, .01));
