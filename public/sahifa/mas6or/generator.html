@@ -88,6 +88,19 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
 .tog{display:flex;align-items:center;gap:6px;margin:6px 0;color:#c5c8cc;font-size:12px;cursor:pointer}
 .tog input{accent-color:var(--acc)}
 .sub{font-size:11px;color:var(--mut);margin:12px 0 2px;border-top:1px solid var(--line);padding-top:8px}
+/* «لوحة دليل منخفضات ومرتفعات الغلاف» — her drawing */
+.relief{margin:16px 0 0;background:#3c3c3c;border:1px solid #6a6a6a;border-radius:16px;padding:10px 12px 12px}
+.relief .rTitle{text-align:center;font-weight:600;font-size:14px;margin:0 0 8px}
+.relief .rBtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.relief .rb{background:#7a7a7a;border:1px solid #9a9a9a;border-radius:5px;padding:4px 12px;cursor:pointer;color:#fff}
+.relief .rb.on{background:#9b8a5e}
+.relief .rNote{flex:1;border:1px solid #9a9a9a;border-radius:5px;padding:3px 8px;font-size:11px;color:#eee;text-align:center}
+.relief canvas{width:100%;display:block;border-radius:8px;background:#2a2a2a;min-height:60px}
+.relief .rBar{height:12px;border-radius:7px;margin:10px 0 6px;background:linear-gradient(90deg,#fff,#808080,#000)}
+.relief .rVals{display:flex;justify-content:space-between;gap:8px}
+.relief .rVals label{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#ddd}
+.relief .rVals input{width:100%;max-width:110px;background:#7a7a7a;border:1px solid #9a9a9a;border-radius:5px;color:#fff;text-align:center;font-size:15px;padding:2px;direction:ltr}
+.relief .rOpts{margin-top:8px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -139,6 +152,19 @@ main::before{content:"";position:absolute;inset:0;background:repeating-linear-gr
     <p class="hint">خريطة حركة الغلاف: <b style="color:var(--pos)">الأبيض</b> يتحرّك وينثني بحرية، و<b style="color:#9fb6cc">الأسود</b> ثابت لا يتحرّك، والرمادي بينهما. تُبنى من تدرّجات خطية وشعاعية فوق قيمة أساس، كل تدرّج يمزج قيمته فوق ما قبله.</p>
     <canvas id="flexPv" style="width:100%;height:auto;border-radius:8px;background:#000;display:block;margin:4px 0 8px"></canvas>
     <div id="flexCtl"></div>
+    <div class="relief" id="reliefBox">
+      <div class="rTitle">لوحة دليل منخفضات ومرتفعات الغلاف</div>
+      <div class="rBtns"><button class="rb" id="reliefAdd">أضف صورة</button><button class="rb" id="reliefInv">عكس الألوان</button><span class="rNote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
+      <canvas id="reliefPv"></canvas>
+      <div class="rBar"></div>
+      <div class="rVals">
+        <label><input type="text" inputmode="decimal" id="rWhite"><span>قيم بالموجب</span></label>
+        <label><input type="text" inputmode="decimal" id="rMid"><span>المستوى الطبيعي</span></label>
+        <label><input type="text" inputmode="decimal" id="rBlack"><span>قيم بالسالب</span></label>
+      </div>
+      <div class="rOpts" id="reliefOpts"></div>
+      <input type="file" id="reliefIn" accept="image/*" hidden>
+    </div>
   </section>
   <section class="stage" id="st3">
     <h2>المرحلة ٥ — التصدير</h2>
@@ -592,7 +618,7 @@ const Core = (() => {
       const lo = Math.min(a, b, c, e), hi = Math.max(a, b, c, e);
       if (hi < lmin || lo > lmax) continue;
       // levels in (lo, hi]
-      let k0 = 0, k1 = levels.length; while (k0 < k1) { const mid = (k0 + k1) >> 1; if (levels[mid] <= lo) k0 = mid + 1; else k1 = mid; }
+      let k0 = 0, k1 = levels.length; while (k0 < k1) { const mid = (k0 + k1) >> 1; if (levels[mid] < lo) k0 = mid + 1; else k1 = mid; }
       for (let k = k0; k < levels.length && levels[k] <= hi; k++) {
         const L = levels[k];
         const cs = (a > L ? 1 : 0) | (b > L ? 2 : 0) | (c > L ? 4 : 0) | (e > L ? 8 : 0);
@@ -692,7 +718,7 @@ const Core = (() => {
     if (DL) for (const l of layers.filter(onPart)) { const r = DL.parts.find(p => p.id === l.part); if (!r) continue; const q = prepLayers([l], imgs, 2 * (r.x1 - r.x0 + r.y1 - r.y0))[0]; if (q) PP.push(Object.assign(q, { _rect: r })); }
     const front = PL.filter(l => l.target === 'front'), back = PL.filter(l => l.target === 'back'), side = PL.filter(l => l.target === 'side');
     const frontP = PP.filter(l => l.target === 'front'), backP = PP.filter(l => l.target === 'back');
-    const fill = !!opts.fill || PP.length > 0;
+    const fill = !!opts.fill || PP.length > 0 || !!opts.relief;
     // mesh outline (ring 0) on the fine parametrisation
     const m0 = Math.max(24, Math.round(perim / res)), st0 = perim / m0;
     const ring0 = [], u0 = [];
@@ -723,8 +749,9 @@ const Core = (() => {
     const zs = sampleRange(T, side.map(l => [l.offset - 0.6, l.offset + l.width + 0.6]), res, Math.max(1.5, res * 4));
     const sideH = (zt, u) => heightAt(side, zt, u);
 
-    const fH = i => heightAt(front, 0, u0[i]) + (frontP.length ? partHeight(frontP, ring0[i][0], ring0[i][1]) : 0);
-    const bH = i => heightAt(back, 0, u0[i]) + (backP.length ? partHeight(backP, ring0[i][0], ring0[i][1]) : 0);
+    const rel = opts.relief || null;   // «لوحة دليل منخفضات ومرتفعات الغلاف»: rel(x, y, isFront) in mm
+    const fH = i => heightAt(front, 0, u0[i]) + (frontP.length ? partHeight(frontP, ring0[i][0], ring0[i][1]) : 0) + (rel ? rel(ring0[i][0], ring0[i][1], true) : 0);
+    const bH = i => heightAt(back, 0, u0[i]) + (backP.length ? partHeight(backP, ring0[i][0], ring0[i][1]) : 0) + (rel ? rel(ring0[i][0], ring0[i][1], false) : 0);
     const ring0Pos = (i, top) => {
       const zt = top ? 0 : T, hs = sideH(zt, u0[i]);
       const hz = top ? T + fH(i) : -bH(i);
@@ -739,7 +766,7 @@ const Core = (() => {
         base.push(pos.length / 3);
         for (let i = 0; i < R.p.length; i++) {
           if (k === 0) { const q = ring0Pos(i, isTop); pos.push(q[0], q[1], q[2]); }
-          else { const h = heightAt(PLf, R.o, ((R.u[i] % perim) + perim) % perim) + (PPf.length ? partHeight(PPf, R.p[i][0], R.p[i][1]) : 0); pos.push(R.p[i][0], R.p[i][1], isTop ? T + h : -h); }
+          else { const h = heightAt(PLf, R.o, ((R.u[i] % perim) + perim) % perim) + (PPf.length ? partHeight(PPf, R.p[i][0], R.p[i][1]) : 0) + (rel ? rel(R.p[i][0], R.p[i][1], isTop) : 0); pos.push(R.p[i][0], R.p[i][1], isTop ? T + h : -h); }
         }
       });
       const tri = (a, b, c) => isTop ? idx.push(a, b, c) : idx.push(a, c, b);
@@ -864,7 +891,7 @@ function thumb(key, size = 64) {
 // ================= State =================
 const defaults = () => ({
   shape: { layout: 'rrect', width: 150, height: 210, radius: 10, param: 0.5, thickness: 28, spine: 26 },
-  mode: 'slab', book: bookDefaults(), flex: flexDefaults(),
+  mode: 'slab', book: bookDefaults(), flex: flexDefaults(), relief: reliefDefaults(),
   edge: { same: true, front: { prof: 'ogee', width: 6, depth: 4 }, back: { prof: 'ogee', width: 6, depth: 4 } },
   layers: [
     L('front', 'غرزة الإطار', 'stitch2', { offset: 6, width: 10, white: 1.0, black: -0.5 }),
@@ -910,7 +937,32 @@ function flexAt(F, x, y, bb, DL) {
   }
   return Math.min(1, Math.max(0, v));
 }
-function fixState() { ST.flex = ST.flex && ST.flex.items ? ST.flex : flexDefaults(); ST.shape.spine ??= 26; ST.book = Object.assign(bookDefaults(), ST.book || {}); ST.mode ??= 'slab'; }
+function reliefDefaults() { return { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'stretch' }; }
+let RELIEF = null;   // the guide image in grey 0..1: {w, h, data}
+/** grey g (0 black … 1 white) → height in mm: black → black value, middle grey → natural level, white → white value */
+function reliefH(R, g) { if (R.invert) g = 1 - g; const blk = R.black > 0 ? -R.black : R.black; return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk); }
+function reliefFn(bb) {   // the image laid over the cover's outline bounds (stretched), clamped at its edges
+  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null;
+  const I = RELIEF, W = bb[2] - bb[0], H = bb[3] - bb[1];
+  return (x, y, isFront) => {
+    if (R.face === 'front' && !isFront || R.face === 'back' && isFront) return 0;
+    let u = (x - bb[0]) / W, v = (bb[3] - y) / H; if (!isFront) u = 1 - u;   // the back seen from outside
+    const fx = Math.min(I.w - 1, Math.max(0, u * I.w - .5)), fy = Math.min(I.h - 1, Math.max(0, v * I.h - .5));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
+    const g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
+    return reliefH(R, g);
+  };
+}
+function loadRelief(url) {
+  return new Promise(res => { if (!url) { RELIEF = null; return res(); }
+    const im = new Image(); im.onload = () => { const N = 512, k = Math.min(1, N / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      const c = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, n = cv.width * cv.height, d = new Float32Array(n);
+      for (let i = 0; i < n; i++) d[i] = (c[i * 4] * 0.299 + c[i * 4 + 1] * 0.587 + c[i * 4 + 2] * 0.114) / 255;   // black and white
+      RELIEF = { w: cv.width, h: cv.height, data: d }; res(); };
+    im.onerror = () => { RELIEF = null; res(); }; im.src = url; });
+}
+function fixState() { ST.relief = Object.assign(reliefDefaults(), ST.relief || {}); ST.flex = ST.flex && ST.flex.items ? ST.flex : flexDefaults(); ST.shape.spine ??= 26; ST.book = Object.assign(bookDefaults(), ST.book || {}); ST.mode ??= 'slab'; }
 function colorRow(parent, label, obj, key, onCh) {
   const r = document.createElement('div'); r.className = 'row';
   r.innerHTML = `<label>${label}</label><input type="color" style="grid-column:2/4;width:100%;height:26px;background:none;border:1px solid var(--line);border-radius:5px">`;
@@ -937,7 +989,7 @@ function toggle(parent, label, obj, key, onCh) {
 }
 
 // ---- stage nav ----
-$$('#steps button').forEach(b => b.addEventListener('click', () => requestAnimationFrame(drawFlexPv)));
+$$('#steps button').forEach(b => b.addEventListener('click', () => requestAnimationFrame(() => { drawFlexPv(); drawReliefPv(); })));
 $$('#steps button').forEach(b => b.onclick = () => { $$('#steps button').forEach(x => x.classList.toggle('on', x === b)); $$('.stage').forEach((s, i) => s.classList.toggle('on', i == b.dataset.s)); });
 
 // ---- stage 1 ----
@@ -1189,7 +1241,8 @@ function coverGeos(B) {
 const coverMat = () => ST.flex.show ? flexMat : mat;
 function toGeo(m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); return g; }
 function coverShape() { const S = Object.assign({}, ST.shape); if (ST.mode === 'book' && !Core.isDieline(S.layout)) S.thickness = ST.book.board; return S; }
-function makeBuild(res) { const S = coverShape(); return Core.build(S, edgeLayers(S.thickness).concat(ST.layers), IMGS, res, triangulate, { fill: ST.mode === 'book' && Core.isDieline(S.layout) }); }
+function makeBuild(res) { const S = coverShape(); const bb = bbOf(Core.resample(Core.rawOutline(S), 1).pts);
+  return Core.build(S, edgeLayers(S.thickness).concat(ST.layers), IMGS, res, triangulate, { fill: ST.mode === 'book' && Core.isDieline(S.layout), relief: reliefFn(bb) }); }
 // the whole book around a cover build (z up, mm)
 let bookMats = null;
 function makeBook(B) {
@@ -1237,7 +1290,7 @@ function rebuild() {
   $('#busy').style.display = 'none';
   if (firstFit) { fitView(); firstFit = false; }
   if (view === '2d') drawSheet();
-  drawFlexPv();
+  drawFlexPv(); drawReliefPv();
 }
 $('#wire').onclick = e => { mat.wireframe = !mat.wireframe; e.target.classList.toggle('on'); };
 $('#flip').onclick = () => { flipped = !flipped; group.rotation.x = flipped ? Math.PI / 2 : -Math.PI / 2; };
@@ -1439,7 +1492,7 @@ $('#expSheet').onclick = () => { const r = drawSheet(true); $('#sheet').toBlob(b
 $('#expHM').onclick = async () => { const r = drawSheet(true); const png = cv => new Promise(res => cv.toBlob(async b => res(new Uint8Array(await b.arrayBuffer())))); const z = zipStore([{ name: 'front-height.png', data: await png(r.front.cv) }, { name: 'back-height.png', data: await png(r.back.cv) }, { name: 'side-height-unrolled.png', data: await png(r.strip) }]); await download(z, fname('heightmaps.zip')); if (view !== '2d') drawSheet(); };
 $('#saveProj').onclick = () => download(new Blob([JSON.stringify(ST, null, 1)], { type: 'application/json' }), 'kitab-project.json');
 $('#loadProj').onclick = () => $('#projIn').click();
-$('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const s = JSON.parse(await f.text()); ST = Object.assign(defaults(), s); fixState(); await loadCustom(); boot2(); } catch (err) { $('#expInfo').textContent = 'ملف المشروع غير صالح.'; } e.target.value = ''; };
+$('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const s = JSON.parse(await f.text()); ST = Object.assign(defaults(), s); fixState(); await loadCustom(); await loadRelief(ST.relief.img); boot2(); } catch (err) { $('#expInfo').textContent = 'ملف المشروع غير صالح.'; } e.target.value = ''; };
 let armReset = 0; $('#resetProj').onclick = e => { if (Date.now() - armReset > 4000) { armReset = Date.now(); e.target.textContent = 'اضغطي مجددًا للتأكيد'; setTimeout(() => e.target.textContent = 'إعادة الضبط', 4000); return; } armReset = 0; e.target.textContent = 'إعادة الضبط'; ST = defaults(); boot2(); };
 
 async function loadCustom() { for (const [k, v] of Object.entries(ST.custom || {})) await loadDataUrl(k, v.name, v.url); }
@@ -1501,14 +1554,54 @@ function renderFlex() {
   requestAnimationFrame(drawFlexPv);
 }
 $('#expFlex').onclick = () => { const cv = flexCanvas(2400); if (cv) cv.toBlob(b => download(b, fname('cover-grid.png'))); };
-function boot2() { mat.color.set(ST.color); $('#matColor').value = ST.color; openLayer = ST.layers[0]?.id; renderFlex(); renderLayouts(); renderShapeCtl(); renderEdge(); renderThick(); renderLayers(); firstFit = true; changed(); }
+// ── the relief guide panel ──
+function drawReliefPv() {
+  const pv = $('#reliefPv'); if (!pv || !pv.offsetParent) return; const B = lastBuild, R = ST.relief;
+  const S = coverShape(), pts = B ? B.fine.pts : Core.resample(Core.rawOutline(S), 1).pts, bb = bbOf(pts);
+  const W = bb[2] - bb[0], H = bb[3] - bb[1], cw = Math.round(Math.max(200, pv.clientWidth * 1.5)), k = cw / W, ch = Math.max(2, Math.round(H * k));
+  pv.width = cw; pv.height = ch; const g = pv.getContext('2d'); g.clearRect(0, 0, cw, ch);
+  const id = g.createImageData(cw, ch), fn = RELIEF && R.img ? reliefFn(bb) : null;
+  const blk = R.black > 0 ? -R.black : R.black, lo = Math.min(blk, R.mid, R.white), hi = Math.max(blk, R.mid, R.white), span = hi - lo || 1;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    let v = 0.5; if (fn) { const h = fn(bb[0] + (x + .5) / k, bb[3] - (y + .5) / k, true); v = (h - lo) / span; }   // shown as height: low dark, high light
+    const i = (y * cw + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = Math.round(v * 255); id.data[i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  g.globalCompositeOperation = 'destination-in'; g.beginPath(); pts.forEach((p, i) => { const X = (p[0] - bb[0]) * k, Y = (bb[3] - p[1]) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over';
+  if (!fn) { g.fillStyle = '#bbb'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText('أضيفي صورة رمادية: الأبيض يرتفع، والأسود ينخفض', cw / 2, ch / 2); }
+}
+function renderRelief() {
+  const R = ST.relief, fmt = v => String(+(+v).toFixed(2));
+  $('#reliefInv').classList.toggle('on', !!R.invert);
+  for (const [id, key] of [['rWhite', 'white'], ['rMid', 'mid'], ['rBlack', 'black']]) { const i = $('#' + id); i.value = fmt(R[key]);
+    i.onchange = () => { const v = parseFloat(String(i.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-')); if (isFinite(v)) R[key] = key === 'black' && v > 0 ? -v : v; i.value = fmt(R[key]); save(); drawReliefPv(); changed(); }; }
+  const o = $('#reliefOpts'); o.innerHTML = '';
+  toggle(o, 'تطبيقها على المجسّم', R, 'on', () => { save(); drawReliefPv(); changed(); });
+  selectRow(o, 'على', R, 'face', [['front', 'الوجه الأمامي (الخارجي)'], ['back', 'الوجه الخلفي (الداخلي)'], ['both', 'الوجهين']], () => { save(); changed(); });
+  if (R.img) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = 'إزالة الصورة'; b.style.marginTop = '6px'; b.onclick = async () => { R.img = null; await loadRelief(null); save(); renderRelief(); changed(); }; o.appendChild(b); }
+  requestAnimationFrame(drawReliefPv);
+}
+$('#reliefAdd').onclick = () => $('#reliefIn').click();
+$('#reliefInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); renderRelief(); changed(); };
+$('#reliefIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+  await loadRelief(url);
+  if (RELIEF) {   // kept as a small grey PNG so it survives a reload
+    const cv = document.createElement('canvas'); cv.width = RELIEF.w; cv.height = RELIEF.h; const g = cv.getContext('2d'), id = g.createImageData(RELIEF.w, RELIEF.h);
+    RELIEF.data.forEach((v, i) => { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = Math.round(v * 255); id.data[i * 4 + 3] = 255; }); g.putImageData(id, 0, 0);
+    ST.relief.img = cv.toDataURL('image/png'); ST.relief.on = true;
+  }
+  e.target.value = ''; save(); renderRelief(); changed();
+};
+function boot2() { mat.color.set(ST.color); $('#matColor').value = ST.color; openLayer = ST.layers[0]?.id; renderFlex(); renderRelief(); renderLayouts(); renderShapeCtl(); renderEdge(); renderThick(); renderLayers(); firstFit = true; changed(); }
 (async function boot() {
   buildLibrary();
   await loadDataUrl('a1', 'غرزة جانبية — صورتك', window.USER_ALPHAS.a1);
   await loadDataUrl('a2', 'درزة مجعّدة — صورتك', window.USER_ALPHAS.a2);
   // put user alphas first
   ALPHA_ORDER.sort((a, b) => (b === 'a1' || b === 'a2') - (a === 'a1' || a === 'a2'));
-  loadSaved(); await loadCustom(); resize(); boot2();
+  loadSaved(); await loadCustom(); await loadRelief(ST.relief.img); resize(); boot2();
   $('#ovl').style.display = 'none';   // the first start takes a few seconds on a laptop: say so instead of a blank page
 })();
 </script>
