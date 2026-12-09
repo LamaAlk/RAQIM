@@ -20,7 +20,8 @@ export const STUDIOS = {
     panel: { color: '#dfe8ff', i: 0 },
     fog: { color: '#1a120c', density: .022 }, beam: .38,
     glow: { strength: .16, radius: .5, threshold: 1.4 },
-    camera: { fov: 40, close: 1, focus: 1, aperture: 0, fisheye: 0 },
+    camera: { fov: 40, lens: 21, sensor: 36, close: 1, focus: 1, aperture: 0, fisheye: 0 },   // her Blender camera: 21 mm on a 36 mm sensor
+    blender: 'studio3',   // the studio's own Blender lights (bake/studio3_lights.json) replace the hand-made ones
   },
   station: {
     name: 'المحطة', en: 'Space Station', from: 'Studio 2',
@@ -35,7 +36,7 @@ export const STUDIOS = {
     panel: { color: '#e4ecff', i: 2.4 },        // her two glowing panels in front of the desk, as one soft panel
     fog: { color: '#0d1424', density: .03 }, beam: .2,
     glow: { strength: .5, radius: .55, threshold: 1.1 },
-    camera: { fov: 58, close: 1, focus: 1, aperture: 0, fisheye: .03 },   // Lama: fisheye 3 %
+    camera: { fov: 58, lens: 0, sensor: 36, close: 1, focus: 1, aperture: 0, fisheye: .03 },   // Lama: fisheye 3 %
   },
   greenhouse: {
     name: 'البيت الزجاجي', en: 'Green House', from: 'Studio 1',
@@ -50,7 +51,7 @@ export const STUDIOS = {
     panel: { color: '#eef4ff', i: 0 },
     fog: { color: '#e9efe6', density: .012 }, beam: 0,
     glow: { strength: .1, radius: .4, threshold: 1.8 },
-    camera: { fov: 44, close: 1, focus: 1, aperture: 0, fisheye: 0 },
+    camera: { fov: 44, lens: 0, sensor: 36, close: 1, focus: 1, aperture: 0, fisheye: 0 },
   },
 };
 export const STUDIO_ORDER = ['attic', 'station', 'greenhouse'];

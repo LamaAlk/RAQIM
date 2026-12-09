@@ -282,6 +282,14 @@ try {
     console.info('[RAQIM] baked light:', Object.keys(baked.meta).join(', '), '·', baked.meshes.length, 'parts');
   }
 } catch (e) { console.warn('[RAQIM] baked light', e); }
+// Lama (Mas6or): «احذف الكتب كلها» — every old book leaves this world (the five SB books, the main binder notebook,
+// the albums). The books come back from her three reference books, rebuilt by RAQIM's own generator.
+{
+  const gone = [];
+  world.traverse(o => { if (o.parent === world || o.parent?.parent === world) { if (/^(SB[1-5]_|binder_notebook|Album_)/.test(o.name)) gone.push(o); } });
+  for (const o of gone) o.removeFromParent();
+  console.info('[RAQIM] old books removed:', gone.length);
+}
 // «بنية الكتاب»: desk.glb's SB books are 8-vertex boxes (a flat-shaded bevel); rebuild each body as a case-bound book
 // (rounded board edges, hinge groove, arched spine, rounded-and-backed text block) in the same frames and boxes
 const bookGeometryReport = {};
@@ -347,6 +355,26 @@ if (!boardBox.isEmpty()) {
 }
 scene.add(stripLight, panelLight);
 let lightVersion = 0;
+// her studios' own Blender lights, converted to this scene (radiometric watts → three's units, 5 units = 1 m):
+// point/spot I = W/(4π)·25, area L = W/(π·A), as Cycles computes them; same positions relative to the desk
+const blenderSets = {};
+for (const id of ['studio3']) {
+  const data = await fetch(`./bake/${id}_lights.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!data) continue;
+  const g = new THREE.Group(); g.name = `blender-lights-${id}`; g.visible = false;
+  for (const L of data.lights) {
+    const col = new THREE.Color().setRGB(...L.color), p = new THREE.Vector3(...L.pos), d = new THREE.Vector3(...L.dir);
+    let l;
+    if (L.type === 'SPOT') { l = new THREE.SpotLight(col, L.intensity, 0, L.angle, L.penumbra, 2); l.target.position.copy(p).add(d); g.add(l.target); }
+    else if (L.type === 'POINT') l = new THREE.PointLight(col, L.intensity, 0, 2);
+    else if (L.type === 'AREA') { l = new THREE.RectAreaLight(col, L.intensity, L.width, L.height); }
+    else if (L.type === 'SUN') { l = new THREE.DirectionalLight(col, L.intensity); l.target.position.copy(p).add(d); g.add(l.target); }
+    if (!l) continue;
+    l.name = L.name; l.position.copy(p); if (L.type === 'AREA') l.lookAt(p.clone().add(d));
+    if ((L.type === 'SPOT') && L.W >= 5) { l.castShadow = true; l.shadow.mapSize.set(4096, 4096); l.shadow.bias = -.0002; l.shadow.normalBias = .02; l.shadow.radius = 6; }
+    l.userData.base = L.intensity; g.add(l);
+  }
+  scene.add(g); blenderSets[id] = { group: g, data };
+}
 let studioId = DEFAULT_STUDIO, STUDIO = studioWith(studioId);
 const studioEdits = {};                       // per studio: the admin's edits over its defaults
 let sceneMats = {};                           // the admin's scene materials (wall, board, frame, desk)
@@ -363,6 +391,8 @@ function placeDir(l, d) {
 function applyStudio({ refit = false } = {}) {
   const S = STUDIO = studioWith(studioId, studioEdits[studioId]);
   lightVersion++;
+  const BL = S.blender && blenderSets[S.blender];
+  for (const [id, set] of Object.entries(blenderSets)) set.group.visible = !!BL && S.blender === id;
   scene.background = new THREE.Color(S.background);
   if (S.fog.density > 0) { if (!scene.fog) scene.fog = new THREE.FogExp2(S.fog.color, S.fog.density); scene.fog.color.set(S.fog.color); scene.fog.density = S.fog.density; } else scene.fog = null;
   renderer.toneMappingExposure = S.exposure;
@@ -380,6 +410,13 @@ function applyStudio({ refit = false } = {}) {
   panelLight.color.set(S.panel.color); panelLight.intensity = S.panel.i;
   const fit = sun.userData.fit; if (fit) { panelLight.position.copy(fit.c).add(new THREE.Vector3(0, 2.2, fit.r + 3.5)); panelLight.lookAt(fit.c); }
   applyBake();
+  if (BL) {   // the Blender studio's lights alone: the hand-made key, window, fill, rim, lamps, strip and panel step aside
+    for (const l of [keySpot, sun, fillLight, rimLight, deskLamp, boardLamp, stripLight, panelLight]) if (l) l.intensity = 0;
+    keySpot.castShadow = sun.castShadow = false; stripBar.visible = false; beam.visible = false;
+    hemi.intensity = 0; scene.background = new THREE.Color().setRGB(...(BL.data.world || [0, 0, 0]));
+    renderer.toneMappingExposure = (BL.data.exposure ?? 1) * S.exposure / .92;
+    for (const l of BL.group.children) if (l.isLight) l.intensity = l.userData.base * (S.blenderGain ?? 1);
+  }
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   if (gradePass) {
     gradePass.uniforms.uAmount.value = S.grade; gradePass.uniforms.uTint.value.set(...S.tint); gradePass.uniforms.uVig.value = S.vignette; gradePass.uniforms.uCA.value = S.ca;
@@ -387,10 +424,16 @@ function applyStudio({ refit = false } = {}) {
     fisheyePass.uniforms.uK.value = S.camera.fisheye; fisheyePass.enabled = Math.abs(S.camera.fisheye) > 1e-4;
     applyFocus();
   }
-  camera.fov = S.camera.fov; camera.updateProjectionMatrix();
+  camera.fov = camFovNow(); camera.updateProjectionMatrix();
   const tag = document.getElementById('studioTag'); if (tag) tag.textContent = `${S.name} · ${S.en}`;
   if (typeof refreshProbe === 'function') refreshProbe();
   if (refit && activeStation && !tween) goTo(activeStation, { instant: true });
+}
+/** the lens: her Blender camera's focal length on its sensor (sensor fit auto: the long side), or the plain angle */
+function camFovNow() {
+  const C = STUDIO.camera; if (!C.lens) return C.fov;
+  const half = Math.atan((C.sensor || 36) / 2 / C.lens);   // half the angle across the long side
+  return THREE.MathUtils.radToDeg(2 * (camera.aspect >= 1 ? Math.atan(Math.tan(half) / camera.aspect) : half));
 }
 const lightmapsOn = () => typeof lightmapsActive !== 'undefined' && lightmapsActive;
 const applyLight = () => applyStudio();   // older call sites
@@ -454,23 +497,25 @@ const tile = (url, rx, ry, srgb = true) => { const t = texLoader.load(url); if (
 // Her Blender scene's own materials (RAQIM_World2, real scale): the wall «Natural Cork», the board «Slate Painted
 // Wood», its frame «Natural Wood» and the desk «Wood» — maps exported from Blender at 1k, tiled at the size they
 // have there (Blender mapping ×5 on each object's UVs): desk 69 cm, board/frame/wall 20 cm a tile.
-const matTex = (name, srgb) => { const t = texLoader.load(`./mat/${name}.webp`); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+const matTex = (name, srgb) => { const t = texLoader.load(`./mat/${/^(wall_cork|frame_wood|board_cork)_/.test(name) ? 'm6/' : ''}${name}.webp`);   // Mas6or: her Blender scene's maps at their full 2048 px if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
 const blenderMat = (prefix, opts = {}) => new THREE.MeshStandardMaterial({ name: prefix, map: matTex(prefix + '_color', true),
   roughnessMap: opts.rough === false ? null : matTex(prefix + '_rough'), normalMap: opts.normal === false ? null : matTex(prefix + '_normal'),
   aoMap: opts.ao ? matTex(prefix + '_ao') : null, roughness: opts.roughness ?? 1, metalness: 0, normalScale: new THREE.Vector2(opts.ns ?? 1, opts.ns ?? 1) });
 const wallMat = blenderMat('wall_cork', { ao: true, ns: .8 });
-const slateMat = blenderMat('board_slate', { rough: false, normal: false, roughness: .55 });   // Blender: roughness .293, bump from its colour
-slateMat.bumpMap = slateMat.map; slateMat.bumpScale = .6;
+const slateMat = blenderMat('board_cork', { rough: false, normal: false, roughness: .88 });   // her Blender board «Board Cork Photo»: roughness .88, bump .35 from its colour
+slateMat.bumpMap = slateMat.map; slateMat.bumpScale = .35;
 const frameMat = blenderMat('frame_wood', { ns: .6 });
-const restyle = (o, mat, tileCM) => { o.geometry = woodFaceUV(o, tileCM); if (mat.aoMap) mat.aoMap.channel = 0; o.material = mat; };   // AO on the first UV: the second one is the baked light's
+const PART_MESHES = { wall: [], board: [], frame: [], desk: [] };   // the meshes each scene material dresses (mapping editor)
+const partOfMat = m => m === wallMat ? 'wall' : m === slateMat ? 'board' : m === frameMat ? 'frame' : m === woodMaterial ? 'desk' : null;
+const restyle = (o, mat, tileCM) => { o.userData.srcGeo = o.geometry; o.userData.tileCM = tileCM; o.geometry = woodFaceUV(o, tileCM); if (mat.aoMap) mat.aoMap.channel = 0; o.material = mat; const k = partOfMat(mat); if (k) PART_MESHES[k].push(o); };   // AO on the first UV: the second one is the baked light's
 const restyled = { wall: 0, board: 0, frame: 0 };
 world.updateMatrixWorld(true);
 world.traverse(o => {
   if (!o.isMesh || o.isSkinnedMesh) return;
   if (o.name === 'wall') { restyle(o, wallMat, 20); restyled.wall++; }
-  else if (under(o, /^board_surface$/)) { restyle(o, slateMat, 20); restyled.board++; }
-  else if (/^board_frame_(top|bottom|left|right)$/.test(o.name)) { restyle(o, frameMat, 20); restyled.frame++; }
+  else if (under(o, /^board_surface$/)) { restyle(o, slateMat, 14); restyled.board++; }   // her mapping 7.14 → a tile per 14 cm
+  else if (/^board_frame_(top|bottom|left|right)$/.test(o.name)) { restyle(o, frameMat, 25); restyled.frame++; }   // her mapping 4 → a tile per 25 cm
 });
 console.info('[RAQIM] Blender materials:', restyled);
 // the desk: her approved wood (wood.webp) as a physical material on real geometry UVs (no shader projection).
@@ -510,6 +555,21 @@ function woodFaceUV(mesh, tileCM, unitsPerMeter = 5) {
   g.deleteAttribute('tangent');   // old tangents do not match the new UVs (no normal map uses them now)
   return g;
 }
+/** «طريقة الإكساء»: how a scene part wears its material — box (each face from its own side), the model's own UVs, or
+ * one flat projection (from the front, from above, from the side) */
+function projectUV(mesh, mode, tileCM, unitsPerMeter = 5) {
+  const src = mesh.userData.srcGeo || mesh.geometry;
+  if (mode === 'uv') { const g = src.index ? src.toNonIndexed() : src.clone(); g.deleteAttribute('tangent'); if (!g.getAttribute('uv')) return woodFaceUV(mesh, tileCM, unitsPerMeter); return g; }
+  if (mode === 'box' || !mode) { const keep = mesh.geometry; mesh.geometry = src; const g = woodFaceUV(mesh, tileCM, unitsPerMeter); mesh.geometry = keep; return g; }
+  mesh.updateWorldMatrix(true, false);
+  const g = src.index ? src.toNonIndexed() : src.clone(), pos = g.getAttribute('position'), uv = new Float32Array(pos.count * 2), k = 100 / unitsPerMeter / tileCM, p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    const [u, v] = mode === 'top' ? [p.x, p.z] : mode === 'side' ? [p.z, p.y] : [p.x, p.y];
+    uv[i * 2] = u * k; uv[i * 2 + 1] = v * k;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.deleteAttribute('tangent'); return g;
+}
 const woodAlbedo = texLoader.load('./mat/walnut_color.webp');   // «Walnut Wood», exported from her Blender table (2k → 1k) woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
 woodAlbedo.anisotropy = renderer.capabilities.getMaxAnisotropy(); woodAlbedo.generateMipmaps = true; woodAlbedo.minFilter = THREE.LinearMipmapLinearFilter;
 const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: woodAlbedo, roughness: 1,
@@ -518,10 +578,10 @@ const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: wo
   metalness: 0, ior: 1.47, specularIntensity: .5 });
 // ── «خامات المشهد» (admin): the wall, the board, its frame and the desk — tint, gloss, relief and tile size ──
 const SCENE_MATS = {
-  wall: { name: 'الجدار', mat: () => wallMat, def: { tint: '#ffffff', rough: 1, relief: .8, tile: 1 } },
-  board: { name: 'السبورة', mat: () => slateMat, def: { tint: '#ffffff', rough: .55, relief: .6, tile: 1 } },
-  frame: { name: 'إطار السبورة', mat: () => frameMat, def: { tint: '#ffffff', rough: 1, relief: .6, tile: 1 } },
-  desk: { name: 'الطاولة', mat: () => woodMaterial, def: { tint: '#ffffff', rough: 1, relief: .5, tile: 1 } },
+  wall: { name: 'الجدار', mat: () => wallMat, def: { tint: '#ffffff', rough: 1, relief: .8, tile: 1, proj: 'box', wrap: 'repeat', rot: 0, offU: 0, offV: 0 } },
+  board: { name: 'السبورة', mat: () => slateMat, def: { tint: '#ffffff', rough: .88, relief: .35, tile: 1, proj: 'box', wrap: 'repeat', rot: 0, offU: 0, offV: 0 } },
+  frame: { name: 'إطار السبورة', mat: () => frameMat, def: { tint: '#ffffff', rough: 1, relief: .6, tile: 1, proj: 'box', wrap: 'repeat', rot: 0, offU: 0, offV: 0 } },
+  desk: { name: 'الطاولة', mat: () => woodMaterial, def: { tint: '#ffffff', rough: 1, relief: .5, tile: 1, proj: 'box', wrap: 'repeat', rot: 0, offU: 0, offV: 0 } },
 };
 const sceneMatOf = k => ({ ...SCENE_MATS[k].def, ...(sceneMats[k] || {}) });
 function applySceneMats() {
@@ -529,7 +589,11 @@ function applySceneMats() {
     const m = SCENE_MATS[k].mat(), v = sceneMatOf(k); if (!m) continue;
     m.color.set(v.tint); m.roughness = v.rough;
     if (m.normalMap) m.normalScale.set(v.relief, v.relief); if (m.bumpMap) m.bumpScale = v.relief;
-    for (const t of [m.map, m.normalMap, m.roughnessMap, m.aoMap, m.bumpMap]) if (t) { t.repeat.set(1 / v.tile, 1 / v.tile); t.needsUpdate = true; }
+    const wrap = { repeat: THREE.RepeatWrapping, mirror: THREE.MirroredRepeatWrapping, clamp: THREE.ClampToEdgeWrapping }[v.wrap] ?? THREE.RepeatWrapping;
+    for (const t of [m.map, m.normalMap, m.roughnessMap, m.aoMap, m.bumpMap]) if (t) {
+      t.repeat.set(1 / v.tile, 1 / v.tile); t.wrapS = t.wrapT = wrap; t.center.set(.5, .5); t.rotation = THREE.MathUtils.degToRad(v.rot); t.offset.set(v.offU, v.offV); t.needsUpdate = true;
+    }
+    for (const o of PART_MESHES[k] || []) if (o.userData.proj !== v.proj) { const old = o.geometry; o.geometry = projectUV(o, v.proj, o.userData.tileCM || 20); if (old !== o.userData.srcGeo) old.dispose(); o.userData.proj = v.proj; }
     m.needsUpdate = true;
   }
   renderer.shadowMap.needsUpdate = true; sceneEdited(); wakeHook();
@@ -542,7 +606,7 @@ deskRoot?.traverse(o => {
   const m = Array.isArray(o.material) ? o.material : [o.material];
   if (m.length !== 1 || m[0]?.name !== 'chinese_commode') return;   // other slots (hardware, glass…) keep their authored material
   o.userData.authored = { material: o.material, geometry: o.geometry };   // exact restore for A/B
-  o.geometry = woodFaceUV(o, WOOD_TILE_CM); o.material = woodMaterial; deskWoodSlots.push(o.name);
+  o.userData.srcGeo = o.geometry; o.userData.tileCM = WOOD_TILE_CM; o.geometry = woodFaceUV(o, WOOD_TILE_CM); o.material = woodMaterial; deskWoodSlots.push(o.name); PART_MESHES.desk.push(o);
 });
 console.info('[RAQIM] desk wood:', deskWoodSlots.length, 'slot(s) replaced of', deskAudit.length, deskAudit);
 // book materials by class (leather, polished leather, velvet, fabric, gold), on top of the imported PBR
@@ -588,7 +652,7 @@ for (let i = 1; i <= 5; i++) {
 }
 // her cowhide-fur photo albums (11 × 19.5 cm, elastic cord to a stitched leather tab, dark 6-hole pages), built in RAQIM_World
 const ALBUMS = [['Album_Zebra', 'album-zebra', 'ألبوم الحمار الوحشي', 2.3, -.4], ['Album_Cowhide', 'album-cowhide', 'ألبوم جلد البقر', 2.25, .62]];
-const albumsGltf = await new GLTFLoader().loadAsync('./albums.glb?v=1').catch(() => null);
+const albumsGltf = null;   // Mas6or: the albums are gone with the old books
 for (const [name, id, label, x, z] of ALBUMS) {
   const src = albumsGltf?.scene.getObjectByName(name); if (!src) continue;
   const root = new THREE.Group(); root.name = id; src.position.set(0, 0, 0); root.add(src);
@@ -956,14 +1020,13 @@ function deskTopBox() {
 const stackBooks = () => { const sb = items.filter(b => b.kind === 'book' && /^book[1-5]$/.test(b.id)); return sb.length ? sb : items.filter(b => b.kind === 'book'); };
 const READY = [
   { name: 'المكتب', frame: () => frameSubject(deskTopBox(), camera, { azimuthDeg: 28, elevationDeg: 40, fov: camFov(), fill: .9 }) },
-  { name: 'الكتب', frame: () => frameSubject(boxForBooks(selected?.kind === 'book' ? [selected] : stackBooks()), camera, { azimuthDeg: 25, elevationDeg: 36, fov: camFov(), fill: .78 }) },
+  { name: 'الكتب', frame: () => { const bx = boxForBooks(selected?.kind === 'book' ? [selected] : stackBooks()); return frameSubject(bx.isEmpty() ? deskTopBox() : bx, camera, { azimuthDeg: 25, elevationDeg: 36, fov: camFov(), fill: .78 }); } },
   { name: 'السبورة', frame: () => frameSubject(boxOf('board_surface', 'board_frame_top', 'board_frame_bottom', 'board_frame_left', 'board_frame_right'), camera, { azimuthDeg: 0, elevationDeg: 6, fov: camFov(), fill: .86 }) },
-  { name: 'الدفتر', frame: () => frameSubject(boxOf('binder_notebook'), camera, { azimuthDeg: 10, elevationDeg: 58, fov: camFov(), fill: .82 }) },
   { name: 'من فوق', frame: () => frameSubject(deskTopBox(), camera, { azimuthDeg: 0, elevationDeg: 76, fov: camFov(), fill: .86 }) },
   { name: 'الزينة', frame: () => { const box = new THREE.Box3(); for (const c of charms) box.union(new THREE.Box3().setFromObject(c.root, true)); return frameSubject(box.isEmpty() ? boxOf('board_surface') : box, camera, { azimuthDeg: 0, elevationDeg: 8, fov: camFov(), fill: .8 }); } },
 ];
 /** a station's view now: ready stations are measured each time (the stack moves, the aspect changes) */
-const camFov = () => STUDIO.camera.fov;
+const camFov = () => camFovNow();
 /** the admin's closeness: the station's distance × her factor, along the same line of sight (the stage still bounds it) */
 function closer(v) { const k = STUDIO.camera.close; if (Math.abs(k - 1) < 1e-3) return v; const at = new THREE.Vector3(...v.at), p = new THREE.Vector3(...v.pos); return { ...v, pos: at.clone().add(p.sub(at).multiplyScalar(k)).toArray() }; }
 const viewOf = s => fitStage(closer(s.frame ? s.frame() : { pos: s.pos, at: s.at, fov: camFov() }));
@@ -1656,12 +1719,14 @@ photoBtn.onclick = async () => {
     try {
       const { WebGLPathTracer } = await import('three-gpu-pathtracer');
       photo.tracer = new WebGLPathTracer(renderer);
-      photo.tracer.tiles.set(2, 2); photo.tracer.minSamples = 1; photo.tracer.renderScale = Math.min(1, 1.4 / renderer.getPixelRatio());
-      photo.tracer.dynamicLowRes = true; photo.tracer.lowResScale = .25; photo.tracer.bounces = 6; photo.tracer.filterGlossyFactor = .5; photo.tracer.fadeDuration = 300; photo.tracer.multipleImportanceSampling = true;
+      photo.tracer.tiles.set(2, 2); photo.tracer.minSamples = 1; photo.tracer.renderScale = 1;   // Lama: no quality cap — every pixel traced
+      photo.tracer.dynamicLowRes = true; photo.tracer.lowResScale = .25; photo.tracer.bounces = 12; photo.tracer.filterGlossyFactor = .15; photo.tracer.fadeDuration = 300; photo.tracer.multipleImportanceSampling = true;
     } catch (e) { console.warn('path tracer', e); ptNote.textContent = 'تعذّر تشغيل التصوير الواقعي على هذا الجهاز'; photo.on = false; photoBtn.setAttribute('aria-pressed', 'false'); }
     photo.busy = false;
   }
 };
+// Lama: «ممنوع الخروج من وضع التصيير» — Mas6or is always in realistic (path-traced) mode: it starts on and has no off switch
+photoBtn.hidden = true; photoBtn.onclick();
 let bookCharmsAwake = false;
 const somethingMoves = () => tween || drag || pull || bookCharmsAwake || items.some(b => b.openTo !== undefined || Math.abs(b.vy) > .01) || charms.some(c => Math.abs(c.vel) > .05);
 function renderPhoto(dt) {
@@ -1785,8 +1850,12 @@ function drawStudio() {
     const v = sceneMatOf(matPart), set = (key, val) => { sceneMats[matPart] = { ...sceneMatOf(matPart), [key]: val }; dirty = true; applySceneMats(); saveDraft(); };
     const msl = (label, key, min, max, step) => { const out = el('output', {}, (+v[key]).toFixed(2)), r = el('input', { type: 'range', min, max, step, value: v[key], 'aria-label': label }); r.oninput = () => { out.textContent = (+r.value).toFixed(2); set(key, +r.value); }; return el('label', { class: 'row' }, el('span', {}, label), r, out); };
     const tint = el('input', { type: 'color', value: v.tint, 'aria-label': 'الصبغة' }); tint.oninput = () => set('tint', tint.value);
+    const segOf = (opts, key) => { const g = el('div', { class: 'seg' }); for (const [val, label] of opts) g.append(el('button', { type: 'button', 'aria-pressed': String(v[key] === val), onclick: () => { set(key, val); drawStudio(); } }, label)); return g; };
     L.append(el('b', {}, 'الجزء'), parts, el('div', { style: 'height:8px' }), el('label', { class: 'row' }, el('span', {}, 'الصبغة'), tint, el('span')),
       msl('الخشونة (أقل = لمعة)', 'rough', .05, 1, .01), msl('عمق الملمس', 'relief', 0, 2.5, .01), msl('حجم البلاطة', 'tile', .3, 3, .01),
+      el('b', { style: 'margin-top:10px' }, 'طريقة الإكساء على المجسم'), segOf([['box', 'صندوقي'], ['uv', 'خرائط المجسم'], ['front', 'من الأمام'], ['top', 'من فوق'], ['side', 'من الجنب']], 'proj'),
+      el('b', { style: 'margin-top:8px' }, 'وضع التكرار'), segOf([['repeat', 'تكرار'], ['mirror', 'مرآة'], ['clamp', 'تمديد الحافة']], 'wrap'),
+      msl('تدوير الخامة °', 'rot', -180, 180, 1), msl('إزاحة أفقية', 'offU', -1, 1, .01), msl('إزاحة عمودية', 'offV', -1, 1, .01),
       el('button', { class: 'act', type: 'button', onclick: () => { delete sceneMats[matPart]; dirty = true; applySceneMats(); saveDraft(); drawStudio(); } }, 'الخامة الأصلية'));
   }
   studioEl.append(L);
