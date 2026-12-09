@@ -33,7 +33,26 @@ button,input,select{font:inherit;color:inherit}
 .b:focus-visible,.pt:focus-visible,.pf:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hint{color:var(--mut);font-size:9px;margin:3px 0 0}
 input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;padding:2.5px 4px;min-height:20px;font-size:10.6px}
-@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cvbox{position:relative;flex:1 1 0;min-height:110px}
+.cvbox canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.cvbox.fixed{flex:none;height:118px}
+.tpane{display:flex;flex-direction:column;gap:2px}
+.tpane[hidden]{display:none!important}
+#die{flex:1 1 0;min-height:160px;background:#fafafa;border-radius:10px;padding:3px}
+.sheets{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px;min-height:120px}
+.sheets .cvbox{min-height:0}
+@media(min-width:1001px){
+  html,body{height:100%;overflow:hidden}
+  .cols{height:100vh;max-width:none;grid-template-rows:minmax(0,1fr)}
+  .col{display:flex;flex-direction:column;min-height:0}
+  #p3d{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
+  #view{flex:1 1 0;height:auto!important;min-height:150px}
+  #pRelief{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
+  #pRelief .tpane{flex:1 1 0;min-height:0;overflow:auto}
+  #pLay,#pEdge{flex:0 0 auto}
+  #pLay .lgrid{max-height:34vh;overflow:auto}
+}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.cvbox{flex:none;height:260px}.sheets{flex:none;height:220px}#die{flex:none;height:260px}}
 </style>
 <main class="cols">
 <div class="col">
@@ -64,14 +83,13 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .lgrid>div{background:var(--pn2);border-radius:10px;padding:5px}
 .lhead{text-align:center;font-weight:600;margin:0 0 4px;font-size:10.6px;color:var(--mut)}
 @media(max-width:700px){.lgrid{grid-template-columns:minmax(0,1fr)}}
-#pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:4px}
+#pats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
 .pt{background:#333;border:1px solid var(--line);border-radius:10px;padding:3px;cursor:pointer;display:grid;gap:1px;justify-items:center;min-height:26px}
-.pt svg{width:100%;height:46px}
+.pt svg{width:100%;height:30px}
 .pt span{font-size:9px;text-align:center;line-height:1.3}
 .pt small{font-size:9px;color:var(--mut)}
 .pt.on{border-color:#c9b27a;background:#46412f}
 .pt.svg b{font-size:13.2px;color:#8fd3ff;margin-top:4px}
-#die{height:clamp(200px,28vh,300px);background:#fafafa;border-radius:10px;margin-top:5px;padding:3px}
 #pfields{display:grid;grid-template-columns:minmax(0,1fr);gap:3px 6px;margin-top:5px}
 #pfields label{display:flex;justify-content:flex-start;gap:6px;align-items:center;font-size:9px}
 #pfields label span{flex:0 0 auto;min-width:0}
@@ -80,57 +98,16 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #pfields i{font-style:normal;color:var(--mut);font-size:9px}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;margin-top:5px;font-size:9px}
 </style>
-<h2>نوع المخطط · اختيار أو فتح مخطط SVG</h2>
+<h2>هيكل</h2>
 <div class="lgrid">
-<div><div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="pats" aria-selected="true">الأشكال</button><button class="tab" role="tab" data-tab="profs2" aria-selected="false">أشكال منحنى السمك</button></div>
-<div id="pats" class="tpane"></div><div id="profs2" class="tpane" hidden></div></div>
+<div><div id="pats"></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
 <div class="lines"><span>خطوط فارغة لتمرير التأثير (مم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
 </div>
 <input type="file" id="svgIn" accept=".svg,image/svg+xml" hidden>
-<div id="die" aria-label="المخطط المشرّح"></div>
 </section>
 
-<section class="pn" id="pPaper">
-<style>
-.pgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
-#pmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-#pmodes button{background:#333;border:1px solid var(--line);border-radius:8px;padding:2px;cursor:pointer;display:grid;justify-items:center;gap:1px;min-height:26px}
-#pmodes button.on{border-color:var(--acc)}
-#pmodes svg{width:100%;height:58px}
-#pmodes b{font-size:9px}
-.pf2{display:grid;gap:4px}
-.pf2 label{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:3px;align-items:center;background:#a9a9a9;color:#111;border-radius:7px;padding:2px 5px;font-size:9.9px}
-.pf2 input{background:#d2d2d2;color:#111;border:0}
-#pflex{display:grid;gap:3px}
-#pflex button{border:0;border-radius:6px;padding:2.5px;color:#fff;cursor:pointer;min-height:20px}
-#pflex button.on{outline:2px solid #fff}
-.sheets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}
-.sheets canvas{width:100%;display:block;border-radius:8px;background:#2b2b2b}
-</style>
-<h2>لوحة الورق</h2>
-<div class="pgrid">
-<div>
-<div id="pmodes">
-<button data-m="1"><b>1</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="20" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/></g></svg></button>
-<button data-m="2"><b>2</b><svg viewBox="0 0 40 50"><g stroke="#8fd3ff" stroke-width="1"><line x1="4" y1="6" x2="36" y2="6"/><line x1="4" y1="25" x2="36" y2="25"/><line x1="4" y1="44" x2="36" y2="44"/></g><g fill="#fff"><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="6" r="1.6"/><circle cx="36" cy="6" r="1.6"/><circle cx="4" cy="25" r="1.6"/><circle cx="36" cy="44" r="1.6"/></g></svg></button>
-<button data-m="3"><b>3</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/><circle cx="20" cy="25" r="1.6"/><circle cx="4" cy="46" r="1.6"/><circle cx="36" cy="46" r="1.6"/></g></svg></button>
-<button data-m="4"><b>4</b><svg viewBox="0 0 40 50"><defs><linearGradient id="pg"><stop offset="0" stop-color="#0d2545"/><stop offset=".5" stop-color="#8b1020"/><stop offset="1" stop-color="#3fbf35"/></linearGradient></defs><rect x="4" y="4" width="32" height="42" fill="url(#pg)"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g></svg></button>
-</div>
-<div class="sheets"><canvas id="sheetA" aria-label="الورقة شبكة"></canvas><canvas id="sheetB" aria-label="الورقة ملوّنة بالمرونة"></canvas></div>
-<p class="hint">الورقة تبدأ بخط بطول عرضها ثم يمتد بطولها، وتتكرر بعدد الأوراق. ٣ و٤ يقسّمانها شبكة بدقة المسار.</p>
-</div>
-<div class="pf2">
-<label>عدد الورق <input id="pN" inputmode="numeric"></label>
-<label>سماكة الورق <input id="pC" inputmode="decimal"></label>
-<label>↕ الطول <input id="pH" inputmode="decimal"></label>
-<label>↔ العرض <input id="pW" inputmode="decimal"></label>
-<div style="margin-top:3px">نسبة مرونة الحركة</div>
-<div id="pflex"><button data-f="lo" style="background:var(--lo)">ثابت</button><button data-f="mid" style="background:var(--mid)">وسط</button><button data-f="hi" style="background:var(--hi)">حرّ</button></div>
-</div>
-</div>
-</section>
 </div>
 
 <div class="col">
@@ -148,11 +125,10 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rplace i{font-style:normal;color:var(--mut)}
 .rvals input{width:100%;max-width:120px;background:var(--btn);border:1px solid #9a9a9a;text-align:center;font-size:11.9px;direction:ltr}
 </style>
-<h2>دليل المنخفضات والمرونة</h2>
-<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true">دليل منخفضات ومرتفعات الغلاف</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false">دليل مرونة ردة الفعل الفيزيائية</button></div>
+<div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true">دليل منخفضات ومرتفعات الغلاف</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false">دليل مرونة ردة الفعل الفيزيائية</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false">الورق</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false">المخطط المشرّح</button></div>
 <div id="tRel" class="tpane">
 <div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button><span class="rnote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
-<canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas>
+<div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
 <div class="rbar"></div>
 <div class="rvals"><label><input id="rW" inputmode="decimal">قيم بالموجب (مم)</label><label><input id="rM" inputmode="decimal">المستوى الطبيعي (مم)</label><label><input id="rB" inputmode="decimal">قيم بالسالب (مم)</label></div>
 <div class="rplace">
@@ -178,13 +154,51 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .fl button{background:#555;border:0;border-radius:7px;min-height:20px;cursor:pointer}
 .dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.dot.hi{background:var(--hi)}.dot.mid{background:var(--mid)}.dot.lo{background:var(--lo)}
 </style>
-<canvas id="flexCv" aria-label="خريطة المرونة"></canvas>
+<div class="cvbox"><canvas id="flexCv" aria-label="خريطة المرونة"></canvas></div>
 <div class="fbar"></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
 <div class="row" style="margin-top:5px"><button class="b" data-addflex="hi">+ خط حرّ</button><button class="b" data-addflex="mid">+ خط وسط</button><button class="b" data-addflex="lo">+ خط ثابت</button><button class="b" id="flexReset">البداية</button></div>
 <div id="flexList"></div>
 <p class="hint">اسحبي نقطتي كل خط. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
 </div>
+<div id="tPap" class="tpane" hidden>
+<style>
+.pgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+#pmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#pmodes button{background:#333;border:1px solid var(--line);border-radius:8px;padding:2px;cursor:pointer;display:grid;justify-items:center;gap:1px;min-height:26px}
+#pmodes button.on{border-color:var(--acc)}
+#pmodes svg{width:100%;height:58px}
+#pmodes b{font-size:9px}
+.pf2{display:grid;gap:4px}
+.pf2 label{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:3px;align-items:center;background:#a9a9a9;color:#111;border-radius:7px;padding:2px 5px;font-size:9.9px}
+.pf2 input{background:#d2d2d2;color:#111;border:0}
+#pflex{display:grid;gap:3px}
+#pflex button{border:0;border-radius:6px;padding:2.5px;color:#fff;cursor:pointer;min-height:20px}
+#pflex button.on{outline:2px solid #fff}
+.sheets canvas{border-radius:8px;background:#2b2b2b}
+</style>
+<div class="pgrid">
+<div>
+<div id="pmodes">
+<button data-m="1"><b>1</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="20" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/></g></svg></button>
+<button data-m="2"><b>2</b><svg viewBox="0 0 40 50"><g stroke="#8fd3ff" stroke-width="1"><line x1="4" y1="6" x2="36" y2="6"/><line x1="4" y1="25" x2="36" y2="25"/><line x1="4" y1="44" x2="36" y2="44"/></g><g fill="#fff"><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="6" r="1.6"/><circle cx="36" cy="6" r="1.6"/><circle cx="4" cy="25" r="1.6"/><circle cx="36" cy="44" r="1.6"/></g></svg></button>
+<button data-m="3"><b>3</b><svg viewBox="0 0 40 50"><rect x="4" y="4" width="32" height="42" fill="#2a6f8f"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g><g fill="#fff"><circle cx="4" cy="4" r="1.6"/><circle cx="36" cy="4" r="1.6"/><circle cx="20" cy="25" r="1.6"/><circle cx="4" cy="46" r="1.6"/><circle cx="36" cy="46" r="1.6"/></g></svg></button>
+<button data-m="4"><b>4</b><svg viewBox="0 0 40 50"><defs><linearGradient id="pg"><stop offset="0" stop-color="#0d2545"/><stop offset=".5" stop-color="#8b1020"/><stop offset="1" stop-color="#3fbf35"/></linearGradient></defs><rect x="4" y="4" width="32" height="42" fill="url(#pg)"/><g stroke="#3cc3f0" stroke-width=".6"><path d="M12 4V46M20 4V46M28 4V46M4 14H36M4 25H36M4 36H36"/></g></svg></button>
+</div>
+<div class="sheets"><div class="cvbox"><canvas id="sheetA" aria-label="الورقة شبكة"></canvas></div><div class="cvbox"><canvas id="sheetB" aria-label="الورقة ملوّنة بالمرونة"></canvas></div></div>
+<p class="hint">الورقة تبدأ بخط بطول عرضها ثم يمتد بطولها، وتتكرر بعدد الأوراق. ٣ و٤ يقسّمانها شبكة بدقة المسار.</p>
+</div>
+<div class="pf2">
+<label>عدد الورق <input id="pN" inputmode="numeric"></label>
+<label>سماكة الورق <input id="pC" inputmode="decimal"></label>
+<label>↕ الطول <input id="pH" inputmode="decimal"></label>
+<label>↔ العرض <input id="pW" inputmode="decimal"></label>
+<div style="margin-top:3px">نسبة مرونة الحركة</div>
+<div id="pflex"><button data-f="lo" style="background:var(--lo)">ثابت</button><button data-f="mid" style="background:var(--mid)">وسط</button><button data-f="hi" style="background:var(--hi)">حرّ</button></div>
+</div>
+</div>
+</div>
+<div id="tDie" class="tpane" hidden><div id="die" aria-label="المخطط المشرّح"></div></div>
 </section>
 
 <section class="pn" id="pEdge">
@@ -198,26 +212,27 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .tabs{display:flex;gap:3px;margin:0 0 5px;border-bottom:1px solid var(--line)}
 .tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font:inherit;font-size:10.6px;font-weight:600;padding:3px 4px;cursor:pointer}
 .tab.on{color:#fff;border-bottom-color:#c9b27a}
-#profs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:4px}
+#profs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin-bottom:4px}
 .pf{background:#333;border:1px solid var(--line);border-radius:8px;padding:1.5px;cursor:pointer;display:grid;justify-items:center;font-size:9px;min-height:26px}
-.pf svg{width:42px;height:42px}
+.pf svg{width:30px;height:30px}
 .pf.on{border-color:#c9b27a}
 #corners{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 #corners button{background:none;border:1px solid transparent;border-radius:8px;cursor:pointer;padding:1px;min-height:26px}
 #corners button.on{border-color:var(--acc)}
-#corners svg{width:100%;height:62px}
+#corners svg{width:100%;height:40px}
 .ef{display:grid;grid-template-columns:minmax(0,1fr) 74px 22px;gap:3px;align-items:center;margin-top:3px;font-size:9px}
 .ef input{text-align:center}
 </style>
-<h2>لوحة دليل شكل زوايا سماكة الغلاف من منظور جانبي</h2>
+<h2>حواف</h2>
 <div class="egrid">
-<div>
-<canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas>
+<div class="ecol">
+<div class="lhead">حافة زاوية السمك</div>
 <div id="profs"></div>
+<div class="cvbox fixed"><canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas></div>
 <p class="hint">اسحبي النقاط لرسم المقطع، وانقري مرتين لإضافة نقطة.</p>
 </div>
 <div>
-<div style="text-align:center;margin-bottom:3px">نوع الحواف</div>
+<div class="lhead">حواف مخطط الهيكل من منظور رأسي</div>
 <div id="corners">
 <button data-c="concave" aria-label="مقعّرة"><svg viewBox="0 0 60 60"><path d="M14 6H46A8 8 0 0 0 54 14V46A8 8 0 0 0 46 54H14A8 8 0 0 0 6 46V14A8 8 0 0 0 14 6Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 <button data-c="chamfer" aria-label="مشطوفة"><svg viewBox="0 0 60 60"><path d="M15 6H45L54 15V45L45 54H15L6 45V15Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
@@ -1342,7 +1357,8 @@ function buildPaper() {
 function drawDie() {
   const svg = svgOf(); const el = $('#die'); el.innerHTML = svg.replace(/^<\?xml[^>]*>\s*/, '').replace(/width="[^"]*mm" height="[^"]*mm"/, 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
 }
-const fitCanvas = (cv, aspect, maxH = 300) => { const w = cv.clientWidth || 400, h = Math.min(maxH, Math.round(w / aspect)); cv.width = Math.round(w * devicePixelRatio); cv.height = Math.round(h * devicePixelRatio); cv.style.height = h + 'px'; return [cv.width, cv.height]; };
+const fitCanvas = (cv, aspect, maxH = 300) => { const box = cv.parentElement; if (box && box.classList.contains('cvbox') && box.clientWidth > 0) { cv.width = Math.round(box.clientWidth * devicePixelRatio); cv.height = Math.round(box.clientHeight * devicePixelRatio); return [cv.width, cv.height]; }
+  const w = cv.clientWidth || 400, h = Math.min(maxH, Math.round(w / aspect)); cv.width = Math.round(w * devicePixelRatio); cv.height = Math.round(h * devicePixelRatio); cv.style.height = h + 'px'; return [cv.width, cv.height]; };
 function clipOutline(g, W, H, k, b) { g.beginPath(); SHAPE.pts.forEach((p, i) => { const X = (p[0] - b[0]) * k, Y = (b[3] - p[1]) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); }
 
 // flex panel: map + draggable lines + yellow curve
@@ -1476,8 +1492,7 @@ function renderEdge() {
   const E = ST.edge;
   $('#profs').innerHTML = Object.entries(PROFILES).map(([k, p]) => { const pts = Array.from({ length: 21 }, (_, i) => { const t = i / 20; return `${(6 + p.f(t) * 30).toFixed(1)},${(4 + t * 36).toFixed(1)}`; }).join(' ');
     return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}"><svg viewBox="0 0 44 44"><polyline points="0,4 ${pts} 0,40" fill="#6b6b6b" stroke="#eee" stroke-width="1.5"/></svg><span>${p.name}</span></button>`; }).join('');
-  $('#profs2').innerHTML = $('#profs').innerHTML + '<p class="hint" style="grid-column:1/-1">شكل جانب الغلاف من فوق لتحت. للرسم الحر عدّلي النقاط في لوحة الحواف.</p>';
-  $$('#profs [data-p], #profs2 [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.pts = profilePts(E.prof); save(); renderEdge(); drawEdge(); rebuildSoon(); });
+  $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.pts = profilePts(E.prof); save(); renderEdge(); drawEdge(); rebuildSoon(); });
   $$('#corners [data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === E.corner); b.onclick = () => { E.corner = b.dataset.c; save(); renderEdge(); ST.flex.items = null; rebuildSoon(); }; });
   for (const [id, k] of [['#eT', 'T'], ['#eD', 'D'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
   $('#eDel').onclick = () => { if (E.pts.length > 3) { E.pts.splice(Math.floor(E.pts.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
@@ -1536,7 +1551,7 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
-$$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); drawFlex(); drawRelief(); });
+$$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); drawFlex(); drawRelief(); drawPaperPanels(); });
 $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
@@ -1572,7 +1587,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
-  new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }).observe($('.cols'));
+  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
 
 </script>
