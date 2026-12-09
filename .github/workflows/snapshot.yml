@@ -1,0 +1,23 @@
+# Builds this old version as a downloadable copy (no deploy): the built site is pushed to branch <name>-dist.
+name: Snapshot build
+on:
+  push:
+    branches: ["snapshot-*", "!snapshot-*-dist"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bunx vite build --base=./
+      - name: Push the built copy to a -dist branch
+        run: |
+          cd dist && git init -q && git checkout -q -b "${GITHUB_REF_NAME}-dist"
+          git config user.name "snapshot" && git config user.email "snapshot@users.noreply.github.com"
+          git add -A && git commit -qm "Built copy of ${GITHUB_REF_NAME}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}-dist"
