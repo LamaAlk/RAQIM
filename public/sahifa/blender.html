@@ -289,14 +289,34 @@ world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.
 // ── her cork on the board and her wood on the table: small tiles with faded seams ──
 const texLoader = new THREE.TextureLoader();
 const tile = (url, rx, ry, srgb = true) => { const t = texLoader.load(url); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
-const cork = new THREE.MeshStandardMaterial({ map: tile('./cork.webp', 9, 4), roughness: .92 });
-world.traverse(o => { if (o.isMesh && under(o, /^board_surface$/)) o.material = cork; });
+// Her Blender scene's own materials (RAQIM_World2, real scale): the wall «Natural Cork», the board «Slate Painted
+// Wood», its frame «Natural Wood» and the desk «Wood» — maps exported from Blender at 1k, tiled at the size they
+// have there (Blender mapping ×5 on each object's UVs): desk 69 cm, board/frame/wall 20 cm a tile.
+const matTex = (name, srgb) => { const t = texLoader.load(`./mat/${name}.webp`); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+const blenderMat = (prefix, opts = {}) => new THREE.MeshStandardMaterial({ name: prefix, map: matTex(prefix + '_color', true),
+  roughnessMap: opts.rough === false ? null : matTex(prefix + '_rough'), normalMap: opts.normal === false ? null : matTex(prefix + '_normal'),
+  aoMap: opts.ao ? matTex(prefix + '_ao') : null, roughness: opts.roughness ?? 1, metalness: 0, normalScale: new THREE.Vector2(opts.ns ?? 1, opts.ns ?? 1) });
+const wallMat = blenderMat('wall_cork', { ao: true, ns: .8 });
+const slateMat = blenderMat('board_slate', { rough: false, normal: false, roughness: .55 });   // Blender: roughness .293, bump from its colour
+slateMat.bumpMap = slateMat.map; slateMat.bumpScale = .6;
+const frameMat = blenderMat('frame_wood', { ns: .6 });
+const restyle = (o, mat, tileCM) => { o.geometry = woodFaceUV(o, tileCM); if (mat.aoMap) o.geometry.setAttribute('uv1', o.geometry.getAttribute('uv')); o.material = mat; };
+const restyled = { wall: 0, board: 0, frame: 0 };
+world.updateMatrixWorld(true);
+world.traverse(o => {
+  if (!o.isMesh || o.isSkinnedMesh) return;
+  if (o.name === 'wall') { restyle(o, wallMat, 20); restyled.wall++; }
+  else if (under(o, /^board_surface$/)) { restyle(o, slateMat, 20); restyled.board++; }
+  else if (/^board_frame_(top|bottom|left|right)$/.test(o.name)) { restyle(o, frameMat, 20); restyled.frame++; }
+});
+console.info('[RAQIM] Blender materials:', restyled);
 // the desk: her approved wood (wood.webp) as a physical material on real geometry UVs (no shader projection).
 // Audit first: only the desk's own wood slot ('chinese_commode', one slot per desk mesh: body + 3 drawers) is
 // replaced, by material name, never by ancestor alone. UVs are written into the geometry once at load: the top
 // planar (grain along the desk's length), the front/back and the ends each along their own face. No normal map is
 // invented (none authentic exists for this texture); roughness .64, a faint low clearcoat, anisotropic mipmaps.
-const WOOD_TILE_CM = 44;   // one texture tile = 44 cm (the size she approved; a 21 cm book spans half a tile)
+const WOOD_TILE_CM = 69;   // one tile of her Blender desk «Wood» = 69 cm (UV 3.47 m per unit ÷ mapping 5)
 function deskWoodAudit(desk) {
   const rows = [];
   desk.traverse(o => {
@@ -328,10 +348,12 @@ function woodFaceUV(mesh, tileCM, unitsPerMeter = 5) {
   g.deleteAttribute('tangent');   // old tangents do not match the new UVs (no normal map uses them now)
   return g;
 }
-const woodAlbedo = texLoader.load('./wood.webp'); woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
+const woodAlbedo = texLoader.load('./mat/desk_wood_color.webp'); woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
 woodAlbedo.anisotropy = renderer.capabilities.getMaxAnisotropy(); woodAlbedo.generateMipmaps = true; woodAlbedo.minFilter = THREE.LinearMipmapLinearFilter;
-const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: woodAlbedo, color: '#f0ebe4', roughness: .78,   // her matte finish (2373786)
-  metalness: 0, ior: 1.47, specularIntensity: .36, clearcoat: .025, clearcoatRoughness: .65 });
+const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: woodAlbedo, roughness: 1,
+  roughnessMap: matTex('desk_wood_rough'),          // her ColorRamp (.432→.619, .709→.086) baked in
+  normalMap: matTex('desk_wood_normal'), normalScale: new THREE.Vector2(.7, .7),
+  metalness: 0, ior: 1.47, specularIntensity: .5 });
 const deskRoot = world.getObjectByName('chinese_commode');
 const deskAudit = deskRoot ? deskWoodAudit(deskRoot) : [];
 const deskWoodSlots = [];
