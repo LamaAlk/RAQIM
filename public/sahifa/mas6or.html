@@ -80,6 +80,20 @@
   .chip.local{border-style:dashed}
   #bar .tools{gap:6px}
   #bar .tools button{padding:6px 11px;border-radius:11px;font-size:12px}
+  /* the elements list: position (m) and rotation (°) on each axis, editable */
+  #outl{max-height:42%;overflow:auto;border-bottom:1px solid #ffffff14;padding:6px 10px 8px}
+  #outl h4{margin:4px 2px 6px;font-size:11px;color:var(--gold);letter-spacing:.06em;display:flex;gap:10px;align-items:baseline}
+  #outl h4 small{color:#8f7b64;font-weight:400;letter-spacing:0}
+  #outl table{width:100%;border-collapse:collapse;font-size:11.5px}
+  #outl th{color:#a8937a;font-weight:400;font-size:10.5px;padding:2px 2px;text-align:center;white-space:nowrap}
+  #outl th.ax-x{color:#ff7a7a}#outl th.ax-y{color:#8be38b}#outl th.ax-z{color:#7fb0ff}
+  #outl td{padding:2px 2px;border-top:1px solid #ffffff0a}
+  #outl td.nm{cursor:pointer;white-space:nowrap;color:#e9d7bd;padding-inline-end:6px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+  #outl tr.on td.nm{color:var(--gold2)}
+  #outl tr.on td{background:#e8b8741a}
+  #outl input{width:100%;min-width:46px;box-sizing:border-box;background:#0d0a08;border:1px solid #ffffff1a;border-radius:6px;color:var(--ink);font:inherit;font-size:11px;padding:3px 4px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+  #outl input:focus{outline:none;border-color:var(--gold)}
+  #outl td.sep{border-inline-start:1px solid #ffffff14}
   #dragGhost{position:fixed;z-index:90;pointer-events:none;padding:6px 12px;border-radius:999px;background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c;font-size:12px;transform:translate(-50%,-130%)}
   #cmdWin{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);border-radius:20px;padding:18px}
   #cmdWin h3{margin:0 0 6px;color:var(--gold2);font-size:17px}
@@ -121,7 +135,7 @@
   <div class="grp"><b>العناصر</b><span id="elems"></span></div>
   <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
   <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
-</div><aside id="info"></aside></section>
+</div><div id="outl" hidden></div><aside id="info"></aside></section>
 </div>
 <script type="module">
 /* «مسطور · Mas6or» — rebuilt from nothing (Lama: «احذف كل شيء»). The scene is empty on purpose; what is loaded is
@@ -436,6 +450,40 @@ function select(key) {
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
   refreshChips?.();
 }
+// ── the elements list: every element with its position (metres, Y up, like the rest of the pane) and its rotation in
+// degrees about X, Y and Z — type a value and the element moves; drag the arrows and the numbers follow ──
+const outl = document.getElementById('outl');
+const FIELDS = [['p', 0], ['p', 1], ['p', 2], ['r', 0], ['r', 1], ['r', 2]];
+const AX = ['x', 'y', 'z'];
+const readField = (o, f, i) => f === 'p' ? +(o.position.getComponent(i) / 5).toFixed(3) : +THREE.MathUtils.radToDeg(o.rotation[AX[i]]).toFixed(1);
+function drawOutliner() {
+  if (!ADMIN) return; outl.hidden = false;
+  const keys = Object.keys(EDITABLE);
+  outl.innerHTML = `<h4>العناصر <small>الموضع بالمتر · الدوران بالدرجات</small></h4><table><thead><tr><th></th>${AX.map(a => `<th class="ax-${a}">${a.toUpperCase()} م</th>`).join('')}${AX.map((a, i) => `<th class="ax-${a}${i ? '' : ' sep'}">دوران ${a.toUpperCase()}°</th>`).join('')}</tr></thead><tbody></tbody></table>`;
+  const tb = outl.querySelector('tbody');
+  for (const k of keys) {
+    const o = EDITABLE[k], tr = document.createElement('tr'); tr.dataset.k = k; if (o === selected) tr.className = 'on';
+    const nm = document.createElement('td'); nm.className = 'nm'; nm.textContent = NAMES[k]; nm.title = 'اختيار العنصر'; nm.onclick = () => { select(k); drawElems?.(); }; tr.append(nm);
+    FIELDS.forEach(([f, i], j) => {
+      const td = document.createElement('td'); if (j === 3) td.className = 'sep';
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = f === 'p' ? '0.005' : '1'; inp.dataset.f = f; inp.dataset.i = i; inp.value = readField(o, f, i);
+      const apply = () => { const v = parseFloat(inp.value); if (!isFinite(v)) return;
+        if (f === 'p') o.position.setComponent(i, v * 5); else o.rotation[AX[i]] = THREE.MathUtils.degToRad(v);
+        o.updateMatrixWorld(true); if (o !== selected) select(k); edited(); };
+      inp.onchange = apply;
+      inp.onkeydown = e => { if (e.key === 'Enter') { apply(); inp.blur(); } e.stopPropagation(); };   // W/E/R stay for the arrows outside the list
+      td.append(inp); tr.append(td);
+    });
+    tb.append(tr);
+  }
+}
+function syncOutliner() {   // the numbers follow the arrows (a field being typed in is left alone)
+  if (!ADMIN || outl.hidden) return;
+  for (const tr of outl.querySelectorAll('tbody tr')) {
+    const o = EDITABLE[tr.dataset.k]; if (!o) continue; tr.classList.toggle('on', o === selected);
+    for (const inp of tr.querySelectorAll('input')) if (inp !== document.activeElement) { const v = readField(o, inp.dataset.f, +inp.dataset.i); if (+inp.value !== v) inp.value = v; }
+  }
+}
 function edited() {
   tracer?.setScene(scene, camera); showNums();
   clearTimeout(publishTimer);
@@ -577,7 +625,7 @@ const refIn = document.getElementById('refIn');
 document.getElementById('refBtn').onclick = () => refIn.click();
 refIn.onchange = async () => {
   for (const f of refIn.files) { const k = 'ref:' + f.name; await putFile(k, f); await placeReferenceFile(k, f); }
-  refIn.value = ''; drawElems(); edited(); ptNote.textContent = 'المراجع على جهازك فقط — لا تُرفع ولا يراها الزوار';
+  refIn.value = ''; refreshChips?.(); edited(); ptNote.textContent = 'المراجع على جهازك فقط — لا تُرفع ولا يراها الزوار';
 };
 // the book generator in a window; «ضعه على الطاولة» sends the book here
 const genWin = document.getElementById('genWin');
@@ -590,7 +638,7 @@ addEventListener('message', async e => {
   if (e.origin !== location.origin || e.data?.type !== 'mas6or-book' || !ADMIN) return;
   const k = 'book:' + Date.now(); const blob = new Blob([e.data.glb], { type: 'model/gltf-binary' });
   try { await putFile(k, blob); await placeBook(k, blob, e.data.name); } catch (err) { console.warn('[Mas6or] book', err); ptNote.textContent = 'تعذّر وضع الكتاب: ' + err.message; return; }
-  genWin.hidden = true; drawElems(); edited(); ptNote.textContent = 'وُضع الكتاب على الطاولة';
+  genWin.hidden = true; refreshChips?.(); edited(); ptNote.textContent = 'وُضع الكتاب على الطاولة';
 });
 async function placeBook(fileKey, blob, name) {
   const url = URL.createObjectURL(blob);
@@ -606,7 +654,8 @@ async function loadStoredBooks() {
 if (ADMIN) {
   document.getElementById('bar').hidden = false;
   await loadStoredReferences(); await loadStoredBooks();
-  drawCommands(); drawElems(); refreshChips = drawElems;
+  drawCommands(); drawElems(); refreshChips = () => { drawElems(); drawOutliner(); };
+  drawOutliner();
 }
 // ── the top and front views: orthographic, solid shading like Blender's viewport (a matcap, no shadows), with
 // the camera and every light drawn where they are. Each has its own canvas; wheel zooms, drag pans. ──
@@ -724,7 +773,7 @@ renderer.setAnimationLoop(() => {
   composer.render();
   if (selected) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
   orthoViews.render();
-  const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); }
+  const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); syncOutliner(); }
 });
 document.getElementById('load').classList.add('done');
 setTimeout(askInstall, 1200);
