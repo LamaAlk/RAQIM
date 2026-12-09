@@ -2323,7 +2323,8 @@ function zSegment(N) {
   let alive = regs.length; const find = i => { while (regs[i].parent !== i) i = regs[i].parent = regs[regs[i].parent].parent; return i; };
   const target = clamp(Math.round(N), 1, ZMAXP);
   const pri = r => r.area * Math.min(1, 4 * Math.PI * r.area / Math.max(1, r.per * r.per) * 4);
-  while (alive > target) { let s = null, sp = 1e18; for (const r of regs) if (r.alive) { const p = pri(r); if (p < sp) { sp = p; s = r; } }
+  const minPri = n * 0.0025;   // crumbs and thin anti-aliased rims always go, even when the count is already low
+  for (;;) { let s = null, sp = 1e18; for (const r of regs) if (r.alive) { const p = pri(r); if (p < sp) { sp = p; s = r; } } if (!s || alive <= 1 || (alive <= target && sp >= minPri)) break;
     let best = -1, bv = -1; for (const [k, v] of s.nb) { const o = regs[k]; if (!o.alive || k === s.id) continue; const cd = Math.hypot(o.col[0] / o.area - s.col[0] / s.area, o.col[1] / o.area - s.col[1] / s.area, o.col[2] / o.area - s.col[2] / s.area); const score = v * 1000 / (1 + cd); if (score > bv) { bv = score; best = k; } }
     if (best < 0) { s.alive = false; alive--; continue; }
     const t = regs[best], shared = s.nb.get(best) || 0; t.per = Math.max(0, t.per + s.per - 2 * shared); t.area += s.area; t.col[0] += s.col[0]; t.col[1] += s.col[1]; t.col[2] += s.col[2];
