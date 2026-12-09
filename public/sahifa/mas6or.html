@@ -34,6 +34,12 @@
   #info td:first-child{color:#bfa98f;white-space:nowrap}
   #info td:last-child{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
   #infoBtn{position:fixed;left:16px;bottom:16px;z-index:21;padding:10px 14px;border-radius:14px}
+  #edit{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:4px;padding:6px;border-radius:18px}
+  #edit button{padding:8px 13px;border-radius:13px;color:#e9d7bd}
+  #edit button[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
+  #edit button:disabled{opacity:.35;cursor:default}
+  #edit .sel{padding:0 10px;color:var(--gold2);min-width:84px;text-align:center}
+  #edit .num{direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;color:#bfa98f;font-size:11px;padding:0 8px}
   #ptNote{position:fixed;top:66px;right:18px;font-size:11.5px;padding:4px 12px;border-radius:999px;z-index:11}
 </style>
 <script type="importmap">
@@ -50,6 +56,7 @@
 <div id="load"><div><div class="logo">مسطور</div><div class="en">MAS6OR</div></div></div>
 <div id="brand" class="glass"><b>مسطور</b><span>MAS6OR</span></div>
 <div id="ptNote" class="glass">تجهيز التصوير الواقعي…</div>
+<div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="rotate" title="تدوير (E)">التدوير ⟳</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
 <nav id="modes" class="glass" aria-label="أنماط الاستديو"></nav>
 <button id="infoBtn" class="glass" type="button" aria-expanded="true">الإعدادات المحمّلة</button>
 <aside id="info" class="glass" aria-label="الإعدادات المحمّلة"></aside>
@@ -61,6 +68,7 @@
  * no quality cap (render scale 1, full pixel ratio). */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { TexturePass } from 'three/addons/postprocessing/TexturePass.js';
@@ -204,7 +212,7 @@ function drawModes() {
   for (const M of DATA.modes) {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(M.id === modeId));
     b.innerHTML = `<span>${M.name}</span><small>${M.en}</small>`;
-    if (ADMIN) b.onclick = () => { applyMode(M.id); publishLook({ mode: M.id }).catch(e => { ptNote.textContent = e.message; }); };
+    if (ADMIN) b.onclick = () => { applyMode(M.id); publishLook(lookState()).catch(e => { ptNote.textContent = e.message; }); };
     else { b.disabled = M.id !== modeId; if (M.id !== modeId) b.style.opacity = .35; }
     modesEl.append(b);
   }
@@ -252,6 +260,59 @@ for (const [w, h, d, a, b, c, x, y] of [
 }
 for (const o of [wall, table, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
 shapes.add(wall, table, frame); scene.add(shapes);
+// ── her edits: arrows (move), rotate, size — admin only; published so visitors see the same ──
+const EDITABLE = { wall, table, board_frame: frame };
+const NAMES = { wall: 'الجدار', table: 'الطاولة', board_frame: 'إطار السبورة' };
+const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
+const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
+for (const [k, t] of Object.entries(look?.shapes || {})) if (EDITABLE[k] && t?.p) put(EDITABLE[k], t);
+const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
+function lookState() { return { mode: modeId, shapes: shapeState() }; }
+const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
+const gizmo = new TransformControls(camera, renderer.domElement);
+overlay.add(gizmo.getHelper());
+let selected = null, dragging = false, publishTimer = 0;
+const editEl = document.getElementById('edit'), selName = document.getElementById('selName'), selNum = document.getElementById('selNum');
+const modeBtns = [...editEl.querySelectorAll('[data-m]')], resetBtn = document.getElementById('resetBtn');
+function showNums() {
+  if (!selected) { selNum.textContent = ''; return; }
+  const sz = new THREE.Box3().setFromObject(selected).getSize(new THREE.Vector3()).multiplyScalar(20);   // 5 units = 1 m → cm
+  selNum.textContent = `${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} cm`;
+}
+function setMode(m) { gizmo.setMode(m); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
+function select(key) {
+  selected = key ? EDITABLE[key] : null;
+  if (selected) gizmo.attach(selected); else gizmo.detach();
+  selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
+  modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
+}
+function edited() {
+  tracer?.setScene(scene, camera); showNums();
+  clearTimeout(publishTimer);
+  publishTimer = setTimeout(() => publishLook(lookState()).then(() => { ptNote.textContent = 'نُشر التعديل'; }).catch(e => { ptNote.textContent = e.message; }), 600);
+}
+if (ADMIN) {
+  editEl.hidden = false; setMode('translate'); select(null);
+  modeBtns.forEach(b => b.onclick = () => setMode(b.dataset.m));
+  resetBtn.onclick = () => { if (!selected) return; const k = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); put(selected, ORIGIN[k]); edited(); };
+  gizmo.addEventListener('dragging-changed', e => { dragging = e.value; controls.enabled = !e.value; if (!e.value) edited(); });
+  gizmo.addEventListener('objectChange', showNums);
+  addEventListener('keydown', e => {
+    if (e.target.closest?.('input,textarea')) return;
+    const m = { w: 'translate', e: 'rotate', r: 'scale' }[e.key.toLowerCase()];
+    if (m && selected) setMode(m); else if (e.key === 'Escape') select(null);
+  });
+  // a click (not a drag) picks a shape; clicking empty space lets go
+  const ray = new THREE.Raycaster(), down = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (dragging || gizmo.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+    ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+    let o = ray.intersectObject(shapes, true)[0]?.object;
+    while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
+    select(o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null);
+  });
+}
 console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
 
 applyMode(modeId);
@@ -260,13 +321,15 @@ renderer.setAnimationLoop(() => {
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
   lastPos.copy(camera.position); lastQ.copy(camera.quaternion);
   if ('focusDistance' in camera) camera.focusDistance = camera.position.distanceTo(controls.target);   // her focus: what the camera looks at
-  if (tracer) {
+  if (tracer && dragging) { tracerPass.enabled = false; rasterPass.enabled = true; }   // live while she drags; traced again when she lets go
+  else if (tracer) {
     if (moved) tracer.updateCamera();
     if (tracer.samples < current.render.samples) tracer.renderSample();   // up to her Blender sample count
     tracerPass.map = tracer.target.texture; tracerPass.enabled = true; rasterPass.enabled = false;
     ptNote.textContent = `تصوير واقعي · ${Math.floor(tracer.samples)} / ${current.render.samples} عيّنة`;
   }
   composer.render();
+  if (selected) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
 });
 document.getElementById('load').classList.add('done');
 </script>
