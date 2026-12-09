@@ -156,6 +156,18 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
 <div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
+<div class="sub" style="margin-top:6px">طبقات Alpha</div>
+<p class="hint">القاعدة: الأبيض أقصاه +20 مم والأسود أقصاه −20 مم. كل طبقة جديدة تاخذ مداها من أعلى نقطة في اللي قبلها (قدّام) أو من أدنى نقطة (ورا)، فتبنين تضاريس الخامة وفوقها أو تحتها تضاريس أشكال ثانية. <span id="rLExt"></span></p>
+<div id="rLayers"></div>
+<div class="row"><button class="b" id="rLFront">+ طبقة قدّام</button><button class="b" id="rLBack">+ طبقة ورا</button></div>
+<input type="file" id="rLIn" accept="image/*" hidden>
+<style>
+.rlay{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:9.5px;background:var(--pn2);border-radius:8px;padding:3px 5px;margin:3px 0}
+.rlay img{width:30px;height:22px;object-fit:cover;border-radius:4px;border:1px solid #666}
+.rlay input:not([type=checkbox]){width:52px;text-align:center;direction:ltr}
+.rlay b{border-radius:6px;padding:1px 6px}.rlay b.front{background:#e8e8e8;color:#111}.rlay b.back{background:#222;border:1px solid #777}
+.rlay i{font-style:normal;color:var(--mut)}
+</style>
 </div>
 <div id="tFlx" class="tpane" hidden>
 <style>
@@ -1338,7 +1350,7 @@ const defaults = () => ({
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
   res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 4,
   edge: { T: 8, sx: 1, prof: 's5', sec: SECTIONS.s5.sec.map(p => p.slice()), corner: 'round', r: 6 },
-  relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
+  relief: { layers: [], img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
   paper: { n: 60, cal: 0.1, W: 210, H: 297, mode: 4, flex: 'hi' },
 });
@@ -1565,7 +1577,26 @@ function reliefPlace() {
     return { x0, y0, x1, y1, iw, ih, cx: (x0 + x1) / 2 + (R.ox || 0), cy: (y0 + y1) / 2 + (R.oy || 0) }; });
   return { rects, mx };
 }
+// Alpha layers: the base picture, then more pictures stacked in front of (above the highest point so far) or behind (below the lowest) it
+const ALPHA_LIMIT = 20;   // her rule: white at most +20 mm, black at most −20 mm
+const RLAY = new Map();   // layer id → grey image
+function alphaSample(I, x, y, isFront) {   // the same placement as the base picture; −1 where the picture is not
+  const R = ST.relief, Pl = reliefPlace(), xl = isFront ? x : 2 * Pl.mx - x, Q = Pl.rects.find(q => xl >= q.x0 - 1e-6 && xl <= q.x1 + 1e-6 && y >= q.y0 - 1e-6 && y <= q.y1 + 1e-6); if (!Q) return -1;
+  if (R.boards && R.boards !== 'both') { const B = SHAPE.parts.find(p => p.id === R.boards); if (!B || xl < B.x0 - 1e-6 || xl > B.x1 + 1e-6 || y < B.y0 - 1e-6 || y > B.y1 + 1e-6) return -1; }
+  const u = (xl - Q.cx) / Q.iw + 0.5, v = (Q.cy - y) / Q.ih + 0.5; if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
+  const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
+  return (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
+}
 function reliefFn(forceFaces = false) {
+  const R = ST.relief; if (!R.on) return null; const base = reliefBase(forceFaces), L = (R.layers || []).filter(l => l.on && RLAY.get(l.id)); if (!base && !L.length) return null;
+  if (!L.length) return (x, y, f) => clamp(base(x, y, f), -ALPHA_LIMIT, ALPHA_LIMIT);
+  return (x, y, isFront) => {
+    let h = base ? base(x, y, isFront) : R.mid; if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
+    for (const l of L) { let g = alphaSample(RLAY.get(l.id), x, y, isFront); if (g < 0) continue; if (l.invert) g = 1 - g; const v = l.black + g * (l.white - l.black);
+      if (l.mode === 'front') { if (g > 0.02) h = Math.max(h, v); } else if (g < 0.98) h = Math.min(h, v); }   // in front: its light parts rise from the top so far; behind: its dark parts sink from the bottom
+    return clamp(h, -ALPHA_LIMIT, ALPHA_LIMIT); };
+}
+function reliefBase(forceFaces = false) {
   const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const I = RELIEF, Pl = reliefPlace(), k = 1 + (R.contrast || 0) / 100;
   const blk = R.black > 0 ? -R.black : R.black;
   return (x, y, isFront) => {
@@ -1761,7 +1792,7 @@ $('#flexReset').onclick = () => { ST.flex.items = defaultFlexItems(); ST.flex.cu
 function drawRelief() {   // both faces side by side — the outside, and the inside as seen from inside — with the division on each
   const cv = $('#reliefCv'), b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], gapF = 0.08, top = 18 * devicePixelRatio;
   const [W, H] = fitCanvas(cv, (2 + gapF) * BW / (BH * 1.12), 320), k = Math.min(W / ((2 + gapF) * BW), (H - top) / BH), g = cv.getContext('2d'), fn = reliefFn();
-  g.clearRect(0, 0, W, H); const R = ST.relief, blk = R.black > 0 ? -R.black : R.black, lo = Math.min(blk, R.mid, R.white), span = (Math.max(blk, R.mid, R.white) - lo) || 1;
+  g.clearRect(0, 0, W, H); const R = ST.relief, [lo, hi] = stackExtent(), span = (hi - lo) || 1;
   const x0 = (W - (2 + gapF) * BW * k) / 2, faces = [{ front: true, ox: x0 + (1 + gapF) * BW * k, name: 'الوجه الخارجي' }, { front: false, ox: x0, name: 'الوجه الداخلي (من الداخل)' }];
   const used = f => R.face === 'both' || (R.face === 'front') === f;
   for (const F of faces) {
@@ -1785,6 +1816,30 @@ function drawRelief() {   // both faces side by side — the outside, and the in
   }
   if (!fn) { g.fillStyle = '#cfcfcf'; g.font = `${10 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText('أضيفي صورة: الأبيض يرتفع، والأسود ينخفض (بالمليمتر)', W / 2, top + BH * k / 2); }
 }
+function loadGray(url) { return new Promise(res => { if (!url) return res(null); const im = new Image();
+  im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
+    res({ w: c.width, h: c.height, data: a, url: c.toDataURL('image/png') }); }; im.onerror = () => res(null); im.src = url; }); }
+async function loadLayers() { for (const l of ST.relief.layers || []) if (!RLAY.has(l.id)) { const I = await loadGray(l.img); if (I) RLAY.set(l.id, I); } }
+function stackExtent() { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let hi = Math.max(R.white, R.mid, blk), lo = Math.min(R.white, R.mid, blk);
+  for (const l of R.layers || []) { hi = Math.max(hi, l.white, l.black); lo = Math.min(lo, l.white, l.black); } return [lo, hi]; }
+let layerMode = 'front';
+function renderLayers() {
+  const R = ST.relief; R.layers ||= [];
+  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fmt(l.black, 2)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fmt(l.white, 2)}" inputmode="decimal"></label><i>مم</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
+  const lim = v => clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT), after = () => { save(); renderLayers(); drawRelief(); rebuildSoon(); };
+  $$('[data-lb]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) R.layers[+el.dataset.lb].black = lim(v); after(); });
+  $$('[data-lw]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) R.layers[+el.dataset.lw].white = lim(v); after(); });
+  $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
+  $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
+  $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
+  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`;
+}
+$('#rLFront').onclick = () => { layerMode = 'front'; $('#rLIn').click(); }; $('#rLBack').onclick = () => { layerMode = 'back'; $('#rLIn').click(); };
+$('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
+  const I = await loadGray(url); if (!I) return; const [lo, hi] = stackExtent(), id = uid(), step = 0.5;   // a new layer starts where the stack ends: from its top, or from its bottom
+  const l = layerMode === 'front' ? { id, mode: 'front', black: clamp(hi, -ALPHA_LIMIT, ALPHA_LIMIT), white: clamp(hi + step, -ALPHA_LIMIT, ALPHA_LIMIT) } : { id, mode: 'back', white: clamp(lo, -ALPHA_LIMIT, ALPHA_LIMIT), black: clamp(lo - step, -ALPHA_LIMIT, ALPHA_LIMIT) };
+  Object.assign(l, { img: I.url, invert: false, on: true }); RLAY.set(id, I); (ST.relief.layers ||= []).push(l); save(); renderLayers(); drawRelief(); rebuildSoon(); };
 function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null; return res(); } const im = new Image();
   im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
     const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
@@ -1796,7 +1851,7 @@ $('#rIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; c
 $('#rInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); renderRelief(); rebuildSoon(); };
 function renderRelief() {
   const R = ST.relief; $('#rInv').classList.toggle('on', R.invert);
-  for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = k === 'black' && v > 0 ? -v : v; el.value = fmt(R[k]); save(); rebuildSoon(); }; }
+  for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = clamp(k === 'black' && v > 0 ? -v : v, -ALPHA_LIMIT, ALPHA_LIMIT); el.value = fmt(R[k]); renderLayers(); save(); rebuildSoon(); }; }
   for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
     el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
   $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
@@ -1931,7 +1986,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم';
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot]]) $(id).classList.toggle('on', on);
-  await loadRelief(ST.relief.img); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
+  await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
