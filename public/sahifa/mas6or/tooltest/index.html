@@ -1202,7 +1202,7 @@ function partShade(mat, dark) {   // the colour comes from where the pixel sits 
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, PU, { uDark: { value: dark } });
     sh.vertexShader = 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = position.xy;');
     sh.fragmentShader = 'varying vec2 vXY; uniform vec4 uR[12]; uniform vec3 uC[12]; uniform int uN; uniform vec3 uX; uniform float uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n{ vec3 pc = uX; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; break; } } diffuseColor.rgb = pc * uDark; }'); };
+      '#include <color_fragment>\n{ vec3 pc = uX; bool hit = false; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; hit = true; break; } } if (!hit) { for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 5.0 && vXY.x <= r.z + 5.0 && vXY.y >= r.y - 5.0 && vXY.y <= r.w + 5.0) { pc = uC[i]; break; } } } diffuseColor.rgb = pc * uDark; }'); };
   mat.customProgramCacheKey = () => 'parts' + dark; return mat;
 }
 function setPartColors() {
