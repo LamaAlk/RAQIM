@@ -2520,7 +2520,7 @@ function zReindexAndRetrace(touched, dropped) {   // labels changed for some pol
   for (const t of touched) { const tr = zTrace(t); Object.assign(ZN.polys[t], { vertices: tr.vertices, holes: tr.holes }); }
   zDist(); zBase(); zProcess(); if (!ZN.delta) ZN.delta = new Float32Array(L.length); zFinal(); zMeshUpdate(false); ZN.sel = -1; zDraw(); zStat(); zRenderProps(); }
 zCv.addEventListener('pointerdown', e => {
-  if (!ZN.labels || !zGeom) return; const p = zXY(e), l = zLabelAt(p), T = ZN.tool; zCv.setPointerCapture(e.pointerId);
+  if (!ZN.labels || !zGeom) return; const p = zXY(e), l = zLabelAt(p), T = ZN.tool; try { zCv.setPointerCapture(e.pointerId); } catch (er) {}
   if (T === 'select') { ZN.sel = l; zDraw(); zRenderProps(); return; }
   if (T === 'points') { if (ZN.sel < 0) { ZN.sel = l; zDraw(); zRenderProps(); return; } const P = ZN.polys[ZN.sel], tol = 6 / zGeom.k * devicePixelRatio; let hit = null;
     for (const Lp of [P.vertices, ...(P.holes || [])]) for (const v of Lp) if (Math.hypot(v[0] - p[0], v[1] - p[1]) < tol) hit = v;
