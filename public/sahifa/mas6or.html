@@ -405,7 +405,7 @@ console.info('[RAQIM] Blender materials:', restyled);
 // replaced, by material name, never by ancestor alone. UVs are written into the geometry once at load: the top
 // planar (grain along the desk's length), the front/back and the ends each along their own face. No normal map is
 // invented (none authentic exists for this texture); roughness .64, a faint low clearcoat, anisotropic mipmaps.
-const WOOD_TILE_CM = 69;   // one tile of her Blender desk «Wood» = 69 cm (UV 3.47 m per unit ÷ mapping 5)
+const WOOD_TILE_CM = 200;  // her Blender table «Walnut Wood»: object coordinates × mapping 0.5 = one tile per 2 m, grain along the table
 function deskWoodAudit(desk) {
   const rows = [];
   desk.traverse(o => {
@@ -437,18 +437,18 @@ function woodFaceUV(mesh, tileCM, unitsPerMeter = 5) {
   g.deleteAttribute('tangent');   // old tangents do not match the new UVs (no normal map uses them now)
   return g;
 }
-const woodAlbedo = texLoader.load('./mat/desk_wood_color.webp'); woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
+const woodAlbedo = texLoader.load('./mat/walnut_color.webp');   // «Walnut Wood», exported from her Blender table (2k → 1k) woodAlbedo.colorSpace = THREE.SRGBColorSpace; woodAlbedo.wrapS = woodAlbedo.wrapT = THREE.RepeatWrapping;
 woodAlbedo.anisotropy = renderer.capabilities.getMaxAnisotropy(); woodAlbedo.generateMipmaps = true; woodAlbedo.minFilter = THREE.LinearMipmapLinearFilter;
 const woodMaterial = new THREE.MeshPhysicalMaterial({ name: 'desk_wood', map: woodAlbedo, roughness: 1,
-  roughnessMap: matTex('desk_wood_rough'),          // her ColorRamp (.432→.619, .709→.086) baked in
-  normalMap: matTex('desk_wood_normal'), normalScale: new THREE.Vector2(.7, .7),
+  roughnessMap: matTex('walnut_rough'),             // her ColorRamp (.414→.745, .577→.001) baked in
+  normalMap: matTex('walnut_normal'), normalScale: new THREE.Vector2(.5, .5),   // her Normal Map strength 0.5
   metalness: 0, ior: 1.47, specularIntensity: .5 });
 // ── «خامات المشهد» (admin): the wall, the board, its frame and the desk — tint, gloss, relief and tile size ──
 const SCENE_MATS = {
   wall: { name: 'الجدار', mat: () => wallMat, def: { tint: '#ffffff', rough: 1, relief: .8, tile: 1 } },
   board: { name: 'السبورة', mat: () => slateMat, def: { tint: '#ffffff', rough: .55, relief: .6, tile: 1 } },
   frame: { name: 'إطار السبورة', mat: () => frameMat, def: { tint: '#ffffff', rough: 1, relief: .6, tile: 1 } },
-  desk: { name: 'الطاولة', mat: () => woodMaterial, def: { tint: '#ffffff', rough: 1, relief: .7, tile: 1 } },
+  desk: { name: 'الطاولة', mat: () => woodMaterial, def: { tint: '#ffffff', rough: 1, relief: .5, tile: 1 } },
 };
 const sceneMatOf = k => ({ ...SCENE_MATS[k].def, ...(sceneMats[k] || {}) });
 function applySceneMats() {
