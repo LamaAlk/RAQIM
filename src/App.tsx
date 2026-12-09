@@ -89,7 +89,15 @@ export default function App() {
   const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('quran');
   const [outputsSubTab, setOutputsSubTab] = useState<OutputsSubTab>('calendar');
   const [statsSection, setStatsSection] = useState<StatsViewSection>('charts');
-  const [sahifaMode, setSahifaMode] = useState<GanttMode>('monthly');
+  // Mas6or's linked commands open the app on a calendar: ?open=yearly | monthly | daily
+  const [sahifaMode, setSahifaMode] = useState<GanttMode>(() => {
+    try {
+      const open = new URLSearchParams(window.location.search).get('open');
+      return open === 'yearly' || open === 'monthly' || open === 'daily' ? open : 'monthly';
+    } catch {
+      return 'monthly';
+    }
+  });
   const [highlightedVerseKey, setHighlightedVerseKey] = useState<string | null>(null);
   const [isImmersive, setIsImmersive] = useState<boolean>(false);
   const [showSyncModal, setShowSyncModal] = useState<boolean>(false);

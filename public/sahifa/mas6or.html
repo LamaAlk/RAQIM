@@ -65,7 +65,33 @@
   .pane canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
   .pane .tag{position:absolute;bottom:8px;right:10px;z-index:5;font-size:11px;padding:3px 10px;border-radius:999px;color:#d9c3a3;pointer-events:none}
   #p3d .tag{bottom:auto;top:58px;right:auto;left:12px}
-  #pset{background:#100c09}
+  #pset{background:#100c09;display:flex;flex-direction:column}
+  #pset #info{position:relative;inset:auto;flex:1;min-height:0}
+  #bar{padding:10px 12px 8px;border-bottom:1px solid #ffffff14;display:grid;gap:7px}
+  #bar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+  #bar .grp>b{font-size:11px;color:var(--gold);min-width:52px}
+  .chip{padding:5px 10px;border-radius:999px;border:1px solid #ffffff1f;background:#ffffff0a;color:#e9d7bd;font-size:12px;cursor:pointer;user-select:none;-webkit-user-select:none}
+  .chip.cmd{border-color:#e8b87466;cursor:grab;touch-action:none}
+  .chip.cmd.armed{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
+  .chip.el.on{border-color:var(--gold2);color:var(--gold2)}
+  .chip.el.hot{background:#e8b87433}
+  .chip.el em{font-style:normal;color:var(--gold2);margin-inline-start:6px;font-size:11px}
+  .chip.el em i{font-style:normal;margin-inline-start:4px;opacity:.7}
+  .chip.local{border-style:dashed}
+  #bar .tools{gap:6px}
+  #bar .tools button{padding:6px 11px;border-radius:11px;font-size:12px}
+  #dragGhost{position:fixed;z-index:90;pointer-events:none;padding:6px 12px;border-radius:999px;background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c;font-size:12px;transform:translate(-50%,-130%)}
+  #cmdWin{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);border-radius:20px;padding:18px}
+  #cmdWin h3{margin:0 0 6px;color:var(--gold2);font-size:17px}
+  #cmdWin p{margin:0 0 14px;color:#c9b59a;font-size:13px}
+  #cmdWin .row{display:flex;gap:8px;justify-content:flex-start}
+  #cmdWin button{padding:9px 14px;border-radius:12px}
+  #cmdWin .go{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
+  #genWin{position:fixed;z-index:65;inset:3vh 3vw;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  #genWin header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #ffffff14}
+  #genWin header b{flex:1;color:var(--gold2)}
+  #genWin header button{padding:6px 12px;border-radius:10px}
+  #genWin iframe{flex:1;border:0;width:100%;background:#121417}
 </style>
 <script type="importmap">
 { "imports": {
@@ -79,6 +105,8 @@
 </head>
 <body>
 <div id="load"><div><div class="logo">مسطور</div><div class="en">MAS6OR</div><div class="first" id="firstLoad" hidden><div id="firstText">التحميل لأول مرة…</div><div class="bar"><i id="firstBar"></i></div><div id="firstNum" style="direction:ltr;color:#a8937a"></div></div></div></div>
+<div id="cmdWin" class="glass" hidden role="dialog" aria-modal="true"><h3 id="cmdTitle"></h3><p id="cmdText"></p><div class="row"><button type="button" class="go" id="cmdGo">افتحيه في آن</button><button type="button" id="cmdClose">إغلاق</button></div></div>
+<div id="genWin" class="glass" hidden role="dialog" aria-label="مولّد الكتب"><header><b>مولّد الكتب</b><button type="button" id="genClose">إغلاق</button></header></div>
 <div id="install" class="glass" hidden><img src="./mas6or/icon-192.png" alt="" /><div id="installText"></div><button type="button" class="go" id="installGo" hidden>تثبيت</button><button type="button" id="installLater">لاحقاً</button></div>
 <div id="quad">
 <section id="p3d" class="pane" aria-label="المنظور الثلاثي الأبعاد"><span class="tag glass">ثري دي · الكاميرا</span>
@@ -89,7 +117,11 @@
 </section>
 <section id="ptop" class="pane" aria-label="منظور رأسي"><span class="tag glass">رأسي · Top</span></section>
 <section id="pfront" class="pane" aria-label="منظور أمامي"><span class="tag glass">أمامي · Front</span></section>
-<section id="pset" class="pane" aria-label="الكاميرا والإضاءة"><aside id="info"></aside></section>
+<section id="pset" class="pane" aria-label="الكاميرا والإضاءة"><div id="bar" hidden>
+  <div class="grp"><b>العناصر</b><span id="elems"></span></div>
+  <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
+  <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
+</div><aside id="info"></aside></section>
 </div>
 <script type="module">
 /* «مسطور · Mas6or» — rebuilt from nothing (Lama: «احذف كل شيء»). The scene is empty on purpose; what is loaded is
@@ -100,7 +132,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { TexelManager } from './mas6or/pipeline.js';
+import { TexelManager, loadGlb, putFile, getFile, fileKeys, dropFile } from './mas6or/pipeline.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { TexturePass } from 'three/addons/postprocessing/TexturePass.js';
@@ -380,11 +412,13 @@ const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, {
 const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
 for (const [k, t] of Object.entries(look?.shapes || {})) if (EDITABLE[k] && t?.p) put(EDITABLE[k], t);
 const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
-function lookState() { return { mode: modeId, shapes: shapeState() }; }
+const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
+function lookState() { return { mode: modeId, shapes: shapeState(), links: LINKS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 const gizmo = new TransformControls(camera, renderer.domElement);
 overlay.add(gizmo.getHelper());
 let selected = null, dragging = false, publishTimer = 0;
+var refreshChips = null;   // set once the elements bar exists
 const editEl = document.getElementById('edit'), selName = document.getElementById('selName'), selNum = document.getElementById('selNum');
 const modeBtns = [...editEl.querySelectorAll('[data-m]')], resetBtn = document.getElementById('resetBtn');
 function showNums() {
@@ -398,6 +432,7 @@ function select(key) {
   if (selected) gizmo.attach(selected); else gizmo.detach();
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
+  refreshChips?.();
 }
 function edited() {
   tracer?.setScene(scene, camera); showNums();
@@ -415,17 +450,161 @@ if (ADMIN) {
     const m = { w: 'translate', e: 'rotate', r: 'scale' }[e.key.toLowerCase()];
     if (m && selected) setMode(m); else if (e.key === 'Escape') select(null);
   });
-  // a click (not a drag) picks a shape; clicking empty space lets go
-  const ray = new THREE.Raycaster(), down = new THREE.Vector2();
+}
+// which element is under a screen point (3D pane)
+const ray = new THREE.Raycaster();
+function pick(x, y) {
+  const rc = renderer.domElement.getBoundingClientRect();
+  if (x < rc.left || x > rc.right || y < rc.top || y > rc.bottom) return null;
+  ray.setFromCamera(new THREE.Vector2((x - rc.left) / rc.width * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1), camera);
+  let o = ray.intersectObject(shapes, true)[0]?.object;
+  while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
+  return o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null;
+}
+{ // a click (not a drag): the admin picks a shape (or links the armed command to it); a visitor opens its command
+  const down = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
   renderer.domElement.addEventListener('pointerup', e => {
     if (dragging || gizmo.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
-    const rc = renderer.domElement.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), camera);
-    let o = ray.intersectObject(shapes, true)[0]?.object;
-    while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
-    select(o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null);
+    const key = pick(e.clientX, e.clientY);
+    if (!ADMIN) { if (key && LINKS[key]) openCommand(key); return; }
+    if (armed && key) { link(key, armed); arm(null); return; }
+    select(key);
   });
+  renderer.domElement.addEventListener('dblclick', e => { const key = pick(e.clientX, e.clientY); if (key && LINKS[key]) openCommand(key); });
+}
+
+// ── «العناصر والأوامر»: the 3D elements on screen and the commands; drag a command onto an element (in the 3D view
+// or on its chip) and they are linked — clicking that element then opens the command. On iPad: tap a command, then
+// tap the element. ──
+const COMMANDS = [
+  { id: 'yearly', label: 'التقويم السنوي', text: 'السنة كاملة في نظرة: الأشهر وما فيها من خطط.' },
+  { id: 'monthly', label: 'التقويم الشهري', text: 'الشهر وأيامه وخططه.' },
+  { id: 'daily', label: 'التقويم اليومي', text: 'اليوم وخطّه الزمني.' },
+];
+const CMD = Object.fromEntries(COMMANDS.map(c => [c.id, c]));
+const elemsEl = document.getElementById('elems'), cmdsEl = document.getElementById('cmds');
+let armed = null;
+function arm(id) { armed = id; cmdsEl.querySelectorAll('.cmd').forEach(c => c.classList.toggle('armed', c.dataset.cmd === id)); ptNote.textContent = id ? `اضغطي عنصراً لربطه بـ«${CMD[id].label}»` : ptNote.textContent; }
+function link(key, cmd) { if (cmd) LINKS[key] = cmd; else delete LINKS[key]; drawElems(); edited(); ptNote.textContent = cmd ? `رُبط «${NAMES[key]}» بـ«${CMD[cmd].label}»` : `فُكّ ربط «${NAMES[key]}»`; }
+function drawElems() {
+  elemsEl.innerHTML = '';
+  for (const key of Object.keys(EDITABLE)) {
+    const c = document.createElement('span'); c.className = 'chip el' + (EDITABLE[key].userData.local ? ' local' : '') + (EDITABLE[key] === selected ? ' on' : '');
+    c.dataset.el = key; c.textContent = NAMES[key];
+    if (EDITABLE[key].userData.local) c.title = 'من جهازك — لا يُرفع ولا يراه الزوار';
+    if (LINKS[key] && CMD[LINKS[key]]) { const em = document.createElement('em'); em.textContent = '⛓ ' + CMD[LINKS[key]].label; const x = document.createElement('i'); x.textContent = '✕'; x.title = 'فك الربط'; x.onclick = ev => { ev.stopPropagation(); link(key, null); }; em.append(x); c.append(em); }
+    c.onclick = () => { if (armed) { link(key, armed); arm(null); } else select(key); drawElems(); };
+    elemsEl.append(c);
+  }
+}
+function drawCommands() {
+  cmdsEl.innerHTML = '';
+  for (const cm of COMMANDS) {
+    const c = document.createElement('span'); c.className = 'chip cmd'; c.dataset.cmd = cm.id; c.textContent = cm.label;
+    c.addEventListener('pointerdown', e => startDrag(e, cm.id));
+    cmdsEl.append(c);
+  }
+}
+// dragging with pointer events (mouse, pen and touch alike); a short tap arms the command instead
+function startDrag(e, id) {
+  e.preventDefault();
+  const x0 = e.clientX, y0 = e.clientY; let ghost = null, hot = null;
+  const move = ev => {
+    if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+    if (!ghost) { ghost = document.createElement('div'); ghost.id = 'dragGhost'; ghost.textContent = CMD[id].label; document.body.append(ghost); }
+    ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.chip.el')?.dataset.el || pick(ev.clientX, ev.clientY);
+    if (under !== hot) { hot = under; elemsEl.querySelectorAll('.el').forEach(c => c.classList.toggle('hot', c.dataset.el === hot)); if (hot) gizmo.attach(EDITABLE[hot]); else if (selected) gizmo.attach(selected); else gizmo.detach(); }
+  };
+  const up = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    if (!ghost) { arm(armed === id ? null : id); return; }
+    ghost.remove(); elemsEl.querySelectorAll('.el').forEach(c => c.classList.remove('hot'));
+    if (selected) gizmo.attach(selected); else gizmo.detach();
+    if (ev.type === 'pointerup' && hot) link(hot, id);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+// the command's window; «افتحيه في آن» opens the app on that calendar
+const cmdWin = document.getElementById('cmdWin');
+let cmdOpen = null;
+function openCommand(key) {
+  const cm = CMD[LINKS[key]]; if (!cm) return; cmdOpen = cm;
+  document.getElementById('cmdTitle').textContent = cm.label; document.getElementById('cmdText').textContent = `${NAMES[key] || ''} · ${cm.text}`;
+  cmdWin.hidden = false;
+}
+document.getElementById('cmdGo').onclick = () => { if (cmdOpen) open(new URL(`../?open=${cmdOpen.id}`, location.href).href, '_blank', 'noopener'); cmdWin.hidden = true; };
+document.getElementById('cmdClose').onclick = () => { cmdWin.hidden = true; };
+
+// ── elements from files: her references from her own device (admin only, kept in this browser, never uploaded),
+// and books from the generator ──
+const deskTop = .91;
+function addElement(root, name, { local = false, key } = {}) {
+  key ??= (local ? 'local:' : 'el:') + name;
+  let k = key, n = 2; while (EDITABLE[k]) k = `${key}#${n++}`;
+  root.name = k; root.userData.local = local; root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  shapes.add(root); EDITABLE[k] = root; NAMES[k] = name;
+  ORIGIN[k] = { p: root.position.toArray(), r: root.rotation.toArray().slice(0, 3), s: root.scale.toArray() };
+  const t = look?.shapes?.[k]; if (t?.p) put(root, t);
+  return k;
+}
+async function placeReferenceFile(fileKey, blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const scn = await loadGlb(url), align = scn.userData?.mas6or_align;
+    const root = new THREE.Group();
+    if (align) {   // the same alignment as the lights: Detective desk-top centre → the site desk, scale s, then × 5
+      const cD = new THREE.Vector3(align.cD[0], align.cD[2], -align.cD[1]), cS = new THREE.Vector3(align.cS[0], align.cS[2], -align.cS[1]);
+      root.scale.setScalar(5 * align.s); root.position.copy(cS.sub(cD.multiplyScalar(align.s)).multiplyScalar(5));
+    } else { root.scale.setScalar(5); root.position.set(0, deskTop, 0); }
+    root.updateMatrixWorld(true); scn.updateMatrixWorld(true);
+    // every piece stays its own element (the reference's rule: never one merged block)
+    for (const piece of [...scn.children]) {
+      const m = root.matrixWorld.clone().multiply(piece.matrixWorld), g = new THREE.Group();
+      m.decompose(g.position, g.quaternion, g.scale);
+      piece.position.set(0, 0, 0); piece.quaternion.identity(); piece.scale.set(1, 1, 1); g.add(piece);
+      g.userData.file = fileKey; addElement(g, piece.name || fileKey, { local: true, key: 'local:' + (piece.name || fileKey) });
+    }
+  } finally { URL.revokeObjectURL(url); }
+}
+async function loadStoredReferences() {
+  for (const k of await fileKeys('ref:').catch(() => [])) { const b = await getFile(k); if (b) await placeReferenceFile(k, b).catch(e => console.warn('[Mas6or] ref', k, e)); }
+}
+const refIn = document.getElementById('refIn');
+document.getElementById('refBtn').onclick = () => refIn.click();
+refIn.onchange = async () => {
+  for (const f of refIn.files) { const k = 'ref:' + f.name; await putFile(k, f); await placeReferenceFile(k, f); }
+  refIn.value = ''; drawElems(); edited(); ptNote.textContent = 'المراجع على جهازك فقط — لا تُرفع ولا يراها الزوار';
+};
+// the book generator in a window; «ضعه على الطاولة» sends the book here
+const genWin = document.getElementById('genWin');
+document.getElementById('genBtn').onclick = () => {
+  if (!genWin.querySelector('iframe')) { const f = document.createElement('iframe'); f.src = './mas6or/generator.html'; f.title = 'مولّد الكتب'; genWin.append(f); }
+  genWin.hidden = false;
+};
+document.getElementById('genClose').onclick = () => { genWin.hidden = true; };
+addEventListener('message', async e => {
+  if (e.origin !== location.origin || e.data?.type !== 'mas6or-book' || !ADMIN) return;
+  const k = 'book:' + Date.now(); const blob = new Blob([e.data.glb], { type: 'model/gltf-binary' });
+  try { await putFile(k, blob); await placeBook(k, blob, e.data.name); } catch (err) { console.warn('[Mas6or] book', err); ptNote.textContent = 'تعذّر وضع الكتاب: ' + err.message; return; }
+  genWin.hidden = true; drawElems(); edited(); ptNote.textContent = 'وُضع الكتاب على الطاولة';
+});
+async function placeBook(fileKey, blob, name) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const scn = await loadGlb(url), g = new THREE.Group(); g.add(scn); g.scale.setScalar(5);   // the generator's book is in metres
+    const box = new THREE.Box3().setFromObject(g); g.position.set(-box.getCenter(new THREE.Vector3()).x, deskTop - box.min.y, .3 - box.getCenter(new THREE.Vector3()).z);
+    g.userData.file = fileKey; addElement(g, name || 'كتاب', { local: true, key: 'local:' + fileKey });
+  } finally { URL.revokeObjectURL(url); }
+}
+async function loadStoredBooks() {
+  for (const k of await fileKeys('book:').catch(() => [])) { const b = await getFile(k); if (b) await placeBook(k, b, 'كتاب ' + new Date(+k.slice(5)).toLocaleDateString('ar')).catch(e => console.warn('[Mas6or] book', k, e)); }
+}
+if (ADMIN) {
+  document.getElementById('bar').hidden = false;
+  await loadStoredReferences(); await loadStoredBooks();
+  drawCommands(); drawElems(); refreshChips = drawElems;
 }
 // ── the top and front views: orthographic, solid shading like Blender's viewport (a matcap, no shadows), with
 // the camera and every light drawn where they are. Each has its own canvas; wheel zooms, drag pans. ──

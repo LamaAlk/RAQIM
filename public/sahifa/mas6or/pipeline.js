@@ -87,6 +87,11 @@ export async function saveLossless(key, source) {
 }
 export const loadLossless = key => tx('readonly', s => s.get(key));
 export const forgetLossless = key => tx('readwrite', s => s.delete(key));
+/** any file (a .glb from her device, a generated book) kept in this browser only */
+export const putFile = (key, blob) => tx('readwrite', s => s.put(blob, key));
+export const getFile = key => tx('readonly', s => s.get(key));
+export const dropFile = key => tx('readwrite', s => s.delete(key));
+export const fileKeys = async (prefix = '') => (await tx('readonly', s => s.getAllKeys())).filter(k => String(k).startsWith(prefix)).sort();
 
 /* ───────── 16-bit relief maps ───────── */
 async function inflate(bytes) {
