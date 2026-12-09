@@ -51,7 +51,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .exp{margin-top:5px}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xGlb">المجسّم GLB</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -1177,10 +1177,21 @@ function flexColor(v) {
 // ── 3D ──
 const host = $('#view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; host.append(renderer.domElement);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; host.append(renderer.domElement);
 const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
-{ const sun = new THREE.DirectionalLight(0xfff3e0, 1.4); sun.position.set(-200, 400, 300); scene.add(sun); }
+// soft light and a light shadow: a warm sun from the upper left, a faint sky/ground fill, and a ground that only catches the shadow
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.15); sun.position.set(-200, 400, 300); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xfff8ee, 0x3a3028, 0.35));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+function placeLight() {   // the sun and its shadow box follow whatever is shown
+  const b = new THREE.Box3().setFromObject(coverG); if (paperG.children.length) b.union(new THREE.Box3().setFromObject(paperG)); if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
+  sun.target.position.copy(c); sun.position.set(c.x - s * 0.45, c.y + s * 0.9, c.z + s * 0.6);
+  const cam = sun.shadow.camera; cam.left = cam.bottom = -s * 0.75; cam.right = cam.top = s * 0.75; cam.near = s * 0.05; cam.far = s * 3; cam.updateProjectionMatrix();
+  ground.position.set(c.x, b.min.y - 0.4, c.z); ground.scale.set(s * 3, s * 3, 1);
+}
 const coverMat = new THREE.MeshStandardMaterial({ color: '#8a5a44', roughness: 0.55 }), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
@@ -1271,8 +1282,8 @@ function rebuild() {
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
-    const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
-  buildPaper(); buildDiv(); buildTris();
+    const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
+  buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
   $('#stat').textContent = `${(SHAPE.bb[2] - SHAPE.bb[0]).toFixed(1)} × ${(SHAPE.bb[3] - SHAPE.bb[1]).toFixed(1)} مم · سماكة ${ST.edge.T} مم · دقة ${fmt(ST.res)} مم · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
@@ -1298,7 +1309,7 @@ function buildPaper() {
   const shown = Math.min(P.n, 60), step = T / shown;
   for (let k = 0; k < shown; k++) {
     const g = sheetGeo(w, h, P.mode >= 3 ? segW : 1, P.mode >= 3 ? segH : 1, P.mode === 4);
-    const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.position.z = step * (k + 0.5); m.name = 'sheet_' + (k + 1); paperG.add(m); paperTris += g.index.count / 3;
+    const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.position.z = step * (k + 0.5); m.name = 'sheet_' + (k + 1); m.castShadow = m.receiveShadow = true; paperG.add(m); paperTris += g.index.count / 3;
     if (P.mode >= 2) { const e = new THREE.LineSegments(P.mode === 2 ? new THREE.EdgesGeometry(g) : new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({ color: P.mode === 2 ? 0x8a8478 : 0x2ea8d8, transparent: true, opacity: P.mode === 2 ? 0.9 : 0.35 })); e.position.z = m.position.z + 0.01; paperG.add(e); }
   }
 }
@@ -1495,8 +1506,9 @@ function renderPaper() {
 // 3D toolbar, polygons and exports
 $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire').classList.toggle('on', ST.wire); };
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
-$('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
+$('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
+$('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fmt(ST.res) + ' مم'; save(); rebuildSoon(); };
