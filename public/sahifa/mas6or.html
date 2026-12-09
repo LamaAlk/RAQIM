@@ -229,8 +229,9 @@ const ADMIN = isAdmin();
 const look = await loadPublishedLook().catch(() => null);
 let modeId = (look?.mode in MODES) ? look.mode : 'attic';
 // ── her edits to each studio (lights, image, camera), published with the look so visitors see the same ──
-// The station's two big area lights glared: widened (×1.6) and lowered (40 %), bloom halved — until she edits them.
-const DEFAULT_EDITS = { station: { lights: { glow_textil: { k: 0.4, s: 1.6 }, 'glow_lampares.009': { k: 0.4, s: 1.6 } }, post: { bloom: 0.25 } } };
+// The station's two big area lights glared: widened (×1.6) and lowered to 15 % (≈ 40 % of their power once wider), bloom
+// halved — until she edits them.
+const DEFAULT_EDITS = { station: { lights: { glow_textil: { k: 0.15, s: 1.6 }, 'glow_lampares.009': { k: 0.15, s: 1.6 } }, post: { bloom: 0.25 } } };
 const EDITS = look?.edits ? structuredClone(look.edits) : {};
 function ed(id = modeId) { if (!EDITS[id]) EDITS[id] = structuredClone(DEFAULT_EDITS[id] || {}); const E = EDITS[id]; E.lights ??= {}; E.post ??= {}; E.cam ??= {}; return E; }
 
