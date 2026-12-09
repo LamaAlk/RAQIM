@@ -73,7 +73,9 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .pt.svg b{font-size:13.2px;color:#8fd3ff;margin-top:4px}
 #die{height:clamp(200px,28vh,300px);background:#fafafa;border-radius:10px;margin-top:5px;padding:3px}
 #pfields{display:grid;grid-template-columns:minmax(0,1fr);gap:3px 6px;margin-top:5px}
-#pfields label{display:grid;grid-template-columns:minmax(0,1fr) 84px 22px;gap:3px;align-items:center;font-size:9px}
+#pfields label{display:flex;justify-content:flex-start;gap:6px;align-items:center;font-size:9px}
+#pfields label span{flex:0 0 auto;min-width:0}
+#pfields label input{width:72px;flex:0 0 72px}
 #pfields label.tg{display:flex}
 #pfields i{font-style:normal;color:var(--mut);font-size:9px}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;margin-top:5px;font-size:9px}
@@ -1465,7 +1467,7 @@ function renderEdge() {
     return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}"><svg viewBox="0 0 44 44"><polyline points="0,4 ${pts} 0,40" fill="#6b6b6b" stroke="#eee" stroke-width="1.5"/></svg><span>${p.name}</span></button>`; }).join('');
   $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.pts = profilePts(E.prof); save(); renderEdge(); drawEdge(); rebuildSoon(); });
   $$('#corners [data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === E.corner); b.onclick = () => { E.corner = b.dataset.c; save(); renderEdge(); ST.flex.items = null; rebuildSoon(); }; });
-  for (const [id, k] of [['#eT', 'T'], ['#eD', 'D'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); drawEdge(); rebuildSoon(); }; }
+  for (const [id, k] of [['#eT', 'T'], ['#eD', 'D'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
   $('#eDel').onclick = () => { if (E.pts.length > 3) { E.pts.splice(Math.floor(E.pts.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
 }
 
@@ -1484,6 +1486,8 @@ function renderLayout() {
     const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' ? ['FL'] : []);
     for (const k of keys) { const l = document.createElement('label'); l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${fmt(ST.P[k], 1)}"><i>${k === 'hooks' ? '' : 'مم'}</i>`;
       l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = fmt(ST.P[k], 1); ST.flex.items = null; save(); rebuildSoon(); }; f.append(l); }
+    { const l = document.createElement('label'); l.innerHTML = `<span>سماكة الغلاف</span><input inputmode="decimal" value="${fmt(ST.edge.T, 1)}"><i>مم</i>`;   // same value as «ارتفاع السماكة» in the edge panel
+      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v > 0) ST.edge.T = v; e.target.value = fmt(ST.edge.T, 1); $('#eT').value = fmt(ST.edge.T); save(); drawEdge(); rebuildSoon(); }; f.append(l); }
     if (ST.pat === 'flaps') for (const k of ['flapL', 'flapR']) { const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = `<input type="checkbox"${ST.P[k] ? ' checked' : ''}> ${k === 'flapL' ? 'قلّاب الجهة اليسرى' : 'قلّاب الجهة اليمنى'}`; l.querySelector('input').onchange = e => { ST.P[k] = e.target.checked; save(); rebuildSoon(); }; f.append(l); }
   }
   $('#guides').value = ST.guides; $('#guides').onchange = e => { ST.guides = e.target.value; save(); drawDie(); };
