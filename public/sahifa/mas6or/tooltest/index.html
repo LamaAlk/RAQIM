@@ -156,10 +156,10 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <label><span>إزاحة محور X</span><input id="rOX" inputmode="decimal"><i>مم</i></label>
 <label><span>إزاحة محور Y</span><input id="rOY" inputmode="decimal"><i>مم</i></label>
 <label><span>التباين</span><input id="rCt" inputmode="decimal"><i>%</i></label>
-<button class="b" id="rFit">ملء الغلاف</button>
+<button class="b" id="rFit">ملء الألواح</button>
 </div>
-<p class="hint">العرض والطول صفر = بمقاس الغلاف (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف الغلاف، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
-<div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
+<p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
+<div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
 </section>
 
@@ -1048,7 +1048,7 @@ const defaults = () => ({
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
   res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 3,
   edge: { T: 8, D: 3, prof: 'half', pts: profilePts('half'), corner: 'round', r: 6 },
-  relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
+  relief: { img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
   paper: { n: 120, cal: 0.1, W: 210, H: 297, mode: 4, flex: 'hi' },
 });
@@ -1232,10 +1232,16 @@ function sideProfileFn() {
   return t => { let i = 1; while (i < P.length - 1 && P[i][0] < t) i++; const a = P[i - 1], b = P[i], k = clamp((t - a[0]) / ((b[0] - a[0]) || 1), 0, 1); return ((a[1] + (b[1] - a[1]) * k) - mn) * E.D; };
 }
 /** where the image sits on the cover (mm): its width and height (0 = the cover's), and its offset from the middle */
+/** where the picture sits: by default stretched to fill each board and repeated on the board beside it; or once over the whole cover.
+ *  Width/height 0 = the board's (stretched); one of them given = the other from the picture's ratio. Offsets from each board's middle. */
 function reliefPlace() {
-  const R = ST.relief, b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], ar = RELIEF ? RELIEF.h / RELIEF.w : H / W;
-  const iw = R.iw > 0 ? R.iw : (R.ih > 0 ? R.ih / ar : W), ih = R.ih > 0 ? R.ih : (R.iw > 0 ? R.iw * ar : H);
-  return { iw, ih, cx: (b[0] + b[2]) / 2 + (R.ox || 0), cy: (b[1] + b[3]) / 2 + (R.oy || 0), mx: (b[0] + b[2]) / 2 };
+  const R = ST.relief, b = SHAPE.bb, ar = RELIEF ? RELIEF.h / RELIEF.w : 1, mx = (b[0] + b[2]) / 2;
+  const boards = R.fit === 'boards' ? SHAPE.parts.filter(p => p.id === 'front' || p.id === 'back') : [];
+  const areas = boards.length ? boards.map(p => [p.x0, p.y0, p.x1, p.y1]) : [[b[0], b[1], b[2], b[3]]];
+  const rects = areas.map(([x0, y0, x1, y1]) => { const W = x1 - x0, H = y1 - y0;
+    const iw = R.iw > 0 ? R.iw : (R.ih > 0 ? R.ih / ar : W), ih = R.ih > 0 ? R.ih : (R.iw > 0 ? R.iw * ar : H);
+    return { x0, y0, x1, y1, iw, ih, cx: (x0 + x1) / 2 + (R.ox || 0), cy: (y0 + y1) / 2 + (R.oy || 0) }; });
+  return { rects, mx };
 }
 function reliefFn(forceFaces = false) {
   const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const I = RELIEF, Pl = reliefPlace(), k = 1 + (R.contrast || 0) / 100;
@@ -1243,7 +1249,8 @@ function reliefFn(forceFaces = false) {
   return (x, y, isFront) => {
     if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
     const xl = isFront ? x : 2 * Pl.mx - x;   // the inside face, seen from inside, is the outside mirrored
-    const u = (xl - Pl.cx) / Pl.iw + 0.5, v = (Pl.cy - y) / Pl.ih + 0.5;
+    const Q = Pl.rects.find(q => xl >= q.x0 - 1e-6 && xl <= q.x1 + 1e-6 && y >= q.y0 - 1e-6 && y <= q.y1 + 1e-6); if (!Q) return R.mid;
+    const u = (xl - Q.cx) / Q.iw + 0.5, v = (Q.cy - y) / Q.ih + 0.5;
     if (u < 0 || u > 1 || v < 0 || v > 1) return R.mid;   // outside the picture: the natural level
     const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
     let g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
@@ -1376,8 +1383,9 @@ function drawRelief() {   // both faces side by side — the outside, and the in
     for (const f of SHAPE.folds) { const a = P([f.x1, f.y1]), c = P([f.x2, f.y2]); g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); }
     g.setLineDash([]); g.fillStyle = '#ffcf6b'; g.font = `${9 * devicePixelRatio}px sans-serif`; g.textAlign = 'center';
     for (const q of SHAPE.parts) { const c = P([(q.x0 + q.x1) / 2, q.y1]); g.fillText(q.name, c[0], c[1] + 11 * devicePixelRatio); }
-    if (fn) { const Pl = reliefPlace(), cx = F.front ? Pl.cx : 2 * Pl.mx - Pl.cx, a = P([cx - Pl.iw / 2, Pl.cy + Pl.ih / 2]), c = P([cx + Pl.iw / 2, Pl.cy - Pl.ih / 2]);
-      g.setLineDash([2 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = '#ffffff99'; g.strokeRect(Math.min(a[0], c[0]), a[1], Math.abs(c[0] - a[0]), c[1] - a[1]); g.setLineDash([]); }
+    if (fn) { const Pl = reliefPlace(); g.setLineDash([2 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = '#ffffff99';
+      for (const Q of Pl.rects) { const cx = F.front ? Q.cx : 2 * Pl.mx - Q.cx, a = P([cx - Q.iw / 2, Q.cy + Q.ih / 2]), c = P([cx + Q.iw / 2, Q.cy - Q.ih / 2]); g.strokeRect(Math.min(a[0], c[0]), a[1], Math.abs(c[0] - a[0]), c[1] - a[1]); }
+      g.setLineDash([]); }
     g.fillStyle = used(F.front) ? '#fff' : '#999'; g.font = `600 ${10 * devicePixelRatio}px sans-serif`; g.fillText(F.name, F.ox + BW * k / 2, 12 * devicePixelRatio);
   }
   if (!fn) { g.fillStyle = '#cfcfcf'; g.font = `${10 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText('أضيفي صورة: الأبيض يرتفع، والأسود ينخفض (بالمليمتر)', W / 2, top + BH * k / 2); }
@@ -1388,7 +1396,7 @@ function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null
     RELIEF = { w: c.width, h: c.height, data: a }; res(); }; im.onerror = () => { RELIEF = null; res(); }; im.src = url; }); }
 $('#rAdd').onclick = () => $('#rIn').click();
 $('#rIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); await loadRelief(url);
-  if (RELIEF) { const c = document.createElement('canvas'); c.width = RELIEF.w; c.height = RELIEF.h; const g = c.getContext('2d'), id = g.createImageData(c.width, c.height); RELIEF.data.forEach((v, i) => { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v * 255; id.data[i * 4 + 3] = 255; }); g.putImageData(id, 0, 0); ST.relief.img = c.toDataURL('image/png'); ST.relief.on = true; }
+  if (RELIEF) { const c = document.createElement('canvas'); c.width = RELIEF.w; c.height = RELIEF.h; const g = c.getContext('2d'), id = g.createImageData(c.width, c.height); RELIEF.data.forEach((v, i) => { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v * 255; id.data[i * 4 + 3] = 255; }); g.putImageData(id, 0, 0); ST.relief.img = c.toDataURL('image/png'); ST.relief.on = true; Object.assign(ST.relief, { fit: 'boards', iw: 0, ih: 0, ox: 0, oy: 0 }); }
   e.target.value = ''; save(); renderRelief(); rebuildSoon(); };
 $('#rInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); renderRelief(); rebuildSoon(); };
 function renderRelief() {
@@ -1396,8 +1404,9 @@ function renderRelief() {
   for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = k === 'black' && v > 0 ? -v : v; el.value = fmt(R[k]); save(); rebuildSoon(); }; }
   for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
     el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
-  $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; save(); renderRelief(); drawRelief(); rebuildSoon(); };
+  $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
   $('#rOn').checked = R.on; $('#rOn').onchange = e => { R.on = e.target.checked; save(); rebuildSoon(); };
+  $('#rFit2').value = R.fit || 'boards'; $('#rFit2').onchange = e => { R.fit = e.target.value; save(); drawRelief(); rebuildSoon(); };
   $('#rFace').value = R.face; $('#rFace').onchange = e => { R.face = e.target.value; save(); rebuildSoon(); };
   $('#rDel').hidden = !R.img; $('#rDel').onclick = async () => { R.img = null; await loadRelief(null); save(); renderRelief(); rebuildSoon(); };
 }
