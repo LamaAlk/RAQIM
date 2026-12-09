@@ -1094,6 +1094,48 @@ var gradePass = new ShaderPass({
 });
 composer.addPass(gradePass);
 applyLight(saved.light || 'ref');   // also captures the scene probe
+
+/* Shared-scene light editor: bounds derived from original wall geometry. */
+{
+  const wallBounds = new THREE.Box3();
+  world.traverse(o => { if (o.isMesh && under(o, /wall|mur|جدار/i)) wallBounds.union(new THREE.Box3().setFromObject(o)); });
+  const roomBounds = wallBounds.isEmpty() ? new THREE.Box3().setFromObject(world) : wallBounds;
+  const lo = roomBounds.min, hi = roomBounds.max;
+  const sources = [['الإضاءة الرئيسية', keySpot], ['ضوء النافذة', sun], ['إضاءة التعبئة', fillLight], ['الإضاءة الخلفية', rimLight]];
+  const panel = el('section', {class:'glass', style:'position:fixed;top:64px;right:12px;width:min(320px,90vw);max-height:75vh;overflow:auto;padding:12px;z-index:45;direction:rtl;display:none;background:#202020;color:white;border-radius:12px'});
+  const toggle = el('button',{type:'button',onclick:()=>{panel.style.display=panel.style.display==='none'?'block':'none';sync();}},'تحرير الإضاءة');
+  lightBtns.after(toggle); document.body.append(panel);
+  const select = el('select',{'aria-label':'مصدر الإضاءة'});
+  sources.forEach(([name],i)=>select.append(el('option',{value:i},name)));
+  panel.append(select,el('p',{},wallBounds.isEmpty()?'حد الارتفاع مؤقت: حدود المشهد (لم تُعرف الجدران بالاسم)':'حد الارتفاع: أعلى الجدران الأصلية'));
+  const fields = [];
+  const current = ()=>sources[Number(select.value)][1];
+  let timer;
+  function changed(){
+    const l=current(); l.target.updateMatrixWorld(true); l.updateMatrixWorld(true);
+    if(l===keySpot){const axis=l.target.position.clone().sub(l.position), len=axis.length(); if(len>0){beam.scale.set(Math.tan(l.angle)*len,len,Math.tan(l.angle)*len);beam.position.copy(l.position).addScaledVector(axis,.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),axis.normalize());}}
+    renderer.shadowMap.needsUpdate=true; clearTimeout(timer);timer=setTimeout(()=>{refreshProbe();renderer.shadowMap.needsUpdate=true;},250);
+  }
+  function field(label,obj,axis,min,max){
+    const input=el('input',{type:'range',min,max,step:.01,style:'width:100%'});
+    const value=el('span',{});panel.append(el('label',{style:'display:block'},label,' ',value,input));
+    fields.push(()=>{input.value=current()[obj][axis];value.textContent=Number(current()[obj][axis]).toFixed(2);});
+    input.oninput=()=>{const l=current();l[obj][axis]=Number(input.value);if(obj==='position')l.position.y=Math.min(hi.y,Math.max(lo.y,l.position.y));changed();sync();};
+  }
+  panel.append(el('h4',{},'الموضع الأفقي'));
+  field('يمين / يسار','position','x',lo.x,hi.x);field('أمام / خلف','position','z',lo.z,hi.z);
+  panel.append(el('h4',{},'الموضع الرأسي واتجاه الشعاع'));
+  field('ارتفاع المصدر','position','y',lo.y,hi.y);
+  field('هدف الشعاع X','target','x',lo.x,hi.x);field('هدف الشعاع Y','target','y',lo.y,hi.y);field('هدف الشعاع Z','target','z',lo.z,hi.z);
+  const intensity=el('input',{type:'range',min:0,max:40,step:.05,style:'width:100%'});
+  const color=el('input',{type:'color'});panel.append(el('label',{},'الشدة',intensity),el('label',{},'اللون ',color));
+  intensity.oninput=()=>{current().intensity=Number(intensity.value);changed();};color.oninput=()=>{current().color.set(color.value);changed();};
+  function sync(){fields.forEach(f=>f());intensity.value=current().intensity;color.value='#'+current().color.getHexString();}
+  select.onchange=sync;
+  panel.append(el('button',{type:'button',onclick:()=>{applyLight(saved.light||'ref');sync();}},'استعادة نمط الإضاءة'),el('button',{type:'button',onclick:()=>{panel.style.display='none';}},'إغلاق'));
+  sync();
+}
+
 // «فحص الخامات»: the grade and bloom off, the AO lighter, and a neutral key light she can turn around the
 // selected book. Everything is restored when it is turned off.
 const inspectToggle = makeInspectionToggle({ gradePass, bloom, gtao }), inspectLights = createInspectionLights();
