@@ -1293,14 +1293,14 @@ try {
 const charmOf = o => { for (let n = o; n; n = n.parent) { const c = charms.find(x => x.root === n); if (c) return c; } return null; };
 let pull = null, lastNudge = 0;
 renderer.domElement.addEventListener('pointerdown', e => {   // a touch on a book's charm flicks it
-  if (!bookCharms.size) return; setRay(e);
+  if (drag || pull || !e.isPrimary || e.button !== 0 || !bookCharms.size) return; setRay(e);
   for (const c of bookCharms.values()) {
     if (!ray.intersectObject(c.pivot, true).length) continue;
     e.stopImmediatePropagation(); nudgeCharm(c, (Math.random() < .5 ? -1 : 1) * 2.2, 1.2); wakeHook(); return;
   }
 }, { capture: true });
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (!charms.length) return; setRay(e);
+  if (drag || pull || !e.isPrimary || e.button !== 0 || !charms.length) return; setRay(e);
   const h = ray.intersectObjects(charms.map(c => c.root), true)[0]; if (!h) return;
   const c = charmOf(h.object); if (!c) return;
   e.stopImmediatePropagation(); controls.enabled = false;
