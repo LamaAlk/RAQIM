@@ -149,6 +149,25 @@ export async function loadGlb(url) {
   return scene;
 }
 
+/** a sealed model from the site's storage (the Blender add-on's .m6): unsealed here, in memory, never as a file */
+const SEAL_SALT = 0x6D617336;
+export async function loadSealedGlb(url) {
+  const buf = await (await fetch(url)).arrayBuffer(), head = new Uint8Array(buf, 0, 4);
+  if (String.fromCharCode(...head) !== 'M6S1') throw new Error('not a Mas6or file');
+  const dv = new DataView(buf), n = dv.getUint32(4, true), seed = (dv.getUint32(8, true) ^ SEAL_SALT) >>> 0;
+  const w = new Uint32Array(buf, 12, (buf.byteLength - 12) >> 2);
+  for (let i = 0; i < w.length; i++) {
+    let h = (i ^ seed) >>> 0;
+    h ^= h >>> 16; h = Math.imul(h, 0x85EBCA6B); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16;
+    w[i] ^= h;
+  }
+  gltf ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await gltf.parseAsync(buf.slice(12, 12 + n), '');
+  w.fill(0);   // the unsealed bytes do not stay around
+  scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = true; } });
+  return scene;
+}
+
 /* ───────── threads ───────── */
 /** a thread (the red strings on the board) as a 6-sided tube, which the path tracer and shadows both see */
 export function thread(points, { radius = .004, color = 0xb3121b, segments = 64 } = {}) {

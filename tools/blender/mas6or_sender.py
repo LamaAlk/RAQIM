@@ -18,7 +18,8 @@ bl_info = {
 #     into the file, so things land where they are in Blender; otherwise Blender's origin is the desk top's centre.
 #   • BlenderKit assets under the royalty-free licence are marked; they are only sent when «Send royalty-free
 #     BlenderKit assets» is ticked (their licence does not allow publishing the files themselves).
-import bpy, json, os, re, hashlib, tempfile, time, urllib.request, urllib.error
+import bpy, json, os, re, hashlib, struct, tempfile, time, urllib.request, urllib.error
+import numpy as np
 from mathutils import Vector
 
 SB_URL = "https://itisiwyimvozktusidyp.supabase.co"
@@ -26,6 +27,20 @@ SB_KEY = "sb_publishable_ZBBqDx9nK5frMWxEL4GOBA_hxyz-Os7"   # the site's publish
 BUCKET = "mas6or-models"
 COLL = "Mas6or"
 ADMIN_EMAIL = "admin@raqim.codes"
+# Sealed files: what is stored is not a .glb anyone can open — each 4-byte word is mixed with a keystream (murmur3's
+# finaliser over the word's index and a per-file seed); only the Mas6or page unseals it, in memory. This stops saving
+# or opening the file; it cannot stop someone who digs the shapes out of their own browser while the page shows them.
+MAGIC = b"M6S1"
+SEAL_SALT = 0x6D617336   # shared with pipeline.js
+
+
+def _seal(data):
+    n = len(data); seed = struct.unpack("<I", os.urandom(4))[0]
+    a = np.frombuffer(data + b"\0" * ((-n) % 4), dtype="<u4").copy()
+    h = np.arange(a.size, dtype=np.uint32) ^ np.uint32(seed ^ SEAL_SALT)
+    h ^= h >> np.uint32(16); h = h * np.uint32(0x85EBCA6B); h ^= h >> np.uint32(13); h = h * np.uint32(0xC2B2AE35); h ^= h >> np.uint32(16)
+    a ^= h
+    return MAGIC + struct.pack("<II", n, seed) + a.astype("<u4").tobytes()
 
 
 # ───────────────────────── network ─────────────────────────
@@ -109,7 +124,7 @@ def _licence(o):
 
 def _slug(name):
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:40] or "item"
-    return f"{base}-{hashlib.md5(name.encode('utf-8')).hexdigest()[:8]}.glb"
+    return f"{base}-{hashlib.md5(name.encode('utf-8')).hexdigest()[:8]}.m6"
 
 
 def _align():
@@ -214,14 +229,16 @@ class MAS6OR_OT_send(bpy.types.Operator):
                 lic = _licence(o)
                 if lic and "cc" not in lic.lower() and not st.send_royalty_free:
                     skipped.append(o.name); continue
-                f = _slug(o.name); path = os.path.join(tmp, f)
+                f = _slug(o.name); path = os.path.join(tmp, f[:-3] + ".glb")
                 _export(o, path)
-                data = open(path, "rb").read(); sha = hashlib.sha256(data).hexdigest()
+                plain = open(path, "rb").read(); sha = hashlib.sha256(plain).hexdigest()   # the hash of the model, not of the sealed bytes
+                data = plain
                 if old.get(f, {}).get("sha") != sha:
+                    data = _seal(plain)
                     _req("POST", f"{SB_URL}/storage/v1/object/{BUCKET}/{f}", token, data=data,
-                         headers={"Content-Type": "model/gltf-binary", "x-upsert": "true", "cache-control": "no-cache"})
+                         headers={"Content-Type": "application/octet-stream", "x-upsert": "true", "cache-control": "no-cache"})
                     sent += 1
-                items.append({"name": o.name, "file": f, "sha": sha, "bytes": len(data), "licence": lic,
+                items.append({"name": o.name, "file": f, "sha": sha, "bytes": len(plain), "sealed": True, "licence": lic,
                               "url": f"{SB_URL}/storage/v1/object/public/{BUCKET}/{f}", "at": int(time.time())})
                 wm.progress_update(i + 1)
             wm.progress_end()
