@@ -139,7 +139,7 @@ const formatNotebookEventHour = (event: DailyTimelineEntry) => toArDigits(
 );
 
 const DEFAULT_CAL_PREFS: CalendarStylePreferences = {
-  fontFamily: "'Alexandria', sans-serif",
+  fontFamily: "'Tajawal', sans-serif",
   fontSize: 12,
   textDarkness: 0.7,
   calendarWidthVw: 46,

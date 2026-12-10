@@ -125,7 +125,7 @@ export function loadSavedState(): AppState {
             : 0.7,
       },
       calendarPreferences: {
-        fontFamily: "'Alexandria', sans-serif",
+        fontFamily: "'Tajawal', sans-serif",
         fontSize: 12,
         textDarkness: 0.7,
         ...(parsed.calendarPreferences || {}),

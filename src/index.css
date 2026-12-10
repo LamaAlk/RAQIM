@@ -8,7 +8,7 @@
   }
 
   body {
-    font-family: 'Alexandria', 'Tajawal', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
     background-color: #F6F4EF;
     color: #1A1917;
     line-height: 1.45;
@@ -31,8 +31,8 @@
 .text-\[9px\]  { font-size: 6.8px !important; }
 .text-\[8\.5px\] { font-size: 6.5px !important; }
 
-.font-alexandria {
-  font-family: 'Alexandria', -apple-system, BlinkMacSystemFont, sans-serif;
+.font-alexandria { /* Aan_lama: the app's general font is Tajawal */
+  font-family: 'Tajawal', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .font-quran {
@@ -912,7 +912,7 @@
   border-radius: 8px;
   background: #2C241D;
   color: #FAF7F0;
-  font-family: 'Alexandria', 'Tajawal', sans-serif;
+  font-family: 'Tajawal', sans-serif;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.3;

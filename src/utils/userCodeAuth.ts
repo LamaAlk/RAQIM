@@ -270,12 +270,12 @@ export async function downloadUserBarcodeCardPng(
   // Title
   ctx.textAlign = 'center';
   ctx.fillStyle = emerald;
-  ctx.font = 'bold 18px Alexandria, Tajawal, sans-serif';
+  ctx.font = 'bold 18px Tajawal, sans-serif';
   ctx.fillText('بطاقة الإضافة • آن', W / 2, cardY + 64);
 
   // User Name
   ctx.fillStyle = text;
-  ctx.font = 'bold 34px Alexandria, Tajawal, sans-serif';
+  ctx.font = 'bold 34px Tajawal, sans-serif';
   ctx.fillText(cleanName, W / 2, cardY + 122);
 
   // Code Pill
@@ -336,9 +336,9 @@ export async function downloadUserBarcodeCardPng(
 
   // Footer instructions
   ctx.fillStyle = muted;
-  ctx.font = '600 16px Alexandria, Tajawal, sans-serif';
+  ctx.font = '600 16px Tajawal, sans-serif';
   ctx.fillText('ارفع هذه الصورة من الألبوم أو امسح الباركود', W / 2, cardY + cardH - 58);
-  ctx.font = '500 13px Alexandria, Tajawal, sans-serif';
+  ctx.font = '500 13px Tajawal, sans-serif';
   ctx.fillText('أضفني في آن بمسح الباركود أو كتابة الكود', W / 2, cardY + cardH - 28);
 
   const link = document.createElement('a');

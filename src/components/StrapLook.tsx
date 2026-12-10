@@ -81,7 +81,7 @@ export const letterLook = (style: 'flat' | 'emboss' | 'deboss' | undefined, ligh
 };
 
 export const FONT_STACKS: Record<'default' | 'naskh' | 'script', string> = {
-  default: "'Alexandria', system-ui, sans-serif",
+  default: "'Tajawal', system-ui, sans-serif",
   naskh: "'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', serif",
   script: "'Aref Ruqaa', 'Reem Kufi', cursive",
 };
