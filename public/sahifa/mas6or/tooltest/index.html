@@ -103,7 +103,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="mh">استخراج — الزينة</div>
 <button data-click="#zxSvg">المضلعات SVG</button><button data-click="#zxPng">خريطة الارتفاعات PNG 16-bit</button>
 <button data-click="#zxStl" data-tab="#sZina">STL</button><button data-click="#zxObj" data-tab="#sZina">OBJ</button><button data-click="#zxGlb" data-tab="#sZina">GLB</button><button data-click="#zxProj">مشروع الزينة</button>
-</div><input type="file" id="projIn" accept=".json,application/json" hidden></div><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button><span class="tbtns"><button class="ttab" id="hUndo" title="تراجع خطوة (Ctrl+Z)">↶ تراجع</button><button class="ttab" id="hRedo" title="تقدّم خطوة (Ctrl+Y)">↷ تقدّم</button><button class="ttab" id="hRefresh" title="يعيد تحميل الأداة ويركّب كل شيء من جديد بنفس إعداداتك">⟳ تحديث</button><button class="ttab" id="hReset" title="يرجّع كل شيء للصفر: الغلاف والورق والزينة (تقدرين تتراجعين عنه)">إعادة كل شيء للصفر</button></span></nav>
+</div><input type="file" id="projIn" accept=".json,application/json" hidden></div><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button><button class="ttab" role="tab" id="tabNote" aria-selected="false">توليد الملاحظات</button><span class="tbtns"><button class="ttab" id="hUndo" title="تراجع خطوة (Ctrl+Z)">↶ تراجع</button><button class="ttab" id="hRedo" title="تقدّم خطوة (Ctrl+Y)">↷ تقدّم</button><button class="ttab" id="hRefresh" title="يعيد تحميل الأداة ويركّب كل شيء من جديد بنفس إعداداتك">⟳ تحديث</button><button class="ttab" id="hReset" title="يرجّع كل شيء للصفر: الغلاف والورق والزينة (تقدرين تتراجعين عنه)">إعادة كل شيء للصفر</button></span></nav>
 <main class="cols" id="sBunya" role="tabpanel" aria-labelledby="tabBunya">
 <div class="col">
 <div id="popBack" hidden></div>
@@ -623,6 +623,55 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 </div>
 </div>
 </section>
+</main>
+<main class="ncols" id="sNote" role="tabpanel" aria-labelledby="tabNote" hidden>
+<style>
+.ncols{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px}
+@media(min-width:1001px){.ncols{height:calc(100vh - 30px);grid-template-rows:minmax(0,1fr)}}
+@media(max-width:1000px){.ncols{grid-template-columns:minmax(0,1fr)}#nGridBox,#n3dBox{height:55vh}}
+.ncols>.pn{min-height:0;display:flex;flex-direction:column}
+#nSide{overflow:auto;gap:4px}
+#nSide .sub{font-size:11px;font-weight:700;color:#e8d9b4;margin:7px 0 2px;border-top:1px solid #3a3a3a;padding-top:5px}
+#nSide .sub:first-child{border:0;margin-top:0;padding-top:0}
+.nrow{display:flex;align-items:center;gap:5px;font-size:11px;margin:2px 0}.nrow>span{min-width:62px;color:#ccc}
+.nrow input[type=range]{flex:1;min-width:0}.nrow output{min-width:42px;font-size:10px;color:#ddd}
+.nrow input:not([type]),.nrow input[type=number]{width:56px}
+.nchips{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.nchips button{font-size:10px;padding:1px 6px;border-radius:7px;background:#333;border:1px solid #4a4a4a;color:#ddd;cursor:pointer}.nchips button.on{border-color:#c9b27a;background:#46412f;color:#fff}
+#nGridBox,#n3dBox{position:relative;flex:1 1 0;min-height:0}
+#nGridCv,#n3dBox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:8px}
+#nGridCv{background:#202020;cursor:crosshair}
+#nRolls .rl{display:flex;align-items:center;gap:4px;font-size:10px;background:#2c2c2c;border-radius:6px;padding:2px 5px;margin:2px 0}#nRolls .rl b{flex:1;font-weight:500}
+.nhint{font-size:10px;color:#9a9a9a;line-height:1.5;margin:3px 0}
+</style>
+<section class="pn" id="nSide" aria-label="أدوات الملاحظة">
+<div class="sub">الورقة</div>
+<div class="nchips" id="nSizes"></div>
+<div class="nrow"><span>العرض × الطول</span><input id="nW" inputmode="decimal"> × <input id="nH" inputmode="decimal"> سم</div>
+<div class="nrow"><span>السماكة</span><input id="nT" inputmode="decimal"> مم <input type="color" id="nCol" title="لون الورقة" style="width:30px;height:22px;padding:0;border:0;background:none"></div>
+<div class="nrow"><span>النقاط</span><input type="number" id="nNx" min="3" max="30"> × <input type="number" id="nNy" min="3" max="30"></div>
+<div class="sub">التحديد</div>
+<div class="nchips"><button id="nSelAll">الكل</button><button id="nSelNone">لا شيء</button><button id="nSelInv">العكس</button></div>
+<p class="nhint">انقري نقطة لاختيارها، وShift لإضافة أكثر من نقطة، واسحبي على الفراغ لتحديد مجموعة.</p>
+<p class="nhint" id="nSelInfo"></p>
+<div class="sub">رفع النقاط المختارة</div>
+<div class="nrow"><span>المسافة</span><input type="range" id="nLift" min="-5" max="5" step="0.05"><output></output></div>
+<div class="nrow"><span>الاتجاه</span><input type="range" id="nDir" min="0" max="359" step="1"><output></output></div>
+<div class="nrow"><span>الميل</span><input type="range" id="nTilt" min="0" max="85" step="1"><output></output></div>
+<div class="nrow"><span>الانتشار</span><input type="range" id="nSpread" min="0" max="8" step="0.5"><output></output></div>
+<div class="nchips"><button id="nLiftGo">ارفعها</button><button id="nZero">صفّر المختار</button><button id="nZeroAll">صفّر الكل</button></div>
+<p class="nhint">الميل ٠ = لفوق مستقيم، وكل ما زاد مال للاتجاه اللي حددتيه. الانتشار يمد الحركة للنقاط اللي حولها فيصير الانحناء ناعم مثل الورق.</p>
+<div class="sub">لفّ الورقة</div>
+<div class="nchips" id="nSide4"><button data-s="r">من اليمين</button><button data-s="l">من اليسار</button><button data-s="t">من فوق</button><button data-s="b">من تحت</button></div>
+<div class="nrow"><span>نصف القطر</span><input type="range" id="nR" min="0.1" max="5" step="0.05"><output></output></div>
+<div class="nrow"><span>مقدار اللف</span><input type="range" id="nAng" min="10" max="720" step="5"><output></output></div>
+<div class="nchips"><button id="nUp" class="on">لفوق</button><button id="nDown">لتحت</button><button id="nRollGo">لفّها</button></div>
+<p class="nhint">يبدأ اللف من النقاط المختارة باتجاه الحافة اللي اخترتيها، ولو ما فيه نقاط مختارة يبدأ من ثلث الورقة.</p>
+<div id="nRolls"></div>
+<div class="sub">تصدير</div>
+<div class="nchips"><button id="nGLB">مجسم GLB</button><button id="nJSON">ملف الحركة</button></div>
+</section>
+<section class="pn" aria-label="شبكة النقاط"><h3>شبكة الحركة <small>من فوق</small></h3><div id="nGridBox"><canvas id="nGridCv"></canvas></div></section>
+<section class="pn" aria-label="معاينة ثلاثية"><h3>المعاينة <small id="nStat"></small></h3><div id="n3dBox"></div></section>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script>
@@ -3164,7 +3213,7 @@ new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
 // ── top bar: undo / redo (the open tab decides: ornament has its own steps), refresh, reset everything ──
 { const onZ = () => !$('#sZina').hidden;
   const flush = async () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} clearTimeout(zSaveT); try { await idbSet('ornament', JSON.stringify(zProject())); } catch (e) {} };
-  const sync = () => { histBtns(); if (onZ()) { $('#hUndo').disabled = !ZN.undo.length; $('#hRedo').disabled = !ZN.redo.length; } };
+  const sync = () => { if (!$('#sNote').hidden) return; histBtns(); if (onZ()) { $('#hUndo').disabled = !ZN.undo.length; $('#hRedo').disabled = !ZN.redo.length; } };
   $('#hUndo').onclick = () => { if (onZ()) $('#zUndo').click(); else histGo(HIST.u, HIST.r); sync(); };
   $('#hRedo').onclick = () => { if (onZ()) $('#zRedo').click(); else histGo(HIST.r, HIST.u); sync(); };
   $('#hRefresh').onclick = async () => { await flush(); location.reload(); };
@@ -3184,6 +3233,187 @@ function zTipShow() { const c = zg('#zTipCv'), g = c.getContext('2d'); g.clearRe
   const T = ZN.tip, im = new ImageData(T.w, T.h); for (let i = 0; i < T.w * T.h; i++) { const v = T.data[i] * 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
   const t = document.createElement('canvas'); t.width = T.w; t.height = T.h; t.getContext('2d').putImageData(im, 0, 0); g.drawImage(t, 0, 0, c.width, c.height); }
 zTipShow();
+
+
+// ══ «توليد الملاحظات»: a note (paper) moved by a grid of points, no relief layer ══
+// The note is a lattice of points (nx × ny). She picks several, lifts them in a direction; the surface between them
+// is a smooth Catmull-Rom patch through the points, so it bends like paper. «لفّ» rolls a side of the note round a
+// cylinder (arc length kept, so the paper does not stretch), like a curled page.
+const NKEY = 'kitab-notes-v1';
+const NDEF = () => ({ w: 76, h: 76, t: 0.12, col: '#f3eee2', nx: 7, ny: 7, off: {}, rolls: [], lift: 1, dir: 0, tilt: 0, spread: 2, side: 'r', R: 8, ang: 270, up: true });
+let NT = (() => { try { return Object.assign(NDEF(), JSON.parse(localStorage.getItem(NKEY) || '{}')); } catch (e) { return NDEF(); } })();
+const NSEL = new Set();   // "i,j"
+const NUNDO = [], NREDO = [];
+const nSave = () => { try { localStorage.setItem(NKEY, JSON.stringify(NT)); } catch (e) {} };
+const nPush = () => { NUNDO.push(JSON.stringify({ off: NT.off, rolls: NT.rolls, nx: NT.nx, ny: NT.ny })); if (NUNDO.length > 60) NUNDO.shift(); NREDO.length = 0; };
+const nRestore = (from, to) => { if (!from.length) return; to.push(JSON.stringify({ off: NT.off, rolls: NT.rolls, nx: NT.nx, ny: NT.ny })); Object.assign(NT, JSON.parse(from.pop())); NSEL.clear(); nSave(); nAll(); };
+const nk = (i, j) => i + ',' + j, nOff = (i, j) => NT.off[nk(i, j)] || [0, 0, 0];
+const NSIZES = [['ستيكي 7.6', 76, 76], ['ستيكي 10', 100, 100], ['7.6 × 12.7', 76, 127], ['A6', 105, 148], ['A5', 148, 210], ['بطاقة', 90, 55]];
+
+// smooth surface through the lattice: Catmull-Rom in both directions (edges clamped)
+function nOffAt(u, v) {   // u, v in 0..1 → offset [dx, dy, dz] mm
+  const X = u * (NT.nx - 1), Y = v * (NT.ny - 1), i1 = Math.min(NT.nx - 2, Math.floor(X)), j1 = Math.min(NT.ny - 2, Math.floor(Y)), tx = X - i1, ty = Y - j1;
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  const g = (i, j) => nOff(clamp(i, 0, NT.nx - 1), clamp(j, 0, NT.ny - 1)), out = [0, 0, 0];
+  for (let c = 0; c < 3; c++) { const row = k => cr(g(i1 - 1, j1 + k)[c], g(i1, j1 + k)[c], g(i1 + 1, j1 + k)[c], g(i1 + 2, j1 + k)[c], tx); out[c] = cr(row(-1), row(0), row(1), row(2), ty); }
+  return out;
+}
+// roll: arc length a past the start line goes round a cylinder of radius R (up or down), then straight on along the tangent
+function nRoll(p, n, Rl) {
+  const { side, start, R, ang, up } = Rl, A = ang * Math.PI / 180, sg = up ? 1 : -1;
+  const dir = side === 'r' ? [1, 0] : side === 'l' ? [-1, 0] : side === 't' ? [0, 1] : [0, -1];
+  const x0 = side === 'r' || side === 'l' ? start * NT.w : 0, y0 = side === 't' || side === 'b' ? start * NT.h : 0;
+  const a = (p[0] - x0) * dir[0] + (p[1] - y0) * dir[1]; if (a <= 0) return;
+  const th = Math.min(a / R, A), e = a - R * th, z = p[2] * sg, nz = n[2] * sg;
+  // in the (across, up) plane: point on the cylinder, then along the tangent; the paper's own height rides on the normal
+  let s = R * Math.sin(th) + e * Math.cos(th) - z * Math.sin(th), h = R * (1 - Math.cos(th)) + e * Math.sin(th) + z * Math.cos(th);
+  const ns = -nz * Math.sin(th), nh = nz * Math.cos(th);
+  p[0] += dir[0] * (s - a); p[1] += dir[1] * (s - a); p[2] = sg * h;
+  n[0] = dir[0] * ns; n[1] = dir[1] * ns; n[2] = sg * nh;
+}
+function nSurf(u, v) { const o = nOffAt(u, v), p = [u * NT.w + o[0], v * NT.h + o[1], o[2]], n = [0, 0, 1]; for (const R of NT.rolls) nRoll(p, n, R); return p; }
+
+// ── 3D ──
+const nBox = $('#n3dBox'), nRen = new THREE.WebGLRenderer({ antialias: true }); nRen.setPixelRatio(devicePixelRatio); nRen.outputColorSpace = THREE.SRGBColorSpace; nRen.toneMapping = THREE.AgXToneMapping; nRen.shadowMap.enabled = true; nRen.shadowMap.type = THREE.PCFSoftShadowMap;
+nBox.append(nRen.domElement);
+const nScene = new THREE.Scene(); nScene.background = new THREE.Color('#262626');
+nScene.environment = new THREE.PMREMGenerator(nRen).fromScene(new RoomEnvironment(), 0.04).texture;
+const nCam = new THREE.PerspectiveCamera(35, 1, 1, 5000), nCtl = new OrbitControls(nCam, nRen.domElement); nCtl.enableDamping = true;
+const nSun = new THREE.DirectionalLight(0xfff4e6, 2.2); nSun.castShadow = true; nSun.shadow.mapSize.set(2048, 2048); nSun.shadow.bias = -0.0004; nSun.shadow.normalBias = 0.3;
+nScene.add(nSun, nSun.target, new THREE.HemisphereLight(0xffffff, 0x51483d, 0.5));
+const nGround = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.32 })); nGround.receiveShadow = true; nScene.add(nGround);
+const nMat = new THREE.MeshPhysicalMaterial({ color: NT.col, roughness: 0.88, sheen: 0.4, sheenRoughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.45 });
+let nMesh = null, nPtsObj = null, nFitted = false;
+function nBuild() {
+  const SX = Math.max(24, Math.round(160 * Math.min(1, NT.w / NT.h))), SY = Math.max(24, Math.round(160 * Math.min(1, NT.h / NT.w))), T = NT.t;
+  // two faces (top and underside, T apart along the bent normal) and the edge strip: a real sheet with thickness
+  const V = (SX + 1) * (SY + 1), pos = new Float32Array(V * 2 * 3), idx = [];
+  const top = new Float32Array(V * 3); for (let j = 0; j <= SY; j++) for (let i = 0; i <= SX; i++) top.set(nSurf(i / SX, j / SY), (j * (SX + 1) + i) * 3);
+  const nrm = new Float32Array(V * 3), at = (i, j) => (clamp(j, 0, SY) * (SX + 1) + clamp(i, 0, SX)) * 3;
+  for (let j = 0; j <= SY; j++) for (let i = 0; i <= SX; i++) { const a = at(i + 1, j), b = at(i - 1, j), c = at(i, j + 1), d = at(i, j - 1);
+    const ux = top[a] - top[b], uy = top[a + 1] - top[b + 1], uz = top[a + 2] - top[b + 2], vx = top[c] - top[d], vy = top[c + 1] - top[d + 1], vz = top[c + 2] - top[d + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz) || 1; nrm.set([nx / L, ny / L, nz / L], at(i, j)); }
+  pos.set(top, V * 3);   // underside = the surface itself; the top face sits T above it along the bent normal
+  for (let k = 0; k < V; k++) { pos[k * 3] = top[k * 3] + nrm[k * 3] * T; pos[k * 3 + 1] = top[k * 3 + 1] + nrm[k * 3 + 1] * T; pos[k * 3 + 2] = top[k * 3 + 2] + nrm[k * 3 + 2] * T; }
+  const id = (i, j, s) => s * V + j * (SX + 1) + i;
+  for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) { const a = id(i, j, 0), b = id(i + 1, j, 0), c = id(i + 1, j + 1, 0), d = id(i, j + 1, 0); idx.push(a, b, c, a, c, d);
+    const A = id(i, j, 1), B = id(i + 1, j, 1), C = id(i + 1, j + 1, 1), D = id(i, j + 1, 1); idx.push(A, C, B, A, D, C); }
+  const rim = []; for (let i = 0; i < SX; i++) rim.push([i, 0, i + 1, 0]); for (let j = 0; j < SY; j++) rim.push([SX, j, SX, j + 1]); for (let i = SX; i > 0; i--) rim.push([i, SY, i - 1, SY]); for (let j = SY; j > 0; j--) rim.push([0, j, 0, j - 1]);
+  for (const [i0, j0, i1, j1] of rim) { const a = id(i0, j0, 0), b = id(i1, j1, 0), A = id(i0, j0, 1), B = id(i1, j1, 1); idx.push(a, A, B, a, B, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (nMesh) { nMesh.geometry.dispose(); nScene.remove(nMesh); } nMat.color.set(NT.col);
+  nMesh = new THREE.Mesh(g, nMat); nMesh.castShadow = nMesh.receiveShadow = true; nMesh.rotation.x = -Math.PI / 2; nScene.add(nMesh);
+  // the lattice points in 3D: chosen ones blue
+  if (nPtsObj) { nPtsObj.geometry.dispose(); nScene.remove(nPtsObj); }
+  const pp = [], pc = []; for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) { const p = nSurf(i / (NT.nx - 1), j / (NT.ny - 1)); pp.push(p[0], p[1], p[2] + T + 0.3); const s = NSEL.has(nk(i, j)); pc.push(s ? 0.18 : 0.95, s ? 0.66 : 0.95, s ? 0.85 : 0.95); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3));
+  nPtsObj = new THREE.Points(pg, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, vertexColors: true, depthTest: false })); nPtsObj.rotation.x = -Math.PI / 2; nPtsObj.renderOrder = 2; nScene.add(nPtsObj);
+  // ground under the lowest point, light from the side so every bend shows
+  g.computeBoundingBox(); const bb = new THREE.Box3().setFromObject(nMesh), c = bb.getCenter(new THREE.Vector3()), S = Math.max(NT.w, NT.h);
+  nGround.position.y = bb.min.y - 0.02; nSun.position.set(c.x - S * 0.9, c.y + S * 1.1, c.z + S * 0.6); nSun.target.position.copy(c);
+  Object.assign(nSun.shadow.camera, { left: -S * 1.5, right: S * 1.5, top: S * 1.5, bottom: -S * 1.5, near: 1, far: S * 6 }); nSun.shadow.camera.updateProjectionMatrix();
+  if (!nFitted) { nFitted = true; nCtl.target.copy(c); nCam.position.set(c.x + S * 0.2, c.y + S * 1.1, c.z + S * 1.25); nCtl.update(); }
+  $('#nStat').textContent = `${fU(NT.w, 1)} × ${fU(NT.h, 1)} سم · ${NT.nx * NT.ny} نقطة · ${NSEL.size} مختارة${NT.rolls.length ? ' · لفّات ' + NT.rolls.length : ''}`;
+}
+function nSize() { const r = nBox.getBoundingClientRect(); if (!r.width) return; nRen.setSize(r.width, r.height, false); nCam.aspect = r.width / r.height; nCam.updateProjectionMatrix(); }
+new ResizeObserver(() => { nSize(); nDraw(); }).observe(nBox);
+(function loop() { requestAnimationFrame(loop); if ($('#sNote').hidden) return; nCtl.update(); nRen.render(nScene, nCam); })();
+
+// ── the lattice from above (2D): pick, add with Shift, box-select ──
+const nCv = $('#nGridCv'); let nG = null, nDrag = null;
+function nDraw() {
+  const r = nCv.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio, W = nCv.width = Math.round(r.width * d), H = nCv.height = Math.round(r.height * d), g = nCv.getContext('2d');
+  const pad = 28 * d, k = Math.min((W - 2 * pad) / NT.w, (H - 2 * pad) / NT.h), ox = (W - NT.w * k) / 2, oy = (H - NT.h * k) / 2; nG = { k, ox, oy, d };
+  g.clearRect(0, 0, W, H); g.fillStyle = NT.col; g.fillRect(ox, oy, NT.w * k, NT.h * k);
+  // height as shade: raised lighter, sunk darker
+  const sh = document.createElement('canvas'); sh.width = 80; sh.height = Math.max(2, Math.round(80 * NT.h / NT.w)); const sg = sh.getContext('2d'), im = sg.createImageData(sh.width, sh.height);
+  let mz = 1e-6; for (const o of Object.values(NT.off)) mz = Math.max(mz, Math.abs(o[2]));
+  for (let y = 0; y < sh.height; y++) for (let x = 0; x < sh.width; x++) { const z = nOffAt((x + .5) / sh.width, 1 - (y + .5) / sh.height)[2] / mz, q = (y * sh.width + x) * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = z > 0 ? 255 : 0; im.data[q + 3] = Math.min(200, Math.abs(z) * 160); }
+  sg.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(sh, ox, oy, NT.w * k, NT.h * k);
+  g.strokeStyle = '#ffffff40'; g.lineWidth = d; const P = (i, j) => [ox + i / (NT.nx - 1) * NT.w * k, oy + (1 - j / (NT.ny - 1)) * NT.h * k];
+  for (let i = 0; i < NT.nx; i++) { g.beginPath(); g.moveTo(...P(i, 0)); g.lineTo(...P(i, NT.ny - 1)); g.stroke(); } for (let j = 0; j < NT.ny; j++) { g.beginPath(); g.moveTo(...P(0, j)); g.lineTo(...P(NT.nx - 1, j)); g.stroke(); }
+  // where each roll starts
+  g.setLineDash([5 * d, 4 * d]); g.strokeStyle = '#2ea8d8'; g.lineWidth = 1.5 * d;
+  for (const R of NT.rolls) { g.beginPath(); if (R.side === 'r' || R.side === 'l') { const x = ox + R.start * NT.w * k; g.moveTo(x, oy); g.lineTo(x, oy + NT.h * k); } else { const y = oy + (1 - R.start) * NT.h * k; g.moveTo(ox, y); g.lineTo(ox + NT.w * k, y); } g.stroke(); } g.setLineDash([]);
+  for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) { const p = P(i, j), o = nOff(i, j), s = NSEL.has(nk(i, j));
+    g.beginPath(); g.arc(p[0], p[1], (s ? 7 : 5) * d, 0, 7); g.fillStyle = s ? '#2ea8d8' : o[2] > 0.01 ? '#fff' : o[2] < -0.01 ? '#111' : '#9a9a9a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = (s ? 2 : 1) * d; g.stroke();
+    if (Math.abs(o[2]) > 0.01) { g.fillStyle = '#ddd'; g.font = `${9 * d}px sans-serif`; g.textAlign = 'center'; g.fillText(fU(o[2], 2), p[0], p[1] - 9 * d); } }
+  if (nDrag?.box) { const b = nDrag.box; g.strokeStyle = '#2ea8d8'; g.setLineDash([3 * d, 3 * d]); g.strokeRect(Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.abs(b[2] - b[0]), Math.abs(b[3] - b[1])); g.setLineDash([]); }
+}
+const nXY = e => { const r = nCv.getBoundingClientRect(); return [(e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio]; };
+const nP = (i, j) => [nG.ox + i / (NT.nx - 1) * NT.w * nG.k, nG.oy + (1 - j / (NT.ny - 1)) * NT.h * nG.k];
+function nHit(x, y) { for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) { const p = nP(i, j); if (Math.hypot(p[0] - x, p[1] - y) < 10 * nG.d) return [i, j]; } return null; }
+nCv.addEventListener('pointerdown', e => { if (!nG) return; const [x, y] = nXY(e), h = nHit(x, y); try { nCv.setPointerCapture(e.pointerId); } catch (er) {}
+  if (h) { const key = nk(...h); if (e.shiftKey) { NSEL.has(key) ? NSEL.delete(key) : NSEL.add(key); } else if (!NSEL.has(key)) { NSEL.clear(); NSEL.add(key); } nSelChanged(); return; }
+  nDrag = { box: [x, y, x, y], add: e.shiftKey }; });
+nCv.addEventListener('pointermove', e => { if (!nDrag) return; const [x, y] = nXY(e); nDrag.box[2] = x; nDrag.box[3] = y; nDraw(); });
+nCv.addEventListener('pointerup', () => { if (!nDrag) return; const b = nDrag.box, x0 = Math.min(b[0], b[2]), x1 = Math.max(b[0], b[2]), y0 = Math.min(b[1], b[3]), y1 = Math.max(b[1], b[3]);
+  if (!nDrag.add) NSEL.clear(); if (x1 - x0 > 3 || y1 - y0 > 3) for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) { const p = nP(i, j); if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) NSEL.add(nk(i, j)); }
+  nDrag = null; nSelChanged(); });
+function nSelChanged() { $('#nSelInfo').textContent = NSEL.size ? `${NSEL.size} نقطة مختارة` : 'ما فيه نقاط مختارة'; nDraw(); nBuild(); }
+
+// ── lifting: the chosen points move along her direction; neighbours follow with a smooth falloff (paper bends, it does not crease) ──
+function nLiftGo() {
+  if (!NSEL.size) { $('#nSelInfo').textContent = 'اختاري نقطة أو أكثر أول'; return; } nPush();
+  const L = NT.lift * UNIT, a = NT.dir * Math.PI / 180, t = NT.tilt * Math.PI / 180, D = [Math.cos(a) * Math.sin(t) * L, Math.sin(a) * Math.sin(t) * L, Math.cos(t) * L], S = NT.spread;
+  const sel = [...NSEL].map(k => k.split(',').map(Number));
+  for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) {
+    let w = 0; for (const [si, sj] of sel) { const d = Math.hypot(i - si, j - sj); w = Math.max(w, d === 0 ? 1 : S > 0 && d < S + 1 ? 0.5 + 0.5 * Math.cos(Math.PI * d / (S + 1)) : 0); }
+    if (w <= 0) continue; const o = nOff(i, j).slice(); o[0] += D[0] * w; o[1] += D[1] * w; o[2] += D[2] * w; NT.off[nk(i, j)] = o.map(v => +v.toFixed(4)); }
+  nSave(); nDraw(); nBuild();
+}
+function nRollGo() {
+  nPush(); const sel = [...NSEL].map(k => k.split(',').map(Number)), s = NT.side;
+  let start = s === 'r' ? 0.67 : s === 'l' ? 0.33 : s === 't' ? 0.67 : 0.33;
+  if (sel.length) { const us = sel.map(([i]) => i / (NT.nx - 1)), vs = sel.map(([, j]) => j / (NT.ny - 1)); start = s === 'r' ? Math.min(...us) : s === 'l' ? Math.max(...us) : s === 't' ? Math.min(...vs) : Math.max(...vs); }
+  NT.rolls.push({ id: uid(), side: s, start: +start.toFixed(4), R: NT.R, ang: NT.ang, up: NT.up }); nSave(); nAll();
+}
+function nRenderRolls() {
+  const name = { r: 'من اليمين', l: 'من اليسار', t: 'من فوق', b: 'من تحت' };
+  $('#nRolls').innerHTML = NT.rolls.map((R, k) => `<div class="rl"><b>لفّ ${name[R.side]} · نق ${fU(R.R, 2)} سم · ${R.ang}° ${R.up ? 'لفوق' : 'لتحت'}</b><button class="b" data-rd="${k}" title="حذف">✕</button></div>`).join('');
+  $$('#nRolls [data-rd]').forEach(b => b.onclick = () => { nPush(); NT.rolls.splice(+b.dataset.rd, 1); nSave(); nAll(); });
+}
+// ── controls ──
+function nBind() {
+  $('#nSizes').innerHTML = NSIZES.map(([n, w, h]) => `<button data-w="${w}" data-h="${h}"${NT.w === w && NT.h === h ? ' class="on"' : ''}>${n}</button>`).join('');
+  $$('#nSizes button').forEach(b => b.onclick = () => { NT.w = +b.dataset.w; NT.h = +b.dataset.h; nFitted = false; nSave(); nAll(); });
+  const fld = (id, get, set) => { const el = $(id); el.value = get(); el.onchange = () => { const v = num(el.value); if (isFinite(v)) set(v); nSave(); nAll(); }; };
+  fld('#nW', () => fU(NT.w, 2), v => { NT.w = clamp(v * UNIT, 10, 2000); nFitted = false; }); fld('#nH', () => fU(NT.h, 2), v => { NT.h = clamp(v * UNIT, 10, 2000); nFitted = false; });
+  fld('#nT', () => NT.t, v => NT.t = clamp(v, 0.02, 5));
+  const resize = (axis, v) => { v = clamp(Math.round(v), 3, 30); const old = NT[axis]; if (v === old) return; nPush();   // keep the shape: sample the old lattice at the new points
+    const nx = axis === 'nx' ? v : NT.nx, ny = axis === 'ny' ? v : NT.ny, off = {}; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = nOffAt(i / (nx - 1), j / (ny - 1)); if (Math.abs(o[0]) + Math.abs(o[1]) + Math.abs(o[2]) > 1e-4) off[nk(i, j)] = o.map(x => +x.toFixed(4)); }
+    NT.off = off; NT[axis] = v; NSEL.clear(); };
+  fld('#nNx', () => NT.nx, v => resize('nx', v)); fld('#nNy', () => NT.ny, v => resize('ny', v));
+  $('#nCol').value = NT.col; $('#nCol').oninput = e => { NT.col = e.target.value; nMat.color.set(NT.col); nDraw(); }; $('#nCol').onchange = nSave;
+  const rng = (id, key, show) => { const el = $(id), o = el.nextElementSibling; el.value = NT[key]; o.textContent = show(NT[key]); el.oninput = () => { NT[key] = +el.value; o.textContent = show(NT[key]); }; el.onchange = nSave; };
+  rng('#nLift', 'lift', v => v + ' سم'); rng('#nDir', 'dir', v => v + '°'); rng('#nTilt', 'tilt', v => v + '°'); rng('#nSpread', 'spread', v => v ? v + ' نقطة' : 'بدون');
+  { const el = $('#nR'), o = el.nextElementSibling; el.value = NT.R / UNIT; o.textContent = fU(NT.R, 2) + ' سم'; el.oninput = () => { NT.R = +el.value * UNIT; o.textContent = fU(NT.R, 2) + ' سم'; }; el.onchange = nSave; }
+  rng('#nAng', 'ang', v => v + '°');
+  $$('#nSide4 button').forEach(b => { b.classList.toggle('on', b.dataset.s === NT.side); b.onclick = () => { NT.side = b.dataset.s; nSave(); nBind(); }; });
+  $('#nUp').classList.toggle('on', NT.up); $('#nDown').classList.toggle('on', !NT.up);
+  $('#nUp').onclick = () => { NT.up = true; nSave(); nBind(); }; $('#nDown').onclick = () => { NT.up = false; nSave(); nBind(); };
+}
+$('#nSelAll').onclick = () => { for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) NSEL.add(nk(i, j)); nSelChanged(); };
+$('#nSelNone').onclick = () => { NSEL.clear(); nSelChanged(); };
+$('#nSelInv').onclick = () => { for (let j = 0; j < NT.ny; j++) for (let i = 0; i < NT.nx; i++) { const k = nk(i, j); NSEL.has(k) ? NSEL.delete(k) : NSEL.add(k); } nSelChanged(); };
+$('#nLiftGo').onclick = nLiftGo; $('#nRollGo').onclick = nRollGo;
+$('#nZero').onclick = () => { if (!NSEL.size) return; nPush(); for (const k of NSEL) delete NT.off[k]; nSave(); nAll(); };
+$('#nZeroAll').onclick = () => { nPush(); NT.off = {}; NT.rolls = []; nSave(); nAll(); };
+$('#nGLB').onclick = async () => { nBuild(); const m = nMesh.clone(); m.material = nMat; const root = new THREE.Group(); root.add(m); root.scale.setScalar(0.001); root.updateMatrixWorld(true);
+  const data = await new GLTFExporter().parseAsync(root, { binary: true }); give(`note-${Math.round(NT.w)}x${Math.round(NT.h)}.glb`, new Blob([data], { type: 'model/gltf-binary' })); };
+$('#nJSON').onclick = () => give(`note-${Math.round(NT.w)}x${Math.round(NT.h)}.json`, new Blob([JSON.stringify({ type: 'kitab-note', version: 1, units: 'mm', size: [NT.w, NT.h], thickness: NT.t, lattice: { nx: NT.nx, ny: NT.ny, offsets: NT.off, interpolation: 'Catmull-Rom' }, rolls: NT.rolls }, null, 1)], { type: 'application/json' }));
+function nAll() { nBind(); nRenderRolls(); $('#nSelInfo').textContent = NSEL.size ? `${NSEL.size} نقطة مختارة` : 'ما فيه نقاط مختارة'; nDraw(); nBuild(); }
+
+// ── the tab, the top bar's undo/redo, «جديد» ──
+{ const old = showSection; showSection = id => { const on = id === '#sNote'; $('#sNote').hidden = !on; $('#tabNote').classList.toggle('on', on); $('#tabNote').setAttribute('aria-selected', on);
+    if (on) { for (const [t, m] of [['#tabBunya', '#sBunya'], ['#tabPage', '#sPage'], ['#tabZina', '#sZina']]) { $(t).classList.remove('on'); $(t).setAttribute('aria-selected', false); $(m).hidden = true; } requestAnimationFrame(() => { nSize(); nAll(); }); } else old(id); }; }
+$('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () => showSection('#sZina'); $('#tabBunya').onclick = () => showSection('#sBunya'); $('#tabPage').onclick = () => showSection('#sPage');
+{ const onN = () => !$('#sNote').hidden, u = $('#hUndo'), r = $('#hRedo'), ou = u.onclick, or = r.onclick;
+  u.onclick = () => onN() ? nRestore(NUNDO, NREDO) : ou(); r.onclick = () => onN() ? nRestore(NREDO, NUNDO) : or();
+  setInterval(() => { if (onN()) { u.disabled = !NUNDO.length; r.disabled = !NREDO.length; } }, 500);
+  addEventListener('keydown', e => { if (!onN() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NUNDO, NREDO); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NREDO, NUNDO); } }, true);
+  const rs = $('#hReset'), orr = rs.onclick; rs.onclick = async e => { if (rs.textContent.includes('متأكدة')) { try { localStorage.removeItem(NKEY); } catch (er) {} } return orr(e); }; }
 
 </script>
 </body>
