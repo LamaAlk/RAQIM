@@ -1181,7 +1181,14 @@ const Core = (() => {
       const dist = (x, y) => { let d = 1e9; for (const [a, b] of segs) { const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)); d = Math.min(d, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t)); } return d; };
       let inset = 0; for (let i = 0; i < u0.length; i++) inset = Math.max(inset, -sideH(0, u0[i]), -sideH(T, u0[i]));   // a rounded edge pulls the face's rim inward
       const ok = new Uint8Array(nx * ny), margin = g * 0.45 + inset;
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = xs[i], y = ys[j]; ok[j * nx + i] = inside(x, y) && dist(x, y) >= margin ? 1 : 0; }
+      // fast for millions of corners: inside by one scanline per row, distance only against the outline pieces in nearby buckets
+      const BK = Math.max(margin * 2, g * 3, 1), bx0 = xs[0] - BK, by0 = ys[0] - BK, bnx = Math.ceil((xs[nx - 1] - bx0) / BK) + 3, bny = Math.ceil((ys[ny - 1] - by0) / BK) + 3, bucket = new Map();
+      segs.forEach((sg, k) => { const [a, b] = sg, i0 = Math.floor((Math.min(a[0], b[0]) - bx0) / BK), i1 = Math.floor((Math.max(a[0], b[0]) - bx0) / BK), j0 = Math.floor((Math.min(a[1], b[1]) - by0) / BK), j1 = Math.floor((Math.max(a[1], b[1]) - by0) / BK);
+        for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const key = jj * bnx + ii; let l = bucket.get(key); if (!l) bucket.set(key, l = []); l.push(k); } });
+      const near = (x, y) => { const ii = Math.floor((x - bx0) / BK), jj = Math.floor((y - by0) / BK); let d = 1e9; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const l = bucket.get((jj + dj) * bnx + ii + di); if (!l) continue;
+        for (const k of l) { const [a, b] = segs[k], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)); d = Math.min(d, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t)); } } return d; };
+      for (let j = 0; j < ny; j++) { const y = ys[j], cr = []; for (const [a, b] of segs) if ((a[1] > y) !== (b[1] > y)) cr.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); cr.sort((p, q) => p - q);
+        let c = 0; for (let i = 0; i < nx; i++) { const x = xs[i]; while (c < cr.length && cr[c] <= x) c++; ok[j * nx + i] = (c & 1) && near(x, y) >= margin ? 1 : 0; } }
       const cx = nx - 1, cy = ny - 1, cell = new Uint8Array(cx * cy), C = (i, j) => i >= 0 && j >= 0 && i < cx && j < cy && cell[j * cx + i];
       for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) cell[j * cx + i] = ok[j * nx + i] && ok[j * nx + i + 1] && ok[(j + 1) * nx + i] && ok[(j + 1) * nx + i + 1] && inside((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) ? 1 : 0;
       // no two cells meeting only at a corner (the boundary must stay a clean loop)
@@ -1446,7 +1453,7 @@ function applyA4(st) {
 const defaults = () => ({
   pat: 'flaps', P: Object.assign({}, PDEF, { W: 220, H: 307, S: 15, G: 0, FL: 70, flapL: true, flapR: false }), svg: null,
   guides: '3, 6, 9, -3', frames: '6:10, 22:4',
-  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 5,
+  res: 1.5, showFlex: false, showPaper: false, showDiv: true, wire: false, v: 6,
   edge: { T: 8, sx: 1, prof: 's5', sec: SECTIONS.s5.sec.map(p => p.slice()), corner: 'round', r: 6 },
   relief: { layers: [], img: null, on: true, invert: false, white: 1, mid: 0, black: -1, face: 'front', fit: 'boards', boards: 'both', iw: 0, ih: 0, ox: 0, oy: 0, contrast: 0 },
   flex: { hi: 80, mid: 50, lo: 10, base: 50, curve: [0.35, 1, 0.65, 0], items: null },
@@ -1454,7 +1461,7 @@ const defaults = () => ({
 });
 let ST = defaults();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) { ST = Object.assign(defaults(), s); ST.P = Object.assign({}, PDEF, s.P); for (const k of ['edge', 'relief', 'flex', 'paper']) ST[k] = Object.assign(defaults()[k], s[k] || {});
-    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3 && s.v !== 4) applyA4(ST); if (s.v !== 4 && s.v !== 5) { ST.paper.n = 60; ST.showPaper = true; } if (s.v !== 5) { ST.flex.items = null; ST.v = 5; } } } catch (e) {}
+    if (s.edge && !s.edge.sec && Array.isArray(s.edge.pts)) { const P = s.edge.pts.slice().sort((a, b) => a[0] - b[0]), mn = Math.min(...P.map(p => p[1])), T = s.edge.T || 8; ST.edge.sec = P.map(([t, v]) => [(v - mn) * (s.edge.D || 3) / T, t]); ST.edge.prof = 'custom'; ST.edge.sx = 1; } if (s.v !== 2 && s.v !== 3) { ST.showPaper = false; ST.showDiv = true; } if (s.v !== 3 && s.v !== 4) applyA4(ST); if (s.v !== 4 && s.v !== 5 && s.v !== 6) ST.paper.n = 60; if (s.v !== 5 && s.v !== 6) ST.flex.items = null; if (s.v !== 6) { ST.showPaper = false; ST.v = 6; } /* cover only: no paper until she turns it on */ } } catch (e) {}
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }, 300); };
 
 // ── the cover as paths ──
@@ -2140,7 +2147,7 @@ $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#t
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 $('#reAct').onclick = () => {   // re-activate: rebuild the geometry well under a million triangles (about 400 thousand), the squares grown evenly to fit
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], r = Math.sqrt(8.4 * bw * bh / REACT_TRIS);
-  if (ST.res < r) { ST.res = +r.toFixed(2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); } rebuild(); };
+  if (ST.res < r) { ST.res = +r.toFixed(2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); } RLAY.clear(); loadRelief(ST.relief.img).then(loadLayers).then(() => { renderLayers(); rebuild(); }); };
 $('#more').onclick = () => { ST.res = Math.max(0.12, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
 async function give(name, blob) {
