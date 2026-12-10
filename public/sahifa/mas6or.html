@@ -180,10 +180,10 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { isAdmin, loadPublishedLook, publishLook } from './mas6or/admin.js?v=1';
 
 // ── load once: the first visit downloads everything into the device (at most 1 GB), then mas6or opens from it ──
-const APP_VERSION = 'v1', APP_LIMIT = 1e9;
+const APP_VERSION = 'v2', APP_LIMIT = 1e9;
 const ADDONS = ['controls/OrbitControls.js', 'controls/TransformControls.js', 'libs/meshopt_decoder.module.js', 'lights/RectAreaLightTexturesLib.js', 'lights/RectAreaLightUniformsLib.js', 'loaders/GLTFLoader.js', 'postprocessing/EffectComposer.js', 'postprocessing/MaskPass.js', 'postprocessing/OutputPass.js', 'postprocessing/Pass.js', 'postprocessing/RenderPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/TexturePass.js', 'postprocessing/UnrealBloomPass.js', 'shaders/CopyShader.js', 'shaders/LuminosityHighPassShader.js', 'shaders/OutputShader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js'];
 const APP_FILES = [
-  './mas6or.html', './mas6or/admin.js?v=1', './mas6or/pipeline.js', './mas6or/studios_blender.json?v=1', './mas6or.webmanifest', './mas6or/icon-192.png', './mas6or/icon-512.png', './mas6or/apple-touch-icon.png',
+  './mas6or.html', './mas6or/admin.js?v=1', './mas6or/pipeline.js', './mas6or/studios_blender.json?v=1', './mas6or/lights_sahifa.json?v=1', './mas6or.webmanifest', './mas6or/icon-192.png', './mas6or/icon-512.png', './mas6or/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js',
   ...ADDONS.map(a => 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/' + a),
   'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/600.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/700.css',
@@ -231,15 +231,22 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent 
 addEventListener('appinstalled', () => { document.getElementById('install').hidden = true; });
 
 const DATA = await fetch('./mas6or/studios_blender.json?v=1', { cache: 'no-cache' }).then(r => r.json());
-const MODES = Object.fromEntries(DATA.modes.map(m => [m.id, m]));
+// Lama (10 Dec): only the lights of the Sahifa page (blender.html): its five presets — the window sun, the sky/ground
+// fill and room light, the key spot, the copper desk lamp, the board lamp, fill and rim — replace the studios' lights.
+// The camera, render and shadow settings stay those of her Blender studio.
+const SAHIFA_LIGHTS = await fetch('./mas6or/lights_sahifa.json?v=1', { cache: 'no-cache' }).then(r => r.json());
 const ADMIN = isAdmin();
 if (!ADMIN) document.getElementById('pset').classList.add('solo');
 const look = await loadPublishedLook().catch(() => null);
-let modeId = (look?.mode in MODES) ? look.mode : 'attic';
+const STUDIOS = Object.fromEntries(DATA.modes.map(m => [m.id, m]));
+const BASE = STUDIOS[look?.base] || STUDIOS[look?.mode] || STUDIOS.attic;
+const MODE_LIST = SAHIFA_LIGHTS.modes.map(L => ({ ...L, camera: BASE.camera, render: BASE.render, shadows: BASE.shadows, blender: `${L.blender} · الكاميرا والتصيير: ${BASE.name}` }));
+const MODES = Object.fromEntries(MODE_LIST.map(m => [m.id, m]));
+let modeId = (look?.mode in MODES) ? look.mode : 's_ref';
 // ── her edits to each studio (lights, image, camera), published with the look so visitors see the same ──
 // The station's two big area lights glared: widened (×1.6) and lowered to 15 % (≈ 40 % of their power once wider), bloom
 // halved — until she edits them.
-const DEFAULT_EDITS = { station: { lights: { glow_textil: { k: 0.15, s: 1.6 }, 'glow_lampares.009': { k: 0.15, s: 1.6 } }, post: { bloom: 0.25 } } };
+const DEFAULT_EDITS = { _studio_station: { lights: { glow_textil: { k: 0.15, s: 1.6 }, 'glow_lampares.009': { k: 0.15, s: 1.6 } }, post: { bloom: 0.25 } } };
 const EDITS = look?.edits ? structuredClone(look.edits) : {};
 function ed(id = modeId) { if (!EDITS[id]) EDITS[id] = structuredClone(DEFAULT_EDITS[id] || {}); const E = EDITS[id]; E.lights ??= {}; E.post ??= {}; E.cam ??= {}; return E; }
 
@@ -280,6 +287,14 @@ function fovOf(C) {
 }
 /** her sky: Blender's single-scattering sky, as an equirect the tracer and the raster both read */
 function skyTexture(W) {
+  if (W.hemi) {   // the Sahifa page's light: a sky/ground hemisphere plus a soft room light (its environment), as one equirect
+    const w = 64, h = 32, d = new Float32Array(w * h * 4), H = W.hemi, room = W.env ?? 0;
+    for (let y = 0; y < h; y++) {
+      const up = Math.cos((y + .5) / h * Math.PI), t = up * .5 + .5;
+      for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; for (let k = 0; k < 3; k++) d[i + k] = (H.ground[k] + (H.sky[k] - H.ground[k]) * t) * H.intensity + room * (.35 + .25 * Math.max(0, up)); d[i + 3] = 1; }
+    }
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  }
   if (!W.sky) { const c = W.color || [0, 0, 0]; const t = new THREE.DataTexture(new Float32Array([c[0] * W.strength, c[1] * W.strength, c[2] * W.strength, 1]), 1, 1, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; return t; }
   const w = 512, h = 256, d = new Float32Array(w * h * 4), S = W.sky, el = S.elevation, rot = S.rotation;
   // Blender: sun at (sin r · cos e, cos r · cos e, sin e) — this scene: x, z(up), −y
@@ -306,10 +321,10 @@ function buildLights(M) {
     const col = new THREE.Color().setRGB(...L.color), p = new THREE.Vector3(...L.pos), d = new THREE.Vector3(...L.dir);
     let l = null;
     if (L.type === 'SPOT') {
-      l = PT?.PhysicalSpotLight ? new PT.PhysicalSpotLight(col, L.intensity, 0, L.angle, L.penumbra, 2) : new THREE.SpotLight(col, L.intensity, 0, L.angle, L.penumbra, 2);
+      l = PT?.PhysicalSpotLight ? new PT.PhysicalSpotLight(col, L.intensity, L.distance ?? 0, L.angle, L.penumbra, L.decay ?? 2) : new THREE.SpotLight(col, L.intensity, L.distance ?? 0, L.angle, L.penumbra, L.decay ?? 2);
       if ('radius' in l) l.radius = L.soft;   // her soft size: the tracer's soft shadows
       l.target.position.copy(p).add(d); g.add(l.target);
-    } else if (L.type === 'POINT') l = new THREE.PointLight(col, L.intensity, 0, 2);
+    } else if (L.type === 'POINT') l = new THREE.PointLight(col, L.intensity, L.distance ?? 0, L.decay ?? 2);
     else if (L.type === 'AREA') {
       l = PT?.ShapedAreaLight ? new PT.ShapedAreaLight(col, L.intensity, L.width, L.height) : new THREE.RectAreaLight(col, L.intensity, L.width, L.height);
       if ('isCircular' in l) l.isCircular = L.shape === 'DISK' || L.shape === 'ELLIPSE';
@@ -388,7 +403,7 @@ if (!tracer) ptNote.textContent = 'التصوير الواقعي غير متاح
 const modesEl = document.getElementById('modes'), info = document.getElementById('info');
 function drawModes() {
   modesEl.innerHTML = '';
-  for (const M of DATA.modes) {
+  for (const M of MODE_LIST) {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(M.id === modeId));
     b.innerHTML = `<span>${M.name}</span><small>${M.en}</small>`;
     if (ADMIN) b.onclick = () => { applyMode(M.id); publishLook(lookState()).catch(e => { ptNote.textContent = e.message; }); };
@@ -486,7 +501,7 @@ function drawBlenderRef(info) {
   <h4>الظلال</h4><table>${row('مفعّلة', S.enabled)}${row('أشعة / خطوات', S.rays + ' / ' + S.steps)}${row('مقياس الدقة', S.resolutionScale)}${row('حجم الظل الناعم', 'من كل ضوء (soft size)')}</table>
   <h4>التصيير</h4><table>${row('المحرّك في بلندر', R.engine)}${row('العيّنات', R.samples)}${row('الارتدادات', `max ${R.bounces.max} · diffuse ${R.bounces.diffuse} · glossy ${R.bounces.glossy} · trans ${R.bounces.transmission}`)}${row('تقليم', `direct ${R.clampDirect} · indirect ${R.clampIndirect}`)}${row('تنعيم اللمعة', R.filterGlossy)}${row('عرض المرشّح', R.filterWidth)}${row('إزالة الضجيج', R.denoise ? R.denoiser : 'off')}${R.engine.includes('EEVEE') ? row('EEVEE', `TAA ${R.eevee.taa_render_samples} · GI ${R.eevee.gi_diffuse_bounces} · fast GI ${R.eevee.use_fast_gi}`) : ''}</table>
   <h4>اللون والصورة</h4><table>${row('تحويل العرض', V.transform + (V.transform === 'Filmic' ? ' → AgX' : ''))}${row('المظهر', V.look)}${row('التعريض', V.exposure)}${row('جاما', V.gamma)}${row('الوهج', M.post.bloom)}${row('الخطوط الضوئية', M.post.streaks)}${row('تفرّق الألوان', M.post.lateralCA)}${row('تشوّه العدسة', M.post.lensDistortion)}</table>
-  <h4>العالم</h4><table>${M.world.sky ? row('سماء', `${M.world.sky.type} · ارتفاع الشمس ${n(M.world.sky.elevation * 57.2958, 1)}° · قوة ${M.world.strength}`) : row('لون', (M.world.color || []).join(', ') + ' · قوة ' + M.world.strength)}</table>
+  <h4>العالم</h4><table>${M.world.hemi ? row('سماء / أرض', `قوة ${M.world.hemi.intensity} · ضوء الغرفة ${M.world.env}`) : M.world.sky ? row('سماء', `${M.world.sky.type} · ارتفاع الشمس ${n(M.world.sky.elevation * 57.2958, 1)}° · قوة ${M.world.strength}`) : row('لون', (M.world.color || []).join(', ') + ' · قوة ' + M.world.strength)}</table>
   <h4>على الجهاز</h4><table><tr><td>حجم مسطور</td><td id="appSize">…</td></tr></table>
   <p style="color:#8f7b64;margin-top:10px">المواضع بالمتر، Y للأعلى. في المشهد: الجدار والطاولة وإطار السبورة، 10,000 مضلّع لكل واحد. الكتب بعدها.</p>`;
 }
@@ -550,7 +565,7 @@ const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.sca
 for (const [k, t] of Object.entries(look?.shapes || {})) if (EDITABLE[k] && t?.p) put(EDITABLE[k], t);
 const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
-function lookState() { return { mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
+function lookState() { return { mode: modeId, base: BASE.id, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 const gizmo = new TransformControls(camera, renderer.domElement);
 overlay.add(gizmo.getHelper());
