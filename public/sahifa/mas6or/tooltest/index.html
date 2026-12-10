@@ -2536,13 +2536,13 @@ const ZN = {
   N: 24,
   edge: { feather: 35, tw: 8, blur: 20, bevel: 25, bw: 6, smooth: 15 },
   brush: { r: 18, op: 60, st: 50, hd: 30, fo: 20, fl: 50, cPoly: false, cGroup: true },
-  size: { max: 3, base: 2, w: 60, res: 2 },
+  size: { max: 3, base: 2, w: 60, res: 1 },
   light: { az: 135, el: 45 },
   undo: [], redo: [],
   shape: 'rect', holeD: 5, holes: [], att: [], emb: [], selHole: -1,
   step: 1, fg: null, cut: { tol: 38, edgeOnly: true },   // her order: 1 picture → 2 agree the background cut → 3 the frame (silhouette) with its thickness → 4 the relief   // the medal's outline, its holes, the hardware / thread in them, and the embroidery
 };
-const ZRANGE = [[0, 30], [30, 60], [60, 100]], ZWORK = 256, ZMAXP = 50;
+const ZRANGE = [[0, 30], [30, 60], [60, 100]], ZWORK = 1024, ZS = ZWORK / 256, ZMAXP = 50;   // working map 1024: four times the old detail; pixel settings stay in the old 256 units and are scaled by ZS
 const zg = id => $(id);
 
 // ── VEC: segmentation into at most N regions (k-means colours → connected pieces → merge the smallest into the neighbour it touches most) ──
@@ -2579,11 +2579,14 @@ zg('#zThick').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.siz
 zg('#zWidth').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.size.w = v; e.target.value = fU(ZN.size.w); zMeshUpdate(true); zLight(); zSaveSoon(); };
 zg('#zFrameOk').onclick = () => zSetStep(4);
 zg('#zStep1Add').onclick = () => zg('#zIn').click();
-function zSegment(N) {
-  const { W, H, src } = ZN, n = W * H, K = clamp(Math.round(N / 2) + 2, 3, 12);
+function zSegment(N) {   // the colour pieces are found on a 256 copy (fast, no crumbs), then laid back on the full map
+  const FW = ZN.W, FH = ZN.H, k0 = Math.min(1, 256 / Math.max(FW, FH)), W = Math.max(8, Math.round(FW * k0)), H = Math.max(8, Math.round(FH * k0)), n = W * H;
+  const sm = (() => { const c = document.createElement('canvas'); c.width = FW; c.height = FH; const id = new ImageData(new Uint8ClampedArray(ZN.src), FW, FH); c.getContext('2d').putImageData(id, 0, 0);
+    const d = document.createElement('canvas'); d.width = W; d.height = H; const g = d.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; })();
+  const src = sm, fgS = ZN.fg ? (() => { const o = new Uint8Array(n); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[y * W + x] = ZN.fg[Math.min(FH - 1, Math.floor((y + 0.5) * FH / H)) * FW + Math.min(FW - 1, Math.floor((x + 0.5) * FW / W))]; return o; })() : null, K = clamp(Math.round(N / 2) + 2, 3, 12);
   // a light blur first, so noise does not become pieces
   const px = new Float32Array(n * 3); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let r = 0, gg = 0, b = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = clamp(x + dx, 0, W - 1), Y = clamp(y + dy, 0, H - 1), i = (Y * W + X) * 4; r += src[i]; gg += src[i + 1]; b += src[i + 2]; c++; } const o = (y * W + x) * 3; px[o] = r / c; px[o + 1] = gg / c; px[o + 2] = b / c; }
-  if (ZN.fg) for (let i = 0; i < n; i++) if (!ZN.fg[i]) { px[i * 3] = 255; px[i * 3 + 1] = 0; px[i * 3 + 2] = 255; }
+  if (fgS) for (let i = 0; i < n; i++) if (!fgS[i]) { px[i * 3] = 255; px[i * 3 + 1] = 0; px[i * 3 + 2] = 255; }
   const R = rng(5), cent = []; for (let k = 0; k < K; k++) { const i = Math.floor(R() * n) * 3; cent.push([px[i], px[i + 1], px[i + 2]]); }
   const asg = new Uint8Array(n);
   for (let it = 0; it < 10; it++) { const sum = cent.map(() => [0, 0, 0, 0]);
@@ -2607,7 +2610,8 @@ function zSegment(N) {
     for (const [k, v] of s.nb) { if (k === best) continue; t.nb.set(k, (t.nb.get(k) || 0) + v); const o = regs[k]; o.nb.set(best, (o.nb.get(best) || 0) + v); o.nb.delete(s.id); }
     t.nb.delete(s.id); s.alive = false; s.parent = best; alive--; }
   const map = new Map(); const out = new Int16Array(n); for (let i = 0; i < n; i++) { const r = find(lab[i]); if (!map.has(r)) map.set(r, map.size); out[i] = map.get(r); }
-  ZN.labels = out; return map.size;
+  const big = new Int16Array(FW * FH); for (let y = 0; y < FH; y++) { const sy = Math.min(H - 1, Math.floor((y + 0.5) * H / FH)) * W; for (let x = 0; x < FW; x++) big[y * FW + x] = out[sy + Math.min(W - 1, Math.floor((x + 0.5) * W / FW))]; }
+  ZN.labels = big; return map.size;
 }
 // trace one label's boundary on the pixel grid → loops, then simplify (Douglas–Peucker)
 function zTrace(lbl, labels = ZN.labels) {
@@ -2624,7 +2628,7 @@ function zTrace(lbl, labels = ZN.labels) {
   const dp = (pts, eps) => { if (pts.length < 3) return pts; const a = pts[0], b = pts[pts.length - 1]; let id = 0, md = -1; const vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy);
     for (let i = 1; i < pts.length - 1; i++) { const d = l > 1e-9 ? Math.abs((pts[i][0] - a[0]) * vy - (pts[i][1] - a[1]) * vx) / l : Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d > md) { md = d; id = i; } }
     return md > eps ? dp(pts.slice(0, id + 1), eps).slice(0, -1).concat(dp(pts.slice(id), eps)) : [a, b]; };
-  const simpChain = ids => { const rev = ids[0] > ids[ids.length - 1] || (ids[0] === ids[ids.length - 1] && ids.length > 2 && ids[1] > ids[ids.length - 2]); const c = rev ? ids.slice().reverse() : ids; let out = dp(c.map(XY), 0.9); if (rev) out = out.reverse(); return out; };
+  const simpChain = ids => { const rev = ids[0] > ids[ids.length - 1] || (ids[0] === ids[ids.length - 1] && ids.length > 2 && ids[1] > ids[ids.length - 2]); const c = rev ? ids.slice().reverse() : ids; let out = dp(c.map(XY), 0.9 * ZS); if (rev) out = out.reverse(); return out; };
   const simp = loop => { const n = loop.length; let cuts = []; for (let i = 0; i < n; i++) if (junction(loop[i])) cuts.push(i);
     if (cuts.length < 2) { // a ring with no junction (an island): start at its smallest vertex, in one direction
       let m = 0; for (let i = 1; i < n; i++) if (loop[i] < loop[m]) m = i; const r = loop.slice(m).concat(loop.slice(0, m)); if (cuts.length === 1) { /* keep that junction as the seam */ }
@@ -2674,11 +2678,11 @@ const zSm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const zPolyH = p => (ZRANGE[p.depthGroup][0] + p.t * (ZRANGE[p.depthGroup][1] - ZRANGE[p.depthGroup][0])) / 100;
 function zBase() { const { labels, polys } = ZN, b = new Float32Array(labels.length); const hs = polys.map(zPolyH); for (let i = 0; i < b.length; i++) b[i] = hs[labels[i]] ?? 0; ZN.base = b; }
 function zProcess() {
-  const { W, H, base, dist, labels, polys, edge: E } = ZN, n = W * H, sharp = polys.map(p => p.sharp); let h = base.slice();
+  const { W, H, base, dist, labels, polys } = ZN, E0 = ZN.edge, E = Object.assign({}, E0, { tw: E0.tw * ZS, bw: E0.bw * ZS }), n = W * H, sharp = polys.map(p => p.sharp); let h = base.slice();
   if (E.feather > 0) { const bf = zBlur(base, W, H, E.tw * 0.6), a = E.feather / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]]) continue; const w = a * (1 - zSm(dist[i] / E.tw)); h[i] = h[i] + (bf[i] - h[i]) * w; } }
-  if (E.blur > 0) { const bb = zBlur(h, W, H, 2 + E.blur / 25), a = E.blur / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]]) continue; const w = a * (1 - zSm(dist[i] / (E.tw * 0.7 + 2))); h[i] += (bb[i] - h[i]) * w; } }
+  if (E.blur > 0) { const bb = zBlur(h, W, H, (2 + E.blur / 25) * ZS), a = E.blur / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]]) continue; const w = a * (1 - zSm(dist[i] / (E.tw * 0.7 + 2 * ZS))); h[i] += (bb[i] - h[i]) * w; } }
   if (E.bevel > 0) { const a = E.bevel / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]]) continue; const t = clamp(dist[i] / E.bw, 0, 1), round = Math.sqrt(1 - (1 - t) * (1 - t)); h[i] *= 1 - a * 0.45 * (1 - round); } }
-  if (E.smooth > 0) { const s = zBlur(h, W, H, 1 + E.smooth / 20), a = E.smooth / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]] && dist[i] < 2) continue; h[i] += (s[i] - h[i]) * a; } }
+  if (E.smooth > 0) { const s = zBlur(h, W, H, (1 + E.smooth / 20) * ZS), a = E.smooth / 100; for (let i = 0; i < n; i++) { if (sharp[labels[i]] && dist[i] < 2 * ZS) continue; h[i] += (s[i] - h[i]) * a; } }
   ZN.proc = h;
 }
 function zFinal(x0 = 0, y0 = 0, x1 = ZN.W - 1, y1 = ZN.H - 1) {
@@ -2694,7 +2698,7 @@ function zReheight() { zBase(); zProcess(); zFinal(); if (ZN.shape === 'image') 
 // ── SCULPT: dabs along the stroke on the delta map (soft falloff, hardness, flow, per-stroke opacity cap) ──
 let zStroke = null;
 function zDab(cx, cy) {
-  const { W, H, brush: B, delta, final, labels } = ZN, S = zStroke, r = B.r, x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(W - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(H - 1, Math.ceil(cy + r));
+  const { W, H, brush: B, delta, final, labels } = ZN, S = zStroke, r = B.r * ZS, x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(W - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(H - 1, Math.ceil(cy + r));
   const cap = B.op / 100 * B.st / 100, rate = B.st / 100 * B.fl / 100 * 0.12, core = 1 - B.hd / 100 * 0.95;
   let avg = 0; if (S.mode === 'smooth') { let s = 0, c = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (Math.hypot(x - cx, y - cy) > r) continue; s += final[y * W + x]; c++; } avg = c ? s / c : 0; }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d > r) continue; const i = y * W + x;
@@ -2761,7 +2765,7 @@ function zMeshBuild() {
 function zMeshUpdate(rebuild) {
   if (!ZN.final || !zR) return; if (!ZN.mask || ZN.mask.length !== ZN.W * ZN.H) zMaskBuild(); if (!ZN.embH || ZN.embH.length !== ZN.W * ZN.H) zEmbBuild();
   if (rebuild || !zMesh || zMesh.W !== ZN.W || zMesh.res !== ZN.size.res || zMesh.base !== ZN.size.base || zMesh.w !== ZN.size.w || zMesh.maskV !== ZN.maskV) { if (zMesh) { zMesh.mesh.geometry.dispose(); zR.scene.remove(zMesh.mesh); }
-    const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w, maskV: ZN.maskV }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); if (!zMesh.fitted) zFit(); zMesh.fitted = true; }
+    const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w, maskV: ZN.maskV }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); { const o = zg('#zhRes')?.nextElementSibling; if (o) o.textContent = `${ZN.size.res} px · ${Math.round(M.g.index.count / 3).toLocaleString('en')} مثلث`; } zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); if (!zMesh.fitted) zFit(); zMesh.fitted = true; }
   const { st, grid } = zMesh, pos = zMesh.g.attributes.position.array, col = zMesh.g.attributes.color.array, f = ZN.final, mx = ZN.size.max, W = ZN.W, eh = ZN.embH;
   const base = new THREE.Color(ZN.mode3 === '3d-relief' ? '#cfc8bc' : METALS[ZN.metal][1]).convertSRGBToLinear(), tmp = new THREE.Color();
   for (let v = 0; v < grid.length / 2; v++) { const i = grid[v * 2], j = grid[v * 2 + 1], p = Math.min(ZN.H - 1, j * st) * W + Math.min(W - 1, i * st); pos[v * 6 + 2] = ZN.step < 4 ? 0 : f[p] * mx + (eh ? eh[p] : 0);
@@ -2841,14 +2845,14 @@ function zDrawNow() {
     for (const L of ZN.embLayers) { const c = L.col; for (let i = 0; i < L.wt.length; i++) { const w = L.wt[i] * L.a; if (w <= 0) continue; ed.data[i * 4] = Math.max(ed.data[i * 4], c.r * 255); ed.data[i * 4 + 1] = Math.max(ed.data[i * 4 + 1], c.g * 255); ed.data[i * 4 + 2] = Math.max(ed.data[i * 4 + 2], c.b * 255); ed.data[i * 4 + 3] = Math.max(ed.data[i * 4 + 3], w * 255); } }
     eg.putImageData(ed, 0, 0); g.save(); g.globalCompositeOperation = 'screen'; g.drawImage(e, ox, oy, ZN.W * k, ZN.H * k); g.restore(); }
   if (zSplitA) { g.strokeStyle = '#ffcf6b'; g.lineWidth = 2 * d; g.setLineDash([6 * d, 4 * d]); g.beginPath(); g.moveTo(ox + zSplitA[0] * k, oy + zSplitA[1] * k); g.lineTo(ox + zHover[0] * k, oy + zHover[1] * k); g.stroke(); g.setLineDash([]); }
-  if (zHover && /^(g0|g1|g2|lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * k, 0, 7); g.stroke(); }
+  if (zHover && /^(g0|g1|g2|lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
 }
 function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
 
 // ── undo / redo, and the session (kept in the browser) ──
 const zAddState = () => JSON.stringify({ shape: ZN.shape, holes: ZN.holes, att: ZN.att, emb: ZN.emb.map(e => Object.assign({}, e, { _img: undefined })) });
 function zSnap() { return { polys: JSON.stringify(ZN.polys), delta: ZN.delta ? ZN.delta.slice() : null, add: zAddState() }; }
-function zPush() { ZN.undo.push(zSnap()); if (ZN.undo.length > 40) ZN.undo.shift(); ZN.redo = []; zSaveSoon(); }
+function zPush() { ZN.undo.push(zSnap()); if (ZN.undo.length > 25) ZN.undo.shift(); ZN.redo = []; zSaveSoon(); }
 async function zRestoreAdd(j) { if (!j) return; const A = JSON.parse(j); ZN.shape = A.shape || 'rect'; ZN.holes = A.holes || []; ZN.att = A.att || []; ZN.emb = A.emb || []; for (const e of ZN.emb) e._img = await loadGray(e.img); zMaskBuild(); zEmbBuild(); }
 async function zRestore(s) { await zRestoreAdd(s.add); ZN.polys = JSON.parse(s.polys); ZN.sel = -1; zRaster(); zDist(); zBase(); zProcess(); ZN.delta = s.delta ? s.delta.slice() : new Float32Array(ZN.W * ZN.H); zFinal(); zMeshUpdate(true); zDraw(); zStat(); zRenderProps(); zSaveSoon(); }
 zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()); zRestore(ZN.undo.pop()); };
@@ -2857,7 +2861,7 @@ addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.me
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
 async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; zWorkImage(im);
-  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add);
+  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; const kP = P.W && P.W !== ZN.W ? (ZN.W - 1) / (P.W - 1) : 1; if (kP !== 1) for (const p of ZN.polys) { p.vertices = p.vertices.map(v => [v[0] * kP, v[1] * kP]); if (p.holes) p.holes = p.holes.map(h => h.map(v => [v[0] * kP, v[1] * kP])); } ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add); if (kP !== 1) { for (const h of ZN.holes) { h.x *= kP; h.y *= kP; } if (!ZN.fg && P.fg && P.W && P.H) { const o = new Uint8Array(ZN.W * ZN.H); for (let y = 0; y < ZN.H; y++) for (let x = 0; x < ZN.W; x++) o[y * ZN.W + x] = +P.fg[Math.min(P.H - 1, Math.floor(y / kP)) * P.W + Math.min(P.W - 1, Math.floor(x / kP))]; ZN.fg = o; } zMaskBuild(); zEmbBuild(); }
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
 let zSaveT = 0; function zSaveSoon() { clearTimeout(zSaveT); zSaveT = setTimeout(() => idbSet('ornament', JSON.stringify(zProject())), 800); }
@@ -2874,7 +2878,7 @@ function zReindexAndRetrace(touched, dropped) {   // labels changed for some pol
 zCv.addEventListener('pointerdown', e => {
   if (!ZN.labels || !zGeom) return; const p = zXY(e), l = zLabelAt(p), T = ZN.tool; try { zCv.setPointerCapture(e.pointerId); } catch (er) {}
   if (T === 'select') { ZN.sel = l; zDraw(); zRenderProps(); return; }
-  if (T === 'hole') { const px = zMMpx(), hit = ZN.holes.findIndex(h => Math.hypot(h.x - p[0], h.y - p[1]) <= h.d / 2 / px + 2);
+  if (T === 'hole') { const px = zMMpx(), hit = ZN.holes.findIndex(h => Math.hypot(h.x - p[0], h.y - p[1]) <= h.d / 2 / px + 2 * ZS);
     if (hit >= 0) { ZN.selHole = hit; zRenderProps(); zDraw(); return; }
     zPush(); ZN.holes.push({ id: uid(), x: +p[0].toFixed(2), y: +p[1].toFixed(2), d: ZN.holeD }); ZN.selHole = ZN.holes.length - 1; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zRenderProps(); zDraw(); return; }
   if (T === 'points') { if (ZN.sel < 0) { ZN.sel = l; zDraw(); zRenderProps(); return; } const P = ZN.polys[ZN.sel], tol = 6 / zGeom.k * devicePixelRatio; let hit = null;
@@ -2893,13 +2897,13 @@ zCv.addEventListener('pointerdown', e => {
   if (/^(lighten|darken|smooth|flatten|restore)$/.test(T)) { zPush(); zStroke = { mode: T, poly: l, acc: new Float32Array(ZN.W * ZN.H), last: p, level: ZN.final[Math.floor(p[1]) * ZN.W + Math.floor(p[0])] || 0 }; zDab(p[0], p[1]); zMeshUpdate(false); zDraw(); }
 });
 let zSplitPoly = -1;
-function zPaintGroup(p) { const r = ZN.brush.r, W = ZN.W, H = ZN.H, L = ZN.labels, hit = new Set(); for (let y = Math.max(0, Math.floor(p[1] - r)); y <= Math.min(H - 1, p[1] + r); y++) for (let x = Math.max(0, Math.floor(p[0] - r)); x <= Math.min(W - 1, p[0] + r); x++) if (Math.hypot(x - p[0], y - p[1]) <= r) hit.add(L[y * W + x]);
+function zPaintGroup(p) { const r = ZN.brush.r * ZS, W = ZN.W, H = ZN.H, L = ZN.labels, hit = new Set(); for (let y = Math.max(0, Math.floor(p[1] - r)); y <= Math.min(H - 1, p[1] + r); y++) for (let x = Math.max(0, Math.floor(p[0] - r)); x <= Math.min(W - 1, p[0] + r); x++) if (Math.hypot(x - p[0], y - p[1]) <= r) hit.add(L[y * W + x]);
   let ch = false; for (const l of hit) { const P = ZN.polys[l]; if (P && P.depthGroup !== zStroke.group) { P.depthGroup = zStroke.group; ch = true; } } if (ch) zReheight(); }   // the whole polygon moves to that group — its real height changes
 zCv.addEventListener('pointermove', e => {
   if (!zGeom) return; const p = zXY(e); zHover = p;
   if (zDragPt) { for (const v of zDragPt.linked) { v[0] = clamp(p[0], 0, ZN.W); v[1] = clamp(p[1], 0, ZN.H); } zDraw(); return; }
   if (zStroke && zStroke.group != null) { zPaintGroup(p); zDraw(); return; }
-  if (zStroke && zStroke.mode) { const a = zStroke.last, d = Math.hypot(p[0] - a[0], p[1] - a[1]), step = Math.max(0.8, ZN.brush.r * 0.25), n = Math.floor(d / step);   // even spacing along the stroke
+  if (zStroke && zStroke.mode) { const a = zStroke.last, d = Math.hypot(p[0] - a[0], p[1] - a[1]), step = Math.max(0.8, ZN.brush.r * ZS * 0.25), n = Math.floor(d / step);   // even spacing along the stroke
     for (let s = 1; s <= n; s++) zDab(a[0] + (p[0] - a[0]) * s / n, a[1] + (p[1] - a[1]) * s / n); if (n) { zStroke.last = p; zMeshUpdate(false); } }
   zDraw();
 });
