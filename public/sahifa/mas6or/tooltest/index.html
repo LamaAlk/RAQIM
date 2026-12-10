@@ -25,6 +25,10 @@ button,input,select{font:inherit;color:inherit}
 <style>
 main[hidden]{display:none!important}
 .filemenu,.msel{position:relative}
+.ptop{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 4px}
+.ptop:empty{display:none}
+.ptop label{display:flex;gap:4px;align-items:center;font-size:9.5px}
+.ptop label input:not([type=checkbox]){width:60px;text-align:center}
 .ropts{min-width:200px}
 .ropts .og{padding:2px 0}
 .ropts .og+.og{border-top:2px solid #2ea8d8;margin-top:3px;padding-top:4px}
@@ -151,7 +155,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 </style>
 <h2>هيكل</h2>
 <div class="lgrid">
-<div><div id="pats"></div></div>
+<div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
 <div class="lines"><span>خطوط فارغة لتمرير التأثير (مم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
@@ -2038,14 +2042,14 @@ function renderLayout() {
     + `<button class="pt svg${ST.pat === 'svg' ? ' on' : ''}" id="svgOpen"><b>SVG</b><span>${ST.pat === 'svg' ? 'مخططك المفتوح' : 'فتح مخطط SVG'}</span></button>`;
   $$('#pats [data-id]').forEach(b => b.onclick = () => { ST.pat = b.dataset.id; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true; save(); renderLayout(); rebuildSoon(); });
   $('#svgOpen').onclick = () => $('#svgIn').click();
-  const f = $('#pfields'); f.innerHTML = '';
+  const f = $('#pfields'); f.innerHTML = ''; const top1 = $('#pTop1'), top2 = $('#pTop2'); top1.innerHTML = top2.innerHTML = '';   // above the shapes: the flap row, then width and height
   if (ST.pat !== 'svg') {
     const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' ? ['FL'] : []);
-    for (const k of keys) { const l = document.createElement('label'); l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${fmt(ST.P[k], 1)}"><i>${k === 'hooks' ? '' : 'مم'}</i>`;
-      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = fmt(ST.P[k], 1); ST.flex.items = null; save(); rebuildSoon(); }; f.append(l); }
+    for (const k of keys) { const l = document.createElement('label'); const dest = k === 'W' || k === 'H' ? top2 : f; l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${fmt(ST.P[k], 1)}"><i>${k === 'hooks' ? '' : 'مم'}</i>`;
+      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = fmt(ST.P[k], 1); ST.flex.items = null; save(); rebuildSoon(); }; dest.append(l); }
     { const l = document.createElement('label'); l.innerHTML = `<span>سماكة الغلاف</span><input inputmode="decimal" value="${fmt(ST.edge.T, 1)}"><i>مم</i>`;   // same value as «ارتفاع السماكة» in the edge panel
       l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v > 0) ST.edge.T = v; e.target.value = fmt(ST.edge.T, 1); $('#eT').value = fmt(ST.edge.T); save(); drawEdge(); rebuildSoon(); }; f.append(l); }
-    if (ST.pat === 'flaps') for (const k of ['flapL', 'flapR']) { const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = `<input type="checkbox"${ST.P[k] ? ' checked' : ''}> ${k === 'flapL' ? 'قلّاب الجهة اليسرى' : 'قلّاب الجهة اليمنى'}`; l.querySelector('input').onchange = e => { ST.P[k] = e.target.checked; save(); rebuildSoon(); }; f.append(l); }
+    if (ST.pat === 'flaps') for (const k of ['flapL', 'flapR']) { const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = `<input type="checkbox"${ST.P[k] ? ' checked' : ''}> ${k === 'flapL' ? 'قلّاب الجهة اليسرى' : 'قلّاب الجهة اليمنى'}`; l.querySelector('input').onchange = e => { ST.P[k] = e.target.checked; save(); rebuildSoon(); }; top1.append(l); }
   }
   $('#guides').value = ST.guides; $('#guides').onchange = e => { ST.guides = e.target.value; save(); drawDie(); };
   $('#frames').value = ST.frames; $('#frames').onchange = e => { ST.frames = e.target.value; save(); drawDie(); };
