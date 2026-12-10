@@ -126,7 +126,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .tbtns{margin-inline-start:auto;display:flex;gap:4px}.tbtns .ttab:disabled{opacity:.35;cursor:default}#hReset{color:#e8a0a0}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -247,7 +247,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="cvbox"><canvas id="flexCv" aria-label="خريطة المرونة"></canvas></div>
 <div class="fbar"></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
-<div class="row" style="margin-top:5px"><button class="b" data-addflex="hi:point">+ حرّ نقطي شعاعي</button><button class="b" data-addflex="mid:line">+ وسط نقطي خطي</button><button class="b" data-addflex="lo:line">+ ثابت نقطي خطي</button><button class="b" data-addflex="mid:path">+ خطي مساري</button><button class="b" id="flexReset">البداية</button></div>
+<div class="row" style="margin-top:5px"><button class="b" data-addflex="hi:point">+ حرّ نقطي شعاعي</button><button class="b" data-addflex="mid:line">+ وسط نقطي خطي</button><button class="b" data-addflex="lo:line">+ ثابت نقطي خطي</button><button class="b" data-addflex="mid:path">+ خطي مساري</button><button class="b" id="flexMirror" title="ينسخ رسمتك على غلاف واحد معكوسة على الغلاف المقابل، ويحفظها التدرج الأساسي للورق">⇋ اعكسها للغلاف المقابل واحفظها أساسي</button><button class="b" id="flexReset">البداية</button></div>
 <div id="flexList"></div>
 <p class="hint">اسحبي النقاط، ولو طلعت برا الشكل عادي: التدرج يبدأ من برا ويُقرأ داخل حدود الشكل. انقري مرتين على خط لإضافة نقطة له فيصير مساري. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
 </div>
@@ -548,7 +548,7 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="zsteps" id="zSteps"><button data-st="1">١ الصورة</button><button data-st="2">٢ قص الخلفية</button><button data-st="3">٣ الإطار والسماكة</button><button data-st="4">٤ التضاريس</button></div>
 <div class="zstepbar" id="zStep1"><button class="b" id="zStep1Add">أضيفي صورة (PNG أو JPG أو SVG)</button></div>
 <div class="zstepbar" id="zStep2" hidden><span>حساسية القص</span><input type="range" id="zCutTol" min="2" max="120"><output></output><label class="row"><input type="checkbox" id="zCutEdge"> من الأطراف فقط</label><button class="b" id="zCutNone">بدون قص</button><button class="b ok" id="zCutOk">اعتمدي القص ✓</button></div>
-<div class="zstepbar" id="zStep3" hidden><span>السطح الأول: إطار القصّة</span><label class="row">سماكته <input id="zThick" inputmode="decimal"> سم</label><label class="row">عرض الشكل <input id="zWidth" inputmode="decimal"> سم</label><button class="b ok" id="zFrameOk">اعتمدي الإطار ✓</button></div>
+<div class="zstepbar" id="zStep3" hidden><span>السطح الأول: إطار القصّة</span><label class="row">سماكته <input id="zThick" inputmode="decimal"> سم</label><label class="row" title="المساحة الزائدة حول حواف الشكل المقصوص">العرض (زيادة على الحواف) <input id="zWidth" inputmode="decimal"> سم</label><button class="b ok" id="zFrameOk">اعتمدي الإطار ✓</button></div>
 <div class="zstepbar" id="zStep4" hidden><span class="hint" style="margin:0">التضاريس: المضلعات ومستويات البروز وفرش النحت من الأدوات.</span></div>
 <div class="seg" id="zMode"><button data-v="original">الأصل</button><button data-v="vector">فيكتور</button><button data-v="depth-groups">مستويات المنظور</button><button data-v="height-map">خريطة الارتفاعات</button><button data-v="sculpting">النحت</button></div>
 <div id="zBox"><canvas id="zCv" aria-label="مساحة العمل"></canvas></div>
@@ -1232,9 +1232,41 @@ const Core = (() => {
       if (G) {   // grid squares, each with an X: 4 triangles around its centre; then the strip from the inner ring to the grid
         const hAt = (x, y) => (PPf.length ? partHeight(PPf, x, y) : 0) + (rel ? rel(x, y, isTop) : 0);
         const vid = new Int32Array(G.xs.length * G.ys.length).fill(-1), V = (i, j) => { const k = j * G.nx + i; if (vid[k] < 0) { const x = G.xs[i], y = G.ys[j], h = hAt(x, y); vid[k] = pos.length / 3; pos.push(x, y, isTop ? T + h : -h); } return vid[k]; };
-        for (let j = 0; j < G.cy; j++) for (let i = 0; i < G.cx; i++) if (G.cell[j * G.cx + i]) {
+        const TOL = opts.adapt > 0 ? opts.adapt : 0;
+        if (!TOL) { for (let j = 0; j < G.cy; j++) for (let i = 0; i < G.cx; i++) if (G.cell[j * G.cx + i]) {
           const a = V(i, j), b = V(i + 1, j), c = V(i + 1, j + 1), d = V(i, j + 1), x = (G.xs[i] + G.xs[i + 1]) / 2, y = (G.ys[j] + G.ys[j + 1]) / 2, h = hAt(x, y), m = pos.length / 3;
-          pos.push(x, y, isTop ? T + h : -h); tri(a, b, m); tri(b, c, m); tri(c, d, m); tri(d, a, m); }
+          pos.push(x, y, isTop ? T + h : -h); tri(a, b, m); tri(b, c, m); tri(c, d, m); tri(d, a, m); } }
+        else {   // fewest triangles, same shape: grid squares merge into bigger squares wherever the relief stays within TOL mm of the merged surface
+          const NX = G.nx, cx = G.cx, cy = G.cy, Hc = new Float32Array(NX * G.ys.length).fill(NaN), HC = (i, j) => { const k = j * NX + i; let h = Hc[k]; if (h !== h) h = Hc[k] = hAt(G.xs[i], G.ys[j]); return h; };
+          // prefix sums of good cells, to know at once whether a square is wholly inside
+          const PS = new Int32Array((cx + 1) * (cy + 1)); for (let j = 0; j < cy; j++) { let r = 0; for (let i = 0; i < cx; i++) { r += G.cell[j * cx + i]; PS[(j + 1) * (cx + 1) + i + 1] = PS[j * (cx + 1) + i + 1] + r; } }
+          const full = (i, j, sz) => { const i1 = Math.min(i + sz, cx), j1 = Math.min(j + sz, cy); if (i1 - i < sz || j1 - j < sz) return false; return PS[j1 * (cx + 1) + i1] - PS[j * (cx + 1) + i1] - PS[j1 * (cx + 1) + i] + PS[j * (cx + 1) + i] === sz * sz; };
+          const any = (i, j, sz) => { if (i >= cx || j >= cy) return false; const i1 = Math.min(i + sz, cx), j1 = Math.min(j + sz, cy); return PS[j1 * (cx + 1) + i1] - PS[j * (cx + 1) + i1] - PS[j1 * (cx + 1) + i] + PS[j * (cx + 1) + i] > 0; };
+          const leaves = [], used = new Uint8Array(NX * G.ys.length);
+          const fits = (i0, j0, sz) => {   // every grid corner inside lies within TOL of the leaf's four X triangles
+            const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt((G.xs[i0] + G.xs[i0 + sz]) / 2, (G.ys[j0] + G.ys[j0 + sz]) / 2);
+            for (let j = j0; j <= j0 + sz; j++) for (let i = i0; i <= i0 + sz; i++) { const u = (i - i0) / sz - 0.5, v = (j - j0) / sz - 0.5; let z;
+              // which X triangle: bottom (a b m), right (b c m), top (c d m), left (d a m); inside it the surface is a plane through its three points
+              if (Math.abs(v) >= Math.abs(u)) { const e = v < 0 ? [za, zb] : [zd, zc], w = Math.abs(v) * 2; z = zm * (1 - w) + (e[0] * (0.5 - u / (2 * Math.abs(v) || 1)) + e[1] * (0.5 + u / (2 * Math.abs(v) || 1))) * w; }
+              else { const e = u < 0 ? [za, zd] : [zb, zc], w = Math.abs(u) * 2; z = zm * (1 - w) + (e[0] * (0.5 - v / (2 * Math.abs(u) || 1)) + e[1] * (0.5 + v / (2 * Math.abs(u) || 1))) * w; }
+              if (Math.abs(z - HC(i, j)) > TOL) return false; }
+            return true; };
+          const MAXS = 64; let S0 = 1; while (S0 < Math.max(cx, cy)) S0 *= 2;
+          const visit = (i, j, sz) => { if (!any(i, j, sz)) return; if (sz === 1) { if (G.cell[j * cx + i]) leaves.push(i, j, 1); return; }
+            if (sz <= MAXS && full(i, j, sz) && fits(i, j, sz)) { leaves.push(i, j, sz); return; } const h = sz / 2; visit(i, j, h); visit(i + h, j, h); visit(i, j + h, h); visit(i + h, j + h, h); };
+          visit(0, 0, S0);
+          for (let t = 0; t < leaves.length; t += 3) { const i = leaves[t], j = leaves[t + 1], sz = leaves[t + 2]; used[j * NX + i] = used[j * NX + i + sz] = used[(j + sz) * NX + i] = used[(j + sz) * NX + i + sz] = 1; }
+          for (const L of G.loops) for (const k of L) used[k] = 1;   // the strip to the outline meets the grid at every boundary corner
+          const VV = (i, j) => { const k = j * NX + i; if (vid[k] < 0) { const h = HC(i, j); vid[k] = pos.length / 3; pos.push(G.xs[i], G.ys[j], isTop ? T + h : -h); } return vid[k]; };
+          for (let t = 0; t < leaves.length; t += 3) { const i0 = leaves[t], j0 = leaves[t + 1], sz = leaves[t + 2], ring = [];
+            // round its edge, keeping every corner a neighbour uses, so no cracks: bottom → right → top → left (same turn as a b c d)
+            for (let i = i0; i < i0 + sz; i++) if (i === i0 || used[j0 * NX + i]) ring.push([i, j0]);
+            for (let j = j0; j < j0 + sz; j++) if (j === j0 || used[j * NX + i0 + sz]) ring.push([i0 + sz, j]);
+            for (let i = i0 + sz; i > i0; i--) if (i === i0 + sz || used[(j0 + sz) * NX + i]) ring.push([i, j0 + sz]);
+            for (let j = j0 + sz; j > j0; j--) if (j === j0 + sz || used[j * NX + i0]) ring.push([i0, j]);
+            const x = (G.xs[i0] + G.xs[i0 + sz]) / 2, y = (G.ys[j0] + G.ys[j0 + sz]) / 2, h = hAt(x, y), m = pos.length / 3; pos.push(x, y, isTop ? T + h : -h);
+            const ids = ring.map(([a, b]) => VV(a, b)); for (let k = 0; k < ids.length; k++) tri(ids[k], ids[(k + 1) % ids.length], m); }
+        }
         const last = rings.length - 1, LR = rings[last], bl = base[last];
         const contour = LR.p.map((q, i) => last === 0 ? [pos[(bl + i) * 3], pos[(bl + i) * 3 + 1]] : q), cIdx = contour.map((q, i) => bl + i);
         const holes = G.loops.map(L => L.map(k => { V(k % G.nx, Math.floor(k / G.nx)); return k; }));
@@ -1429,7 +1461,7 @@ const KEY = 'kitab-paths-v1', uid = () => Math.random().toString(36).slice(2, 8)
 const num = t => parseFloat(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-'));
 const fmt = (v, d = 2) => String(+(+v).toFixed(d));
 // her unit everywhere on screen is the centimetre; inside, every length stays in millimetres
-const MAX_TRIS = 4e6, REACT_TRIS = 4e5, UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
+const MAX_TRIS = 4e6, ADAPT_TOL = 0.02, UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
 const strU = (s, f) => String(s || '').replace(/-?\d*\.?\d+/g, m => String(+(f(+m)).toFixed(4)));   // lists like «3, 6, -3» or «6:10»
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -1580,6 +1612,22 @@ function defaultFlexItems() {
   items.push({ id: uid(), v: 'hi', kind: 'point', pts: [[at(0) - 0.1, 0.5]], r: 75 }, { id: uid(), v: 'hi', kind: 'point', pts: [[at(1) + 0.1, 0.5]], r: 75 });
   return items;
 }
+// the two boards either side of the spine: which axis runs across them, and where the spine sits (in 0..1 of the layout box)
+function boardsInfo() { const S = SHAPE, b = S.bb, W = b[2] - b[0], H = b[3] - b[1], sp = S.parts.find(p => p.id === 'spine'), pg = S.parts.filter(p => p.id === 'front' || p.id === 'back');
+  const vert = sp ? (sp.y1 - sp.y0) < (sp.x1 - sp.x0) : false;   // spine lying across (the turned layout): the boards sit above and below it
+  const sc = sp ? (vert ? ((sp.y0 + sp.y1) / 2 - b[1]) / H : ((sp.x0 + sp.x1) / 2 - b[0]) / W) : 0.5; return { vert, sc, pg, sp, b, W, H }; }
+// her gradient as the paper's: a sheet (s 0 at the spine … 1 at the fore edge, t 0 … 1 down it) reads the board it lies on, stretched to the whole board
+function sheetFlexAt(s, t, left) { const I = boardsInfo(), { b, pg, sp, vert } = I; if (!pg.length) return ST.flex.lo + (ST.flex[ST.paper.flex] - ST.flex.lo) * s;
+  const spc = sp ? (vert ? (sp.y0 + sp.y1) / 2 : (sp.x0 + sp.x1) / 2) : (vert ? (b[1] + b[3]) / 2 : (b[0] + b[2]) / 2);
+  const bd = pg.find(p => ((vert ? (p.y0 + p.y1) / 2 : (p.x0 + p.x1) / 2) < spc) === !!left) || pg[0];
+  if (!vert) { const x = left ? bd.x1 - s * (bd.x1 - bd.x0) : bd.x0 + s * (bd.x1 - bd.x0), y = bd.y1 - t * (bd.y1 - bd.y0); return flexAt(x, y); }
+  const y = left ? bd.y1 - s * (bd.y1 - bd.y0) : bd.y0 + s * (bd.y1 - bd.y0), x = bd.x0 + t * (bd.x1 - bd.x0); return flexAt(x, y); }
+function mirrorFlex() {   // the side she drew on is copied, mirrored across the spine, onto the other side; items on the spine stay
+  const I = boardsInfo(), ax = I.vert ? 1 : 0, sc = I.sc, F = ST.flex, items = F.items || [];
+  const side = it => { const P = itPts(it), m = P.reduce((a, p) => a + p[ax], 0) / P.length; return Math.abs(m - sc) < 0.02 ? 0 : m < sc ? -1 : 1; };
+  const nL = items.filter(it => side(it) < 0).length, nR = items.filter(it => side(it) > 0).length, src = nL >= nR ? -1 : 1;
+  const keep = items.filter(it => side(it) !== -src), copies = items.filter(it => side(it) === src).map(it => Object.assign({}, it, { id: uid(), pts: itPts(it).map(p => { const q = p.slice(); q[ax] = 2 * sc - q[ax]; return q; }), a: undefined, b: undefined }));
+  F.items = keep.concat(copies); F.std = JSON.parse(JSON.stringify({ items: F.items, curve: F.curve, hi: F.hi, mid: F.mid, lo: F.lo, base: F.base })); }
 function curveAt(c, x) {   // cubic from (0,1) to (1,0) with her two handles; y at x
   const bx = t => 3 * (1 - t) ** 2 * t * c[0] + 3 * (1 - t) * t * t * c[2] + t ** 3, by = t => (1 - t) ** 3 + 3 * (1 - t) ** 2 * t * c[1] + 3 * (1 - t) * t * t * c[3];
   let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bx(m) < x) lo = m; else hi = m; } return clamp(by((lo + hi) / 2), 0, 1);
@@ -1613,12 +1661,15 @@ const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000), controls = new Orbit
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.15); sun.position.set(-200, 400, 300); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 const fill = new THREE.DirectionalLight(0xe6efff, 0.45); fill.position.set(300, 180, -200);   // a soft second light from the other side
-scene.add(sun, sun.target, fill, new THREE.HemisphereLight(0xfff8ee, 0x3a3028, 0.35));
+const hemi = new THREE.HemisphereLight(0xfff8ee, 0x3a3028, 0.35); scene.add(sun, sun.target, fill, hemi);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 function placeLight() {   // the sun and its shadow box follow whatever is shown
   const b = new THREE.Box3().setFromObject(coverG); if (paperG.children.length) b.union(new THREE.Box3().setFromObject(paperG)); if (b.isEmpty()) return;
   const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
-  sun.target.position.copy(c); sun.position.set(c.x - s * 0.7, c.y + s * 0.45, c.z + s * 0.45);   // low, raking light: relief reads as light and shadow
+  const strong = ST.shade !== false;   // «تظليل قوي»: a very low hard sun, little fill, so every bump throws its own shadow
+  sun.target.position.copy(c); sun.position.set(c.x - s * 0.75, c.y + s * (strong ? 0.2 : 0.45), c.z + s * 0.4);
+  sun.intensity = strong ? 2.3 : 1.15; fill.intensity = strong ? 0.12 : 0.45; hemi.intensity = strong ? 0.1 : 0.35; coverMat.envMapIntensity = strong ? 0.18 : 1;
+  sun.shadow.mapSize.set(strong ? 4096 : 2048, strong ? 4096 : 2048); sun.shadow.radius = strong ? 1.5 : 5; sun.shadow.bias = strong ? -0.00005 : -0.0004; sun.shadow.normalBias = strong ? 0.05 : 0.6; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   const cam = sun.shadow.camera; cam.left = cam.bottom = -s * 0.75; cam.right = cam.top = s * 0.75; cam.near = s * 0.05; cam.far = s * 3; cam.updateProjectionMatrix();
   ground.position.set(c.x, b.min.y - 0.4, c.z); ground.scale.set(s * 3, s * 3, 1);
 }
@@ -1745,13 +1796,13 @@ function rebuild() {
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
-  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM() }); }
+  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.adapt ? ADAPT_TOL : 0 }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
-  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
+  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
   drawDie(); drawFlex(); drawRelief(); drawPaperPanels();
@@ -1764,7 +1815,7 @@ function paperSize() { const P = ST.paper, sp0 = SHAPE.parts.find(p => p.id === 
 function sheetGeo(w, h, segW, segH, colors) {
   const g = new THREE.PlaneGeometry(w, h, segW, segH); g.translate(w / 2, 0, 0);   // the spine edge at x = 0
   if (colors) { const P = g.attributes.position, c = new Float32Array(P.count * 3), lo = ST.flex.lo, to = ST.flex[ST.paper.flex];
-    for (let i = 0; i < P.count; i++) { const k = flexColor(lo + (to - lo) * (P.getX(i) / w)); c.set(k, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    for (let i = 0; i < P.count; i++) { const k = flexColor(sheetFlexAt(clamp(P.getX(i) / w, 0, 1), clamp(0.5 - P.getY(i) / h, 0, 1), false)); c.set(k, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
   return g;
 }
 // ── the open book: every sheet is the paper's line drawn out into a grid, hinged at the spine; she can grab a page and turn it ──
@@ -1782,9 +1833,9 @@ function buildPaper() {
   const half = Math.floor(N / 2), sheets = [];
   // shared index + colours (every sheet has the same grid)
   const idx = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
-  const col = new Float32Array((nu + 1) * (nv + 1) * 3); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) col.set(flexColor(lo + (fore - lo) * i / nu), (j * (nu + 1) + i) * 3);
+  const colOf = left => { const c = new Float32Array((nu + 1) * (nv + 1) * 3); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) c.set(flexColor(sheetFlexAt(i / nu, 1 - j / nv, left)), (j * (nu + 1) + i) * 3); return c; }, colR = colOf(false), colL = colOf(true);
   for (let k = 0; k < N; k++) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((nu + 1) * (nv + 1) * 3), 3)); g.setIndex(idx); if (P.mode === 4) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((nu + 1) * (nv + 1) * 3), 3)); g.setIndex(idx); if (P.mode === 4) g.setAttribute('color', new THREE.BufferAttribute(k < half ? colL : colR, 3));
     const m = new THREE.Mesh(g, P.mode === 4 ? paperFlexMat : paperMat); m.name = 'sheet_' + (k + 1); m.castShadow = k % 6 === 0; m.receiveShadow = true; m.userData.k = k; paperG.add(m);
     if (P.mode === 3) { const wm = new THREE.Mesh(g, paperMatW); wm.userData.sharedGeo = true; wm.raycast = () => {}; paperG.add(wm); }
     sheets.push({ k, g, m, th: k < half ? Math.PI : 0, target: null, bend: 0, f0: 0, f1: 0 });
@@ -1917,7 +1968,8 @@ function renderFlexList() {
   for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
 }
 $$('[data-addflex]').forEach(b => b.onclick = () => { const v = b.dataset.addflex.split(':')[0], kind = b.dataset.addflex.split(':')[1] || (v === 'hi' ? 'point' : 'line'); ST.flex.items.push({ id: uid(), v, kind, pts: kind === 'point' ? [[0.5, 0.5]] : kind === 'path' ? [[0.4, 0.8], [0.5, 0.5], [0.45, 0.2]] : [[0.4, 0.7], [0.6, 0.3]], r: kind === 'point' ? 50 : 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
-$('#flexReset').onclick = () => { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; save(); renderFlexList(); drawFlex(); recolor(); };
+$('#flexMirror').onclick = () => { mirrorFlex(); save(); renderFlexList(); drawFlex(); recolor(); buildPaper(); drawPaperPanels(); };
+$('#flexReset').onclick = () => { const S = ST.flex.std; if (S) Object.assign(ST.flex, JSON.parse(JSON.stringify(S))); else { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; } save(); renderFlexList(); drawFlex(); recolor(); };
 
 // relief panel (her first drawing)
 function drawRelief() {   // both faces side by side — the outside, and the inside as seen from inside — with the division on each
@@ -2122,7 +2174,8 @@ function drawPaperPanels() {
   for (const [id, colored] of [['#sheetA', false], ['#sheetB', true]]) {
     const cv = $(id), [W, H] = fitCanvas(cv, w / h, 230), g = cv.getContext('2d'), k = Math.min((W - 24) / w, (H - 24) / h), ox = (W - w * k) / 2, oy = (H - h * k) / 2;
     g.clearRect(0, 0, W, H);
-    if (colored) { const gr = g.createLinearGradient(ox, 0, ox + w * k, 0), lo = ST.flex.lo, to = ST.flex[P.flex]; for (let i = 0; i <= 8; i++) { const c = flexColor(lo + (to - lo) * i / 8); gr.addColorStop(i / 8, `rgb(${c.map(v => v * 255 | 0)})`); } g.fillStyle = gr; }
+    if (colored) { const iw = Math.max(8, Math.round(w * k / 3)), ih = Math.max(8, Math.round(h * k / 3)), im = new ImageData(iw, ih); for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) { const c = flexColor(sheetFlexAt((x + 0.5) / iw, (y + 0.5) / ih, false)), q = (y * iw + x) * 4; im.data[q] = c[0] * 255; im.data[q + 1] = c[1] * 255; im.data[q + 2] = c[2] * 255; im.data[q + 3] = 255; }
+      const tc = document.createElement('canvas'); tc.width = iw; tc.height = ih; tc.getContext('2d').putImageData(im, 0, 0); g.fillStyle = g.createPattern(tc, 'no-repeat'); g.imageSmoothingEnabled = true; g.drawImage(tc, ox, oy, w * k, h * k); g.fillStyle = 'rgba(0,0,0,0)'; }
     else g.fillStyle = '#2a6f8f';
     g.fillRect(ox, oy, w * k, h * k); g.strokeStyle = '#3cc3f0'; g.lineWidth = 1;
     for (let i = 0; i <= segW * 2; i++) { const x = ox + w * k * i / (segW * 2); g.beginPath(); g.moveTo(x, oy); g.lineTo(x, oy + h * k); g.stroke(); }
@@ -2145,6 +2198,7 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
+$('#tShade').onclick = () => { ST.shade = ST.shade === false; save(); placeLight(); $('#tShade').classList.toggle('on', ST.shade !== false); };
 $('#tMilk').onclick = () => { ST.milk = ST.milk === false; save(); setPartColors(); $('#tMilk').classList.toggle('on', ST.milk !== false); };
 $('#tFlipV').onclick = () => { ST.flipView = !ST.flipView; save(); applyFlip(); placeLight(); $('#tFlipV').classList.toggle('on', !!ST.flipView); };
 $('#tRot').onclick = () => { ST.rot = !ST.rot; ST.flex.items = null; firstFit = true; save(); $('#tRot').classList.toggle('on', !!ST.rot); rebuildSoon(); };
@@ -2153,10 +2207,9 @@ $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire')
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
-$('#reAct').onclick = () => {   // re-activate: rebuild the geometry well under a million triangles (about 400 thousand), the squares grown evenly to fit
-  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], r = Math.sqrt(8.4 * bw * bh / REACT_TRIS);
-  if (ST.res < r) { ST.res = +r.toFixed(2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); } RLAY.clear(); loadRelief(ST.relief.img).then(loadLayers).then(() => { renderLayers(); rebuild(); }); };
-$('#more').onclick = () => { ST.res = Math.max(0.12, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
+$('#reAct').onclick = () => {   // re-activate: same squares, then every flat stretch merged into bigger squares — fewest triangles, the shape kept within 0.02 mm; every Alpha layer re-read
+  ST.adapt = true; save(); RLAY.clear(); loadRelief(ST.relief.img).then(loadLayers).then(() => { renderLayers(); rebuild(); }); };
+$('#more').onclick = () => { ST.adapt = false; ST.res = Math.max(0.12, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
 async function give(name, blob) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); $('#stat').textContent = 'حُفظ: ' + name; return; } catch (e) { if (e?.code === 'declined') return; } }
@@ -2175,7 +2228,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 // start
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL;
-  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
@@ -2536,7 +2589,7 @@ const ZN = {
   N: 24,
   edge: { feather: 35, tw: 8, blur: 20, bevel: 25, bw: 6, smooth: 15 },
   brush: { r: 18, op: 60, st: 50, hd: 30, fo: 20, fl: 50, cPoly: false, cGroup: true },
-  size: { max: 3, base: 2, w: 60, res: 1 },
+  size: { max: 3, base: 2, w: 60, res: 1, edge: 3 },
   light: { az: 135, el: 45 },
   undo: [], redo: [],
   shape: 'rect', holeD: 5, holes: [], att: [], emb: [], selHole: -1,
@@ -2548,8 +2601,10 @@ const zg = id => $(id);
 // ── VEC: segmentation into at most N regions (k-means colours → connected pieces → merge the smallest into the neighbour it touches most) ──
 function zLoadPicture(url) { return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; }); }
 function zWorkImage(im) {
-  const k = ZWORK / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height), W = Math.max(8, Math.round((im.naturalWidth || im.width) * k)), H = Math.max(8, Math.round((im.naturalHeight || im.height) * k));
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+  // room round the picture (ZN.padF of its size each side) so the frame can grow past the picture's own edge
+  const pf = ZN.padF || 0, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, mx = Math.max(iw, ih) * (1 + 2 * pf), k = ZWORK / mx, p = Math.round(Math.max(iw, ih) * pf * k);
+  const w0 = Math.max(8, Math.round(iw * k)), h0 = Math.max(8, Math.round(ih * k)), W = w0 + 2 * p, H = h0 + 2 * p;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, p, p, w0, h0);
   ZN.W = W; ZN.H = H; ZN.src = g.getImageData(0, 0, W, H).data;
 }
 function zCut() {
@@ -2569,14 +2624,14 @@ function zRenderSteps() {
   $$('#zSteps [data-st]').forEach(b => { const k = +b.dataset.st; b.classList.toggle('on', k === ZN.step); b.classList.toggle('done', k < ZN.step); b.onclick = () => { if (k === 1 || ZN.W) zSetStep(k); }; });
   for (const k of [1, 2, 3, 4]) zg('#zStep' + k).hidden = ZN.step !== k;
   zg('#zCutTol').value = ZN.cut.tol; zg('#zCutTol').nextElementSibling.textContent = ZN.cut.tol; zg('#zCutEdge').checked = ZN.cut.edgeOnly;
-  zg('#zThick').value = fU(ZN.size.base); zg('#zWidth').value = fU(ZN.size.w);
+  zg('#zThick').value = fU(ZN.size.base); zg('#zWidth').value = fU(ZN.size.edge ?? 0);
 }
 zg('#zCutTol').oninput = e => { ZN.cut.tol = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; zCut(); zDraw(); };
 zg('#zCutTol').onchange = () => zSaveSoon(); zg('#zCutEdge').onchange = e => { ZN.cut.edgeOnly = e.target.checked; zCut(); zDraw(); zSaveSoon(); };
 zg('#zCutNone').onclick = () => { ZN.fg = new Uint8Array(ZN.W * ZN.H).fill(1); zDraw(); zSaveSoon(); };
 zg('#zCutOk').onclick = () => zSetStep(3);
 zg('#zThick').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.size.base = v; e.target.value = fU(ZN.size.base); zMeshUpdate(true); zSaveSoon(); };
-zg('#zWidth').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.size.w = v; e.target.value = fU(ZN.size.w); zMeshUpdate(true); zLight(); zSaveSoon(); };
+zg('#zWidth').onchange = e => { const v = inU(e.target.value); if (v >= 0) ZN.size.edge = v; e.target.value = fU(ZN.size.edge); zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zDraw(); zSaveSoon(); };
 zg('#zFrameOk').onclick = () => zSetStep(4);
 zg('#zStep1Add').onclick = () => zg('#zIn').click();
 function zSegment(N) {   // the colour pieces are found on a 256 copy (fast, no crumbs), then laid back on the full map
@@ -2641,7 +2696,7 @@ function zTrace(lbl, labels = ZN.labels) {
   const dp = (pts, eps) => { if (pts.length < 3) return pts; const a = pts[0], b = pts[pts.length - 1]; let id = 0, md = -1; const vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy);
     for (let i = 1; i < pts.length - 1; i++) { const d = l > 1e-9 ? Math.abs((pts[i][0] - a[0]) * vy - (pts[i][1] - a[1]) * vx) / l : Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d > md) { md = d; id = i; } }
     return md > eps ? dp(pts.slice(0, id + 1), eps).slice(0, -1).concat(dp(pts.slice(id), eps)) : [a, b]; };
-  const simpChain = ids => { const rev = ids[0] > ids[ids.length - 1] || (ids[0] === ids[ids.length - 1] && ids.length > 2 && ids[1] > ids[ids.length - 2]); const c = rev ? ids.slice().reverse() : ids; let out = dp(c.map(XY), 0.9 * ZS); if (rev) out = out.reverse(); return out; };
+  const simpChain = ids => { const rev = ids[0] > ids[ids.length - 1] || (ids[0] === ids[ids.length - 1] && ids.length > 2 && ids[1] > ids[ids.length - 2]); const c = rev ? ids.slice().reverse() : ids; let out = dp(c.map(XY), ZN.dpEps || 0.75); if (rev) out = out.reverse(); return out; };
   const simp = loop => { const n = loop.length; let cuts = []; for (let i = 0; i < n; i++) if (junction(loop[i])) cuts.push(i);
     if (cuts.length < 2) { // a ring with no junction (an island): start at its smallest vertex, in one direction
       let m = 0; for (let i = 1; i < n; i++) if (loop[i] < loop[m]) m = i; const r = loop.slice(m).concat(loop.slice(0, m)); if (cuts.length === 1) { /* keep that junction as the seam */ }
@@ -2650,8 +2705,10 @@ function zTrace(lbl, labels = ZN.labels) {
   const S = loops.map(simp).filter(l => l.length >= 3), area = l => { let a = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
   S.sort((a, b) => area(b) - area(a)); return { vertices: S[0] || [], holes: S.slice(1) };
 }
+const ZMAXV = 100000;   // up to 50 polygons, but their outlines may hold up to 100 thousand vector points: they follow the picture closely
 function zPolysFromLabels(count, keep) {
-  const polys = []; for (let l = 0; l < count; l++) { const t = zTrace(l), old = keep && keep[l];
+  let tr; for (ZN.dpEps = 0.75; ; ZN.dpEps *= 1.4) { tr = []; let nv = 0; for (let l = 0; l < count; l++) { const t = zTrace(l); tr.push(t); nv += t.vertices.length + (t.holes || []).reduce((a, h) => a + h.length, 0); } if (nv <= ZMAXV || ZN.dpEps > 20) break; }
+  const polys = []; for (let l = 0; l < count; l++) { const t = tr[l], old = keep && keep[l];
     polys.push(Object.assign({ id: uid(), fillColor: '#FFFFFF', strokeColor: '#000000', strokeWidth: 1, depthGroup: 1, t: 0.7, sharp: false, edgeSmoothness: 1 }, old || {}, { vertices: t.vertices, holes: t.holes })); }
   return polys;
 }
@@ -2729,11 +2786,18 @@ function zDab(cx, cy) {
 // ── MESH: a closed solid — top from the final map, flat bottom, side walls; sizes in mm ──
 let zMesh = null, zR = null;
 const zMMpx = () => ZN.size.w / (ZN.W - 1);   // millimetres per working pixel
+function zFgPad() {   // «العرض»: extra room all round the cut shape, in mm
+  const { W, H, fg } = ZN, n = W * H, r = (ZN.size.edge || 0) / zMMpx(); if (r <= 0.25) return fg;
+  const key = r.toFixed(3) + ':' + (ZN.fgV || 0); if (ZN._fp && ZN._fpS === fg && ZN._fpK === key) return ZN._fp;
+  const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = fg[i] ? 0 : 1e9;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = d[i]; if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0) { v = Math.min(v, d[i - W] + 1); if (x > 0) v = Math.min(v, d[i - W - 1] + 1.4142); if (x < W - 1) v = Math.min(v, d[i - W + 1] + 1.4142); } d[i] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = d[i]; if (x < W - 1) v = Math.min(v, d[i + 1] + 1); if (y < H - 1) { v = Math.min(v, d[i + W] + 1); if (x < W - 1) v = Math.min(v, d[i + W + 1] + 1.4142); if (x > 0) v = Math.min(v, d[i + W - 1] + 1.4142); } d[i] = v; }
+  const o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = d[i] <= r ? 1 : 0; ZN._fp = o; ZN._fpK = key; ZN._fpS = fg; return o; }
 function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture's own shape (its middle and front polygons) — minus the holes
-  const { W, H } = ZN, m = new Uint8Array(W * H), cx = (W - 1) / 2, cy = (H - 1) / 2, rr = Math.min(W, H) / 2 * 0.98, ax = W / 2 * 0.98, ay = H / 2 * 0.98;
+  const { W, H } = ZN, FP = ZN.shape === 'silhouette' && ZN.fg ? zFgPad() : null, m = new Uint8Array(W * H), cx = (W - 1) / 2, cy = (H - 1) / 2, rr = Math.min(W, H) / 2 * 0.98, ax = W / 2 * 0.98, ay = H / 2 * 0.98;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = 1;
     if (ZN.shape === 'circle') v = Math.hypot(x - cx, y - cy) <= rr ? 1 : 0; else if (ZN.shape === 'oval') v = ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1 ? 1 : 0;
-    else if (ZN.shape === 'silhouette' && ZN.fg) v = ZN.fg[i];
+    else if (ZN.shape === 'silhouette' && ZN.fg) v = FP[i];
     else if (ZN.shape === 'image' && ZN.labels) { const p = ZN.polys[ZN.labels[i]]; v = p && p.depthGroup >= 1 ? 1 : 0; } m[i] = v; }
   const px = zMMpx(); for (const h of ZN.holes) { const r = h.d / 2 / px; for (let y = Math.max(0, Math.floor(h.y - r - 1)); y <= Math.min(H - 1, h.y + r + 1); y++) for (let x = Math.max(0, Math.floor(h.x - r - 1)); x <= Math.min(W - 1, h.x + r + 1); x++) if (Math.hypot(x - h.x, y - h.y) <= r) m[y * W + x] = 0; }
   ZN.mask = m; ZN.maskV = (ZN.maskV || 0) + 1;
@@ -2741,7 +2805,7 @@ function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture'
 function zOutline() {   // the medal's outer edge as a path (working pixels)
   const { W, H } = ZN, cx = (W - 1) / 2, cy = (H - 1) / 2, P = [];
   if (ZN.shape === 'rect') return [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
-  if (ZN.shape === 'silhouette' && ZN.fg) { const lab = new Int16Array(W * H); for (let i = 0; i < lab.length; i++) lab[i] = ZN.fg[i]; return zTrace(1, lab).vertices; }
+  if (ZN.shape === 'silhouette' && ZN.fg) { const F = zFgPad(), lab = new Int16Array(W * H); for (let i = 0; i < lab.length; i++) lab[i] = F[i]; return zTrace(1, lab).vertices; }
   if (ZN.shape === 'circle' || ZN.shape === 'oval') { const ax = ZN.shape === 'circle' ? Math.min(W, H) / 2 * 0.98 : W / 2 * 0.98, ay = ZN.shape === 'circle' ? ax : H / 2 * 0.98; for (let k = 0; k < 180; k++) { const t = k / 180 * Math.PI * 2; P.push([cx + Math.cos(t) * ax, cy + Math.sin(t) * ay]); } return P; }
   const lab = new Int16Array(W * H); let any = false; for (let i = 0; i < lab.length; i++) { const p = ZN.polys[ZN.labels[i]]; lab[i] = p && p.depthGroup >= 1 ? 1 : 0; any ||= lab[i] === 1; }
   return any ? zTrace(1, lab).vertices : [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
@@ -2860,7 +2924,7 @@ function zDrawNow() {
   if (zSplitA) { g.strokeStyle = '#ffcf6b'; g.lineWidth = 2 * d; g.setLineDash([6 * d, 4 * d]); g.beginPath(); g.moveTo(ox + zSplitA[0] * k, oy + zSplitA[1] * k); g.lineTo(ox + zHover[0] * k, oy + zHover[1] * k); g.stroke(); g.setLineDash([]); }
   if (zHover && /^(g0|g1|g2|lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
 }
-function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
+function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · ${ZN.polys.reduce((a, p) => a + p.vertices.length + (p.holes || []).reduce((b, h) => b + h.length, 0), 0).toLocaleString('en')} نقطة فيكتور · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
 
 // ── undo / redo, and the session (kept in the browser) ──
 const zAddState = () => JSON.stringify({ shape: ZN.shape, holes: ZN.holes, att: ZN.att, emb: ZN.emb.map(e => Object.assign({}, e, { _img: undefined })) });
@@ -2872,8 +2936,8 @@ zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()
 zg('#zRedo').onclick = () => { if (!ZN.redo.length) return; ZN.undo.push(zSnap()); zRestore(ZN.redo.pop()); };
 addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); zg('#zUndo').click(); } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); zg('#zRedo').click(); } });
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
-async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; zWorkImage(im);
+  return { type: 'kitab-ornament', version: 1, padF: ZN.padF || 0, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
+async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; ZN.padF = P.padF || 0; zWorkImage(im);
   Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; const kP = P.W && P.W !== ZN.W ? (ZN.W - 1) / (P.W - 1) : 1; if (kP !== 1) for (const p of ZN.polys) { p.vertices = p.vertices.map(v => [v[0] * kP, v[1] * kP]); if (p.holes) p.holes = p.holes.map(h => h.map(v => [v[0] * kP, v[1] * kP])); } ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add); if (kP !== 1) { for (const h of ZN.holes) { h.x *= kP; h.y *= kP; } if (!ZN.fg && P.fg && P.W && P.H) { const o = new Uint8Array(ZN.W * ZN.H); for (let y = 0; y < ZN.H; y++) for (let x = 0; x < ZN.W; x++) o[y * ZN.W + x] = +P.fg[Math.min(P.H - 1, Math.floor(y / kP)) * P.W + Math.min(P.W - 1, Math.floor(x / kP))]; ZN.fg = o; } zMaskBuild(); zEmbBuild(); }
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
@@ -2977,7 +3041,7 @@ $$('#z3mode [data-v]').forEach(b => b.onclick = () => { ZN.mode3 = b.dataset.v; 
 zg('#zSideView').onclick = () => zFit(true); zg('#zTopView').onclick = () => zFit(false);
 zg('#zAdd').onclick = () => zg('#zIn').click();
 zg('#zIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
-  const im = await zLoadPicture(url); if (!im) { zStat('تعذّر فتح الصورة'); return; } ZN.srcURL = await fileToSmallURL(f, 900); zWorkImage(await zLoadPicture(ZN.srcURL)); ZN.undo = []; ZN.redo = []; ZN.polys = []; ZN.labels = null; ZN.sel = -1; ZN.fg = null; ZN.final = null; ZN.delta = null; ZN.base = null; ZN.holes = []; ZN.att = []; ZN.emb = []; ZN.selHole = -1; ZN.embLayers = []; ZN.embH = null; ZN.view = 'cut'; zSetStep(2); };   // a new picture starts clean
+  const im = await zLoadPicture(url); if (!im) { zStat('تعذّر فتح الصورة'); return; } ZN.srcURL = await fileToSmallURL(f, 900); ZN.padF = 0.12; zWorkImage(await zLoadPicture(ZN.srcURL)); ZN.undo = []; ZN.redo = []; ZN.polys = []; ZN.labels = null; ZN.sel = -1; ZN.fg = null; ZN.final = null; ZN.delta = null; ZN.base = null; ZN.holes = []; ZN.att = []; ZN.emb = []; ZN.selHole = -1; ZN.embLayers = []; ZN.embH = null; ZN.view = 'cut'; zSetStep(2); };   // a new picture starts clean
 zg('#zVec').onclick = () => { if (!ZN.W) return; zPush(); const n = zSegment(ZN.N); ZN.polys = zPolysFromLabels(n); zAutoClassify(); ZN.delta = new Float32Array(ZN.W * ZN.H); ZN.view = 'vector'; zRebuildAll(false); zRenderProps(); zSaveSoon(); };
 zg('#zAuto').onclick = () => { if (!ZN.polys.length) return; zPush(); zAutoClassify(); zReheight(); zStat(); zRenderProps(); ZN.view = 'depth-groups'; zDraw(); };
 for (const t of $$('#zProps .tabs .tab')) t.addEventListener('click', () => setTimeout(zRenderProps));
