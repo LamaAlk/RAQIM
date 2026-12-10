@@ -626,20 +626,26 @@ function makeStation(p) {
   stationsGroup.add(o); return o;
 }
 let stationSeq = 0;
-function addStation(p, id) {
+function addStation(p, id, name) {
   id ??= ++stationSeq; stationSeq = Math.max(stationSeq, id);
-  const key = 'station:' + id, o = makeStation(p); o.name = key;
-  EDITABLE[key] = o; NAMES[key] = 'محطة ' + id;
+  const key = 'station:' + id, o = makeStation(p); o.name = key; o.userData.label = name || '';
+  EDITABLE[key] = o; NAMES[key] = name || 'محطة ' + id;
   return key;
 }
-for (const st of look?.stations || []) addStation(st.p, st.id);
-const stationList = () => Object.keys(EDITABLE).filter(k => k.startsWith('station:')).map(k => ({ id: +k.split(':')[1], p: EDITABLE[k].position.toArray().map(v => +v.toFixed(4)) }));
+for (const st of look?.stations || []) addStation(st.p, st.id, st.name);
+// her named stations (10 Dec): the board's two halves and three along the table — added once; after that her list stands
+if (!look?.stationsSeeded) {
+  const named = new Set((look?.stations || []).map(s => s.name));
+  for (const [name, p] of [['محطة السبورة', [-1.5, 3.6, -1.0]], ['محطة الطاولة 1', [-3, .91, .34]], ['محطة الطاولة 2', [0, .91, .34]], ['محطة الطاولة 3', [3, .91, .34]], ['محطة السبورة 2', [1.5, 3.6, -1.0]]])
+    if (!named.has(name)) addStation(p, undefined, name);
+}
+const stationList = () => Object.keys(EDITABLE).filter(k => k.startsWith('station:')).map(k => ({ id: +k.split(':')[1], name: EDITABLE[k].userData.label || undefined, p: EDITABLE[k].position.toArray().map(v => +v.toFixed(4)) }));
 const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
 const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
 for (const [k, t] of Object.entries(look?.shapes || {})) if (k !== 'camera' && !k.startsWith('station:') && EDITABLE[k] && t?.p) put(EDITABLE[k], t);
 const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).filter(([k]) => k !== 'camera' && !k.startsWith('station:')).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
-function lookState() { return { stations: stationList(), mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
+function lookState() { return { stations: stationList(), stationsSeeded: true, mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 overlay.add(camRig);   // the camera's rig: never in the traced scene
 // Lama (10 Dec): on whatever she picks, every pane shows the move arrows AND the rotation rings together.
