@@ -1,7 +1,7 @@
 /**
  * Top bar — Lama's design: the page name first (green calligraphy), then the three page marks
  * with a green line under the open page, then the page's main sections.
- *   مكتبة:  آيه Flow · قرآن · القرآن بصوتك (تجريبي) · سبحة · المسبحة الصوتية (تحت التدريب) · ذكر
+ *   محفوظ (كانت «مكتبة»):  آيه Flow · قرآن · القرآن بصوتك (تجريبي) · سبحة · المسبحة الصوتية (تحت التدريب) · ذكر
  *   مرقوم:  (name and marks only)
  *   مسطور: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
@@ -9,7 +9,6 @@
 import React from 'react';
 import { ActiveTab, InputsSubTab, OutputsSubTab } from '../types';
 import { requestSahifaAction, SahifaBarAction } from '../utils/libraryRequest';
-import nameLibrary from '../assets/brand/nav/name-library.svg?raw';
 import nameMarqum from '../assets/brand/nav/name-marqum.svg?raw';
 import nameSahifa from '../assets/brand/nav/name-sahifa.svg?raw';
 import markLibrary from '../assets/brand/nav/mark-library.svg?raw';
@@ -57,14 +56,15 @@ const Art: React.FC<{ svg: string; className?: string }> = ({ svg, className }) 
 
 type Page = 'library' | 'marqum' | 'sahifa';
 
-const NAMES: Record<Page, { svg: string; box: Box; label: string }> = {
-  library: { svg: nameLibrary, box: [6384, 140, 7042, 359], label: 'مكتبة' },
+/** Aan_lama: the library is now «محفوظ» — written in the Ghafoori calligraphy until Lama's own lettering replaces it. */
+const NAMES: Record<Page, { svg?: string; text?: string; box: Box; label: string }> = {
+  library: { text: 'محفوظ', box: [6384, 110, 7042, 389], label: 'محفوظ' },
   marqum: { svg: nameMarqum, box: [6369, 121, 7098, 391], label: 'مرقوم' },
   sahifa: { svg: nameSahifa, box: [6327, 148, 7021, 368], label: 'مسطور' },
 };
 
 const MARKS: Array<{ id: Page; svg: string; box: Box; line: Box; label: string }> = [
-  { id: 'library', svg: markLibrary, box: [5849, 148, 6025, 342], line: [5805, 463, 6072, 484], label: 'المكتبة' },
+  { id: 'library', svg: markLibrary, box: [5849, 148, 6025, 342], line: [5805, 463, 6072, 484], label: 'محفوظ' },
   { id: 'marqum', svg: markMarqum, box: [5482, 123, 5643, 330], line: [5420, 463, 5687, 484], label: 'مرقوم' },
   { id: 'sahifa', svg: markSahifa, box: [5117, 108, 5261, 339], line: [5075, 463, 5342, 484], label: 'مسطور' },
 ];
@@ -142,7 +142,17 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
           className="absolute text-[#4D553F] dark:text-[#A9B88F]"
           style={place(name.box)}
         >
-          <Art svg={name.svg} />
+          {name.svg ? (
+            <Art svg={name.svg} />
+          ) : (
+            <span
+              dir="rtl"
+              className="flex w-full h-full items-center justify-center leading-none whitespace-nowrap"
+              style={{ fontFamily: "'Raqim Ghafoori', 'KFGQPC Uthmanic Script HAFS', serif", fontSize: '3.4cqw' }}
+            >
+              {name.text}
+            </span>
+          )}
         </span>
 
         {/* 2. Page marks, with the green line under the open page */}

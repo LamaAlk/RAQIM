@@ -13,7 +13,6 @@ import markMarqum from '../../assets/brand/nav/mark-marqum.svg';
 import markLibrary from '../../assets/brand/nav/mark-library.svg';
 import nameSahifa from '../../assets/brand/nav/name-sahifa.svg';
 import nameMarqum from '../../assets/brand/nav/name-marqum.svg';
-import nameLibrary from '../../assets/brand/nav/name-library.svg';
 import slide3 from '../../assets/brand/tour-3-library.webp';
 
 /** Pages Lama designed as whole images: shown exactly as they are, with only the pills and the dash live. */
@@ -52,7 +51,7 @@ export function Pills({ page, onPage }: { page: number; onPage: (p: number) => v
 export const TOP_MARKS: Array<{ id: 'sahifa' | 'stats' | 'library'; label: string; src: string; box: [number, number, number, number] }> = [
   { id: 'sahifa', label: 'مسطور', src: markSahifa, box: [1636, 32, 1680, 84] },
   { id: 'stats', label: 'مرقوم', src: markMarqum, box: [1718, 32, 1760, 84] },
-  { id: 'library', label: 'المكتبة', src: markLibrary, box: [1796, 32, 1845, 84] },
+  { id: 'library', label: 'محفوظ', src: markLibrary, box: [1796, 32, 1845, 84] },
 ];
 
 type Intro = { mark: string; name: string; title: string; lead: string; sections: [string, string][] };
@@ -61,7 +60,7 @@ const INTROS: Intro[] = [
     sections: [['تصنيف الخطط', 'ختم القرآن • التحصين • الاستغفار'],
       ['تحليل السلوك والتنبؤ', 'نمط النشاط الزمني • نقاط الذروة والانقطاع • مؤشرات الالتزام • مناطق النمو والتراجع'],
       ['التسجيل التلقائي', 'المنجز والمتبقي نسبة وعددًا • متوسط مدة الصفحة • متوسط القراءة اليومية • سجل النشاط الكامل']] },
-  { mark: markLibrary, name: nameLibrary, title: 'المكتبة', lead: 'المصحف والأذكار والأدعية، مع استيراد ذكي وتسميع بالصوت.',
+  { mark: markLibrary, name: '', title: 'محفوظ', lead: 'المصحف والأذكار والأدعية، مع استيراد ذكي وتسميع بالصوت.',
     sections: [['الاستيراد الذكي', 'لقطات الشاشة تتحول إلى نصوص مصنّفة: دعاء، آية، سورة، ذكر، ملاحظات'],
       ['التحقق', 'المراجع والمطابقة مع القرآن، والربط بأصوات القرّاء'],
       ['آيه Flow والتسميع', 'تكرار بصوت قارئ تختارينه • القراءة بالإصبع كلمة كلمة • التسميع بالصوت مع تقرير']] },
@@ -78,7 +77,7 @@ const GUIDE: { title: string; rows: Row[] }[] = [
   { title: 'التنقل', rows: [
     [mk(markSahifa), 'مسطور', 'المكتب ثلاثي الأبعاد: التقويم والدفتر والسبورة وكتب المكتب'],
     [mk(markMarqum), 'مرقوم', 'لوحة الأرقام: تقدّم الختمة والسرعة والتوقع والروتين'],
-    [mk(markLibrary), 'المكتبة', 'المصحف وآيه Flow والسبحة والأذكار والاستماع'],
+    [mk(markLibrary), 'محفوظ', 'المصحف وآيه Flow والسبحة والأذكار والاستماع'],
     [ic(ChevronDown), 'التنظيم', 'أجندة أو مخطط جديد، وحدث، وعلامة — اسحبيها إلى المكتب'],
     [ic(ChevronDown), 'التدوين', 'نص جديد، ومذكرة لاصقة، ورسم'],
     [ic(ChevronDown), 'إضافات', 'متصفح أجسام المكتب: الدفاتر والتقويم والصور والأقلام والمجسمات'],
@@ -155,7 +154,9 @@ export function WelcomeTour({ page, onPage, onClose, banner }: {
     {intro && <>
       <div className="absolute flex flex-col items-center justify-center" style={{ ...box(110, 160, 920, 1260), gap: '4cqw' }}>
         <Mark src={intro.mark} color="#2b2b2b" style={{ width: '14cqw', height: '16cqw' }} />
-        <Mark src={intro.name} color="#2b2b2b" style={{ width: '24cqw', height: '9cqw' }} />
+        {intro.name
+          ? <Mark src={intro.name} color="#2b2b2b" style={{ width: '24cqw', height: '9cqw' }} />
+          : <span dir="rtl" className="text-[#2b2b2b] leading-none" style={{ fontFamily: "'Raqim Ghafoori', 'KFGQPC Uthmanic Script HAFS', serif", fontSize: '7cqw' }}>{intro.title}</span>}
         <p className="text-center text-[#5e584f]" style={{ fontSize: '1.45cqw', lineHeight: 1.7, maxWidth: '32cqw' }}>{intro.lead}</p>
       </div>
       <div className="absolute flex flex-col justify-center text-right" dir="rtl" style={{ ...box(1150, 170, 1850, 1290), gap: '3cqw' }}>

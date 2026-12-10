@@ -39,7 +39,7 @@ export const VerseCardsPanel: React.FC<Props> = ({ verses, onAdd, onOpenClassicV
   const [failed, setFailed] = useState(false);
   const [saveStatus,setSaveStatus]=useState('');
   const [favoritesOnly,setFavoritesOnly]=useState(false);
-  const save=async(v:DraggedVerse)=>{try{setSaveStatus('');await onSaveVerse?.(v);setSaveStatus('حُفظت الآية في المكتبة، دون إضافتها للمسار.')}catch{setSaveStatus('تعذر جلب نص الآية من المصحف. حاولي مرة أخرى.')}};
+  const save=async(v:DraggedVerse)=>{try{setSaveStatus('');await onSaveVerse?.(v);setSaveStatus('حُفظت الآية في محفوظ، دون إضافتها للمسار.')}catch{setSaveStatus('تعذر جلب نص الآية من المصحف. حاولي مرة أخرى.')}};
   const normalized=(t:string)=>t.replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/^سورة\s*/,'').trim();
   const surahs=SURAHS_META.filter(m=>favoritesOnly?favoriteSurahs.includes(m.number):!!q.trim()&&normalized(m.name).includes(normalized(q)));
   // «إلى آية»: when a number is written, the card adds the run from its verse to that one
@@ -216,7 +216,7 @@ export const VerseCardsPanel: React.FC<Props> = ({ verses, onAdd, onOpenClassicV
                       />
                     </label>
                   </div>
-                  <button type="button" aria-label="حفظ الآية أو النطاق في المكتبة" onClick={()=>void save(dragged)}><Heart size={17} fill={favoriteIds.includes('quran-saved-'+key)?'currentColor':'none'}/></button>
+                  <button type="button" aria-label="حفظ الآية أو النطاق في محفوظ" onClick={()=>void save(dragged)}><Heart size={17} fill={favoriteIds.includes('quran-saved-'+key)?'currentColor':'none'}/></button>
                   <button
                     type="button"
                     onClick={() => void addFromQuran(h)}

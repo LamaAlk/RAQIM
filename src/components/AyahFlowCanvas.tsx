@@ -39,6 +39,7 @@ import { SURAHS_META } from '../utils/quranData';
 import { DuaRefsMark, VerseCheckMark } from './FlowMarks';
 import FlowImageImport from './FlowImageImport';
 import { ChevronDown, FolderOpen, ImagePlus } from 'lucide-react';
+import { FlowGatheredStack, FlowKind, FlowLayeredCard, SurahBookCover } from './flow/FlowLayers';
 import { mushafText, refsForDua, verifyVerse } from '../utils/flowVerify';
 import { createHisnNode, HISN_NODE_ID, hisnSeeded, markHisnSeeded } from '../data/hisnPath';
 import {
@@ -1515,149 +1516,24 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                   } ${dropTargetNodeId === node.id ? 'ring-2 ring-[#964112] dark:ring-[#C5A572] ring-offset-4 ring-offset-transparent' : ''}`}
                 >
                   {/* ======================================================= */}
-                  {/* 1. TOP FOLDER HEADER CARD (اسم المجموعة)                */}
+                  {/* Aan_lama — layered file cards (1 · 1.5 · 2), then the  */}
+                  {/* group gathered under frosted glass (5 · 6).            */}
                   {/* ======================================================= */}
-                  <div
-                    onPointerDown={(e) => handleNodeDragStart(e, node)}
-                    className="relative w-full pt-[13px] cursor-grab active:cursor-grabbing"
-                  >
-                    {/* Top-Left Beveled Folder Tab Silhouette */}
-                    <svg
-                      viewBox="0 0 360 22"
-                      fill="none"
-                      preserveAspectRatio="none"
-                      className="pointer-events-none absolute top-0 left-0 w-full h-[22px]"
-                      aria-hidden="true"
-                    >
-                      {/* Folder Tab on Top-Left */}
-                      <path
-                        d="M 10 20 L 10 8 Q 10 1 17 1 L 122 1 Q 129 1 134 7 L 146 20 Z"
-                        fill={isDark ? '#24211D' : '#FFFFFF'}
-                        fillOpacity={isDark ? 0.92 : 0.92}
-                      />
-                      {/* Subtle Back Sheet Lip across top */}
-                      <rect
-                        x="10"
-                        y="10"
-                        width="340"
-                        height="12"
-                        rx="6"
-                        fill={isDark ? '#26231E' : '#FBFBF9'}
-                        fillOpacity="0.88"
-                      />
-                    </svg>
-
-                    {/* Main White Folder Face */}
-                    <div
-                      className={`relative w-full h-[90px] rounded-[14px] raqim-flow-folder bg-[#FFFFFF] dark:bg-[#1D1B18] border transition-all flex items-center justify-center px-10 ${
-                        isNodePlaying
-                          ? 'border-[#85A5DB] dark:border-[#668BD0] shadow-[0_6px_22px_-6px_rgba(133,165,219,0.45)]'
-                          : isDragging
-                          ? 'border-[#85A5DB] shadow-xl'
-                          : 'border-[#EEECE5] dark:border-[#2C2924] shadow-[0_2px_12px_rgba(22,21,19,0.035)]'
-                      }`}
-                    >
-                      <button type="button" title="فتح أو طي الملف" aria-expanded={!folded[node.id]} className="absolute bottom-1 left-3 p-1" onClick={()=>setFolded(prev=>({...prev,[node.id]:!prev[node.id]}))}><FolderOpen size={16}/><ChevronDown size={12} className={folded[node.id]?'rotate-[-90deg]':'inline'}/></button>
-                      {/* Top-Left "+" Add Ayah Button (Exact Mockup Placement) */}
-                      <button
-                        type="button"
-                        onClick={() => openAyahPicker({ mode: 'add-to-group', nodeId: node.id })}
-                        title="إضافة آية إلى المجموعة"
-                        aria-label="إضافة آية إلى المجموعة"
-                        className="absolute top-2.5 left-3 w-6 h-6 rounded-md flex items-center justify-center text-[#6B6760] dark:text-[#A69E91] hover:text-[#161513] dark:hover:text-[#F3EFE7] hover:bg-[#F3F1EA] dark:hover:bg-[#2A2723] transition-colors cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4 stroke-[2.2]" />
-                      </button>
-
-                      {/* Quiet Hover-Only Group Actions (Top-Right) */}
-                      <div className="absolute top-2.5 right-2.5 flex items-center gap-0.5 opacity-0 group-hover/col:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => handleAddGroupBranch(node.id)}
-                          title="تفريع مجموعة أسفلها"
-                          className="w-6 h-6 rounded-md flex items-center justify-center text-[#8A857C] hover:text-[#4B79C8] hover:bg-[#F3F1EA] dark:hover:bg-[#2A2723] cursor-pointer"
-                        >
-                          <GitBranchPlus className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDuplicateGroup(node)}
-                          title="تكرار المجموعة"
-                          className="w-6 h-6 rounded-md flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] hover:bg-[#F3F1EA] dark:hover:bg-[#2A2723] cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        {nodes.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteGroup(node)}
-                            title="حذف المجموعة"
-                            className="w-6 h-6 rounded-md flex items-center justify-center text-[#8A857C] hover:text-[#B93829] hover:bg-[#F3F1EA] dark:hover:bg-[#2A2723] cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Centered Editable Group Name (اسم المجموعة) */}
-                      {editingTitleNodeId === node.id ? (
-                        <input
-                          type="text"
-                          autoFocus
-                          value={editingTitleDraft}
-                          onChange={(e) => setEditingTitleDraft(e.target.value)}
-                          onBlur={commitTitleEdit}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitTitleEdit();
-                            if (e.key === 'Escape') setEditingTitleNodeId(null);
-                          }}
-                          className="w-full max-w-[230px] h-9 px-2.5 text-center rounded-lg bg-[#FAF9F6] dark:bg-[#141311] border border-[#85A5DB] text-[17px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE7] focus:outline-none"
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingTitleNodeId(node.id);
-                            setEditingTitleDraft(groupLabel(node.title, groupNumber));
-                          }}
-                          title="اضغط لتعديل اسم المجموعة"
-                          className="text-center truncate max-w-[250px] text-[18px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE7] hover:opacity-75 transition-opacity cursor-text"
-                        >
-                          {groupLabel(node.title, groupNumber)}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
                   {!folded[node.id]&&<>
-                  {/* Top Blue Vertical Stem from Folder Card to First Ayah */}
-                  <div
-                    className={`w-[3.5px] h-[46px] transition-colors ${
-                      isNodePlaying
-                        ? 'bg-[#5B85CF] dark:bg-[#7CA0DE]'
-                        : 'bg-[#85A5DB] dark:bg-[#557BC0]'
-                    }`}
-                  />
-
-                  {/* ======================================================= */}
-                  {/* 2. STACKED NUMBERED AYAH CARDS + RIGHT "7 X" BADGES     */}
-                  {/* ======================================================= */}
                   {node.items.length === 0 ? (
                     <button
                       type="button"
                       onClick={() => openAyahPicker({ mode: 'add-to-group', nodeId: node.id })}
-                      className="w-full py-8 rounded-[6px] bg-[#FFFFFF] dark:bg-[#1D1B18] border border-dashed border-[#D5D1C7] dark:border-[#34302A] text-xs font-alexandria text-[#7D7972] dark:text-[#A69E91] hover:border-[#85A5DB] hover:text-[#4B79C8] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                      className="w-full py-8 rounded-[14px] bg-[#FFFFFF] dark:bg-[#1D1B18] border border-dashed border-[#BDBDBD] dark:border-[#34302A] text-xs font-alexandria text-[#7D7972] dark:text-[#A69E91] hover:border-[#85A5DB] hover:text-[#4B79C8] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>إضافة أول آية في المجموعة</span>
+                      <span>إضافة أول بطاقة — آية أو سورة أو دعاء أو ملاحظة، أو صورة تُحوَّل إلى نص</span>
                     </button>
                   ) : (
                     node.items.map((item, idx) => {
                       const isItemPlaying =
                         activePlayback?.entry.nodeId === node.id &&
                         activePlayback?.entry.itemId === item.id;
-                      const isBasmalahPlayingHere =
-                        isItemPlaying && activePlayback?.entry.kind === 'basmalah';
                       const isAyahPlayingHere =
                         isItemPlaying && activePlayback?.entry.kind === 'ayah';
                       const repKey = `${node.id}__${item.id}`;
@@ -1668,453 +1544,322 @@ export const AyahFlowCanvas = forwardRef<AyahFlowCanvasHandle, AyahFlowCanvasPro
                       const isWholeSurah=!isWritten&&item.ayahNumber===1&&(item.ayahEnd??1)===SURAHS_META.find(m=>m.number===item.surahNumber)?.versesCount;
                       const isCover=isWholeSurah&&(item.ayahEnd??1)>15;
                       const isRun = !isWritten && item.ayahEnd != null && item.ayahEnd !== item.ayahNumber;
+                      const cardKind: FlowKind = isNote ? 'note' : isDua ? 'dua' : isWholeSurah ? 'surah' : isRun ? 'ayat' : 'ayah';
+
+                      const controls = (
+                        <div dir="ltr" className={'flex items-center gap-2.5 '+(isWritten?'hidden':'')}>
+                          <button
+                            type="button"
+                            onClick={toggleRotatePerAyah}
+                            aria-pressed={!!playback.rotateReciterPerAyah}
+                            title={playback.rotateReciterPerAyah ? 'قارئ مختلف لكل آية (للذاكرة الصوتية): مفعّل' : 'قارئ مختلف لكل آية — يدعم الذاكرة الصوتية'}
+                            aria-label="قارئ مختلف لكل آية"
+                            className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                              playback.rotateReciterPerAyah ? 'text-[#4B79C8] dark:text-[#8BB0EC]' : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
+                            }`}
+                          >
+                            <FlowReciterSwapIcon className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={toggleRotateReciter}
+                            aria-pressed={!!playback.rotateReciterPerRep}
+                            title={playback.rotateReciterPerRep ? 'كل تكرار بقارئ مختلف: مفعّل' : 'تكرار التشغيل مع قارئ مختلف كل مرة'}
+                            aria-label="كل تكرار بقارئ مختلف"
+                            className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                              playback.rotateReciterPerRep ? 'text-[#4B79C8] dark:text-[#8BB0EC]' : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
+                            }`}
+                          >
+                            <Shuffle className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupLoop(node.id)}
+                            aria-pressed={isLooped}
+                            title={isLooped ? 'إيقاف التكرار المستمر' : 'تكرار مستمر'}
+                            aria-label="تكرار مستمر"
+                            className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                              isLooped ? 'text-[#4B79C8] dark:text-[#8BB0EC]' : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
+                            }`}
+                          >
+                            <Repeat className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => (isItemPlaying ? stopPlayback() : handleTogglePlayGroup(node, item.id))}
+                            title={isItemPlaying ? 'إيقاف' : 'تشغيل من هذه البطاقة'}
+                            aria-label={isItemPlaying ? 'إيقاف' : 'تشغيل'}
+                            className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                              isItemPlaying ? 'text-[#4B79C8] dark:text-[#8BB0EC]' : 'text-[#1A1917] dark:text-[#F3EFE7] hover:text-[#4B79C8]'
+                            }`}
+                          >
+                            {isItemPlaying ? <Pause className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
+                          </button>
+                        </div>
+                      );
+
+                      const editActions = (
+                        <div className="flex items-center justify-end gap-0.5 opacity-60 group-hover/card:opacity-100 transition-opacity">
+                          {node.items.length > 1 && idx > 0 && (
+                            <button type="button" onClick={() => handleMoveItem(node.id, idx, -1)} title="تحريك للأعلى" className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer">
+                              <ArrowUp className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          {node.items.length > 1 && idx < node.items.length - 1 && (
+                            <button type="button" onClick={() => handleMoveItem(node.id, idx, 1)} title="تحريك للأسفل" className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer">
+                              <ArrowDown className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          {!isWritten && (
+                            <button type="button" onClick={() => openAyahPicker({ mode: 'edit-item', nodeId: node.id, itemId: item.id }, item)} title="تعديل الآية" className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer">
+                              <Edit3 className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                          <button type="button" onClick={() => handleDuplicateItem(node.id, item)} title="تكرار البطاقة" className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer">
+                            <Copy className="w-2.5 h-2.5" />
+                          </button>
+                          <button type="button" onClick={() => handleDeleteItem(node.id, item.id)} title="حذف البطاقة" className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#B93829] cursor-pointer">
+                            <Trash2 className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      );
+
+                      const repPopover = isRepOpen ? (
+                        <div
+                          dir="rtl"
+                          data-rep-popover="true"
+                          className="absolute top-[50px] left-[8px] w-[176px] rounded-xl bg-[#FFFFFF] dark:bg-[#1E1C19] border border-[#E5E1D8] dark:border-[#302D28] shadow-xl p-2.5 space-y-2 z-50"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10.5px] font-alexandria font-bold text-[#4A4742] dark:text-[#CFC8BA]">عدد التكرار</span>
+                            <div dir="ltr" className="inline-flex items-center rounded-md border border-[#E5E1D8] dark:border-[#34302A] bg-[#FAF9F6] dark:bg-[#161513]">
+                              <button type="button" onClick={() => handleSetItemReps(node.id, item.id, (item.repetitions || 1) - 1)} className="w-6 h-6 flex items-center justify-center text-[#5F5B54] dark:text-[#B8B0A2] hover:text-[#161513] cursor-pointer">
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="min-w-[26px] text-center text-xs font-mono font-bold tabular-nums text-[#1A1917] dark:text-[#F3EFE7]">{item.repetitions}</span>
+                              <button type="button" onClick={() => handleSetItemReps(node.id, item.id, (item.repetitions || 1) + 1)} className="w-6 h-6 flex items-center justify-center text-[#5F5B54] dark:text-[#B8B0A2] hover:text-[#161513] cursor-pointer">
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                          <div dir="ltr" className="grid grid-cols-3 gap-1">
+                            {QUICK_REP_PRESETS.map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => { handleSetItemReps(node.id, item.id, preset); setOpenRepBadgeKey(null); }}
+                                className={`h-6 rounded-md text-[11px] font-sans font-semibold tabular-nums transition-colors cursor-pointer ${
+                                  item.repetitions === preset ? 'bg-[#171717] text-[#FFFFFF]' : 'bg-[#F5F3EC] dark:bg-[#272420] text-[#4A4742] dark:text-[#CFC8BA] hover:bg-[#E8E4DA] dark:hover:bg-[#322E29]'
+                                }`}
+                              >
+                                X {preset}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null;
 
                       return (
                         <React.Fragment key={item.id}>
                           {idx > 0 && (
-                            <div
-                              className={`w-[3.5px] h-[28px] transition-colors ${
-                                isItemPlaying
-                                  ? 'bg-[#5B85CF] dark:bg-[#7CA0DE]'
-                                  : 'bg-[#85A5DB] dark:bg-[#557BC0]'
-                              }`}
-                            />
+                            <div className={`w-[2px] h-[26px] transition-colors ${isItemPlaying ? 'bg-[#5B85CF] dark:bg-[#7CA0DE]' : 'bg-[#3A3A3A] dark:bg-[#8C857A]'}`} />
                           )}
-
-                          {/* Ayah Card Wrapper (relative for right-attached "7 X" badge) */}
                           <div className="group/card relative w-full raqim-flow-card">
-                            {/* White Ayah Card */}
-                            <div
-                              className={`relative w-full min-h-[146px] rounded-[6px] bg-[#FFFFFF] dark:bg-[#1D1B18] px-4 pt-2.5 pb-2.5 flex flex-col justify-between transition-all border ${
-                                isItemPlaying
-                                  ? 'border-[#85A5DB] dark:border-[#6B90D3] ring-2 ring-[#85A5DB]/25 shadow-[0_6px_22px_-6px_rgba(133,165,219,0.35)]'
-                                  : 'border-[#EEECE5] dark:border-[#2A2722] shadow-[0_2px_10px_rgba(22,21,19,0.035)] hover:border-[#D9D5CA] dark:hover:border-[#3A3630]'
-                              }`}
+                            <FlowLayeredCard
+                              kind={cardKind}
+                              isDark={isDark}
+                              playing={isItemPlaying}
+                              count={isAyahPlayingHere && activePlayback ? `${activePlayback.entry.repIndex}/${activePlayback.entry.totalReps}` : item.repetitions || 1}
+                              countActive={isAyahPlayingHere}
+                              onCountClick={() => setOpenRepBadgeKey((cur) => (cur === repKey ? null : repKey))}
+                              countPopover={repPopover}
                             >
-                              {/* Card Top Row (LTR): Index Number Left | Basmalah Center | Hover Actions Right */}
-                              <div
-                                dir="ltr"
-                                className="flex items-center justify-between gap-2 min-h-[20px]"
-                              >
-                                <span className="text-[15px] font-sans font-normal tabular-nums text-[#C6C3BD] dark:text-[#66615A] leading-none min-w-[24px] text-left">
-                                  {idx + 1}
-                                </span>
-
-                                {isWritten ? (
-                                  <span dir="rtl" className="font-alexandria text-[11px] leading-none text-[#7A766F] dark:text-[#9E978B]">
-                                    {isNote?'تعليمات':'دعاء'}
-                                  </span>
-                                ) : (
-                                <span
-                                  dir="rtl"
-                                  className={`font-quran text-[11px] leading-none transition-colors ${
-                                    isBasmalahPlayingHere
-                                      ? 'text-[#4B79C8] dark:text-[#8BB0EC] font-bold'
-                                      : 'text-[#7A766F] dark:text-[#9E978B]'
-                                  }`}
-                                >
-                                  {isCover?'قرآن — سورة كاملة':isWholeSurah?'سورة':'آية'}
-                                </span>
-                                )}
-
-                                {/* Quiet Hover-Only CRUD & Reorder Controls */}
-                                <div className="flex items-center justify-end gap-0.5 min-w-[24px] opacity-0 group-hover/card:opacity-100 transition-opacity">
-                                  {node.items.length > 1 && idx > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleMoveItem(node.id, idx, -1)}
-                                      title="تحريك للأعلى"
-                                      className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer"
-                                    >
-                                      <ArrowUp className="w-2.5 h-2.5" />
-                                    </button>
-                                  )}
-                                  {node.items.length > 1 && idx < node.items.length - 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleMoveItem(node.id, idx, 1)}
-                                      title="تحريك للأسفل"
-                                      className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer"
-                                    >
-                                      <ArrowDown className="w-2.5 h-2.5" />
-                                    </button>
-                                  )}
-                                  {!isWritten && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openAyahPicker(
-                                        { mode: 'edit-item', nodeId: node.id, itemId: item.id },
-                                        item
-                                      )
-                                    }
-                                    title="تعديل الآية"
-                                    className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer"
-                                  >
-                                    <Edit3 className="w-2.5 h-2.5" />
-                                  </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDuplicateItem(node.id, item)}
-                                    title="تكرار الآية"
-                                    className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#161513] dark:hover:text-[#F3EFE7] cursor-pointer"
-                                  >
-                                    <Copy className="w-2.5 h-2.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteItem(node.id, item.id)}
-                                    title="حذف الآية"
-                                    className="w-5 h-5 rounded flex items-center justify-center text-[#8A857C] hover:text-[#B93829] cursor-pointer"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" />
-                                  </button>
+                              {isCover ? (
+                                /* long surah: her book with the surah's name, and the playback buttons */
+                                <div dir="ltr" className="flex items-center justify-between gap-3 py-1">
+                                  <SurahBookCover name={item.surahName} onClick={() => onOpenVerseInQuran?.(item.surahNumber, 1)} />
+                                  <div className="flex-1 flex flex-col items-end gap-2">
+                                    {editActions}
+                                    {controls}
+                                  </div>
                                 </div>
-                              </div>
-
-                              {/* Center Quranic Ayah with Ornate Brackets */}
-                              <div
-                                dir="rtl"
-                                className="my-2.5 flex items-center justify-center gap-2 px-1"
-                              >
-                                {!isWritten && <FlowAyahBracket
-                                  side="right"
-                                  className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
-                                />}
-                                {isCover?<button type="button" onClick={()=>onOpenVerseInQuran?.(item.surahNumber,1)} className="w-24 h-32 rounded-sm bg-neutral-900 text-white border-4 border-double border-white shadow-lg flex flex-col items-center justify-center gap-2 font-quran"><BookOpen size={22}/>سورة {item.surahName}</button>:isWritten ? (
-                                  <p className="font-alexandria text-[14px] leading-[2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text">
-                                    «{item.text}»
-                                  </p>
-                                ) : item.text ? (
-                                  <p
-                                    className={`font-quran text-[19px] leading-[2.2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text ${
-                                      isRun ? 'max-h-[232px] overflow-y-auto pe-1' : ''
-                                    }`}
-                                  >
-                                    {item.text}
-                                  </p>
-                                ) : (
-                                  <p className="font-alexandria text-[11.5px] text-center text-[#8A857C] py-3">
-                                    يُجلب النص من المصحف…
-                                  </p>
-                                )}
-                                {!isWritten && <FlowAyahBracket
-                                  side="left"
-                                  className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0"
-                                />}
-                              </div>
-
-                              {/* Card Bottom Row (LTR): [Rosette + Surah + Open in Quran] Left | [ReciterSwap Shuffle Repeat Play] Right */}
-                              <div
-                                dir="ltr"
-                                className="flex items-center justify-between gap-2 pt-0.5"
-                              >
-                                {isWritten ? (
-                                  isNote?<span className="text-xs">تعليمات</span>:<DuaRefsMark refs={item.refs} text={item.text} onChange={refs=>patchItem(node.id,item.id,{refs})}/>
-                                ) : (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openAyahPicker(
-                                        { mode: 'edit-item', nodeId: node.id, itemId: item.id },
-                                        item
-                                      )
-                                    }
-                                    title="تعديل السورة والآية"
-                                    className="inline-flex items-center gap-1.5 text-[#4A4742] dark:text-[#BDB6A8] hover:text-[#161513] dark:hover:text-[#F3EFE7] transition-colors cursor-pointer"
-                                  >
-                                    <FlowSurahRosette
-                                      number={item.ayahNumber}
-                                      className="w-4 h-4 text-[#4A4742] dark:text-[#BDB6A8]"
-                                    />
-                                    <span dir="rtl" className="font-quran text-[12px] leading-none">
-                                      {item.surahName}{isRun ? ` ${toAr(item.ayahNumber)}–${toAr(item.ayahEnd as number)}` : ''}
-                                    </span>
-                                  </button>
-
-                                  {onOpenVerseInQuran && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onOpenVerseInQuran(item.surahNumber, item.ayahNumber)
-                                      }
-                                      title={`فتح سورة ${item.surahName} آية ${item.ayahNumber} في المصحف`}
-                                      aria-label={`فتح في المصحف — ${item.surahName}`}
-                                      className="w-5 h-5 rounded flex items-center justify-center text-[#8B6F47] dark:text-[#C5A572] hover:bg-[#EFECE5] dark:hover:bg-[#2A2620] transition-colors cursor-pointer"
-                                    >
-                                      <BookOpen className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                  <VerseCheckMark verified={item.verified} onUseMushaf={() => handleUseMushafText(node.id, item)} />
-                                </div>
-                                )}
-
-                                {/* 4 Crisp Control Icons (Exact Order: ReciterSwap | Shuffle | Repeat | Play) */}
-                                <div className={'flex items-center gap-2.5 '+(isWritten?'hidden':'')}>
-                                  <button
-                                    type="button"
-                                    onClick={() => onToggleReciterSettings?.()}
-                                    title={`مجموعة القرّاء: ${activeGroupLabelAr}`}
-                                    aria-label="إعدادات القراء"
-                                    className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                                      showReciterSettings
-                                        ? 'text-[#4B79C8] dark:text-[#8BB0EC]'
-                                        : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
-                                    }`}
-                                  >
-                                    <FlowReciterSwapIcon className="w-3.5 h-3.5" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={toggleRotateReciter}
-                                    title={
-                                      playback.rotateReciterPerRep
-                                        ? 'تبديل القارئ مع كل تكرار: مفعّل'
-                                        : 'تفعيل تبديل القارئ مع كل تكرار'
-                                    }
-                                    aria-label="تبديل القارئ مع كل تكرار"
-                                    className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                                      playback.rotateReciterPerRep
-                                        ? 'text-[#4B79C8] dark:text-[#8BB0EC]'
-                                        : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
-                                    }`}
-                                  >
-                                    <Shuffle className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleGroupLoop(node.id)}
-                                    title={isLooped ? 'إيقاف التكرار المستمر' : 'تكرار مستمر'}
-                                    aria-label="تكرار مستمر"
-                                    className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                                      isLooped
-                                        ? 'text-[#4B79C8] dark:text-[#8BB0EC]'
-                                        : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8]'
-                                    }`}
-                                  >
-                                    <Repeat className="w-3 h-3" />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      isItemPlaying
-                                        ? stopPlayback()
-                                        : handleTogglePlayGroup(node, item.id)
-                                    }
-                                    title={isItemPlaying ? 'إيقاف' : 'تشغيل من هذه الآية'}
-                                    aria-label={isItemPlaying ? 'إيقاف' : 'تشغيل'}
-                                    className={`w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                                      isItemPlaying
-                                        ? 'text-[#4B79C8] dark:text-[#8BB0EC]'
-                                        : 'text-[#1A1917] dark:text-[#F3EFE7] hover:text-[#4B79C8]'
-                                    }`}
-                                  >
-                                    {isItemPlaying ? (
-                                      <Pause className="w-3 h-3 fill-current" />
+                              ) : (
+                                <>
+                                  <div dir="ltr" className="flex items-center justify-between gap-2 min-h-[18px]">
+                                    <span className="text-[13px] font-sans tabular-nums text-[#C6C3BD] dark:text-[#66615A] leading-none min-w-[20px] text-left">{idx + 1}</span>
+                                    {editActions}
+                                  </div>
+                                  <div dir="rtl" className="my-2 flex items-center justify-center gap-2 px-1">
+                                    {!isWritten && <FlowAyahBracket side="right" className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0" />}
+                                    {isWritten ? (
+                                      <p className={`font-alexandria text-[14px] leading-[2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text ${isNote ? 'text-[13px] text-[#4A4742] dark:text-[#CFC8BA]' : ''}`}>
+                                        {isNote ? item.text : `«${item.text}»`}
+                                      </p>
+                                    ) : item.text ? (
+                                      <p className={`font-quran text-[19px] leading-[2.2] text-center text-[#1B1A18] dark:text-[#F3EFE7] select-text ${isRun || isWholeSurah ? 'max-h-[232px] overflow-y-auto pe-1' : ''}`}>
+                                        {item.text}
+                                      </p>
                                     ) : (
-                                      <Play className="w-3 h-3 fill-current" />
+                                      <p className="font-alexandria text-[11.5px] text-center text-[#8A857C] py-3">يُجلب النص من المصحف…</p>
                                     )}
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* RIGHT-ATTACHED BLUE REPETITION BADGE ("7 X") */}
-                            <div
-                              dir="ltr"
-                              data-rep-popover="true"
-                              className="absolute left-full top-1/2 -translate-y-1/2 flex items-center z-20"
-                            >
-                              {/* Crisp Horizontal Blue Connector Line */}
-                              <div className="w-[22px] h-[1.5px] bg-[#85A5DB] dark:bg-[#557BC0] shrink-0" />
-
-                              {/* Cornflower-Blue "7 X" Pill Button */}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setOpenRepBadgeKey((cur) => (cur === repKey ? null : repKey))
-                                }
-                                title="اضغط لتعديل عدد مرات التكرار"
-                                className={`min-w-[50px] h-[38px] px-2.5 rounded-[6px] text-[#FFFFFF] text-[13.5px] font-sans font-semibold tabular-nums flex items-center justify-center shadow-xs transition-all cursor-pointer whitespace-nowrap ${
-                                  isAyahPlayingHere
-                                    ? 'bg-[#4E78C7] ring-2 ring-[#85A5DB]/50'
-                                    : 'bg-[#85A5DB] hover:bg-[#7093D2] dark:bg-[#557BC0] dark:hover:bg-[#668BD0]'
-                                }`}
-                              >
-                                {isAyahPlayingHere && activePlayback
-                                  ? `${activePlayback.entry.repIndex}/${activePlayback.entry.totalReps}`
-                                  : `${item.repetitions} X`}
-                              </button>
-
-                              {/* Quick Inline Repetition Stepper Popover */}
-                              {isRepOpen && (
-                                <div
-                                  dir="rtl"
-                                  className="absolute left-full top-1/2 -translate-y-1/2 ml-2 w-[176px] rounded-xl bg-[#FFFFFF] dark:bg-[#1E1C19] border border-[#E5E1D8] dark:border-[#302D28] shadow-xl p-2.5 space-y-2 z-50"
-                                >
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span className="text-[10.5px] font-alexandria font-bold text-[#4A4742] dark:text-[#CFC8BA]">
-                                      عدد التكرار
-                                    </span>
-                                    <div
-                                      dir="ltr"
-                                      className="inline-flex items-center rounded-md border border-[#E5E1D8] dark:border-[#34302A] bg-[#FAF9F6] dark:bg-[#161513]"
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleSetItemReps(
-                                            node.id,
-                                            item.id,
-                                            (item.repetitions || 1) - 1
-                                          )
-                                        }
-                                        className="w-6 h-6 flex items-center justify-center text-[#5F5B54] dark:text-[#B8B0A2] hover:text-[#161513] cursor-pointer"
-                                      >
-                                        <Minus className="w-3 h-3" />
-                                      </button>
-                                      <span className="min-w-[26px] text-center text-xs font-mono font-bold tabular-nums text-[#1A1917] dark:text-[#F3EFE7]">
-                                        {item.repetitions}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleSetItemReps(
-                                            node.id,
-                                            item.id,
-                                            (item.repetitions || 1) + 1
-                                          )
-                                        }
-                                        className="w-6 h-6 flex items-center justify-center text-[#5F5B54] dark:text-[#B8B0A2] hover:text-[#161513] cursor-pointer"
-                                      >
-                                        <Plus className="w-3 h-3" />
-                                      </button>
-                                    </div>
+                                    {!isWritten && <FlowAyahBracket side="left" className="w-4 h-7 text-[#2A2825]/80 dark:text-[#E8E2D6]/80 shrink-0" />}
                                   </div>
-
-                                  <div dir="ltr" className="grid grid-cols-3 gap-1">
-                                    {QUICK_REP_PRESETS.map((preset) => (
-                                      <button
-                                        key={preset}
-                                        type="button"
-                                        onClick={() => {
-                                          handleSetItemReps(node.id, item.id, preset);
-                                          setOpenRepBadgeKey(null);
-                                        }}
-                                        className={`h-6 rounded-md text-[11px] font-sans font-semibold tabular-nums transition-colors cursor-pointer ${
-                                          item.repetitions === preset
-                                            ? 'bg-[#85A5DB] text-[#FFFFFF]'
-                                            : 'bg-[#F5F3EC] dark:bg-[#272420] text-[#4A4742] dark:text-[#CFC8BA] hover:bg-[#E8E4DA] dark:hover:bg-[#322E29]'
-                                        }`}
-                                      >
-                                        {preset} X
-                                      </button>
-                                    ))}
+                                  <div dir="ltr" className="flex items-center justify-between gap-2 pt-0.5 min-h-[20px]">
+                                    {isWritten ? (
+                                      isNote ? <span /> : <DuaRefsMark refs={item.refs} text={item.text} onChange={refs=>patchItem(node.id,item.id,{refs})}/>
+                                    ) : (
+                                      <div className="inline-flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => openAyahPicker({ mode: 'edit-item', nodeId: node.id, itemId: item.id }, item)}
+                                          title="تعديل السورة والآية"
+                                          className="inline-flex items-center gap-1.5 text-[#4A4742] dark:text-[#BDB6A8] hover:text-[#161513] dark:hover:text-[#F3EFE7] transition-colors cursor-pointer"
+                                        >
+                                          <FlowSurahRosette number={item.ayahNumber} className="w-4 h-4 text-[#4A4742] dark:text-[#BDB6A8]" />
+                                          <span dir="rtl" className="font-quran text-[12px] leading-none">
+                                            {item.surahName}{isRun ? ` ${toAr(item.ayahNumber)}–${toAr(item.ayahEnd as number)}` : ''}
+                                          </span>
+                                        </button>
+                                        {onOpenVerseInQuran && (
+                                          <button
+                                            type="button"
+                                            onClick={() => onOpenVerseInQuran(item.surahNumber, item.ayahNumber)}
+                                            title={`فتح سورة ${item.surahName} آية ${item.ayahNumber} في المصحف`}
+                                            aria-label={`فتح في المصحف — ${item.surahName}`}
+                                            className="w-5 h-5 rounded flex items-center justify-center text-[#8B6F47] dark:text-[#C5A572] hover:bg-[#EFECE5] dark:hover:bg-[#2A2620] transition-colors cursor-pointer"
+                                          >
+                                            <BookOpen className="w-3 h-3" />
+                                          </button>
+                                        )}
+                                        <VerseCheckMark verified={item.verified} onUseMushaf={() => handleUseMushafText(node.id, item)} />
+                                      </div>
+                                    )}
+                                    {controls}
                                   </div>
-                                </div>
+                                </>
                               )}
-                            </div>
+                            </FlowLayeredCard>
                           </div>
                         </React.Fragment>
                       );
                     })
                   )}
 
-                  {/* Bottom Vertical Blue Stem into Group Playback Pill */}
-                  <div
-                    className={`w-[3.5px] h-[34px] transition-colors ${
-                      isGroupScopePlaying
-                        ? 'bg-[#5B85CF] dark:bg-[#7CA0DE]'
-                        : 'bg-[#85A5DB] dark:bg-[#557BC0]'
-                    }`}
-                  />
-
-                  {/* ======================================================= */}
-                  {/* 3. BOTTOM GROUP SEQUENTIAL PLAYBACK PILL BAR            */}
-                  {/* ======================================================= */}
-                  <div
-                    dir="ltr"
-                    className={`w-full h-[50px] rounded-full bg-[#FFFFFF] dark:bg-[#1D1B18] border transition-all flex items-center justify-center gap-6 px-6 ${
-                      isGroupScopePlaying
-                        ? 'border-[#85A5DB] dark:border-[#6B90D3] shadow-[0_6px_20px_-6px_rgba(133,165,219,0.45)]'
-                        : 'border-[#EEECE5] dark:border-[#2A2722] shadow-[0_3px_14px_rgba(22,21,19,0.04)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onToggleReciterSettings?.()}
-                      title={`إعدادات القراء (${activeGroupLabelAr})`}
-                      aria-label="إعدادات القراء"
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                        showReciterSettings
-                          ? 'text-[#4B79C8] dark:text-[#8BB0EC] bg-[#85A5DB]/12'
-                          : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8] hover:bg-[#F5F3EC] dark:hover:bg-[#282520]'
-                      }`}
-                    >
-                      <FlowReciterSwapIcon className="w-[18px] h-[18px]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={toggleRotateReciter}
-                      title={
-                        playback.rotateReciterPerRep
-                          ? 'تبديل القارئ مع كل تكرار: مفعّل'
-                          : 'تبديل القارئ مع كل تكرار: متوقف'
-                      }
-                      aria-label="تبديل القارئ مع كل تكرار"
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                        playback.rotateReciterPerRep
-                          ? 'text-[#4B79C8] dark:text-[#8BB0EC] bg-[#85A5DB]/12'
-                          : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8] hover:bg-[#F5F3EC] dark:hover:bg-[#282520]'
-                      }`}
-                    >
-                      <Shuffle className="w-[16px] h-[16px]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleGroupLoop(node.id)}
-                      title={isLooped ? 'إيقاف التكرار المستمر للمجموعة' : 'تكرار مستمر للمجموعة'}
-                      aria-label="تكرار مستمر للمجموعة"
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                        isLooped
-                          ? 'text-[#4B79C8] dark:text-[#8BB0EC] bg-[#85A5DB]/12'
-                          : 'text-[#242320] dark:text-[#E5DFD3] hover:text-[#4B79C8] hover:bg-[#F5F3EC] dark:hover:bg-[#282520]'
-                      }`}
-                    >
-                      <Repeat className="w-[16px] h-[16px]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePlayGroup(node)}
-                      title={
-                        isGroupScopePlaying
-                          ? 'إيقاف التلاوة المتتابعة'
-                          : 'تشغيل المجموعة بالتتابع (البسملة مرة واحدة في البداية)'
-                      }
-                      aria-label={isGroupScopePlaying ? 'إيقاف التلاوة' : 'تشغيل المجموعة بالتتابع'}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                        isGroupScopePlaying
-                          ? 'text-[#4B79C8] dark:text-[#8BB0EC] bg-[#85A5DB]/15'
-                          : 'text-[#1A1917] dark:text-[#F3EFE7] hover:text-[#4B79C8] hover:bg-[#F5F3EC] dark:hover:bg-[#282520]'
-                      }`}
-                    >
-                      {isGroupScopePlaying ? (
-                        <Pause className="w-[16px] h-[16px] fill-current" />
-                      ) : (
-                        <Play className="w-[16px] h-[16px] fill-current" />
-                      )}
-                    </button>
-                  </div>
-
+                  {/* stem into the gathered group */}
+                  <div className={`w-[2px] h-[30px] transition-colors ${isGroupScopePlaying ? 'bg-[#5B85CF] dark:bg-[#7CA0DE]' : 'bg-[#3A3A3A] dark:bg-[#8C857A]'}`} />
                   </>}
+
+                  {/* ======================================================= */}
+                  {/* The cards gathered: dark folder (5) + frosted glass (6) */}
+                  {/* ======================================================= */}
+                  <FlowGatheredStack
+                    isDark={isDark}
+                    active={isNodePlaying || isDragging}
+                    onPointerDown={(e) => {
+                      if ((e.target as HTMLElement).closest('button,input')) return;
+                      handleNodeDragStart(e, node);
+                    }}
+                    cards={node.items.map((it) => {
+                      const meta = SURAHS_META.find((m) => m.number === it.surahNumber);
+                      const k: FlowKind =
+                        it.kind === 'note' ? 'note'
+                        : it.kind === 'dua' ? 'dua'
+                        : it.ayahNumber === 1 && meta && (it.ayahEnd ?? 1) === meta.versesCount ? 'surah'
+                        : it.ayahEnd != null && it.ayahEnd !== it.ayahNumber ? 'ayat'
+                        : 'ayah';
+                      return { kind: k, count: it.repetitions || 1, surahName: k === 'surah' && (it.ayahEnd ?? 1) > 15 ? it.surahName : undefined };
+                    })}
+                  >
+                    {/* group actions */}
+                    <div dir="ltr" className="absolute top-2 left-3 right-3 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => openAyahPicker({ mode: 'add-to-group', nodeId: node.id })}
+                        title="إضافة بطاقة أو استيراد صورة"
+                        aria-label="إضافة بطاقة إلى المجموعة"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#2B2B2B] dark:text-[#EDE7DB] hover:bg-white/50 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4 stroke-[2.2]" />
+                      </button>
+                      <div className="flex items-center gap-0.5 opacity-70 hover:opacity-100 transition-opacity">
+                        <button type="button" onClick={() => handleAddGroupBranch(node.id)} title="تفريع مجموعة أسفلها" className="w-6 h-6 rounded-md flex items-center justify-center text-[#4A4742] dark:text-[#CFC8BA] hover:text-[#4B79C8] cursor-pointer">
+                          <GitBranchPlus className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => handleDuplicateGroup(node)} title="تكرار المجموعة" className="w-6 h-6 rounded-md flex items-center justify-center text-[#4A4742] dark:text-[#CFC8BA] hover:text-[#161513] cursor-pointer">
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        {nodes.length > 1 && (
+                          <button type="button" onClick={() => handleDeleteGroup(node)} title="حذف المجموعة" className="w-6 h-6 rounded-md flex items-center justify-center text-[#4A4742] dark:text-[#CFC8BA] hover:text-[#B93829] cursor-pointer">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* the group's name */}
+                    {editingTitleNodeId === node.id ? (
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingTitleDraft}
+                        onChange={(e) => setEditingTitleDraft(e.target.value)}
+                        onBlur={commitTitleEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') commitTitleEdit();
+                          if (e.key === 'Escape') setEditingTitleNodeId(null);
+                        }}
+                        className="w-full max-w-[230px] h-9 px-2.5 text-center rounded-lg bg-white/70 dark:bg-black/30 border border-[#85A5DB] text-[17px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE7] focus:outline-none"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTitleNodeId(node.id);
+                          setEditingTitleDraft(groupLabel(node.title, groupNumber));
+                        }}
+                        title="اضغطي لتعديل اسم المجموعة"
+                        className="text-center truncate max-w-[250px] text-[18px] font-alexandria font-semibold text-[#1A1917] dark:text-[#F3EFE7] hover:opacity-75 transition-opacity cursor-text"
+                      >
+                        {groupLabel(node.title, groupNumber)}
+                      </button>
+                    )}
+
+                    {/* group playback + open/fold */}
+                    <div dir="ltr" className="absolute bottom-2 left-3 right-3 flex items-center justify-between">
+                      <button
+                        type="button"
+                        title={folded[node.id] ? 'فتح المجموعة' : 'جمع البطاقات'}
+                        aria-expanded={!folded[node.id]}
+                        onClick={() => setFolded((prev) => ({ ...prev, [node.id]: !prev[node.id] }))}
+                        className="h-7 px-2 rounded-full flex items-center gap-1 text-[11px] font-alexandria text-[#2B2B2B] dark:text-[#EDE7DB] hover:bg-white/50 dark:hover:bg-white/10 cursor-pointer"
+                      >
+                        <FolderOpen size={14} />
+                        <ChevronDown size={12} className={folded[node.id] ? 'rotate-180' : ''} />
+                        <span>{folded[node.id] ? 'فتح' : 'جمع'}</span>
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupLoop(node.id)}
+                          aria-pressed={isLooped}
+                          title={isLooped ? 'إيقاف التكرار المستمر للمجموعة' : 'تكرار مستمر للمجموعة'}
+                          aria-label="تكرار مستمر للمجموعة"
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${isLooped ? 'text-[#4B79C8] bg-[#85A5DB]/15' : 'text-[#242320] dark:text-[#E5DFD3] hover:bg-white/50 dark:hover:bg-white/10'}`}
+                        >
+                          <Repeat className="w-[15px] h-[15px]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlayGroup(node)}
+                          title={isGroupScopePlaying ? 'إيقاف التلاوة المتتابعة' : 'تشغيل المجموعة بالتتابع'}
+                          aria-label={isGroupScopePlaying ? 'إيقاف التلاوة' : 'تشغيل المجموعة بالتتابع'}
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${isGroupScopePlaying ? 'text-white bg-[#171717]' : 'text-[#1A1917] dark:text-[#F3EFE7] hover:bg-white/50 dark:hover:bg-white/10'}`}
+                        >
+                          {isGroupScopePlaying ? <Pause className="w-[15px] h-[15px] fill-current" /> : <Play className="w-[15px] h-[15px] fill-current" />}
+                        </button>
+                      </div>
+                    </div>
+                  </FlowGatheredStack>
                   {/* Quiet Active Recitation Caption below Pill (only visible while playing) */}
                   {isNodePlaying && activePlayback && (
                     <div

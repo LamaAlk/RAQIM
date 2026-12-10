@@ -185,7 +185,7 @@ export const WelcomeGate: React.FC<{ deviceHasData?: boolean }> = ({ deviceHasDa
       className="absolute cursor-pointer rounded-md hover:bg-[#1E5A2A]/10" style={box(...m.box)} />)}
     <button type="button" onClick={() => explore()} aria-label="الاستكشاف بدون حساب" title="الاستكشاف بدون حساب" className="absolute cursor-pointer rounded-md hover:bg-black/5" style={box(1862, 36, 1916, 88)} />
     {/* the three parts on the left */}
-    {([['sahifa', 'مسطور', [215, 505, 300, 630]], ['stats', 'مرقوم', [430, 515, 530, 625]], ['library', 'المكتبة', [655, 530, 750, 635]]] as const).map(([id, label, b]) =>
+    {([['sahifa', 'مسطور', [215, 505, 300, 630]], ['stats', 'مرقوم', [430, 515, 530, 625]], ['library', 'محفوظ', [655, 530, 750, 635]]] as const).map(([id, label, b]) =>
       <button key={id} type="button" onClick={() => explore(id)} aria-label={`استكشاف ${label} بدون حساب`} title={label} className="absolute cursor-pointer rounded-xl hover:bg-black/5" style={box(b[0], b[1], b[2], b[3])} />)}
 
     {/* ───── sign in ───── */}

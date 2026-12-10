@@ -66,8 +66,8 @@ export const TarteelOverlay: React.FC<{ mode: TarteelMode | null; onClose: () =>
         <button
           type="button"
           onClick={onClose}
-          aria-label="إغلاق والرجوع إلى المكتبة"
-          title="رجوع للمكتبة"
+          aria-label="إغلاق والرجوع إلى محفوظ"
+          title="رجوع إلى محفوظ"
           className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer text-[#1A1917] dark:text-[#F3EFE6]"
         >
           <X className="w-4 h-4" />
