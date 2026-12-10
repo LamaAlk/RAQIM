@@ -1342,6 +1342,39 @@ if (ADMIN) {
     nr.render(ns, nc);
   })();
 }
+// ── the forbidden zone (Lama, 10 Dec): nothing below the table's front edge may ever come into the picture, and the
+// camera never goes under the table top. When the view reaches the zone, the camera turns away from it: it lifts its
+// gaze just enough that the bottom of the screen meets the front edge (corners included), keeping its place. ──
+const FORBID = { topY: .91, frontZ: 1.7, t: 0 };
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+function bottomSafe(pos, dir) {   // do all bottom rays (left, middle, right) stay on or behind the front edge?
+  _m.lookAt(pos, _v.copy(pos).add(dir), UPY); _q.setFromRotationMatrix(_m);
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), th = tv * camera.aspect;
+  for (const x of [-1, 0, 1]) {
+    const r = new THREE.Vector3(x * th, -tv, -1).normalize().applyQuaternion(_q);
+    if (r.y >= -1e-6) continue;   // looks level or up: it never meets the floor of the void
+    const t = (FORBID.topY - pos.y) / r.y, z = pos.z + r.z * t, xh = pos.x + r.x * t;
+    if (z > FORBID.frontZ + 1e-3) return false;
+  }
+  return true;
+}
+function guardView() {
+  if (performance.now() - FORBID.t > 500) {   // where the table is now (it can be moved)
+    FORBID.t = performance.now(); const T = new THREE.Box3().setFromObject(table);
+    if (!T.isEmpty()) { FORBID.topY = T.max.y; FORBID.frontZ = T.max.z; }
+  }
+  const pos = camera.position;
+  if (pos.y < FORBID.topY + .15) { const dy = FORBID.topY + .15 - pos.y; pos.y += dy; controls.target.y += dy; }   // never under the table top
+  const off = new THREE.Vector3().subVectors(controls.target, pos), dist = off.length(), dir = off.clone().normalize();
+  if (bottomSafe(pos, dir)) return;
+  // lift the gaze: search between the current pitch and the one whose bottom edge is level (always safe)
+  const h = new THREE.Vector3(dir.x, 0, dir.z); if (h.lengthSq() < 1e-8) h.set(0, 0, -1); h.normalize();
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  let lo = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)), hi = Math.atan(tv) + .001;
+  const at = a => h.clone().multiplyScalar(Math.cos(a)).addScaledVector(UPY, Math.sin(a));
+  for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (bottomSafe(pos, at(mid))) hi = mid; else lo = mid; }
+  controls.target.copy(pos).addScaledVector(at(hi), dist); controls.update();
+}
 // looking through a camera: the view glides (0.9 s) to it, then that camera follows the orbit
 let glide = null;
 function lookThrough(rig) {
@@ -1374,7 +1407,7 @@ function syncCamRig() {
   if (changed && ADMIN) { clearTimeout(camSaveTimer); camSaveTimer = setTimeout(() => publishLook(lookState()).catch(() => {}), 1500); }   // her camera's place is kept
 }
 renderer.setAnimationLoop(() => {
-  if (!stepGlide()) syncCamRig();
+  const gliding = stepGlide(); guardView(); if (!gliding) syncCamRig();
   followLamp();
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
