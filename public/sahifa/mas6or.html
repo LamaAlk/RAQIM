@@ -202,7 +202,7 @@
 <div id="tabsWrap"><nav id="tabs" role="tablist"><button type="button" role="tab" data-tab="props">الخصائص</button><button type="button" role="tab" data-tab="camera">الكاميرا</button><button type="button" role="tab" data-tab="lights">الإضاءات</button><button type="button" role="tab" data-tab="materials">الخامات</button></nav>
 <div class="tab" data-tab="props" role="tabpanel"><div id="bar" hidden>
   <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
-  <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="stAdd" title="محطة وقوف للكاميرا عند النقطة التي تنظرين إليها الآن">+ محطة</button><button type="button" class="glass" id="stDel" disabled>حذف المحطة</button><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
+  <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="stAdd" title="محطة وقوف للكاميرا عند النقطة التي تنظرين إليها الآن">+ محطة</button><button type="button" class="glass" id="stSave" disabled title="يحفظ منظر الكاميرا الحالي لهذه المحطة">حفظ منظر المحطة</button><button type="button" class="glass" id="stDel" disabled>حذف المحطة</button><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
 </div><div id="outl" hidden></div></div>
 <div class="tab" data-tab="camera" role="tabpanel"><aside id="info"></aside></div>
 <div class="tab" data-tab="lights" role="tabpanel"><div id="lightsHost"></div></div>
@@ -626,20 +626,23 @@ function makeStation(p) {
   stationsGroup.add(o); return o;
 }
 let stationSeq = 0;
-function addStation(p, id, name) {
+// a station is a camera view: where the camera stands (cam.pos) and what it looks at (cam.target, where the circle is)
+function addStation(p, id, name, cam) {
   id ??= ++stationSeq; stationSeq = Math.max(stationSeq, id);
   const key = 'station:' + id, o = makeStation(p); o.name = key; o.userData.label = name || '';
+  o.userData.cam = cam || null;
   EDITABLE[key] = o; NAMES[key] = name || 'محطة ' + id;
   return key;
 }
-for (const st of look?.stations || []) addStation(st.p, st.id, st.name);
+for (const st of look?.stations || []) addStation(st.p, st.id, st.name, st.cam);
 // her named stations (10 Dec): the board's two halves and three along the table — added once; after that her list stands
 if (!look?.stationsSeeded) {
   const named = new Set((look?.stations || []).map(s => s.name));
-  for (const [name, p] of [['محطة السبورة', [-1.5, 3.6, -1.0]], ['محطة الطاولة 1', [-3, .91, .34]], ['محطة الطاولة 2', [0, .91, .34]], ['محطة الطاولة 3', [3, .91, .34]], ['محطة السبورة 2', [1.5, 3.6, -1.0]]])
-    if (!named.has(name)) addStation(p, undefined, name);
+  const front = (p, d) => ({ pos: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], target: p });   // a first view: in front, a little above
+  for (const [name, p, d] of [['محطة السبورة', [-1.5, 3.6, -1.0], [0, .4, 6]], ['محطة الطاولة 1', [-3, .91, .34], [0, 4.5, 4]], ['محطة الطاولة 2', [0, .91, .34], [0, 4.5, 4]], ['محطة الطاولة 3', [3, .91, .34], [0, 4.5, 4]], ['محطة السبورة 2', [1.5, 3.6, -1.0], [0, .4, 6]]])
+    if (!named.has(name)) addStation(p, undefined, name, front(p, d));
 }
-const stationList = () => Object.keys(EDITABLE).filter(k => k.startsWith('station:')).map(k => ({ id: +k.split(':')[1], name: EDITABLE[k].userData.label || undefined, p: EDITABLE[k].position.toArray().map(v => +v.toFixed(4)) }));
+const stationList = () => Object.keys(EDITABLE).filter(k => k.startsWith('station:')).map(k => ({ id: +k.split(':')[1], name: EDITABLE[k].userData.label || undefined, p: EDITABLE[k].position.toArray().map(v => +v.toFixed(4)), cam: EDITABLE[k].userData.cam || undefined }));
 const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
 const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
 for (const [k, t] of Object.entries(look?.shapes || {})) if (k !== 'camera' && !k.startsWith('station:') && EDITABLE[k] && t?.p) put(EDITABLE[k], t);
@@ -678,6 +681,7 @@ function showNums() {
 }
 function setMode(m) { m = m === 'scale' ? 'scale' : 'translate'; gizmos.forEach(g => { if (!g.isRing) g.setMode(m); }); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
 function select(key) {
+  if (key?.startsWith('station:') && EDITABLE[key] !== selected) goStation(key);   // pressing a station takes the camera to its view
   selected = key ? EDITABLE[key] : null;
   gAttach(selected);
   if (selected === camRig) { gizmo.detach(); gizmoRing.detach(); }   // the 3D pane looks through the camera: its arrows are in the top and front panes
@@ -1163,19 +1167,29 @@ if (!ADMIN) ptNote.hidden = true;
 let glide = null;
 function goStation(key) {
   const o = EDITABLE[key]; if (!o) return;
-  const d = new THREE.Vector3().subVectors(camera.position, controls.target);
-  glide = { t0: performance.now(), fromT: controls.target.clone(), toT: o.position.clone(), d };
+  const c = o.userData.cam, toT = c ? new THREE.Vector3(...c.target) : o.position.clone();
+  const toP = c ? new THREE.Vector3(...c.pos) : toT.clone().add(new THREE.Vector3().subVectors(camera.position, controls.target));
+  glide = { t0: performance.now(), fromT: controls.target.clone(), toT, fromP: camera.position.clone(), toP, fromF: camera.fov, toF: c?.fov ?? camera.fov };
 }
 function stepGlide() {
-  if (!glide) return; const k = Math.min(1, (performance.now() - glide.t0) / 800), e = k * k * (3 - 2 * k);
-  controls.target.lerpVectors(glide.fromT, glide.toT, e); camera.position.copy(controls.target).add(glide.d); controls.update();
-  if (k >= 1) glide = null;
+  if (!glide) return; const k = Math.min(1, (performance.now() - glide.t0) / 900), e = k * k * (3 - 2 * k);
+  controls.target.lerpVectors(glide.fromT, glide.toT, e); camera.position.lerpVectors(glide.fromP, glide.toP, e);
+  if (Math.abs(glide.toF - glide.fromF) > .01) { camera.fov = glide.fromF + (glide.toF - glide.fromF) * e; camera.updateProjectionMatrix(); }
+  controls.update(); if (k >= 1) glide = null;
 }
 if (ADMIN) {
   const stDel = document.getElementById('stDel');
   document.getElementById('stAdd').onclick = () => { const key = addStation(controls.target.toArray()); ORIGIN[key] = { p: EDITABLE[key].position.toArray(), r: [0, 0, 0], s: [1, 1, 1] }; select(key); edited(); ptNote.textContent = 'أُضيفت محطة — حرّكيها بالأسهم'; };
+  const stSave = document.getElementById('stSave');
+  stSave.onclick = () => {
+    const key = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); if (!key?.startsWith('station:')) return;
+    const o = EDITABLE[key];
+    o.userData.cam = { pos: camera.position.toArray().map(v => +v.toFixed(4)), target: controls.target.toArray().map(v => +v.toFixed(4)), fov: +camera.fov.toFixed(2) };
+    o.position.copy(controls.target); o.updateMatrixWorld(true);   // the circle sits where the view looks
+    edited(); showNums(); ptNote.textContent = `حُفظ منظر «${NAMES[key]}»`;
+  };
   stDel.onclick = () => { const key = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); if (!key?.startsWith('station:')) return; select(null); stationsGroup.remove(EDITABLE[key]); delete EDITABLE[key]; delete NAMES[key]; edited(); refreshChips?.(); };
-  setInterval(() => { stDel.disabled = !(Object.keys(EDITABLE).find(k => EDITABLE[k] === selected) || '').startsWith('station:'); }, 300);
+  setInterval(() => { const on = (Object.keys(EDITABLE).find(k => EDITABLE[k] === selected) || '').startsWith('station:'); stDel.disabled = stSave.disabled = !on; }, 300);
 }
 // the camera and its rig stay one: whichever moved last leads
 const rigWas = { p: camRig.position.clone(), q: camRig.quaternion.clone() };
