@@ -1408,8 +1408,9 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
   function field(label,obj,axis,min,max){
     const input=el('input',{type:'range',min,max,step:.01,style:'width:100%'});
     const value=el('span',{});panel.append(el('label',{style:'display:block'},label,' ',value,input));
-    fields.push(()=>{input.value=current()[obj][axis];value.textContent=Number(current()[obj][axis]).toFixed(2);});
-    input.oninput=()=>{const l=current();l[obj][axis]=Number(input.value);if(obj==='position')l.position.y=Math.min(hi.y,Math.max(lo.y,l.position.y));changed();sync();};
+    const vector = l => obj === 'target' ? l.target.position : l.position;
+    fields.push(()=>{const n=vector(current())[axis];input.value=n;value.textContent=n.toFixed(2);});
+    input.oninput=()=>{if(inspect.on)setInspection(false,false);const l=current();vector(l)[axis]=Number(input.value);if(obj==='position')l.position.y=Math.min(hi.y,Math.max(lo.y,l.position.y));changed();sync();};
   }
   panel.append(el('h4',{},'الموضع الأفقي'));
   field('يمين / يسار','position','x',lo.x,hi.x);field('أمام / خلف','position','z',lo.z,hi.z);
@@ -1419,7 +1420,7 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
   const intensity=el('input',{type:'range',min:0,max:40,step:.05,style:'width:100%'});
   const color=el('input',{type:'color'}); const power=el('input',{type:'checkbox'}); const lastPower=new WeakMap();
   panel.append(el('label',{},'تشغيل المصدر ',power),el('label',{},'الشدة',intensity),el('label',{},'اللون ',color));
-  power.onchange=()=>{const l=current(); if(inspect.on)setInspection(false,false); if(power.checked)l.intensity=lastPower.get(l)|| (l===deskLamp?LIGHTS[lightKey].desk:1); else {if(l.intensity>0)lastPower.set(l,l.intensity);l.intensity=0;}changed();sync();};
+  power.onchange=()=>{const l=current(); if(inspect.on)setInspection(false,false); if(power.checked)l.intensity=lastPower.get(l) || (l===deskLamp ? (LIGHTS[lightKey].desk || 9) : 1); else {if(l.intensity>0)lastPower.set(l,l.intensity);l.intensity=0;}changed();sync();};
   intensity.oninput=()=>{if(inspect.on)setInspection(false,false);current().intensity=Number(intensity.value);changed();sync();};color.oninput=()=>{if(inspect.on)setInspection(false,false);current().color.set(color.value);changed();};
   function sync(){fields.forEach(f=>f());intensity.value=current().intensity;power.checked=current().intensity>0;color.value='#'+current().color.getHexString();}
   select.onchange=sync;
