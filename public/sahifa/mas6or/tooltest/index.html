@@ -492,6 +492,16 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 .ztool.on{border-color:#c9b27a;background:#46412f;color:#fff}
 .ztool .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px;border:1px solid #888}
 #zWork{gap:4px}
+.zsteps{display:flex;gap:4px}
+.zsteps button{flex:1;background:#333;border:1px solid var(--line);border-radius:9px;padding:4px 6px;font-size:10.5px;cursor:pointer;color:var(--mut)}
+.zsteps button.on{border-color:#c9b27a;background:#46412f;color:#fff}
+.zsteps button.done{color:#cfe8c8;border-color:#5f7f58}
+.zsteps button.done::after{content:' ✓'}
+.zstepbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:10px;background:var(--pn2);border-radius:9px;padding:4px 8px}
+.zstepbar[hidden]{display:none}
+.zstepbar input[type=range]{width:160px;accent-color:#c9b27a}
+.zstepbar input:not([type]),.zstepbar input[inputmode]{width:54px;text-align:center}
+.b.ok{background:#3f5a3a;border-color:#7fae74}
 #zBox{flex:1 1 0;position:relative;min-height:240px;border-radius:12px;background:repeating-conic-gradient(#2c2c2c 0 25%,#262626 0 50%) 0 0/16px 16px;overflow:hidden}
 #zCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #zStat{font-size:9.5px;color:var(--mut);min-height:14px}
@@ -534,6 +544,11 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 </section>
 
 <section class="pn" id="zWork">
+<div class="zsteps" id="zSteps"><button data-st="1">١ الصورة</button><button data-st="2">٢ قص الخلفية</button><button data-st="3">٣ الإطار والسماكة</button><button data-st="4">٤ التضاريس</button></div>
+<div class="zstepbar" id="zStep1"><button class="b" id="zStep1Add">أضيفي صورة (PNG أو JPG أو SVG)</button></div>
+<div class="zstepbar" id="zStep2" hidden><span>حساسية القص</span><input type="range" id="zCutTol" min="2" max="120"><output></output><label class="row"><input type="checkbox" id="zCutEdge"> من الأطراف فقط</label><button class="b" id="zCutNone">بدون قص</button><button class="b ok" id="zCutOk">اعتمدي القص ✓</button></div>
+<div class="zstepbar" id="zStep3" hidden><span>السطح الأول: إطار القصّة</span><label class="row">سماكته <input id="zThick" inputmode="decimal"> سم</label><label class="row">عرض الشكل <input id="zWidth" inputmode="decimal"> سم</label><button class="b ok" id="zFrameOk">اعتمدي الإطار ✓</button></div>
+<div class="zstepbar" id="zStep4" hidden><span class="hint" style="margin:0">التضاريس: المضلعات ومستويات البروز وفرش النحت من الأدوات.</span></div>
 <div class="seg" id="zMode"><button data-v="original">الأصل</button><button data-v="vector">فيكتور</button><button data-v="depth-groups">مستويات المنظور</button><button data-v="height-map">خريطة الارتفاعات</button><button data-v="sculpting">النحت</button></div>
 <div id="zBox"><canvas id="zCv" aria-label="مساحة العمل"></canvas></div>
 <div id="zStat"></div>
@@ -2500,7 +2515,8 @@ const ZN = {
   size: { max: 3, base: 2, w: 60, res: 2 },
   light: { az: 135, el: 45 },
   undo: [], redo: [],
-  shape: 'rect', holeD: 5, holes: [], att: [], emb: [], selHole: -1,   // the medal's outline, its holes, the hardware / thread in them, and the embroidery
+  shape: 'rect', holeD: 5, holes: [], att: [], emb: [], selHole: -1,
+  step: 1, fg: null, cut: { tol: 38, edgeOnly: true },   // her order: 1 picture → 2 agree the background cut → 3 the frame (silhouette) with its thickness → 4 the relief   // the medal's outline, its holes, the hardware / thread in them, and the embroidery
 };
 const ZRANGE = [[0, 30], [30, 60], [60, 100]], ZWORK = 256, ZMAXP = 50;
 const zg = id => $(id);
@@ -2512,10 +2528,38 @@ function zWorkImage(im) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
   ZN.W = W; ZN.H = H; ZN.src = g.getImageData(0, 0, W, H).data;
 }
+function zCut() {
+  const { W, H, src } = ZN, n = W * H, T = ZN.cut.tol * 1.7, bg = new Uint8Array(n); let r = 0, g = 0, b = 0, c = 0;
+  const at = i => [src[i * 4], src[i * 4 + 1], src[i * 4 + 2], src[i * 4 + 3]];
+  for (let x = 0; x < W; x++) for (const y of [0, H - 1]) { const p = at(y * W + x); r += p[0]; g += p[1]; b += p[2]; c++; } for (let y = 0; y < H; y++) for (const x of [0, W - 1]) { const p = at(y * W + x); r += p[0]; g += p[1]; b += p[2]; c++; } r /= c; g /= c; b /= c;
+  const isBg = i => { const p = at(i); return p[3] < 40 || Math.hypot(p[0] - r, p[1] - g, p[2] - b) <= T; };
+  if (ZN.cut.edgeOnly) { const q = []; for (let x = 0; x < W; x++) for (const y of [0, H - 1]) { const i = y * W + x; if (!bg[i] && isBg(i)) { bg[i] = 1; q.push(i); } } for (let y = 0; y < H; y++) for (const x of [0, W - 1]) { const i = y * W + x; if (!bg[i] && isBg(i)) { bg[i] = 1; q.push(i); } }
+    for (let h = 0; h < q.length; h++) { const p = q[h], x = p % W, y = (p - x) / W; for (const k of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (k >= 0 && !bg[k] && isBg(k)) { bg[k] = 1; q.push(k); } } }
+  else for (let i = 0; i < n; i++) bg[i] = isBg(i) ? 1 : 0;
+  const fg = new Uint8Array(n); for (let i = 0; i < n; i++) fg[i] = bg[i] ? 0 : 1;
+  const seen = new Uint8Array(n), min = n * 0.002; for (let i = 0; i < n; i++) { if (!fg[i] || seen[i]) continue; const comp = [i]; seen[i] = 1; for (let h = 0; h < comp.length; h++) { const p = comp[h], x = p % W, y = (p - x) / W; for (const k of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (k >= 0 && fg[k] && !seen[k]) { seen[k] = 1; comp.push(k); } } if (comp.length < min) for (const p of comp) fg[p] = 0; }
+  ZN.fg = fg;
+}
+function zSetStep(k) { ZN.step = k; zEnsureFlat(); if (k === 2) { if (!ZN.fg) zCut(); ZN.view = 'cut'; } if (k === 3) { ZN.shape = 'silhouette'; zMaskBuild(); zEmbBuild(); ZN.view = 'cut'; } if (k === 4 && !ZN.polys.length) zg('#zVec').click(); zRenderSteps(); zRenderProps(); if (ZN.final) zMeshUpdate(true); zDraw(); zSaveSoon(); }
+function zRenderSteps() {
+  $$('#zSteps [data-st]').forEach(b => { const k = +b.dataset.st; b.classList.toggle('on', k === ZN.step); b.classList.toggle('done', k < ZN.step); b.onclick = () => { if (k === 1 || ZN.W) zSetStep(k); }; });
+  for (const k of [1, 2, 3, 4]) zg('#zStep' + k).hidden = ZN.step !== k;
+  zg('#zCutTol').value = ZN.cut.tol; zg('#zCutTol').nextElementSibling.textContent = ZN.cut.tol; zg('#zCutEdge').checked = ZN.cut.edgeOnly;
+  zg('#zThick').value = fU(ZN.size.base); zg('#zWidth').value = fU(ZN.size.w);
+}
+zg('#zCutTol').oninput = e => { ZN.cut.tol = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; zCut(); zDraw(); };
+zg('#zCutTol').onchange = () => zSaveSoon(); zg('#zCutEdge').onchange = e => { ZN.cut.edgeOnly = e.target.checked; zCut(); zDraw(); zSaveSoon(); };
+zg('#zCutNone').onclick = () => { ZN.fg = new Uint8Array(ZN.W * ZN.H).fill(1); zDraw(); zSaveSoon(); };
+zg('#zCutOk').onclick = () => zSetStep(3);
+zg('#zThick').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.size.base = v; e.target.value = fU(ZN.size.base); zMeshUpdate(true); zSaveSoon(); };
+zg('#zWidth').onchange = e => { const v = inU(e.target.value); if (v > 0) ZN.size.w = v; e.target.value = fU(ZN.size.w); zMeshUpdate(true); zLight(); zSaveSoon(); };
+zg('#zFrameOk').onclick = () => zSetStep(4);
+zg('#zStep1Add').onclick = () => zg('#zIn').click();
 function zSegment(N) {
   const { W, H, src } = ZN, n = W * H, K = clamp(Math.round(N / 2) + 2, 3, 12);
   // a light blur first, so noise does not become pieces
   const px = new Float32Array(n * 3); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let r = 0, gg = 0, b = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = clamp(x + dx, 0, W - 1), Y = clamp(y + dy, 0, H - 1), i = (Y * W + X) * 4; r += src[i]; gg += src[i + 1]; b += src[i + 2]; c++; } const o = (y * W + x) * 3; px[o] = r / c; px[o + 1] = gg / c; px[o + 2] = b / c; }
+  if (ZN.fg) for (let i = 0; i < n; i++) if (!ZN.fg[i]) { px[i * 3] = 255; px[i * 3 + 1] = 0; px[i * 3 + 2] = 255; }
   const R = rng(5), cent = []; for (let k = 0; k < K; k++) { const i = Math.floor(R() * n) * 3; cent.push([px[i], px[i + 1], px[i + 2]]); }
   const asg = new Uint8Array(n);
   for (let it = 0; it < 10; it++) { const sum = cent.map(() => [0, 0, 0, 0]);
@@ -2648,6 +2692,7 @@ function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture'
   const { W, H } = ZN, m = new Uint8Array(W * H), cx = (W - 1) / 2, cy = (H - 1) / 2, rr = Math.min(W, H) / 2 * 0.98, ax = W / 2 * 0.98, ay = H / 2 * 0.98;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = 1;
     if (ZN.shape === 'circle') v = Math.hypot(x - cx, y - cy) <= rr ? 1 : 0; else if (ZN.shape === 'oval') v = ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 <= 1 ? 1 : 0;
+    else if (ZN.shape === 'silhouette' && ZN.fg) v = ZN.fg[i];
     else if (ZN.shape === 'image' && ZN.labels) { const p = ZN.polys[ZN.labels[i]]; v = p && p.depthGroup >= 1 ? 1 : 0; } m[i] = v; }
   const px = zMMpx(); for (const h of ZN.holes) { const r = h.d / 2 / px; for (let y = Math.max(0, Math.floor(h.y - r - 1)); y <= Math.min(H - 1, h.y + r + 1); y++) for (let x = Math.max(0, Math.floor(h.x - r - 1)); x <= Math.min(W - 1, h.x + r + 1); x++) if (Math.hypot(x - h.x, y - h.y) <= r) m[y * W + x] = 0; }
   ZN.mask = m; ZN.maskV = (ZN.maskV || 0) + 1;
@@ -2655,6 +2700,7 @@ function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture'
 function zOutline() {   // the medal's outer edge as a path (working pixels)
   const { W, H } = ZN, cx = (W - 1) / 2, cy = (H - 1) / 2, P = [];
   if (ZN.shape === 'rect') return [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
+  if (ZN.shape === 'silhouette' && ZN.fg) { const lab = new Int16Array(W * H); for (let i = 0; i < lab.length; i++) lab[i] = ZN.fg[i]; return zTrace(1, lab).vertices; }
   if (ZN.shape === 'circle' || ZN.shape === 'oval') { const ax = ZN.shape === 'circle' ? Math.min(W, H) / 2 * 0.98 : W / 2 * 0.98, ay = ZN.shape === 'circle' ? ax : H / 2 * 0.98; for (let k = 0; k < 180; k++) { const t = k / 180 * Math.PI * 2; P.push([cx + Math.cos(t) * ax, cy + Math.sin(t) * ay]); } return P; }
   const lab = new Int16Array(W * H); let any = false; for (let i = 0; i < lab.length; i++) { const p = ZN.polys[ZN.labels[i]]; lab[i] = p && p.depthGroup >= 1 ? 1 : 0; any ||= lab[i] === 1; }
   return any ? zTrace(1, lab).vertices : [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]];
@@ -2694,7 +2740,7 @@ function zMeshUpdate(rebuild) {
     const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w, maskV: ZN.maskV }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); if (!zMesh.fitted) zFit(); zMesh.fitted = true; }
   const { st, grid } = zMesh, pos = zMesh.g.attributes.position.array, col = zMesh.g.attributes.color.array, f = ZN.final, mx = ZN.size.max, W = ZN.W, eh = ZN.embH;
   const base = new THREE.Color(ZN.mode3 === '3d-relief' ? '#cfc8bc' : METALS[ZN.metal][1]).convertSRGBToLinear(), tmp = new THREE.Color();
-  for (let v = 0; v < grid.length / 2; v++) { const i = grid[v * 2], j = grid[v * 2 + 1], p = Math.min(ZN.H - 1, j * st) * W + Math.min(W - 1, i * st); pos[v * 6 + 2] = f[p] * mx + (eh ? eh[p] : 0);
+  for (let v = 0; v < grid.length / 2; v++) { const i = grid[v * 2], j = grid[v * 2 + 1], p = Math.min(ZN.H - 1, j * st) * W + Math.min(W - 1, i * st); pos[v * 6 + 2] = ZN.step < 4 ? 0 : f[p] * mx + (eh ? eh[p] : 0);
     let r = base.r, g = base.g, b = base.b; for (const L of ZN.embLayers || []) { const w = L.wt[p] * L.a; if (w <= 0) continue; tmp.copy(L.col).convertSRGBToLinear(); r = 1 - (1 - r) * (1 - tmp.r * w); g = 1 - (1 - g) * (1 - tmp.g * w); b = 1 - (1 - b) * (1 - tmp.b * w); }   // screen: always lighter, on any colour
     col.set([r, g, b, r, g, b], v * 6); }
   zMesh.g.attributes.position.needsUpdate = true; zMesh.g.attributes.color.needsUpdate = true; zMesh.g.computeVertexNormals(); zMesh.g.computeBoundingSphere(); zAttBuild();
@@ -2749,12 +2795,13 @@ function zDrawNow() {
   if (!ZN.W) { g.fillStyle = '#bbb'; g.font = `${12 * d}px sans-serif`; g.textAlign = 'center'; g.fillText('أضيفي صورة (PNG أو JPG أو SVG) ثم «حوّل إلى مضلعات»', zCv.width / 2, zCv.height / 2); return; }
   const k = Math.min(zCv.width / ZN.W, zCv.height / ZN.H) * 0.96, ox = (zCv.width - ZN.W * k) / 2, oy = (zCv.height - ZN.H * k) / 2; zGeom = { k, ox, oy };
   const V = ZN.view, img = document.createElement('canvas'); img.width = ZN.W; img.height = ZN.H; const ig = img.getContext('2d'), id = ig.createImageData(ZN.W, ZN.H);
-  if (V === 'original' || !ZN.labels) { for (let i = 0; i < ZN.W * ZN.H; i++) { id.data[i * 4] = ZN.src[i * 4]; id.data[i * 4 + 1] = ZN.src[i * 4 + 1]; id.data[i * 4 + 2] = ZN.src[i * 4 + 2]; id.data[i * 4 + 3] = 255; } }
+  if (V === 'cut') { for (let i = 0; i < ZN.W * ZN.H; i++) { const keep = !ZN.fg || ZN.fg[i]; id.data[i * 4] = ZN.src[i * 4]; id.data[i * 4 + 1] = ZN.src[i * 4 + 1]; id.data[i * 4 + 2] = ZN.src[i * 4 + 2]; id.data[i * 4 + 3] = keep ? 255 : 0; } }
+  else if (V === 'original' || !ZN.labels) { for (let i = 0; i < ZN.W * ZN.H; i++) { id.data[i * 4] = ZN.src[i * 4]; id.data[i * 4 + 1] = ZN.src[i * 4 + 1]; id.data[i * 4 + 2] = ZN.src[i * 4 + 2]; id.data[i * 4 + 3] = 255; } }
   else if (V === 'height-map' || V === 'sculpting') { for (let i = 0; i < ZN.W * ZN.H; i++) { const v = ZN.final[i] * 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; } }
   else { const gcol = [[26, 26, 26], [122, 122, 122], [242, 242, 242]]; for (let i = 0; i < ZN.W * ZN.H; i++) { const p = ZN.polys[ZN.labels[i]], c = V === 'depth-groups' && p ? gcol[p.depthGroup] : [255, 255, 255]; id.data[i * 4] = c[0]; id.data[i * 4 + 1] = c[1]; id.data[i * 4 + 2] = c[2]; id.data[i * 4 + 3] = 255; } }
   ig.putImageData(id, 0, 0); g.imageSmoothingEnabled = V !== 'vector' && V !== 'depth-groups'; g.drawImage(img, ox, oy, ZN.W * k, ZN.H * k);
   // the polygons as vector outlines (display only — never part of the height data)
-  if (ZN.polys.length && V !== 'height-map') { g.save(); g.translate(ox, oy); g.scale(k, k); g.lineJoin = 'round';
+  if (ZN.polys.length && V !== 'height-map' && V !== 'cut') { g.save(); g.translate(ox, oy); g.scale(k, k); g.lineJoin = 'round';
     ZN.polys.forEach((P, i) => { const path = new Path2D(); for (const L of [P.vertices, ...(P.holes || [])]) { L.forEach((p, j) => j ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath(); }
       g.lineWidth = (V === 'original' || V === 'sculpting' ? 1.2 : 1.6) / k * d; g.strokeStyle = V === 'sculpting' ? 'rgba(46,168,216,.7)' : V === 'original' ? 'rgba(255,60,60,.85)' : '#000'; g.stroke(path);
       if (i === ZN.sel) { g.lineWidth = 3 / k * d; g.strokeStyle = '#2ea8d8'; g.stroke(path); } });
@@ -2784,9 +2831,9 @@ zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()
 zg('#zRedo').onclick = () => { if (!ZN.redo.length) return; ZN.undo.push(zSnap()); zRestore(ZN.redo.pop()); };
 addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); zg('#zUndo').click(); } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); zg('#zRedo').click(); } });
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState() }; }
+  return { type: 'kitab-ornament', version: 1, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
 async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; zWorkImage(im);
-  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; await zRestoreAdd(P.add);
+  Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add);
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
 let zSaveT = 0; function zSaveSoon() { clearTimeout(zSaveT); zSaveT = setTimeout(() => idbSet('ornament', JSON.stringify(zProject())), 800); }
@@ -2889,7 +2936,7 @@ $$('#z3mode [data-v]').forEach(b => b.onclick = () => { ZN.mode3 = b.dataset.v; 
 zg('#zSideView').onclick = () => zFit(true); zg('#zTopView').onclick = () => zFit(false);
 zg('#zAdd').onclick = () => zg('#zIn').click();
 zg('#zIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
-  const im = await zLoadPicture(url); if (!im) { zStat('تعذّر فتح الصورة'); return; } ZN.srcURL = await fileToSmallURL(f, 900); zWorkImage(await zLoadPicture(ZN.srcURL)); ZN.polys = []; ZN.labels = null; ZN.sel = -1; ZN.view = 'original'; zRenderProps(); zDraw(); zg('#zVec').click(); };
+  const im = await zLoadPicture(url); if (!im) { zStat('تعذّر فتح الصورة'); return; } ZN.srcURL = await fileToSmallURL(f, 900); zWorkImage(await zLoadPicture(ZN.srcURL)); ZN.polys = []; ZN.labels = null; ZN.sel = -1; ZN.fg = null; ZN.final = null; ZN.delta = null; ZN.base = null; ZN.view = 'cut'; zSetStep(2); };
 zg('#zVec').onclick = () => { if (!ZN.W) return; zPush(); const n = zSegment(ZN.N); ZN.polys = zPolysFromLabels(n); zAutoClassify(); ZN.delta = new Float32Array(ZN.W * ZN.H); ZN.view = 'vector'; zRebuildAll(false); zRenderProps(); zSaveSoon(); };
 zg('#zAuto').onclick = () => { if (!ZN.polys.length) return; zPush(); zAutoClassify(); zReheight(); zStat(); zRenderProps(); ZN.view = 'depth-groups'; zDraw(); };
 for (const t of $$('#zProps .tabs .tab')) t.addEventListener('click', () => setTimeout(zRenderProps));
@@ -2930,7 +2977,8 @@ zg('#zxAlpha').onclick = async () => { if (!ZN.final) return; const c = document
   ST.relief.img = c.toDataURL('image/png'); ST.relief.on = true; ST.relief.mid = 0; await loadRelief(ST.relief.img); save(); renderRelief(); rebuildSoon(); zg('#zxMsg').textContent = 'انرسلت خريطة الارتفاعات للوحة Alpha في «البنية»'; };
 
 // ── the tab itself ──
-function zShow() { if (!zR) zInit3D(); zBind(); zRenderProps(); requestAnimationFrame(() => { zDraw(); zMeshUpdate(!zMesh); }); }
+function zShow() { if (!zR) zInit3D(); zBind(); zRenderProps(); zRenderSteps(); requestAnimationFrame(() => { zEnsureFlat(); zDraw(); zMeshUpdate(!zMesh); }); }
+function zEnsureFlat() { if (ZN.W && !ZN.final) { const n = ZN.W * ZN.H; ZN.final = new Float32Array(n); ZN.proc = new Float32Array(n); ZN.delta = new Float32Array(n); } }
 { const old = showSection; showSection = id => { $('#sZina').hidden = id !== '#sZina'; $('#tabZina').classList.toggle('on', id === '#sZina'); $('#tabZina').setAttribute('aria-selected', id === '#sZina'); if (id === '#sZina') { for (const [t, m] of [['#tabBunya', '#sBunya'], ['#tabPage', '#sPage']]) { $(t).classList.remove('on'); $(t).setAttribute('aria-selected', false); $(m).hidden = true; } zShow(); } else old(id); }; }
 $('#tabZina').onclick = () => showSection('#sZina'); $('#tabBunya').onclick = () => showSection('#sBunya'); $('#tabPage').onclick = () => showSection('#sPage');
 new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
