@@ -2590,3 +2590,23 @@ aside[aria-label="الشريط الجانبي"] :is(button, nav, div) { border-c
 aside[aria-label="الشريط الجانبي"] :is(button, nav, div)[class*="bg-[#FFFFFF]"]:not([class*="!bg-"]),
 aside[aria-label="الشريط الجانبي"] div[class*="bg-[#EFECE5]"] { background: transparent !important; box-shadow: none !important; }
 aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hover { background: rgba(255, 255, 255, 0.12) !important; }
+
+/* Aan_lama — «مصحف المدينة ١٤٤١»: the Complex's page drawing, and an invisible text layer on it
+   (selectable, copyable, found by the browser's search). */
+.raqim-m1441-page{position:relative;width:100%;max-height:100%;margin:0 auto;container-type:size;background:#fff;user-select:none}
+.raqim-m1441-img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.raqim-m1441-page.is-dark{background:#151515}
+.raqim-m1441-page.is-dark .raqim-m1441-img{filter:invert(.9) hue-rotate(180deg)}
+.raqim-m1441-wait{position:absolute;inset:8%;border-radius:6px;background:linear-gradient(90deg,#f1f1f1,#e6e6e6,#f1f1f1);background-size:200% 100%;animation:m1441w 1.4s linear infinite}
+.raqim-m1441-page.is-dark .raqim-m1441-wait{background:#222}
+@keyframes m1441w{to{background-position:-200% 0}}
+.raqim-m1441-failed{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:#888}
+.raqim-m1441-layer{position:absolute;inset:0;user-select:text;-webkit-user-select:text;font-family:'KFGQPC Uthmanic Script HAFS','Amiri Quran','Amiri',serif}
+.raqim-m1441-line{position:absolute;display:flex;align-items:center;justify-content:center;overflow:visible}
+.raqim-m1441-text{display:inline-block;width:max-content;white-space:nowrap;transform-origin:center;line-height:1;color:transparent;-webkit-text-fill-color:transparent}
+.raqim-m1441-layer ::selection{background:rgba(110,110,110,.32);color:transparent}
+.raqim-m1441-w.is-marked,.raqim-m1441-end.is-marked{background:rgba(120,120,120,.22);border-radius:3px}
+.raqim-m1441-w.is-pick,.raqim-m1441-end{cursor:pointer}
+.raqim-m1441-line.is-head [role=button]{cursor:pointer}
+.raqim-quran-spread .raqim-m1441-sheet{container-type:size;display:grid;place-items:center;padding:0;border:0;background:transparent}
+.raqim-m1441-sheet .raqim-m1441-page{width:min(100cqw,calc(100cqh * 0.69948));height:auto;box-shadow:0 1px 3px rgba(0,0,0,.08)}

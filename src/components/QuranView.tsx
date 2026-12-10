@@ -13,6 +13,8 @@ import {
 import { AppState } from '../types';
 import { SvgAyahRosette } from './SvgEffects';
 import { PageRail } from './PageRail';
+import { Mushaf1441Page } from './Mushaf1441Page';
+import { searchMushaf1441, type Mushaf1441Hit } from '../utils/mushaf1441';
 
 const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const toArIndic = (num: number): string =>
@@ -115,6 +117,17 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [zoom,setZoom]=useState(()=>{try{const z=Number(localStorage.getItem('raqim.mushaf.zoom'));return z>=.6&&z<=3?z:1}catch{return 1}});
   const [surahMenu,setSurahMenu]=useState<{number:number;x:number;y:number}|null>(null);
   const [showReport,setShowReport]=useState(false);
+  /** Aan_lama: «طبعة المجمع ١٤٤١» — the Complex's page drawings with a searchable text layer — or the text layout */
+  const [edition,setEdition]=useState<'kfgqpc1441'|'text'>(()=>{try{return localStorage.getItem('raqim.mushaf.edition')==='text'?'text':'kfgqpc1441'}catch{return 'kfgqpc1441'}});
+  const chooseEdition=(e:'kfgqpc1441'|'text')=>{setEdition(e);if(e==='kfgqpc1441')setMode('read');try{localStorage.setItem('raqim.mushaf.edition',e)}catch{/* private mode */}};
+  const [searchQ,setSearchQ]=useState('');
+  const [searchHits,setSearchHits]=useState<Mushaf1441Hit[]|null>(null);
+  const [searchKey,setSearchKey]=useState<string|null>(null);
+  useEffect(()=>{
+    const q=searchQ.trim();if(q.length<2){setSearchHits(null);return}
+    let alive=true;const t=window.setTimeout(()=>{void searchMushaf1441(q).then(h=>{if(alive)setSearchHits(h)}).catch(()=>{if(alive)setSearchHits([])})},220);
+    return()=>{alive=false;window.clearTimeout(t)};
+  },[searchQ]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const curTimerRef = useRef<number>(0);
@@ -393,6 +406,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
               const rows=sheet.number===page?rowsFirst:rowsSecond;
               const segments:Array<{surahNum:number;startsSurah:boolean;items:VerseItem[]}>= [];
               sheet.items.forEach(v=>{const number=Number(v.verse_key.split(':')[0]);const last=segments[segments.length-1];if(last?.surahNum===number)last.items.push(v);else segments.push({surahNum:number,startsSurah:v.verse_number===1,items:[v]})});
+              if(edition==='kfgqpc1441'){
+                const marked=new Set<string>([...Object.keys(chosen),...(highlightedVerseKey?[highlightedVerseKey]:[]),...(searchKey?[searchKey]:[])]);
+                return <article key={sheet.number} className="raqim-mushaf-sheet raqim-m1441-sheet min-w-0">
+                  <Mushaf1441Page page={sheet.number} isDark={isDark} markedKeys={marked} selecting={selecting}
+                    onVerseClick={key=>{const v=sheet.items.find(x=>x.verse_key===key);if(v)toggleVerse(v,sheet.number)}}
+                    onSurahClick={(n,e)=>setSurahMenu({number:n,x:e.clientX,y:e.clientY})}/>
+                </article>;
+              }
               return <article key={sheet.number} className={"mushaf-madinah-frame raqim-mushaf-sheet min-w-0 flex flex-col "+(rows?"raqim-mushaf-exact":"raqim-mushaf-fallback")} aria-label={'صفحة '+sheet.number}>
                 <header className="raqim-mushaf-pagehead flex items-center justify-between gap-1 text-xs font-quran shrink-0">
                   <span>الجزء {toArIndic(getJuzForPage(sheet.number))}</span>
@@ -423,10 +444,23 @@ export const QuranView: React.FC<QuranViewProps> = ({
           <button type="button" className="rounded border px-2 py-1 flex items-center gap-1" aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setChosen({});setSavedNotice('')}}><ListChecks size={15}/> {selecting?'إلغاء التحديد':'تحديد آيات'}</button>
           {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded bg-neutral-800 text-white px-3 py-1 disabled:opacity-40" onClick={saveChosen}>حفظ {Object.keys(chosen).length} آية في محفوظ</button>}
           {selecting&&<button type="button" disabled={!Object.keys(chosen).length} className="rounded border px-3 py-1 disabled:opacity-40 flex items-center gap-1" onClick={logChosen}><BookOpenCheck size={14}/> تسجيل قراءتها اليوم</button>}
+          <div role="group" aria-label="الطبعة" className="flex rounded border overflow-hidden">
+            <button type="button" aria-pressed={edition==='kfgqpc1441'} onClick={()=>chooseEdition('kfgqpc1441')} className={'px-2 py-1 '+(edition==='kfgqpc1441'?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')} title="صفحات مصحف المدينة كما رسمها مجمع الملك فهد، والنص قابل للتحديد والنسخ والبحث">طبعة المجمع ١٤٤١</button>
+            <button type="button" aria-pressed={edition==='text'} onClick={()=>chooseEdition('text')} className={'px-2 py-1 '+(edition==='text'?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>نص</button>
+          </div>
+          <div className="relative">
+            <input type="search" dir="rtl" value={searchQ} onChange={e=>setSearchQ(e.target.value)} placeholder="بحث في المصحف" aria-label="بحث في المصحف" className="w-40 rounded border px-2 py-1 bg-transparent"/>
+            {searchHits&&<div role="listbox" aria-label="نتائج البحث" className="absolute bottom-full mb-1 right-0 z-40 w-80 max-h-72 overflow-auto rounded-lg border bg-[#FAF9F6] dark:bg-[#191816] shadow-xl p-1 text-right">
+              {searchHits.length===0?<p className="p-2 text-neutral-500">لا نتائج</p>:searchHits.map(h=>{const name=SURAHS_META.find(m=>m.number===h.surah)?.name;return <button key={h.surah+':'+h.ayah} type="button" role="option" className="w-full text-right rounded px-2 py-1.5 hover:bg-[#EFECE5] dark:hover:bg-[#24211D]" onClick={()=>{setSearchKey(h.surah+':'+h.ayah);setSearchHits(null);handlePageChange(h.page)}}>
+                <span className="block text-[10px] text-neutral-500">سورة {name} · الآية {toArIndic(h.ayah)} · صفحة {toArIndic(h.page)}</span>
+                <span className="block font-quran text-[13px] leading-6 line-clamp-2">{h.text}</span>
+              </button>})}
+            </div>}
+          </div>
           <div role="group" aria-label="طريقة القراءة" className="flex rounded border overflow-hidden">
             {([['read','قراءة',null],['finger','بالإصبع',<Hand key="h" size={14}/>],['voice','تسميع بالصوت',<Mic key="m" size={14}/>]] as const).map(([id,label,icon])=>
               <button key={id} type="button" aria-pressed={mode===id} disabled={id!=='read'&&!modesAvailable}
-                onClick={()=>{tasmee.reset();setRevealed(new Set());fingerFrontier.current=null;setSelecting(false);setMode(id)}}
+                onClick={()=>{tasmee.reset();setRevealed(new Set());fingerFrontier.current=null;setSelecting(false);setMode(id);if(id!=='read')chooseEdition('text')}}
                 className={'px-2 py-1 flex items-center gap-1 disabled:opacity-40 '+(mode===id?'bg-neutral-800 text-white dark:bg-[#C5A572] dark:text-[#141311]':'')}>{icon}{label}</button>)}
           </div>
           {mode==='finger'&&<button type="button" className="rounded border px-2 py-1" onClick={()=>{setRevealed(new Set());fingerFrontier.current=null}}>إخفاء من جديد</button>}

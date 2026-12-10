@@ -1,0 +1,11 @@
+# مصحف المدينة ١٤٤١ — مصادر الملفات
+
+- `p/NNN.svg.gz` — صفحات المصحف كما رسمها مجمع الملك فهد لطباعة المصحف الشريف (ملفات Illustrator الرسمية
+  محوّلة إلى SVG): https://github.com/batoulapps/quran-svg (رخصة MIT للتحويل؛ حق النص والرسم للمجمع).
+  التعديل الوحيد: اللون الأخضر #bfe8c1 صار رمادياً بنفس الدرجة #dcdcdc، وضُغطت الملفات (gzip) بلا تغيير في الشكل.
+- `layout.json` — أي الكلمات على كل سطر من الأسطر الخمسة عشر: من بيانات QCF4 لطبعة ١٤٤١
+  https://github.com/MohamadHajjRabee/quran-qcf4 (MIT)، وارتفاع كل سطر وعرضه مقيس من رسم الصفحة نفسها.
+- `hafs.json` — نص المصحف آية آية بخط المجمع «KFGQPC Uthmanic Script HAFS v22»
+  (https://github.com/mustafa0x/qpc-fonts).
+
+قبل أي نشر تجاري يلزم إذن مجمع الملك فهد.
