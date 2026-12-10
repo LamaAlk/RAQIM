@@ -52,6 +52,8 @@
   #info td{padding:2px 4px;border-bottom:1px solid #ffffff0d;vertical-align:top}
   #info td:first-child{color:#bfa98f;white-space:nowrap}
   #info td:last-child{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+  #presentBtn{position:absolute;top:10px;left:10px;z-index:16;padding:8px 13px;border-radius:13px;font-size:12px;color:#e9d7bd}
+  #presentBtn[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
   #imgLayer{position:absolute;top:96px;left:10px;z-index:15;width:250px;border-radius:16px;padding:10px 12px;font-size:12px;display:grid;gap:6px}
   #imgLayer h5{margin:0;color:var(--gold2);font-size:12.5px;display:flex;align-items:center;gap:6px}
   #imgLayer h5 span{flex:1}
@@ -61,6 +63,9 @@
   #imgLayer .t{display:flex;flex-wrap:wrap;gap:5px}
   #imgLayer .t label{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffffff0d;cursor:pointer}
   #imgLayer button{padding:6px 10px;border-radius:10px;font-size:12px}
+  #imgLayer .px{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;padding:6px 8px;border-radius:10px;background:#ffffff08}
+  #imgLayer .px span{color:#a8937a}
+  #imgLayer .px b{direction:ltr;text-align:left;font-weight:500;color:var(--gold2);font-variant-numeric:tabular-nums}
   #imgLayer .thumb{width:34px;height:34px;border-radius:7px;object-fit:cover;background:#000}
   #imgLayer[data-empty] .needs{opacity:.35;pointer-events:none}
   #edit{position:absolute;top:10px;left:10px;z-index:15;display:flex;align-items:center;gap:4px;padding:6px;border-radius:18px}
@@ -185,6 +190,7 @@
     <div class="r"><label for="ilRot">تدوير</label><input type="range" id="ilRot" min="0" max="360" step="1" /><output id="ilRotO"></output></div>
     <div class="t"><label><input type="checkbox" id="ilMirH" />تكرار متعاكس أفقي</label><label><input type="checkbox" id="ilMirV" />متعاكس طولي</label></div>
     <div class="t"><label><input type="checkbox" id="ilFlipH" />عكس الصورة أفقياً</label><label><input type="checkbox" id="ilFlipV" />عكسها طولياً</label></div>
+    <div class="px"><span>الأصلي</span><b id="ilPxSrc">—</b><span>المعروض</span><b id="ilPxShow">—</b></div>
   </div>
 </div>
 <div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
@@ -940,6 +946,21 @@ function layerPanel() {
   };
   $('ilDrop').onclick = () => { const key = keyOf(); if (key) { dropLayer(key); draw(); } };
   for (const key of Object.keys(LAYERS)) getFile('layer:' + key).then(b => { if (b) { thumbs[key] = URL.createObjectURL(b); draw(); } }).catch(() => {});
+  // pixels: her photo's own size, and how many screen pixels one tile takes now (at the element's distance)
+  const pxPerMetre = o => {
+    const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()), d = camera.position.distanceTo(c);
+    const h = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+    return h / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * 5;   // 5 units = 1 m
+  };
+  setInterval(() => {
+    const key = keyOf(), b = layerSrc[key], L = LAYERS[key];
+    if (!key || el.hidden) return;
+    $('ilPxSrc').textContent = b ? `${b.width} × ${b.height} px` : '—';
+    if (!b || !L) { $('ilPxShow').textContent = '—'; return; }
+    const k = pxPerMetre(EDITABLE[key]), tw = L.size / 100, th = tw / (b.width / b.height);
+    const sw = Math.round(tw * k), sh = Math.round(th * k), r = Math.max(sw / b.width, sh / b.height);
+    $('ilPxShow').textContent = `${sw} × ${sh} px للبلاطة` + (r > 1 ? ' · أكبر من الأصلي' : '');
+  }, 300);
   refreshLayer = draw; draw();
 }
 async function loadStoredReferences() {
@@ -1084,13 +1105,40 @@ async function showAppSize() {
 console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
 
 applyMode(modeId);
+// ── presentation (Lama: at the published stage the picture must never be seen rendering, «لا ممنوع اطلاقا»):
+// the tracer works out of sight; the scene shows in its clean real-time form, and the traced picture comes in with a
+// soft fade only once it is finished (her sample count, at most 256). Moving the camera fades back, it never shows grain.
+// Visitors always get this; the admin edits with the live render and can preview the visitors' view (button «معاينة الزائر»).
+const PRESENT = { on: !ADMIN, alpha: 0, target: () => Math.min(256, Math.max(16, current?.render?.samples || 128)) };
+tracerPass.material.transparent = true;   // so the finished picture can fade in over the real-time one
+function present(moved) {
+  if (moved || dragging) { tracer.updateCamera(); PRESENT.alpha = Math.max(0, PRESENT.alpha - .2); }
+  const goal = PRESENT.target();
+  if (!dragging && tracer.samples < goal) { tracer.renderSample(); }
+  const done = !dragging && tracer.samples >= goal;
+  PRESENT.alpha = done ? Math.min(1, PRESENT.alpha + .06) : Math.max(0, PRESENT.alpha - .2);
+  rasterPass.enabled = PRESENT.alpha < 1;
+  tracerPass.map = tracer.target.texture; tracerPass.enabled = PRESENT.alpha > 0; tracerPass.opacity = PRESENT.alpha;
+  tracerPass.material.transparent = PRESENT.alpha < 1;
+  ptNote.hidden = true;
+}
+if (ADMIN) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'glass'; b.id = 'presentBtn'; b.textContent = 'معاينة الزائر';
+  b.title = 'كما يراه الزوار: الصورة النهائية فقط، بلا تصيير ظاهر';
+  b.onclick = () => { PRESENT.on = !PRESENT.on; PRESENT.alpha = 0; b.setAttribute('aria-pressed', String(PRESENT.on)); ptNote.hidden = PRESENT.on; tracer?.reset?.(); };
+  document.getElementById('p3d').append(b);
+}
+if (!ADMIN) ptNote.hidden = true;
+
 renderer.setAnimationLoop(() => {
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
   lastPos.copy(camera.position); lastQ.copy(camera.quaternion);
   if ('focusDistance' in camera) camera.focusDistance = camera.position.distanceTo(controls.target);   // her focus: what the camera looks at
-  if (tracer && dragging) { tracerPass.enabled = false; rasterPass.enabled = true; }   // live while she drags; traced again when she lets go
+  if (tracer && PRESENT.on) present(moved);   // what visitors get: never a picture that is still being rendered
+  else if (tracer && dragging) { tracerPass.enabled = false; rasterPass.enabled = true; }   // live while she drags; traced again when she lets go
   else if (tracer) {
+    tracerPass.opacity = 1; tracerPass.material.transparent = false;
     if (moved) tracer.updateCamera();
     if (tracer.samples < current.render.samples) tracer.renderSample();   // up to her Blender sample count
     // until the tracer has one whole sample (minutes on a laptop's built-in GPU) its picture is black:
