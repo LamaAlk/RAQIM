@@ -121,7 +121,15 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rbtns{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
 .rnote{flex:1;border:1px solid #9a9a9a;border-radius:7px;padding:2.5px 5px;font-size:9px;text-align:center}
 #reliefCv{width:100%;display:block;border-radius:10px;background:#2b2b2b}
-.rbar{height:14px;border-radius:8px;margin:6px 0 4px;background:linear-gradient(90deg,#fff,#808080,#000)}
+.rbtns{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.rbtns label{display:flex;gap:2px;align-items:center;font-size:9.5px}
+.rbtns label span{font-weight:600;color:#e8d9b0;min-width:10px;text-align:center}
+.rbtns label input{width:46px;text-align:center;direction:ltr;height:18px}
+.rbtns label i{font-style:normal;color:var(--mut);font-size:8.5px}
+#rScale{position:relative;height:74px;margin:4px 0 2px;direction:ltr}
+#rScaleCv{position:absolute;left:0;top:0;width:100%;height:100%}
+.sv{position:absolute;top:40px;display:flex;flex-direction:column;align-items:center;gap:0;font-size:8.5px;color:#ddd;transform:translateX(-50%)}
+.sv input{width:50px;height:16px;padding:0 2px;text-align:center;font-size:10px;background:var(--btn);border:1px solid #9a9a9a;direction:ltr}
 .rvals{display:flex;justify-content:space-between;gap:5px;direction:ltr}
 .rvals label{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:9px;color:#ddd;direction:rtl}
 .rvals label:first-child{align-items:flex-start}.rvals label:last-child{align-items:flex-end}
@@ -137,22 +145,19 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 </style>
 <div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true" title="دليل منخفضات ومرتفعات الغلاف">Alpha</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false" title="دليل مرونة ردة الفعل الفيزيائية">Animation</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false" title="لوحة الورق">paper body</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false" title="إطار الهيكل وإطار الورق والتقسيم">تيمبلت</button></div>
 <div id="tRel" class="tpane">
-<div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button><span class="rnote">* سيتم تحويل الصورة إلى أبيض وأسود</span></div>
-<div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
-<div class="rbar"></div>
-<div class="rvals"><label><input id="rW" inputmode="decimal">قيم بالموجب (مم)</label><label><input id="rM" inputmode="decimal">المستوى الطبيعي (مم)</label><label><input id="rB" inputmode="decimal">قيم بالسالب (مم)</label></div>
-<div class="rplace">
-<div class="rtab">
+<div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button>
 <label title="عرض الصورة"><span>↔</span><input id="rIW" inputmode="decimal" aria-label="عرض الصورة"><i>مم</i></label>
 <label title="طول الصورة"><span>↕</span><input id="rIH" inputmode="decimal" aria-label="طول الصورة"><i>مم</i></label>
 <label title="إزاحة محور X"><span>X</span><input id="rOX" inputmode="decimal" aria-label="إزاحة محور X"><i>مم</i></label>
 <label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>مم</i></label>
-</div>
-<div class="rside">
-<label><span>التباين</span><input id="rCt" inputmode="decimal"><i>%</i></label>
-<button class="b" id="rFit">ملء الألواح</button>
-</div>
-</div>
+<label title="التباين"><span>◐</span><input id="rCt" inputmode="decimal" aria-label="التباين"><i>%</i></label>
+<button class="b" id="rFit">ملء الألواح</button></div>
+<div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
+<div id="rScale"><canvas id="rScaleCv" aria-hidden="true"></canvas>
+<label class="sv" id="svB"><input id="rB" inputmode="decimal" aria-label="قيمة الأسود بالسالب (مم)"><span>الأسود</span></label>
+<label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (مم)"><span>الطبيعي</span></label>
+<label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (مم)"><span>الأبيض</span></label></div>
+
 <p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
 <div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
@@ -1854,6 +1859,23 @@ async function loadLayers() { for (const l of ST.relief.layers || []) if (!RLAY.
 function stackExtent() { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let hi = Math.max(R.white, R.mid, blk), lo = Math.min(R.white, R.mid, blk);
   for (const l of R.layers || []) { hi = Math.max(hi, l.white, l.black); lo = Math.min(lo, l.white, l.black); } return [lo, hi]; }
 let layerMode = 'front';
+function drawScale() {   // the one scale for every layer: black −20 mm … white +20 mm; her values sit where they fall on it
+  const box = $('#rScale'), cv = $('#rScaleCv'); if (!box || !box.clientWidth) return; const d = devicePixelRatio, W = box.clientWidth, H = box.clientHeight; cv.width = W * d; cv.height = H * d;
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+  const pad = 26, X = v => pad + (clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT) + ALPHA_LIMIT) / (2 * ALPHA_LIMIT) * (W - 2 * pad), y0 = 14, y1 = 28, R = ST.relief, blk = R.black > 0 ? -R.black : R.black;
+  const gr = g.createLinearGradient(X(-ALPHA_LIMIT), 0, X(ALPHA_LIMIT), 0); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.beginPath(); g.roundRect(X(-ALPHA_LIMIT), y0, X(ALPHA_LIMIT) - X(-ALPHA_LIMIT), y1 - y0, 6); g.fill(); g.strokeStyle = '#777'; g.lineWidth = 1; g.stroke();
+  g.fillStyle = '#aaa'; g.font = '8.5px sans-serif'; g.textAlign = 'center'; for (const t of [-20, -10, 0, 10, 20]) { g.fillText((t > 0 ? '+' : '') + t, X(t), 10); g.fillRect(X(t) - 0.5, y0 - 2, 1, 2); }
+  // the base layer's range, and each added layer's range, so a new one can be put in a different stretch
+  g.strokeStyle = '#c9b27a'; g.lineWidth = 2; g.strokeRect(X(blk), y0 - 1, Math.max(1, X(R.white) - X(blk)), y1 - y0 + 2);
+  (R.layers || []).forEach((l, i) => { const a = X(Math.min(l.black, l.white)), b = X(Math.max(l.black, l.white)); g.fillStyle = l.mode === 'front' ? '#f2f2f2' : '#111'; g.strokeStyle = l.mode === 'front' ? '#bbb' : '#888'; g.lineWidth = 1; g.fillRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); g.strokeRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); });
+  // the three boxes go under their own spot, pushed apart only as much as they must be
+  const items = [['#svB', blk], ['#svM', R.mid], ['#svW', R.white]].map(([id, v]) => ({ el: $(id), v, x: X(v) })).sort((a, b) => a.x - b.x), gap = 58;
+  for (let i = 1; i < items.length; i++) items[i].bx = Math.max(items[i].x, (items[i - 1].bx ?? items[i - 1].x) + gap); items[0].bx = items[0].x;
+  for (let i = 1; i < items.length; i++) items[i].bx = Math.max(items[i].x, items[i - 1].bx + gap);
+  const over = items[items.length - 1].bx - (W - 28); if (over > 0) for (let i = items.length - 1; i >= 0; i--) items[i].bx = Math.min(items[i].bx - over, i < items.length - 1 ? items[i + 1].bx - gap : 1e9);
+  for (const it of items) { it.bx = Math.max(28, it.bx); it.el.style.left = it.bx + 'px';
+    g.strokeStyle = '#c9b27a'; g.lineWidth = 1; g.beginPath(); g.moveTo(it.x, y1); g.lineTo(it.x, y1 + 5); g.lineTo(it.bx, 39); g.stroke(); g.fillStyle = '#c9b27a'; g.beginPath(); g.moveTo(it.x, y1 - 1); g.lineTo(it.x - 4, y1 + 5); g.lineTo(it.x + 4, y1 + 5); g.closePath(); g.fill(); }
+}
 function renderLayers() {
   const R = ST.relief; R.layers ||= [];
   $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fmt(l.black, 2)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fmt(l.white, 2)}" inputmode="decimal"></label><i>مم</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
@@ -1863,7 +1885,7 @@ function renderLayers() {
   $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
-  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`;
+  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`; drawScale();
 }
 $('#rLFront').onclick = () => { layerMode = 'front'; $('#rLIn').click(); }; $('#rLBack').onclick = () => { layerMode = 'back'; $('#rLIn').click(); };
 $('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
@@ -2018,7 +2040,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
-  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); }); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
+  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
 
 
@@ -2798,7 +2820,8 @@ zg('#zxStl').onclick = () => { const g = zSolid(); if (!g) return; const I = g.i
     for (let k = 0; k < 3; k++) dv.setFloat32(o + k * 4, nn[k] / l, true); for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) dv.setFloat32(o + 12 + k * 12 + i * 4, v[k][i], true); }
   give(zName('stl'), new Blob([b], { type: 'model/stl' })); };
 zg('#zxObj').onclick = () => { const g = zSolid(); if (!g) return; const I = g.index.array, P = g.attributes.position.array, L = ['# kitab ornament, millimetres', 'o ornament']; for (let i = 0; i < P.length; i += 3) L.push(`v ${P[i].toFixed(4)} ${P[i + 1].toFixed(4)} ${P[i + 2].toFixed(4)}`); for (let t = 0; t < I.length; t += 3) L.push(`f ${I[t] + 1} ${I[t + 1] + 1} ${I[t + 2] + 1}`); give(zName('obj'), new Blob([L.join('\n')], { type: 'text/plain' })); };
-zg('#zxGlb').onclick = async () => { const g = zSolid(); if (!g) return; const m = METALS[ZN.metal], root = new THREE.Group(); root.scale.setScalar(0.001); root.rotation.x = -Math.PI / 2; const mesh = new THREE.Mesh(g.clone(), new THREE.MeshStandardMaterial({ color: m[1], metalness: m[2], roughness: m[3] })); mesh.name = 'ornament'; root.add(mesh);
+zg('#zxGlb').onclick = async () => { const g = zSolid(); if (!g) return; const m = METALS[ZN.metal], root = new THREE.Group(); root.scale.setScalar(0.001); root.rotation.x = -Math.PI / 2; const mesh = new THREE.Mesh(g.clone(), new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, metalness: m[2], roughness: m[3] })); mesh.name = 'ornament'; root.add(mesh);
+  if (zAttG) { const a = zAttG.clone(true); a.rotation.set(0, 0, 0); a.name = 'hardware_and_thread'; root.add(a); }   // the rings and threads go with it, in place
   give(zName('glb'), new Blob([await new GLTFExporter().parseAsync(root, { binary: true })], { type: 'model/gltf-binary' })); };
 zg('#zxProj').onclick = () => { if (!ZN.srcURL) return; give(zName('ornament.json'), new Blob([JSON.stringify(zProject())], { type: 'application/json' })); };
 zg('#zxOpen').onclick = () => zg('#zxOpenIn').click();
