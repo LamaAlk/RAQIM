@@ -529,9 +529,9 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <button class="ztool" data-tool="split">تقسيم بخط</button>
 <button class="ztool" data-tool="delete">حذف مضلع</button>
 <div class="sub">مستويات البروز</div>
-<button class="ztool" data-tool="g0"><span class="sw" style="background:#1a1a1a"></span>فرشاة الخلفية 0–30%</button>
-<button class="ztool" data-tool="g1"><span class="sw" style="background:#7a7a7a"></span>فرشاة الوسط 30–60%</button>
-<button class="ztool" data-tool="g2"><span class="sw" style="background:#f2f2f2"></span>فرشاة المقدمة 60–100%</button>
+<button class="ztool" data-tool="g0"><span class="sw" style="background:#1a1a1a"></span title="اضغطي على مضلع ينتقل كله للخلفية">الخلفية بالضغط 0–30%</button>
+<button class="ztool" data-tool="g1"><span class="sw" style="background:#7a7a7a"></span title="اضغطي على مضلع ينتقل كله للوسط">الوسط بالضغط 30–60%</button>
+<button class="ztool" data-tool="g2"><span class="sw" style="background:#f2f2f2"></span title="اضغطي على مضلع ينتقل كله للمقدمة">المقدمة بالضغط 60–100%</button>
 <button class="b" id="zAuto">تصنيف آلي مقترح</button>
 <div class="sub">فرش النحت</div>
 <button class="ztool" data-tool="lighten">تفتيح (رفع)</button>
@@ -2949,7 +2949,7 @@ function zDrawNow() {
     for (const L of ZN.embLayers) { const c = L.col; for (let i = 0; i < L.wt.length; i++) { const w = L.wt[i] * L.a; if (w <= 0) continue; ed.data[i * 4] = Math.max(ed.data[i * 4], c.r * 255); ed.data[i * 4 + 1] = Math.max(ed.data[i * 4 + 1], c.g * 255); ed.data[i * 4 + 2] = Math.max(ed.data[i * 4 + 2], c.b * 255); ed.data[i * 4 + 3] = Math.max(ed.data[i * 4 + 3], w * 255); } }
     eg.putImageData(ed, 0, 0); g.save(); g.globalCompositeOperation = 'screen'; g.drawImage(e, ox, oy, ZN.W * k, ZN.H * k); g.restore(); }
   if (zSplitA) { g.strokeStyle = '#ffcf6b'; g.lineWidth = 2 * d; g.setLineDash([6 * d, 4 * d]); g.beginPath(); g.moveTo(ox + zSplitA[0] * k, oy + zSplitA[1] * k); g.lineTo(ox + zHover[0] * k, oy + zHover[1] * k); g.stroke(); g.setLineDash([]); }
-  if (zHover && /^(g0|g1|g2|lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
+  if (zHover && /^(lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
 }
 function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · ${ZN.polys.reduce((a, p) => a + p.vertices.length + (p.holes || []).reduce((b, h) => b + h.length, 0), 0).toLocaleString('en')} نقطة فيكتور · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
 
@@ -2997,11 +2997,11 @@ zCv.addEventListener('pointerdown', e => {
     const A = zSplitA, B = p, L = ZN.labels, W = ZN.W, nl = ZN.polys.length; zSplitA = null; let c1 = 0, c2 = 0; const side = i => { const x = i % W + 0.5, y = Math.floor(i / W) + 0.5; return (B[0] - A[0]) * (y - A[1]) - (B[1] - A[1]) * (x - A[0]) > 0; };
     for (let i = 0; i < L.length; i++) if (L[i] === zSplitPoly) side(i) ? c1++ : c2++; if (!c1 || !c2) { zStat('الخط لازم يقطع المضلع'); zDraw(); return; }
     zPush(); for (let i = 0; i < L.length; i++) if (L[i] === zSplitPoly && side(i)) L[i] = nl; const src = ZN.polys[zSplitPoly]; ZN.polys.push(Object.assign({}, src, { id: uid(), vertices: [], holes: [] })); zReindexAndRetrace([zSplitPoly, nl], null); return; }
-  if (/^g[012]$/.test(T)) { zPush(); zStroke = { group: +T[1] }; zPaintGroup(p); return; }
+  if (/^g[012]$/.test(T)) { zPush(); zStroke = { group: +T[1] }; zPaintGroup(p); zStroke = null; zDraw(); return; }   // one press takes the whole polygon under it (like a picker), no painting
   if (/^(lighten|darken|smooth|flatten|restore)$/.test(T)) { zPush(); zStroke = { mode: T, poly: l, acc: new Float32Array(ZN.W * ZN.H), last: p, level: ZN.final[Math.floor(p[1]) * ZN.W + Math.floor(p[0])] || 0 }; zDab(p[0], p[1]); zMeshUpdate(false); zDraw(); }
 });
 let zSplitPoly = -1;
-function zPaintGroup(p) { const r = ZN.brush.r * ZS, W = ZN.W, H = ZN.H, L = ZN.labels, hit = new Set(); for (let y = Math.max(0, Math.floor(p[1] - r)); y <= Math.min(H - 1, p[1] + r); y++) for (let x = Math.max(0, Math.floor(p[0] - r)); x <= Math.min(W - 1, p[0] + r); x++) if (Math.hypot(x - p[0], y - p[1]) <= r) hit.add(L[y * W + x]);
+function zPaintGroup(p) { const W = ZN.W, H = ZN.H, L = ZN.labels, x = clamp(Math.round(p[0]), 0, W - 1), y = clamp(Math.round(p[1]), 0, H - 1), hit = new Set([L[y * W + x]]);
   let ch = false; for (const l of hit) { const P = ZN.polys[l]; if (P && P.depthGroup !== zStroke.group) { P.depthGroup = zStroke.group; ch = true; } } if (ch) zReheight(); }   // the whole polygon moves to that group — its real height changes
 zCv.addEventListener('pointermove', e => {
   if (!zGeom) return; const p = zXY(e); zHover = p;
