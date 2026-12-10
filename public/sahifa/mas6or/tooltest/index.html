@@ -126,7 +126,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .tbtns{margin-inline-start:auto;display:flex;gap:4px}.tbtns .ttab:disabled{opacity:.35;cursor:default}#hReset{color:#e8a0a0}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -1768,11 +1768,11 @@ function sheetGeo(w, h, segW, segH, colors) {
   return g;
 }
 // ── the open book: every sheet is the paper's line drawn out into a grid, hinged at the spine; she can grab a page and turn it ──
-var PAPER = null;
+var PAPER = null, PAPER_EXPORT = false;
 const paperMatW = new THREE.MeshBasicMaterial({ color: 0x2ea8d8, wireframe: true, transparent: true, opacity: 0.35 });
 function buildPaper() {
   paperG.children.slice().forEach(m => { if (!m.userData.sharedGeo) m.geometry?.dispose(); paperG.remove(m); }); paperTris = 0; PAPER = null;
-  if (!ST.showPaper || !SHAPE) return;
+  if (!PAPER_EXPORT || !SHAPE) return;   // cover stage: the pages are never shown in the preview, only built for a paper/book export
   const P = ST.paper, [w, h] = paperSize(), N = clamp(Math.round(P.n), 1, 300), cal = Math.max(0.05, P.cal), Tc = Math.max(0.3, ST.edge.T);
   const nu = Math.max(10, Math.round(w / Math.max(3, ST.res * 3))), nv = Math.max(4, Math.round(h / Math.max(8, ST.res * 8)));
   const sp = SHAPE.parts.find(p => p.id === 'spine'), b = SHAPE.bb, cx = sp ? (sp.x0 + sp.x1) / 2 : (b[0] + b[2]) / 2, cy = sp ? (sp.y0 + sp.y1) / 2 : (b[1] + b[3]) / 2;
@@ -1809,7 +1809,7 @@ function shapeSheet(S) {
 // grab a page: the top sheet of the side she touched follows her pointer; let go and it settles on the nearer side
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (!PAPER || !ST.showPaper || e.button !== 0) return; const r = renderer.domElement.getBoundingClientRect();
+  if (!PAPER || e.button !== 0) return; const r = renderer.domElement.getBoundingClientRect();
   ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(PAPER.sheets.map(s => s.m), false)[0]; if (!hit) return;
   const lp = paperG.worldToLocal(hit.point.clone()), right = lp.x >= 0, S = PAPER.sheets;
@@ -2520,9 +2520,10 @@ function motionCode() {   // everything needed to rebuild the motion anywhere: t
     divider_pins_mm: (ST.page && ST.page.div.pins) || [], divider_pins_rule: 'pinned points move only upward; the rest hangs free and returns like a magnet' };
 }
 $('#xCover').onclick = () => exportGLB('cover.glb', [rigCover()]);
-$('#xPaper').onclick = () => { if (!PAPER) { ST.showPaper = true; save(); buildPaper(); $('#tPaper').classList.add('on'); } exportGLB('paper.glb', [rigPaper()]); };
-$('#xBook').onclick = () => { if (!PAPER) { ST.showPaper = true; save(); buildPaper(); $('#tPaper').classList.add('on'); } exportGLB('book.glb', [rigCover(), rigPaper()]); };
-$('#xMotion').onclick = () => give(fname('motion.json'), new Blob([JSON.stringify(motionCode(), null, 1)], { type: 'application/json' }));
+const withPaper = async f => { PAPER_EXPORT = true; buildPaper(); try { await f(); } finally { PAPER_EXPORT = false; buildPaper(); } };
+$('#xPaper').onclick = () => withPaper(() => exportGLB('paper.glb', [rigPaper()]));
+$('#xBook').onclick = () => withPaper(() => exportGLB('book.glb', [rigCover(), rigPaper()]));
+$('#xMotion').onclick = () => withPaper(() => give(fname('motion.json'), new Blob([JSON.stringify(motionCode(), null, 1)], { type: 'application/json' })));
 
 
 // ══ «الزينة المعدنية - Metal Ornament»: picture → ≤50 vector polygons → depth groups → height map (+ edge processing + sculpt deltas) → watertight bas-relief ══
