@@ -72,6 +72,11 @@
   #edit button{padding:7px 10px;border-radius:13px;color:#e9d7bd}
   #edit button[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
   #edit button:disabled{opacity:.35;cursor:default}
+  #domeSize{display:inline-flex;align-items:center;gap:2px;padding:2px 4px;border-radius:13px;background:#ff6a5514;border:1px solid #ff6a5540}
+  #domeSize[hidden]{display:none}
+  #domeSize button{padding:5px 10px;font-size:14px}
+  #domeSize input{width:52px;text-align:center;direction:ltr;background:#0003;border:1px solid #ffffff1a;border-radius:8px;color:#f1e2cb;padding:4px 2px;font:inherit;font-size:12px}
+  #domeSize small{color:#bfa98f;font-size:11px;padding:0 2px}
   #edit .sel{padding:0 10px;color:var(--gold2);min-width:84px;text-align:center}
   #edit .num{direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;color:#bfa98f;font-size:11px;padding:0 8px}
   #ptNote{position:absolute;top:58px;right:12px;font-size:11.5px;padding:4px 12px;border-radius:999px;z-index:11}
@@ -211,7 +216,7 @@
     <div class="px"><span>الأصلي</span><b id="ilPxSrc">—</b><span>المعروض</span><b id="ilPxShow">—</b></div>
   </div>
 </div>
-<div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
+<div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="scale" title="أسهم الحجم: تكبير وتصغير (R)">أسهم الحجم ⤢</button><span id="domeSize" hidden title="حجم القبة: نصف قطرها بالمتر"><button type="button" data-d="-1" aria-label="تصغير القبة">−</button><input id="domeR" type="text" inputmode="decimal" spellcheck="false" aria-label="نصف قطر القبة بالمتر"><small>م</small><button type="button" data-d="1" aria-label="تكبير القبة">+</button></span><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
 <nav id="modes" class="glass" aria-label="أنماط الاستديو"></nav>
 </section>
 <section id="ptop" class="pane" aria-label="منظور رأسي"><span class="tag glass">رأسي · Top</span></section>
@@ -725,6 +730,13 @@ var refreshChips = null;   // set once the elements bar exists
 var refreshLayer = null;   // the image layer panel follows the selection
 const editEl = document.getElementById('edit'), selName = document.getElementById('selName'), selNum = document.getElementById('selNum');
 const modeBtns = [...editEl.querySelectorAll('[data-m]')], resetBtn = document.getElementById('resetBtn');
+// the dome's size (Lama): its radius in metres, − / + by 25 cm (Shift: 1 m), or typed; it stays a round dome
+const domeSize = document.getElementById('domeSize'), domeR = document.getElementById('domeR');
+const domeRad = () => +(Math.max(dome.scale.x, dome.scale.y, dome.scale.z) / 5).toFixed(2);
+function setDome(r) { r = Math.min(60, Math.max(1, r)); dome.scale.setScalar(r * 5); dome.updateMatrixWorld(true); domeR.value = domeRad(); edited(); }
+domeSize.querySelectorAll('[data-d]').forEach(b => b.onclick = e => setDome(domeRad() + +b.dataset.d * (e.shiftKey ? 1 : .25)));
+domeR.onchange = () => { const v = parseFloat(String(domeR.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.')); if (isFinite(v)) setDome(v); };
+domeR.onkeydown = e => { if (e.key === 'Enter') { domeR.onchange(); domeR.blur(); } e.stopPropagation(); };
 function showNums() {
   if (!selected) { selNum.textContent = ''; return; }
   if (selected?.userData.camId && selected !== camRig) { selNum.textContent = `${(selected.userData.dist / 5).toFixed(2)} m إلى ما تنظر إليه`; return; }
@@ -741,6 +753,7 @@ function select(key) {
   if (selected === camRig) { gizmo.detach(); gizmoRing.detach(); }   // the 3D pane looks through the camera: its arrows are in the top and front panes
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
+  domeSize.hidden = selected !== dome; if (selected === dome) domeR.value = domeRad();
   refreshChips?.(); refreshLayer?.();
 }
 // ── the elements list: every element with its position (metres, Y up, like the rest of the pane) and its rotation in
