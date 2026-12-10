@@ -24,6 +24,13 @@ button,input,select{font:inherit;color:inherit}
 <body>
 <style>
 main[hidden]{display:none!important}
+.filemenu{position:relative}
+.menu{position:absolute;top:100%;inset-inline-start:0;z-index:80;min-width:230px;max-height:82vh;overflow:auto;background:#2f2f2f;border:1px solid #555;border-radius:10px;padding:5px;box-shadow:0 12px 30px #000a}
+.menu[hidden]{display:none}
+.menu .mh{font-size:9.5px;color:#c9b27a;font-weight:600;margin:6px 6px 2px}
+.menu button{display:block;width:100%;text-align:start;background:none;border:0;border-radius:6px;color:#eee;padding:4px 8px;font:inherit;font-size:10.5px;cursor:pointer}
+.menu button:hover,.menu button:focus{background:#46412f;outline:none}
+.row.exp{display:none!important}
 .topbar{display:flex;justify-content:flex-start;gap:4px;padding:5px 8px 0;height:30px}
 .ttab{background:var(--pn);border:1px solid #4a4a4a;border-bottom:0;border-radius:9px 9px 0 0;padding:3px 14px;font-size:11px;font-weight:600;color:var(--mut);cursor:pointer}
 .ttab.on{color:#fff;background:#4a4536;border-color:#c9b27a}
@@ -58,7 +65,29 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 }
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.cvbox{flex:none;height:260px}.sheets{flex:none;height:220px}#die{flex:none;height:260px}}
 </style>
-<nav class="topbar" role="tablist" aria-label="أقسام الأداة"><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button></nav>
+<nav class="topbar" role="tablist" aria-label="أقسام الأداة">
+<div class="filemenu"><button class="ttab" id="fileBtn" aria-haspopup="true" aria-expanded="false">File ▾</button>
+<div id="fileMenu" class="menu" role="menu" hidden>
+<div class="mh">المشروع</div>
+<button data-act="save">حفظ المشروع كامل (JSON)</button>
+<button data-act="open">فتح مشروع…</button>
+<div class="mh">استيراد</div>
+<button data-click="#svgIn" data-tab="#sBunya">مخطط SVG…</button>
+<button data-click="#rIn" data-tab="#sBunya">صورة Alpha…</button>
+<button data-click="#rLFront" data-tab="#sBunya">طبقة Alpha قدّام…</button>
+<button data-click="#rLBack" data-tab="#sBunya">طبقة Alpha ورا…</button>
+<button data-click="#zIn" data-tab="#sZina">صورة للزينة…</button>
+<button data-click="#zxOpen" data-tab="#sZina">مشروع زينة…</button>
+<div class="mh">استخراج — البنية</div>
+<button data-click="#xSvg">المخطط SVG</button><button data-click="#xFrames">خطوط الإطار SVG</button>
+<button data-click="#xCover">مجسم الغلاف GLB</button><button data-click="#xPaper">مجسم الورق GLB</button><button data-click="#xBook">الكتاب كامل GLB</button>
+<button data-click="#xMotion">كود الحركة JSON</button><button data-click="#xCodes">أكواد المرونة JSON</button>
+<div class="mh">استخراج — الورق</div>
+<button data-click="#pgPng">الصفحة PNG</button><button data-click="#pgSvg">الفيكتور والثقوب SVG</button>
+<div class="mh">استخراج — الزينة</div>
+<button data-click="#zxSvg">المضلعات SVG</button><button data-click="#zxPng">خريطة الارتفاعات PNG 16-bit</button>
+<button data-click="#zxStl" data-tab="#sZina">STL</button><button data-click="#zxObj" data-tab="#sZina">OBJ</button><button data-click="#zxGlb" data-tab="#sZina">GLB</button><button data-click="#zxProj">مشروع الزينة</button>
+</div><input type="file" id="projIn" accept=".json,application/json" hidden></div><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button></nav>
 <main class="cols" id="sBunya" role="tabpanel" aria-labelledby="tabBunya">
 <div class="col">
 <div id="popBack" hidden></div>
@@ -2847,6 +2876,21 @@ function zShow() { if (!zR) zInit3D(); zBind(); zRenderProps(); requestAnimation
 $('#tabZina').onclick = () => showSection('#sZina'); $('#tabBunya').onclick = () => showSection('#sBunya'); $('#tabPage').onclick = () => showSection('#sPage');
 new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
 (async () => { const s = await idbGet('ornament'); if (s) { try { await zOpenProject(JSON.parse(s)); } catch (e) {} } })();
+
+// ── File menu: save / open the whole project, import, and every export, in one place ──
+{ const btn = $('#fileBtn'), menu = $('#fileMenu'), close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', false); };
+  btn.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
+  addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) close(); }); addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  menu.querySelectorAll('[data-click]').forEach(b => b.onclick = () => { close(); if (b.dataset.tab && $(b.dataset.tab).hidden) showSection(b.dataset.tab); setTimeout(() => $(b.dataset.click).click(), b.dataset.tab ? 120 : 0); });
+  menu.querySelector('[data-act=save]').onclick = async () => { close(); const orn = ZN.srcURL ? zProject() : null;
+    give(`kitab-project-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ type: 'kitab-project', version: 1, book: ST, ornament: orn })], { type: 'application/json' })); };
+  menu.querySelector('[data-act=open]').onclick = () => { close(); $('#projIn').click(); };
+  $('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; let P = null; try { P = JSON.parse(await f.text()); } catch (er) {}
+    if (!P || P.type !== 'kitab-project' || !P.book) { alertMsg('هذا الملف مو مشروع من هذي الأداة'); return; }
+    try { localStorage.setItem(KEY, JSON.stringify(P.book)); } catch (er) { alertMsg('ما قدرت أحفظ المشروع في المتصفح (حجمه كبير)'); return; }
+    if (P.ornament) await idbSet('ornament', JSON.stringify(P.ornament)); location.reload(); };
+  function alertMsg(t) { const s = $('#stat'); if (s) { s.textContent = t; s.style.color = '#ffb4a8'; setTimeout(() => s.style.color = '', 4000); } }
+}
 
 </script>
 </body>
