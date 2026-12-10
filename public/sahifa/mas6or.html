@@ -774,6 +774,7 @@ async function placeGlb(url, fileKey, { local, prefix, sealed }) {
       m.decompose(g.position, g.quaternion, g.scale);
       piece.position.set(0, 0, 0); piece.quaternion.identity(); piece.scale.set(1, 1, 1); g.add(piece);
       g.userData.file = fileKey; addElement(g, piece.name || fileKey, { local, key: prefix + (piece.name || fileKey) });
+      if (piece.name === 'Mas6or_TableTop') table.visible = false;   // her BlenderKit table top (cut, +30 cm) takes the box's place
     }
   }
 }
