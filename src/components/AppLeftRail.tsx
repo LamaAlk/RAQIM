@@ -200,7 +200,7 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const hasBookmark = !!state.savedBookmark;
   const isLibraryActive = activeTab === 'inputs';
   const isMarqumActive = activeTab === 'outputs' && outputsSubTab === 'stats';
-  const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'صحيفة';
+  const activePageName = isLibraryActive ? 'محفوظ' : isMarqumActive ? 'مرقوم' : 'مسطور';
 
   const userName = (session.profile?.name || state.userName || '').trim();
   const userCode = (session.profile?.code || state.userCode || '').trim();

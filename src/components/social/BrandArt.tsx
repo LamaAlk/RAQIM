@@ -35,7 +35,7 @@ const Art: React.FC<{ svg: string; className?: string; label?: string }> = ({ sv
 );
 
 export const RaqimLogo: React.FC<{ className?: string }> = ({ className }) => (
-  <Art svg={LOGO} className={className} label="رقيم" />
+  <Art svg={LOGO} className={className} label="آن" />
 );
 export const RaqimMarks: React.FC<{ className?: string }> = ({ className }) => <Art svg={MARKS} className={className} />;
 export const RaqimPattern: React.FC<{ className?: string }> = ({ className }) => <Art svg={PATTERN} className={className} />;

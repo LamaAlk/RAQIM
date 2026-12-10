@@ -18,6 +18,7 @@ import {
   READY_TEXTURES,
   requestMaterials,
 } from '../utils/readyTextures';
+import { STUDIO_URL, StudioItem, listStudio, onStudio, removeStudio } from '../utils/studioBridge';
 
 type DropTarget = { kind: 'surface'; target: MaterialTarget; label: string } | { kind: 'book'; bookId: string; label: string };
 
@@ -94,6 +95,19 @@ export const MaterialsFolder: React.FC<{
     }, 30);
     return () => window.clearTimeout(t);
   }, []);
+  // what the external studio sent (camera shots and materials read from PBR maps)
+  const [studio, setStudio] = useState<StudioItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => void listStudio().then((a) => live && setStudio(a));
+    load();
+    const off = onStudio(load);
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  const studioItems = studio.map((s) => ({ kind: 'cover' as const, id: 'studio:' + s.id, label: s.kind === 'shot' ? 'لقطة' : s.label, thumb: s.url }));
   const boxRef = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ item: (typeof ITEMS)[number]; x: number; y: number; over: DropTarget | null } | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -120,7 +134,8 @@ export const MaterialsFolder: React.FC<{
     if (to.kind === 'book') {
       const mine = userCovers.find((c) => c.id === item.id);
       const gen = item.id.startsWith('gen:') ? item.id.split(':') : null;
-      const url = mine?.url || (gen ? generateProcedural(gen[1] as 'fur' | 'nap' | 'leather', gen[2]) : undefined);
+      const st = item.id.startsWith('studio:') ? studio.find((s) => 'studio:' + s.id === item.id) : undefined;
+      const url = mine?.url || st?.url || (gen ? generateProcedural(gen[1] as 'fur' | 'nap' | 'leather', gen[2]) : undefined);
       window.dispatchEvent(
         new CustomEvent<DeskBookMaterialDrop>(DESK_BOOK_MATERIAL_EVENT, {
           detail: { bookId: to.bookId, item: { kind: item.kind, id: item.id }, url },
@@ -238,6 +253,41 @@ export const MaterialsFolder: React.FC<{
               {own.map(sw)}
               {ITEMS.filter((i) => i.kind === 'cover').map(sw)}
             </div>
+          </div>
+          <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
+            <span className="flex items-center justify-between text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">
+              <span>
+                من الاستديو <span className="font-normal text-[#8A8378]">(لقطات وخامات)</span>
+              </span>
+              <a
+                href={STUDIO_URL}
+                target="_blank"
+                rel="noopener"
+                className="font-normal text-[10px] px-2 py-0.5 rounded-full border border-[#8B6F47]/50 text-[#8B6F47] dark:text-[#C5A572] hover:bg-[#8B6F47]/10"
+              >
+                افتحي الاستديو ↗
+              </a>
+            </span>
+            {studioItems.length ? (
+              <div className="grid grid-cols-5 gap-1.5">
+                {studioItems.map((it) => (
+                  <span key={it.id} className="relative">
+                    {sw(it)}
+                    <button
+                      type="button"
+                      aria-label={`حذف ${it.label} من الاستديو`}
+                      title="حذف"
+                      onClick={() => void removeStudio(it.id.slice(7)).then(() => listStudio().then(setStudio))}
+                      className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-white/90 dark:bg-[#24211D] text-[9px] leading-none text-[#8B6F47] shadow"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[10px] text-[#8A8378] leading-snug">ما وصل شي من الاستديو بعد. اللي ترسلينه من «أرسل لمسطور» يطلع هنا.</p>
+            )}
           </div>
           <div className="border-t border-[#ECE8E0] dark:border-[#2A2722] pt-2">
             <span className="block text-[11px] font-alexandria font-bold text-[#1A1917] dark:text-[#F3EFE6] mb-1">

@@ -174,7 +174,7 @@ export const SahifaDial: React.FC<{
   menus,
   onPick,
   items = TOOL_ITEMS,
-  name = 'أدوات الصحيفة',
+  name = 'أدوات مسطور',
   idleLabel = 'أدوات',
   FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,

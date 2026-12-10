@@ -1909,7 +1909,7 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
                             <span className="opacity-75 dark:text-[#C9C3D8] font-mono">
                               {project.isActivated !== false && project.startDate
                                 ? `${project.startDate} ← ${project.endDate || ''}`
-                                : `المدة: ${project.durationDays} يوم (بانتظار التفعيل من الصحيفة)`}
+                                : `المدة: ${project.durationDays} يوم (بانتظار التفعيل من مسطور)`}
                             </span>
                             <span className="font-mono font-semibold dark:text-[#F4F4F6]">
                               {overallPct}%

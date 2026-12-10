@@ -1247,7 +1247,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             ref={matPanelRef}
             dir="rtl"
             role="dialog"
-            aria-label="خامات الصحيفة"
+            aria-label="خامات مسطور"
             className="raqim-materials-panel fixed z-[80] rounded-2xl bg-[#F1F0EE]/95 dark:bg-[#1B1916]/95 backdrop-blur-sm px-2.5 pt-2 pb-2.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] border border-white/60 dark:border-[#2C2A26] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{
               left: Math.max(8, Math.min(matPanel.left, window.innerWidth - 728)),
@@ -1363,7 +1363,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       {/* Text, drawing, images, stickers, tasks and new notebooks now live on the round dial in the sahifa. */}
       {/* SINGLE ARCHITECTURAL EDITING TOOLBAR (fills remaining calc(100vh - 40px) height with 20px top/bottom viewport margins) */}
       <nav
-        aria-label="مجموعات أدوات الصحيفة"
+        aria-label="مجموعات أدوات مسطور"
         style={pbrPhysics ? { boxShadow: pbrPhysics.sideRailShadow } : undefined}
         className="w-[32px] min-w-[32px] max-w-[32px] flex-1 min-h-0 px-0 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-col items-center justify-center gap-1.5"
       >
@@ -1392,9 +1392,9 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         <button
           type="button"
           onClick={() => openEditorDrawer('design')}
-          data-tip="تحرير الصحيفة — الخلفيات والخط والأبعاد"
+          data-tip="تحرير مسطور — الخلفيات والخط والأبعاد"
           data-tip-pos="right"
-          aria-label="تحرير الصحيفة"
+          aria-label="تحرير مسطور"
           className={groupBtnClass(isEditorOpen)}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -3204,7 +3204,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-[#57534E] dark:text-[#B8B2A6]">
-                  نوع الخط (لصفحة صحيفة فقط)
+                  نوع الخط (لصفحة مسطور فقط)
                 </label>
                 <select
                   value={activeFontCss}
@@ -3757,7 +3757,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                   <div className="space-y-0.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
                     <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-bold">عتامة خط الصحيفة</span>
+                      <span className="font-bold">عتامة خط مسطور</span>
                       <span className="font-mono font-bold">{calDarknessPct}%</span>
                     </div>
                     <input

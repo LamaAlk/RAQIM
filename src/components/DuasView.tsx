@@ -1126,7 +1126,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
       id: `dua_${now}_${Math.random().toString(36).slice(2, 6)}`,
       type: 'wird',
       title: dua.title,
-      details: 'قراءة من المكتبة',
+      details: 'قراءة من محفوظ',
       count: 1,
       startTime: now,
       endTime: now + 60000,
@@ -1449,7 +1449,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
     title: v.surahRef || v.groupLabel,
     category: v.groupLabel,
     text: v.text,
-    addedBy: 'المكتبة',
+    addedBy: 'محفوظ',
     addedAt: '',
     reciteCount: 0,
     isFavorite: favoriteIdSet.has(v.id),
@@ -1514,7 +1514,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
               <div className="py-16 text-center rounded-2xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] p-6 space-y-2">
                 <p className="text-xs font-alexandria text-[#686259] dark:text-[#A69E91]">
                   {duas.length === 0
-                    ? 'المكتبة فارغة حالياً — يمكنك إضافة دعاء جديد'
+                    ? 'محفوظ فارغ حالياً — يمكنك إضافة دعاء جديد'
                     : 'لا توجد أدعية مطابقة للبحث الحالي'}
                 </p>
                 {duas.length > 0 && (
@@ -2473,7 +2473,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
       )}
 
       {/* Left Vertical Library Rail (30px width) — tabs, search, view modes, typography & add actions */}
-      <PageRail label="أدوات المكتبة" className="py-1.5 px-0.5">
+      <PageRail label="أدوات محفوظ" className="py-1.5 px-0.5">
         {/* Core library tools — slightly larger, set apart by a thin line */}
         <div className="flex flex-col items-center gap-1.5 w-full px-0.5 pb-1.5 mb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
           {(
@@ -2538,8 +2538,8 @@ export const DuasView: React.FC<DuasViewProps> = ({
           <button
             type="button"
             onClick={() => setShowSearchPopover((v) => !v)}
-            data-tip="بحث في المكتبة"
-            aria-label="بحث في المكتبة"
+            data-tip="بحث في محفوظ"
+            aria-label="بحث في محفوظ"
             className={`relative w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
               showSearchPopover || searchQuery.trim()
                 ? 'bg-[#964112]/12 text-[#964112] dark:text-[#D48A5A]'
@@ -2758,7 +2758,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
                 ? 'تفريع مجموعة آيات جديدة'
                 : 'إضافة دعاء جديد'
             }
-            aria-label="إضافة للمكتبة"
+            aria-label="إضافة لمحفوظ"
             className="w-6 h-6 rounded-md flex items-center justify-center bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311] hover:opacity-90 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -2817,7 +2817,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="px-2 py-0.5 rounded-md border border-[#E5E1D8] dark:border-[#302D28] bg-[#FFFFFF] dark:bg-[#201D1A] text-[#8B6F47] dark:text-[#C5A572] text-[10px] font-alexandria font-semibold truncate">
-                  {spreadModalItem.dua.category || 'المكتبة'}
+                  {spreadModalItem.dua.category || 'محفوظ'}
                 </span>
                 <span className="text-[11px] font-alexandria font-bold text-[#161513] dark:text-[#F3EFE7] truncate">
                   {spreadModalItem.dua.title}
@@ -2863,7 +2863,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold font-alexandria">إضافة دعاء جديد للمكتبة</h2>
+              <h2 className="text-sm font-bold font-alexandria">إضافة دعاء جديد لمحفوظ</h2>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
@@ -2981,7 +2981,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
                 className="w-full h-9 rounded-lg bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311] font-alexandria font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-95"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>حفظ في المكتبة</span>
+                <span>حفظ في محفوظ</span>
               </button>
             </form>
           </div>
@@ -3145,7 +3145,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold font-alexandria">إضافة آية للمكتبة</h2>
+              <h2 className="text-sm font-bold font-alexandria">إضافة آية لمحفوظ</h2>
               <button
                 type="button"
                 onClick={() => setShowAddVerseModal(false)}

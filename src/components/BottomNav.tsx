@@ -346,9 +346,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           id="nav-library"
           type="button"
           onClick={onSelectLibrary}
-          data-tip="المكتبة"
+          data-tip="محفوظ"
           data-tip-pos="top"
-          aria-label="المكتبة"
+          aria-label="محفوظ"
           className={`h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
             isLibrary
               ? 'bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311]'
@@ -362,9 +362,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           id="nav-sahifa"
           type="button"
           onClick={() => onSelectOutputs('calendar')}
-          data-tip="صحيفة"
+          data-tip="مسطور"
           data-tip-pos="top"
-          aria-label="صحيفة"
+          aria-label="مسطور"
           className={`h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
             isSahifa
               ? 'bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311]'

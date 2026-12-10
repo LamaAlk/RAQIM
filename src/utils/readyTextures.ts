@@ -1,3 +1,4 @@
+import { studioCoverById } from './studioBridge';
 /**
  * Ready-made textures for the notebook cover (and other surfaces), from Lama.
  *  - url:   the map fed to the lighting engine (fur normal maps, a grain height map)
@@ -30,7 +31,7 @@ export const READY_COVERS: Array<{ id: string; label: string; url: string }> = [
   { id: 'cowhide', label: 'جلد بقري', url: cowhide },
   { id: 'tricolor', label: 'بقري ثلاثي', url: tricolor },
 ];
-export const readyCoverById = (id?: string) => READY_COVERS.find((c) => c.id === id);
+export const readyCoverById = (id?: string) => READY_COVERS.find((c) => c.id === id) || studioCoverById(id);
 
 /** A bundled picture as a data URL (what an upload would store). */
 export const urlToDataUrl = async (url: string): Promise<string> => {

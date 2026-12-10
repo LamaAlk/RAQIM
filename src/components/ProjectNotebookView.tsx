@@ -746,7 +746,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
           className="w-16 h-20 mx-auto rounded-lg cover-cowhide shadow-md flex items-center justify-center"
         >
           <div className="cover-label-plate px-2 py-1 rounded-sm text-[9px] font-bold text-[#2C241D]">
-            رقيم
+            آن
           </div>
         </div>
         <div className="space-y-1">
@@ -754,7 +754,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
             استوديو الدفاتر والمشاريع
           </h3>
           <p className="text-xs text-[#6E5F50] dark:text-[#B8AA99] max-w-md mx-auto">
-            كل مشروع في رقيم هو كتاب ومذكرات توثّق فيه رحلتك اليومية بالصور والستيكرات والهاشتاقات
+            كل مشروع في آن هو كتاب ومذكرات توثّق فيه رحلتك اليومية بالصور والستيكرات والهاشتاقات
           </p>
         </div>
         {onOpenNewBookModal && (

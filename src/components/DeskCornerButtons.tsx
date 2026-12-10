@@ -37,7 +37,7 @@ export const DeskCornerButtons: React.FC<{ variant?: 'desk' | 'bar' }> = ({ vari
   return (
     <>
       {variant === 'bar' && (
-        <button type="button" onClick={openGuide} aria-label="دليل رقيم" title="دليل رقيم" className={cls}>
+        <button type="button" onClick={openGuide} aria-label="دليل آن" title="دليل آن" className={cls}>
           <BookOpenText className="w-3.5 h-3.5" />
         </button>
       )}

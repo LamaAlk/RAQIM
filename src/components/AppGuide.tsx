@@ -32,10 +32,10 @@ type GuidePage = { title: string; Icon: React.ComponentType<{ className?: string
 
 const PAGES: GuidePage[] = [
   {
-    title: 'رقيم يسجّل عنك',
+    title: 'آن يسجّل عنك',
     Icon: Sparkles,
     lines: [
-      'كل عملية تسويها يسجّلها رقيم تلقائياً: قراءتك، وذكرك، ومهامك، وساعات يومك.',
+      'كل عملية تسويها يسجّلها آن تلقائياً: قراءتك، وذكرك، ومهامك، وساعات يومك.',
       'ويدرس أداءك ويعطيك رؤية واضحة توجّهك وين تتحسّن.',
     ],
   },
@@ -44,7 +44,7 @@ const PAGES: GuidePage[] = [
     Icon: Hourglass,
     lines: [
       'تشوف الختمة بعيدة؟ إذا تقرأ سورة البقرة في ٤٨ دقيقة، فبينك وبين الختمة قرابة ١٠ ساعات بس!',
-      'رقيم يحسبها لك من سرعتك أنت، فيصير الهدف رقم واضح مو حلم بعيد.',
+      'آن يحسبها لك من سرعتك أنت، فيصير الهدف رقم واضح مو حلم بعيد.',
     ],
   },
   {
@@ -52,7 +52,7 @@ const PAGES: GuidePage[] = [
     Icon: Clock,
     lines: [
       'خمس دقايق في الانتظار، وعشر قبل النوم: امسك واقرأ.',
-      'ورقيم يجمعها لك دقيقة على دقيقة، لين تشوف الختمة تكتمل قدامك.',
+      'وآن يجمعها لك دقيقة على دقيقة، لين تشوف الختمة تكتمل قدامك.',
     ],
   },
   {
@@ -76,7 +76,7 @@ const PAGES: GuidePage[] = [
     Icon: Images,
     lines: [
       'عندك لقطات شاشة لأدعية؟',
-      'حدّد عشر صور وأضفها دفعة وحدة، ورقيم يحوّلها لك نص تقدر تقرأه وترتبه.',
+      'حدّد عشر صور وأضفها دفعة وحدة، وآن يحوّلها لك نص تقدر تقرأه وترتبه.',
     ],
   },
   {
@@ -84,11 +84,11 @@ const PAGES: GuidePage[] = [
     Icon: ShieldCheck,
     lines: [
       'عندك لقطة شاشة لخطة تحصين؟ حطها كصورة.',
-      'رقيم يقرأ الصورة، ويربط الآيات بالقرآن في بطاقة، والأدعية في بطاقة، ويحطهم لك في مسار جاهز.',
+      'آن يقرأ الصورة، ويربط الآيات بالقرآن في بطاقة، والأدعية في بطاقة، ويحطهم لك في مسار جاهز.',
     ],
   },
   {
-    title: 'صحيفتك اليومية',
+    title: 'مسطورك اليومي',
     Icon: NotebookPen,
     lines: [
       'يومك في صفحة وحدة: التقويم، والدفتر، واللوح الزمني لساعاتك.',
@@ -108,7 +108,7 @@ const PAGES: GuidePage[] = [
     Icon: KeyRound,
     lines: [
       'جرّب بدون حساب، ولما تبي تحفظ احجز كودك باسمك وكلمة سر.',
-      'رقيم صدقة جارية — لا تنسونا من دعائكم.',
+      'آن صدقة جارية — لا تنسونا من دعائكم.',
     ],
   },
 ];
@@ -154,7 +154,7 @@ export const AppGuide: React.FC = () => {
       dir="rtl"
       role="dialog"
       aria-modal="true"
-      aria-label="دليل رقيم"
+      aria-label="دليل آن"
       className="fixed inset-0 z-[95] bg-[#1A1917]/30 dark:bg-black/55 backdrop-blur-[2px] flex items-center justify-center px-2 py-3"
       onClick={(e) => e.target === e.currentTarget && setOpen(false)}
     >
@@ -191,7 +191,7 @@ export const AppGuide: React.FC = () => {
         {/* header */}
         <div className="absolute top-[3cqw] inset-x-[5cqw] flex items-center justify-between">
           <span className="font-alexandria font-bold text-[#13501B] dark:text-[#8FC79D]" style={{ fontSize: '1.9cqw' }}>
-            دليل رقيم
+            دليل آن
           </span>
           <button
             type="button"

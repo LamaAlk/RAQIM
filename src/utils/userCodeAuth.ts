@@ -271,7 +271,7 @@ export async function downloadUserBarcodeCardPng(
   ctx.textAlign = 'center';
   ctx.fillStyle = emerald;
   ctx.font = 'bold 18px Alexandria, Tajawal, sans-serif';
-  ctx.fillText('بطاقة الإضافة • رقيم', W / 2, cardY + 64);
+  ctx.fillText('بطاقة الإضافة • آن', W / 2, cardY + 64);
 
   // User Name
   ctx.fillStyle = text;

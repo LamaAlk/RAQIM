@@ -304,7 +304,7 @@ export default function App() {
       showNotice(
         wroteToDirectory
           ? 'تم تحديث ملف index.html النظيف وملفات الأقسام المنفصلة في مجلد RAQIM'
-          : 'تم تصدير ملف index.html النظيف (الصحيفة والقرآن مع ربط ملفات الأقسام المنفصلة)'
+          : 'تم تصدير ملف index.html النظيف (مسطور والقرآن مع ربط ملفات الأقسام المنفصلة)'
       );
     } catch {
       showNotice('تعذر تصدير ملف HTML');

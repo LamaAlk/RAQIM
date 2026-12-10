@@ -1,7 +1,7 @@
 {
-  "name": "RAQIM | lama",
-  "short_name": "RAQIM",
-  "description": "صحيفتك وخططك وأورادك في مكان واحد",
+  "name": "Aan | آن",
+  "short_name": "Aan",
+  "description": "مسطورك وخططك وأورادك في مكان واحد",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",

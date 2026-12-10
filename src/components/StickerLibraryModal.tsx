@@ -119,7 +119,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
   // Permitted targets where current user can place a sticker
   const permittedRecipients = useMemo(() => {
     const list: { uid: string; label: string }[] = [
-      { uid: 'self', label: `صحيفتي (${currentUserName || 'أنا'})` },
+      { uid: 'self', label: `مسطوري (${currentUserName || 'أنا'})` },
     ];
     const friendSet = new Set(friends.map((f) => f.friendUid));
     communityProfiles.forEach((p) => {
@@ -309,14 +309,14 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
         imageDataUrl: selectedSticker.imageDataUrl,
         category: selectedSticker.category,
         targetOwnerUid: targetOwnerUid === 'self' ? undefined : targetOwnerUid,
-        targetOwnerName: recipient?.label || currentUserName || 'صحيفتي',
+        targetOwnerName: recipient?.label || currentUserName || 'مسطوري',
         dateStr: targetDateMode === 'day' ? targetDateStr : 'all',
         scope: 'monthly',
       });
       setLibraryFeedback(
         targetDateMode === 'day'
           ? `تم وضع الستيكر على يوم ${targetDateStr}`
-          : 'تم وضع الستيكر على الصحيفة الشهرية'
+          : 'تم وضع الستيكر على مسطور الشهري'
       );
       setSelectedSticker(null);
     } catch (err: unknown) {
@@ -344,7 +344,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
               <h2 className="text-sm font-bold font-alexandria">مكتبة الستيكرات</h2>
             </div>
             <p className="text-[11px] opacity-75">
-              لغة التواصل المجتمعية في مجتمع الصحيفة
+              لغة التواصل المجتمعية في مجتمع مسطور
             </p>
           </div>
 
@@ -547,7 +547,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
             <p className="text-[11px] opacity-75">
               {canCurateLibrary
                 ? 'اضغط على «إضافة للمكتبة (حتى 10)» لرفع ستيكرات وقص خلفيتها تلقائياً'
-                : 'سيتم نشر ملصقات من مشرفة مكتبة رقيم قريباً'}
+                : 'سيتم نشر ملصقات من مشرفة مكتبة آن قريباً'}
             </p>
           </div>
         ) : (
@@ -623,7 +623,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
               <div>
                 <label className="text-[11px] font-alexandria font-bold flex items-center gap-1 mb-1">
                   <Users className="w-3 h-3" />
-                  <span>الصحيفة المستهدفة</span>
+                  <span>المسطور المستهدف</span>
                 </label>
                 <select
                   value={targetOwnerUid}
@@ -640,7 +640,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
 
               <div>
                 <label className="text-[11px] font-alexandria font-bold block mb-1">
-                  موضع الستيكر في الصحيفة
+                  موضع الستيكر في مسطور
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button

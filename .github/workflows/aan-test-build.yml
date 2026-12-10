@@ -1,0 +1,25 @@
+# Test copy of «آن» (not published): builds the aan-test branch and keeps the site as a downloadable artifact.
+name: Aan test build
+on:
+  push:
+    branches: ["aan-test"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Build
+        run: bun run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aan-test-dist
+          path: dist
+          retention-days: 7
