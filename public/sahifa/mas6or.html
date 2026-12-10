@@ -662,6 +662,26 @@ for (let i = 1; i <= 6; i++) {
   rig.add(camShape()); camScene.add(rig); RIGS.push(rig);
   EDITABLE[key] = rig; NAMES[key] = 'كاميرا ' + i;
 }
+// ── the dome (Lama, 10 Dec): the camera lives inside a dome over the desk. Its paths run along the dome; where it
+// reaches the dome it bounces back inside. An element: she moves it and sizes it (each axis) like any other. ──
+const dome = new THREE.Object3D(); dome.name = 'dome';
+{ const c = new THREE.Vector3(0, .91, .34); let r = 9;
+  for (const rig of RIGS) r = Math.max(r, rig.position.distanceTo(c) * 1.08);
+  dome.position.copy(c); dome.scale.setScalar(+r.toFixed(2));
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 36, 12, 0, Math.PI * 2, 0, Math.PI / 2)),
+    new THREE.LineBasicMaterial({ color: 0xff6a55, transparent: true, opacity: .28, depthTest: false }));
+  wire.renderOrder = 20; dome.add(wire); dome.updateMatrixWorld(true); camScene.add(dome); }
+EDITABLE.dome = dome; NAMES.dome = 'القبة (حدود الكاميرا)';
+const _di = new THREE.Matrix4(), _dl = new THREE.Vector3();
+function guardDome() {   // inside: free. Past the dome: pushed back in a few frames (a soft bounce), the gaze kept
+  dome.updateMatrixWorld(); _di.copy(dome.matrixWorld).invert();
+  _dl.copy(camera.position).applyMatrix4(_di);
+  if (_dl.y < 0) _dl.y = 0;
+  const len = _dl.length(); if (len <= .995) return;
+  const goal = _dl.clone().multiplyScalar(.985 / len), hard = len > 1.06;   // never more than 6% out
+  _dl.lerp(goal, hard ? 1 : .22).applyMatrix4(dome.matrixWorld);
+  camera.position.copy(_dl); controls.update();
+}
 let camRig = RIGS[0];   // the camera being looked through
 RIGS[0].children.forEach(c => c.visible = false);
 if (look?.cameras) { camera.position.copy(RIGS[0].position); controls.target.copy(rigTarget(RIGS[0])); controls.update(); }
@@ -673,7 +693,7 @@ const hiddenHold = new THREE.Group();   // hidden elements wait here: out of the
 function applyHidden(key) {
   const o = EDITABLE[key]; if (!o) return;
   const hide = HIDDEN.has(key);
-  if (isCamKey(key)) { o.children.forEach(c => c.visible = !hide); return; }
+  if (isCamKey(key) || key === 'dome') { o.children.forEach(c => c.visible = !hide); return; }
   if (hide && o.parent === shapes) hiddenHold.attach(o); else if (!hide && o.parent === hiddenHold) shapes.attach(o);
 }
 const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
@@ -979,6 +999,10 @@ function fitCameras() {
 if (look?.camFit !== CAM_FIT) {
   fitCameras();
   camRig = RIGS[0]; camera.position.copy(RIGS[0].position); controls.target.copy(rigTarget(RIGS[0])); controls.update();
+}
+if (!look?.shapes?.dome) {   // until she sizes it herself, the dome holds all six cameras
+  let r = dome.scale.x; for (const rig of RIGS) r = Math.max(r, rig.position.distanceTo(dome.position) * 1.08);
+  dome.scale.setScalar(+r.toFixed(2)); dome.updateMatrixWorld(true);
 }
 async function placeReferenceFile(fileKey, blob) {
   const url = URL.createObjectURL(blob);
@@ -1434,7 +1458,7 @@ function syncCamRig() {
   if (changed && ADMIN) { clearTimeout(camSaveTimer); camSaveTimer = setTimeout(() => publishLook(lookState()).catch(() => {}), 1500); }   // her camera's place is kept
 }
 renderer.setAnimationLoop(() => {
-  const gliding = stepGlide(); guardView(); if (!gliding) syncCamRig();
+  const gliding = stepGlide(); if (!gliding) guardDome(); guardView(); if (!gliding) syncCamRig();
   followLamp(); followBoardLamp();
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
@@ -1454,7 +1478,7 @@ renderer.setAnimationLoop(() => {
   }
   texels.update(camera);
   composer.render();
-  renderer.autoClear = false; if (ADMIN && !PRESENT.on) renderer.render(camScene, camera);   // the camera shapes are for her, never in the visitors' picture if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
+  renderer.autoClear = false; dome.visible = selected === 'dome'; if (ADMIN && !PRESENT.on) renderer.render(camScene, camera); dome.visible = true;   // the camera shapes are for her, never in the visitors' picture if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
   orthoViews.render();
   const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); syncOutliner(); }
 });
