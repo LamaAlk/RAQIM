@@ -177,7 +177,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { isAdmin, loadPublishedLook, publishLook } from './mas6or/admin.js?v=1';
+import { isAdmin, loadPublishedLook, publishLook, loadPublishedModels } from './mas6or/admin.js?v=1';
 
 // ── load once: the first visit downloads everything into the device (at most 1 GB), then mas6or opens from it ──
 const APP_VERSION = 'v2', APP_LIMIT = 1e9;
@@ -756,7 +756,11 @@ function addElement(root, name, { local = false, key } = {}) {
 }
 async function placeReferenceFile(fileKey, blob) {
   const url = URL.createObjectURL(blob);
-  try {
+  try { await placeGlb(url, fileKey, { local: true, prefix: 'local:' }); } finally { URL.revokeObjectURL(url); }
+}
+/** a .glb (her device or the site's storage) into the scene: aligned like the lights when it says how, each piece its own element */
+async function placeGlb(url, fileKey, { local, prefix }) {
+  {
     const scn = await loadGlb(url), align = scn.userData?.mas6or_align;
     const root = new THREE.Group();
     if (align) {   // the same alignment as the lights: Detective desk-top centre → the site desk, scale s, then × 5
@@ -769,10 +773,18 @@ async function placeReferenceFile(fileKey, blob) {
       const m = root.matrixWorld.clone().multiply(piece.matrixWorld), g = new THREE.Group();
       m.decompose(g.position, g.quaternion, g.scale);
       piece.position.set(0, 0, 0); piece.quaternion.identity(); piece.scale.set(1, 1, 1); g.add(piece);
-      g.userData.file = fileKey; addElement(g, piece.name || fileKey, { local: true, key: 'local:' + (piece.name || fileKey) });
+      g.userData.file = fileKey; addElement(g, piece.name || fileKey, { local, key: prefix + (piece.name || fileKey) });
     }
-  } finally { URL.revokeObjectURL(url); }
+  }
 }
+// ── what she sends from Blender (the «Mas6or» add-on): published, so everyone sees it ──
+async function loadBlenderModels() {
+  const items = (await loadPublishedModels().catch(() => null))?.items || [];
+  await Promise.all(items.map(m => placeGlb(`${m.url}?v=${m.sha.slice(0, 12)}`, 'blender:' + m.file, { local: false, prefix: 'blender:' })
+    .catch(e => console.warn('[Mas6or] model', m.name, e))));
+  if (items.length) { refreshChips?.(); tracer?.setScene(scene, camera); }
+}
+await loadBlenderModels();
 async function loadStoredReferences() {
   for (const k of await fileKeys('ref:').catch(() => [])) { const b = await getFile(k); if (b) await placeReferenceFile(k, b).catch(e => console.warn('[Mas6or] ref', k, e)); }
 }

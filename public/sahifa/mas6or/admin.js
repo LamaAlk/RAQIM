@@ -42,6 +42,10 @@ async function readLibrary(token) {
 export async function loadPublishedLook() {
   try { return (await readLibrary())?.mas6or || null; } catch { return null; }
 }
+/** what she sent from Blender (the «Mas6or» add-on): { items: [{ name, file, url, sha, bytes }], sentAt } */
+export async function loadPublishedModels() {
+  try { return (await readLibrary())?.mas6orModels || null; } catch { return null; }
+}
 /** admin only: publish the look, keeping everything else in the shared library untouched */
 export async function publishLook(look) {
   const token = await accessToken();
