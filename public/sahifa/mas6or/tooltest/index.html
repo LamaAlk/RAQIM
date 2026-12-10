@@ -1467,6 +1467,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.P) {
 // undo / redo for the whole cover: every settled save is a step; the stacks live in sessionStorage so they survive the reload that restores a step
 const HK = 'kitab-paths-hist'; let HIST = { u: [], r: [], cur: null };
 try { HIST = Object.assign(HIST, JSON.parse(sessionStorage.getItem(HK) || 'null') || {}); } catch (e) {}
+HIST.cur = JSON.stringify(ST);
 const histPut = () => { for (let k = 0; k < 40; k++) { try { sessionStorage.setItem(HK, JSON.stringify(HIST)); return; } catch (e) { if (!HIST.u.length && !HIST.r.length) return; (HIST.u.length ? HIST.u : HIST.r).shift(); } } };
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { const j = JSON.stringify(ST); if (HIST.cur && HIST.cur !== j) { HIST.u.push(HIST.cur); if (HIST.u.length > 40) HIST.u.shift(); HIST.r = []; } HIST.cur = j; histPut(); histBtns(); try { localStorage.setItem(KEY, j); } catch (e) {} }, 300); };
 const histGo = (from, to) => { if (!from.length) return; const j = from.pop(); to.push(HIST.cur || JSON.stringify(ST)); HIST.cur = j; histPut(); try { localStorage.setItem(KEY, j); } catch (e) {} location.reload(); };
