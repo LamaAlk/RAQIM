@@ -484,6 +484,7 @@ function stepOpening(dt) {
   }
 }
 renderer.domElement.addEventListener('pointerdown', e => {
+  if (drag || !e.isPrimary || e.button !== 0) return;
   const p = pick(e); if (!p) return;
   controls.enabled = false; plane.set(new THREE.Vector3(0, 1, 0), -p.point.y);
   const g = p.item.action && !above(p.item).length ? openGesture(p.item, p.point) : null;
@@ -495,6 +496,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
   if (drag.open) {   // the cover follows the finger along its path, from the free edge over the spine
     const g = drag.open, A = g.E.clone().sub(g.F), d = new THREE.Vector2(e.clientX - drag.x, e.clientY - drag.y);
+    if (A.lengthSq() < 1) return;
     g.p = Math.min(1, Math.max(0, g.p0 + d.dot(A) / A.lengthSq())); setProgress(drag.item, g.p); drag.moved = true; return;
   }
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
@@ -512,6 +514,7 @@ const endDrag = e => {
 };
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
+renderer.domElement.addEventListener('lostpointercapture', endDrag);
 /** a loose sheet rests on the desk, on whatever non-sheet item is under it, or on sheets below it in its stacking
  * order — by real thickness (0.1 mm), never by the books' inflated boxes */
 function sheetRest(b) {
@@ -1314,6 +1317,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 const endPull = e => { if (pull && e.pointerId === pull.id) { pull = null; controls.enabled = true; e.stopImmediatePropagation(); } };
 renderer.domElement.addEventListener('pointerup', endPull, { capture: true });
 renderer.domElement.addEventListener('pointercancel', endPull, { capture: true });
+renderer.domElement.addEventListener('lostpointercapture', endPull, { capture: true });
 
 document.getElementById('load').classList.add('done');
 
