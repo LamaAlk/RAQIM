@@ -52,6 +52,17 @@
   #info td{padding:2px 4px;border-bottom:1px solid #ffffff0d;vertical-align:top}
   #info td:first-child{color:#bfa98f;white-space:nowrap}
   #info td:last-child{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+  #imgLayer{position:absolute;top:96px;left:10px;z-index:15;width:250px;border-radius:16px;padding:10px 12px;font-size:12px;display:grid;gap:6px}
+  #imgLayer h5{margin:0;color:var(--gold2);font-size:12.5px;display:flex;align-items:center;gap:6px}
+  #imgLayer h5 span{flex:1}
+  #imgLayer .r{display:grid;grid-template-columns:78px 1fr 44px;align-items:center;gap:6px}
+  #imgLayer .r input[type=range]{width:100%;accent-color:#e8b874}
+  #imgLayer .r output{direction:ltr;text-align:center;color:#d9c3a3;font-variant-numeric:tabular-nums}
+  #imgLayer .t{display:flex;flex-wrap:wrap;gap:5px}
+  #imgLayer .t label{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffffff0d;cursor:pointer}
+  #imgLayer button{padding:6px 10px;border-radius:10px;font-size:12px}
+  #imgLayer .thumb{width:34px;height:34px;border-radius:7px;object-fit:cover;background:#000}
+  #imgLayer[data-empty] .needs{opacity:.35;pointer-events:none}
   #edit{position:absolute;top:10px;left:10px;z-index:15;display:flex;align-items:center;gap:4px;padding:6px;border-radius:18px}
   #edit button{padding:7px 10px;border-radius:13px;color:#e9d7bd}
   #edit button[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
@@ -149,6 +160,17 @@
 <section id="p3d" class="pane" aria-label="المنظور الثلاثي الأبعاد"><span class="tag glass">ثري دي · الكاميرا</span>
 <div id="brand" class="glass"><b>مسطور</b><span>MAS6OR</span></div>
 <div id="ptNote" class="glass">تجهيز التصوير الواقعي…</div>
+<div id="imgLayer" class="glass" hidden aria-label="طبقة صورة" data-empty>
+  <h5><img class="thumb" id="ilThumb" alt="" /><span>طبقة صورة · <b id="ilName"></b></span></h5>
+  <div class="t"><button type="button" class="glass" id="ilPick">صورة من جهازك</button><button type="button" class="glass needs" id="ilDrop">إزالة الطبقة</button><input type="file" id="ilIn" accept="image/*" hidden /></div>
+  <div class="needs" style="display:grid;gap:6px">
+    <div class="r"><label for="ilSize">حجم البلاطة</label><input type="range" id="ilSize" min="1" max="200" step="1" /><output id="ilSizeO"></output></div>
+    <div class="r"><label for="ilFade">تلاشي الحواف</label><input type="range" id="ilFade" min="0" max="50" step="1" /><output id="ilFadeO"></output></div>
+    <div class="r"><label for="ilRot">تدوير</label><input type="range" id="ilRot" min="0" max="360" step="1" /><output id="ilRotO"></output></div>
+    <div class="t"><label><input type="checkbox" id="ilMirH" />تكرار متعاكس أفقي</label><label><input type="checkbox" id="ilMirV" />متعاكس طولي</label></div>
+    <div class="t"><label><input type="checkbox" id="ilFlipH" />عكس الصورة أفقياً</label><label><input type="checkbox" id="ilFlipV" />عكسها طولياً</label></div>
+  </div>
+</div>
 <div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
 <nav id="modes" class="glass" aria-label="أنماط الاستديو"></nav>
 </section>
@@ -585,6 +607,7 @@ const gizmos = [gizmo, gizmoRing];   // the 3D pane's, plus the top and front pa
 const gAttach = o => gizmos.forEach(g => o ? g.attach(o) : g.detach());
 let selected = null, dragging = false, publishTimer = 0;
 var refreshChips = null;   // set once the elements bar exists
+var refreshLayer = null;   // the image layer panel follows the selection
 const editEl = document.getElementById('edit'), selName = document.getElementById('selName'), selNum = document.getElementById('selNum');
 const modeBtns = [...editEl.querySelectorAll('[data-m]')], resetBtn = document.getElementById('resetBtn');
 function showNums() {
@@ -598,7 +621,7 @@ function select(key) {
   gAttach(selected);
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
-  refreshChips?.();
+  refreshChips?.(); refreshLayer?.();
 }
 // ── the elements list: every element with its position (metres, Y up, like the rest of the pane) and its rotation in
 // degrees about X, Y and Z — type a value and the element moves; drag the arrows and the numbers follow ──
@@ -786,6 +809,99 @@ async function loadBlenderModels() {
   if (items.length) { refreshChips?.(); tracer?.setScene(scene, camera); }
 }
 await loadBlenderModels();
+// ── «طبقة صورة»: her own photo as the material of any element — tile size, mirrored repeat (across / along), edge
+// fade between tiles, rotation and flip. The element gets planar UVs in metres (each face from its main axis), so a
+// tile is the same size everywhere and the path tracer sees it too. Kept on this device (her photo and settings). ──
+const IL_KEY = 'mas6or-image-layers';
+const LAYERS = (() => { try { return JSON.parse(localStorage.getItem(IL_KEY) || '{}'); } catch { return {}; } })();
+const saveLayers = () => { try { localStorage.setItem(IL_KEY, JSON.stringify(LAYERS)); } catch {} };
+const IL_DEFAULT = { size: 30, fade: 12, rot: 0, mirH: false, mirV: false, flipH: false, flipV: false };
+const layerSrc = {};   // key → ImageBitmap of her original
+function meshesOf(o) { const a = []; o.traverse(m => { if (m.isMesh) a.push(m); }); return a; }
+function metricUV(mesh) {
+  const g = mesh.geometry;
+  if (!g.userData.uvOrig) g.userData.uvOrig = g.attributes.uv ? g.attributes.uv.clone() : 'none';
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const P = g.attributes.position, N = g.attributes.normal, s = mesh.getWorldScale(new THREE.Vector3()), uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i) * s.x / 5, y = P.getY(i) * s.y / 5, z = P.getZ(i) * s.z / 5, nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
+    const [u, v] = nx >= ny && nx >= nz ? [z, y] : ny >= nz ? [x, z] : [x, y];
+    uv[i * 2] = u; uv[i * 2 + 1] = v;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+function restoreUV(mesh) { const g = mesh.geometry, o = g.userData.uvOrig; if (!o) return; if (o === 'none') g.deleteAttribute('uv'); else g.setAttribute('uv', o); delete g.userData.uvOrig; }
+/** her photo with flip and edge fade baked in: each tile's edges cross-fade into a half-shifted copy, so seams vanish */
+function layerCanvas(bmp, L) {
+  const w = bmp.width, h = bmp.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.save(); x.translate(L.flipH ? w : 0, L.flipV ? h : 0); x.scale(L.flipH ? -1 : 1, L.flipV ? -1 : 1); x.drawImage(bmp, 0, 0); x.restore();
+  const f = L.fade / 100; if (f <= 0) return c;
+  const a = x.getImageData(0, 0, w, h), sh = document.createElement('canvas'); sh.width = w; sh.height = h; const y = sh.getContext('2d');
+  y.drawImage(c, -w / 2, -h / 2); y.drawImage(c, w / 2, -h / 2); y.drawImage(c, -w / 2, h / 2); y.drawImage(c, w / 2, h / 2);
+  const b = y.getImageData(0, 0, w, h), A = a.data, B = b.data, ss = t => t * t * (3 - 2 * t);
+  for (let j = 0; j < h; j++) { const ey = Math.min(j, h - 1 - j) / h; for (let i = 0; i < w; i++) {
+    const ex = Math.min(i, w - 1 - i) / w, k = 1 - ss(Math.min(1, Math.min(ex, ey) / f));   // 1 at the edge → the shifted copy
+    if (k <= 0) continue; const p = (j * w + i) * 4; for (let q = 0; q < 3; q++) A[p + q] = A[p + q] + (B[p + q] - A[p + q]) * k;
+  } }
+  x.putImageData(a, 0, 0); return c;
+}
+function applyLayer(key) {
+  const o = EDITABLE[key], L = LAYERS[key], bmp = layerSrc[key]; if (!o || !L || !bmp) return;
+  const t = new THREE.CanvasTexture(layerCanvas(bmp, L)); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = L.mirH ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping; t.wrapT = L.mirV ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+  const tile = L.size / 100, aspect = bmp.width / bmp.height;   // the tile's width in metres; its height keeps the photo's ratio
+  t.repeat.set(1 / tile, aspect / tile); t.center.set(.5, .5); t.rotation = THREE.MathUtils.degToRad(L.rot);
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  for (const m of meshesOf(o)) {
+    if (!m.userData.matOrig) m.userData.matOrig = m.material;
+    if (!m.userData.layerMat) { const base = Array.isArray(m.material) ? m.material[0] : m.material; m.userData.layerMat = new THREE.MeshPhysicalMaterial({ roughness: base?.roughness ?? .7, metalness: 0 }); }
+    const mat = m.userData.layerMat; mat.map?.dispose(); mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; m.material = mat;
+    if (!m.geometry.userData.uvOrig) metricUV(m);
+  }
+  tracer?.setScene(scene, camera);
+}
+function dropLayer(key) {
+  const o = EDITABLE[key]; if (!o) return;
+  for (const m of meshesOf(o)) { if (m.userData.matOrig) { m.userData.layerMat?.map?.dispose(); m.material = m.userData.matOrig; delete m.userData.matOrig; delete m.userData.layerMat; } restoreUV(m); }
+  delete LAYERS[key]; delete layerSrc[key]; saveLayers(); dropFile('layer:' + key).catch(() => {});
+  tracer?.setScene(scene, camera);
+}
+async function restoreLayers() {
+  for (const key of Object.keys(LAYERS)) {
+    if (!EDITABLE[key]) continue;
+    const blob = await getFile('layer:' + key).catch(() => null); if (!blob) { delete LAYERS[key]; continue; }
+    layerSrc[key] = await createImageBitmap(blob); applyLayer(key);
+  }
+  saveLayers();
+}
+function layerPanel() {
+  const el = document.getElementById('imgLayer'), $ = id => document.getElementById(id);
+  const keyOf = () => Object.keys(EDITABLE).find(k => EDITABLE[k] === selected);
+  let timer = 0; const later = key => { clearTimeout(timer); timer = setTimeout(() => applyLayer(key), 120); };
+  const sliders = [['ilSize', 'size', v => v + ' cm'], ['ilFade', 'fade', v => v + '%'], ['ilRot', 'rot', v => v + '°']];
+  const boxes = [['ilMirH', 'mirH'], ['ilMirV', 'mirV'], ['ilFlipH', 'flipH'], ['ilFlipV', 'flipV']];
+  const thumbs = {};
+  function draw() {
+    const key = keyOf(); el.hidden = !key; if (!key) return;
+    const L = LAYERS[key] || IL_DEFAULT; $('ilName').textContent = NAMES[key];
+    if (LAYERS[key]) el.removeAttribute('data-empty'); else el.setAttribute('data-empty', '');
+    $('ilThumb').src = thumbs[key] || ''; $('ilThumb').style.visibility = thumbs[key] ? 'visible' : 'hidden';
+    for (const [id, f, out] of sliders) { $(id).value = L[f]; $(id + 'O').textContent = out(L[f]); }
+    for (const [id, f] of boxes) $(id).checked = !!L[f];
+  }
+  for (const [id, f, out] of sliders) $(id).oninput = () => { const key = keyOf(); if (!LAYERS[key]) return; LAYERS[key][f] = +$(id).value; $(id + 'O').textContent = out(+$(id).value); saveLayers(); later(key); };
+  for (const [id, f] of boxes) $(id).onchange = () => { const key = keyOf(); if (!LAYERS[key]) return; LAYERS[key][f] = $(id).checked; saveLayers(); applyLayer(key); };
+  $('ilPick').onclick = () => $('ilIn').click();
+  $('ilIn').onchange = async () => {
+    const f = $('ilIn').files[0], key = keyOf(); $('ilIn').value = ''; if (!f || !key) return;
+    await putFile('layer:' + key, f); layerSrc[key] = await createImageBitmap(f);
+    LAYERS[key] = { ...IL_DEFAULT, ...(LAYERS[key] || {}) }; saveLayers();
+    thumbs[key] = URL.createObjectURL(f); applyLayer(key); draw(); ptNote.textContent = 'طبقة الصورة على جهازك فقط';
+  };
+  $('ilDrop').onclick = () => { const key = keyOf(); if (key) { dropLayer(key); draw(); } };
+  for (const key of Object.keys(LAYERS)) getFile('layer:' + key).then(b => { if (b) { thumbs[key] = URL.createObjectURL(b); draw(); } }).catch(() => {});
+  refreshLayer = draw; draw();
+}
 async function loadStoredReferences() {
   for (const k of await fileKeys('ref:').catch(() => [])) { const b = await getFile(k); if (b) await placeReferenceFile(k, b).catch(e => console.warn('[Mas6or] ref', k, e)); }
 }
@@ -823,6 +939,7 @@ if (ADMIN) {
   document.getElementById('bar').hidden = false;
   await loadStoredReferences(); await loadStoredBooks();
   drawCommands(); drawElems(); refreshChips = () => { drawElems(); drawOutliner(); };
+  await restoreLayers(); layerPanel();
   drawOutliner();
 }
 // ── the top and front views: orthographic, solid shading like Blender's viewport (a matcap, no shadows), with
