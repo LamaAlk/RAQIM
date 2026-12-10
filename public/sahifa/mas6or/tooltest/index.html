@@ -2786,13 +2786,19 @@ function zDab(cx, cy) {
 // ── MESH: a closed solid — top from the final map, flat bottom, side walls; sizes in mm ──
 let zMesh = null, zR = null;
 const zMMpx = () => ZN.size.w / (ZN.W - 1);   // millimetres per working pixel
+function zEDT(on, W, H) {   // squared Euclidean distance to the nearest 'on' pixel (Felzenszwalb–Huttenlocher)
+  const INF = 1e20, n = W * H, g = new Float64Array(n), f = new Float64Array(Math.max(W, H)), dd = new Float64Array(Math.max(W, H)), v = new Int32Array(Math.max(W, H)), z = new Float64Array(Math.max(W, H) + 1);
+  const pass = (len) => { let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 1; q < len; q++) { let s; for (;;) { const p = v[k]; s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p); if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break; } k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    k = 0; for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const p = v[k]; dd[q] = (q - p) * (q - p) + f[p]; } };
+  for (let i = 0; i < n; i++) g[i] = on[i] ? 0 : INF;
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) f[y] = g[y * W + x]; pass(H); for (let y = 0; y < H; y++) g[y * W + x] = dd[y]; }
+  for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) f[x] = g[y * W + x]; pass(W); for (let x = 0; x < W; x++) g[y * W + x] = dd[x]; }
+  return g; }
 function zFgPad() {   // «العرض»: extra room all round the cut shape, in mm
   const { W, H, fg } = ZN, n = W * H, r = (ZN.size.edge || 0) / zMMpx(); if (r <= 0.25) return fg;
   const key = r.toFixed(3) + ':' + (ZN.fgV || 0); if (ZN._fp && ZN._fpS === fg && ZN._fpK === key) return ZN._fp;
-  const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = fg[i] ? 0 : 1e9;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = d[i]; if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0) { v = Math.min(v, d[i - W] + 1); if (x > 0) v = Math.min(v, d[i - W - 1] + 1.4142); if (x < W - 1) v = Math.min(v, d[i - W + 1] + 1.4142); } d[i] = v; }
-  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = d[i]; if (x < W - 1) v = Math.min(v, d[i + 1] + 1); if (y < H - 1) { v = Math.min(v, d[i + W] + 1); if (x < W - 1) v = Math.min(v, d[i + W + 1] + 1.4142); if (x > 0) v = Math.min(v, d[i + W - 1] + 1.4142); } d[i] = v; }
-  const o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = d[i] <= r ? 1 : 0; ZN._fp = o; ZN._fpK = key; ZN._fpS = fg; return o; }
+  const d = zEDT(fg, W, H);   // exact round distance, so the grown edge stays smooth (no octagon bumps)
+  const o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = d[i] <= r * r ? 1 : 0; ZN._fp = o; ZN._fpK = key; ZN._fpS = fg; return o; }
 function zMaskBuild() {   // the medal: rectangle, circle, oval, or the picture's own shape (its middle and front polygons) — minus the holes
   const { W, H } = ZN, FP = ZN.shape === 'silhouette' && ZN.fg ? zFgPad() : null, m = new Uint8Array(W * H), cx = (W - 1) / 2, cy = (H - 1) / 2, rr = Math.min(W, H) / 2 * 0.98, ax = W / 2 * 0.98, ay = H / 2 * 0.98;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = 1;
