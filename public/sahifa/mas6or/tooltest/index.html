@@ -84,6 +84,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="filemenu"><button class="ttab" id="fileBtn" aria-haspopup="true" aria-expanded="false">File ▾</button>
 <div id="fileMenu" class="menu" role="menu" hidden>
 <div class="mh">المشروع</div>
+<button data-act="new">جديد (يبدأ من الصفر)</button>
 <button data-act="save">حفظ المشروع كامل (JSON)</button>
 <button data-act="open">فتح مشروع…</button>
 <div class="mh">استيراد</div>
@@ -488,6 +489,7 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 .zcols{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,400px);gap:8px;padding:8px}
 .zcols>.pn{min-height:0;display:flex;flex-direction:column}
 #zTools{overflow:auto;gap:3px}
+.ztip{display:flex;align-items:center;gap:6px}.ztip canvas{width:34px;height:34px;border-radius:4px;background:#111;flex:none}
 #zTools .sub{margin:6px 0 1px}
 .ztool{display:block;width:100%;text-align:start;background:#333;border:1px solid var(--line);border-radius:8px;padding:3px 7px;font-size:10px;cursor:pointer;margin:1px 0}
 .ztool.on{border-color:#c9b27a;background:#46412f;color:#fff}
@@ -538,7 +540,7 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <button class="ztool" data-tool="darken">تغميق (خفض)</button>
 <button class="ztool" data-tool="smooth">تنعيم</button>
 <button class="ztool" data-tool="flatten">تسطيح</button>
-<button class="ztool" data-tool="restore">استعادة الأصل</button>
+<button class="ztool" data-tool="restore">استعادة الأصل</button><button class="ztool" data-tool="pW" title="يرسم الارتفاع لأعلى قيمة"><span class="sw" style="background:#fff"></span>فرشاة بيضاء</button><button class="ztool" data-tool="pG" title="يرسم الارتفاع للمنتصف"><span class="sw" style="background:#888"></span>فرشاة رمادية</button><button class="ztool" data-tool="pB" title="يرسم الارتفاع لأدنى قيمة"><span class="sw" style="background:#000;border:1px solid #666"></span>فرشاة سوداء</button>
 <div class="sub">الإضافات</div>
 <button class="ztool" data-tool="hole">خرم الشكل</button>
 <div class="row" style="margin-top:6px"><button class="b" id="zUndo" title="Ctrl+Z">تراجع</button><button class="b" id="zRedo" title="Ctrl+Y">إعادة</button></div>
@@ -564,6 +566,7 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div id="zProps">
 <div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="zpBrush" aria-selected="true">الفرشاة</button><button class="tab" role="tab" data-tab="zpEdge" aria-selected="false">الحواف</button><button class="tab" role="tab" data-tab="zpPoly" aria-selected="false">المضلع</button><button class="tab" role="tab" data-tab="zpH" aria-selected="false">الارتفاع</button><button class="tab" role="tab" data-tab="zpAdd" aria-selected="false">الحديد والخيط</button><button class="tab" role="tab" data-tab="zpEmb" aria-selected="false">التطريز</button><button class="tab" role="tab" data-tab="zpX" aria-selected="false">التصدير</button></div>
 <div id="zpBrush" class="tpane">
+<div class="fg ztip"><span>رأس الفرشاة</span><canvas id="zTipCv" width="34" height="34" title="صورة ألفا: الأبيض يرسم كامل والأسود ما يرسم"></canvas><label class="b">صورة ألفا…<input type="file" id="zTipIn" accept="image/*" hidden></label><button class="b" id="zTipClr" hidden>دائري</button></div>
 <div class="fg"><span>الحجم</span><input type="range" id="zbR" min="2" max="80"><output></output></div>
 <div class="fg"><span>الشفافية</span><input type="range" id="zbOp" min="1" max="100"><output></output></div>
 <div class="fg"><span>القوة</span><input type="range" id="zbSt" min="1" max="100"><output></output></div>
@@ -2789,9 +2792,11 @@ function zDab(cx, cy) {
   const { W, H, brush: B, delta, final, labels } = ZN, S = zStroke, r = B.r * ZS, x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(W - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(H - 1, Math.ceil(cy + r));
   const cap = B.op / 100 * B.st / 100, rate = B.st / 100 * B.fl / 100 * 0.12, core = 1 - B.hd / 100 * 0.95;
   let avg = 0; if (S.mode === 'smooth') { let s = 0, c = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (Math.hypot(x - cx, y - cy) > r) continue; s += final[y * W + x]; c++; } avg = c ? s / c : 0; }
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d > r) continue; const i = y * W + x;
+  const TIP = ZN.tip;   // an Alpha picture as the brush tip: its grey scales the stroke (white full, black none), square over the brush size
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (TIP ? Math.max(Math.abs(x + 0.5 - cx), Math.abs(y + 0.5 - cy)) > r : d > r) continue; const i = y * W + x;
     if (B.cPoly && labels[i] !== S.poly) continue;
-    const t = Math.max(0, 1 - d / r), w = Math.pow(Math.min(1, t / core), B.fo / 10);   // applyBrush: weight = t^falloff, with a hard core
+    const t = Math.max(0, 1 - d / r); let w = Math.pow(Math.min(1, t / core), B.fo / 10);   // applyBrush: weight = t^falloff, with a hard core
+    if (TIP) { const u = (x + 0.5 - cx) / r * 0.5 + 0.5, v = (y + 0.5 - cy) / r * 0.5 + 0.5; w = TIP.data[Math.min(TIP.h - 1, Math.floor(v * TIP.h)) * TIP.w + Math.min(TIP.w - 1, Math.floor(u * TIP.w))]; if (w <= 0.001) continue; }
     let dv = 0; const cur = final[i];
     if (S.mode === 'lighten') dv = rate * w; else if (S.mode === 'darken') dv = -rate * w;
     else if (S.mode === 'smooth') dv = (avg - cur) * w * B.st / 100 * B.fl / 100;
@@ -2949,7 +2954,7 @@ function zDrawNow() {
     for (const L of ZN.embLayers) { const c = L.col; for (let i = 0; i < L.wt.length; i++) { const w = L.wt[i] * L.a; if (w <= 0) continue; ed.data[i * 4] = Math.max(ed.data[i * 4], c.r * 255); ed.data[i * 4 + 1] = Math.max(ed.data[i * 4 + 1], c.g * 255); ed.data[i * 4 + 2] = Math.max(ed.data[i * 4 + 2], c.b * 255); ed.data[i * 4 + 3] = Math.max(ed.data[i * 4 + 3], w * 255); } }
     eg.putImageData(ed, 0, 0); g.save(); g.globalCompositeOperation = 'screen'; g.drawImage(e, ox, oy, ZN.W * k, ZN.H * k); g.restore(); }
   if (zSplitA) { g.strokeStyle = '#ffcf6b'; g.lineWidth = 2 * d; g.setLineDash([6 * d, 4 * d]); g.beginPath(); g.moveTo(ox + zSplitA[0] * k, oy + zSplitA[1] * k); g.lineTo(ox + zHover[0] * k, oy + zHover[1] * k); g.stroke(); g.setLineDash([]); }
-  if (zHover && /^(lighten|darken|smooth|flatten|restore)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
+  if (zHover && /^(lighten|darken|smooth|flatten|restore|pW|pG|pB)$/.test(ZN.tool)) { g.strokeStyle = '#fff'; g.lineWidth = 1.2 * d; g.beginPath(); g.arc(ox + zHover[0] * k, oy + zHover[1] * k, ZN.brush.r * ZS * k, 0, 7); g.stroke(); }
 }
 function zStat(msg) { zg('#zStat').textContent = msg || (ZN.polys.length ? `${ZN.polys.length} / ${ZMAXP} مضلع · ${ZN.polys.reduce((a, p) => a + p.vertices.length + (p.holes || []).reduce((b, h) => b + h.length, 0), 0).toLocaleString('en')} نقطة فيكتور · خلفية ${ZN.polys.filter(p => p.depthGroup === 0).length} · وسط ${ZN.polys.filter(p => p.depthGroup === 1).length} · مقدمة ${ZN.polys.filter(p => p.depthGroup === 2).length} · ${ZN.W}×${ZN.H} عينة ارتفاع` : ''); }
 
@@ -2963,8 +2968,8 @@ zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()
 zg('#zRedo').onclick = () => { if (!ZN.redo.length) return; ZN.undo.push(zSnap()); zRestore(ZN.redo.pop()); };
 addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); zg('#zUndo').click(); } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); zg('#zRedo').click(); } });
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { type: 'kitab-ornament', version: 1, padF: ZN.padF || 0, smart: !!ZN.smart, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
-async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; ZN.padF = P.padF || 0; ZN.smart = !!P.smart; zWorkImage(im);
+  return { type: 'kitab-ornament', version: 1, padF: ZN.padF || 0, smart: !!ZN.smart, brushTip: ZN.tip ? ZN.tip.url : null, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
+async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; ZN.padF = P.padF || 0; ZN.smart = !!P.smart; ZN.tip = P.brushTip ? await loadGray(P.brushTip) : null; zWorkImage(im);
   Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; const kP = P.W && P.W !== ZN.W ? (ZN.W - 1) / (P.W - 1) : 1; if (kP !== 1) for (const p of ZN.polys) { p.vertices = p.vertices.map(v => [v[0] * kP, v[1] * kP]); if (p.holes) p.holes = p.holes.map(h => h.map(v => [v[0] * kP, v[1] * kP])); } ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add); if (kP !== 1) { for (const h of ZN.holes) { h.x *= kP; h.y *= kP; } if (!ZN.fg && P.fg && P.W && P.H) { const o = new Uint8Array(ZN.W * ZN.H); for (let y = 0; y < ZN.H; y++) for (let x = 0; x < ZN.W; x++) o[y * ZN.W + x] = +P.fg[Math.min(P.H - 1, Math.floor(y / kP)) * P.W + Math.min(P.W - 1, Math.floor(x / kP))]; ZN.fg = o; } zMaskBuild(); zEmbBuild(); }
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
@@ -2997,8 +3002,8 @@ zCv.addEventListener('pointerdown', e => {
     const A = zSplitA, B = p, L = ZN.labels, W = ZN.W, nl = ZN.polys.length; zSplitA = null; let c1 = 0, c2 = 0; const side = i => { const x = i % W + 0.5, y = Math.floor(i / W) + 0.5; return (B[0] - A[0]) * (y - A[1]) - (B[1] - A[1]) * (x - A[0]) > 0; };
     for (let i = 0; i < L.length; i++) if (L[i] === zSplitPoly) side(i) ? c1++ : c2++; if (!c1 || !c2) { zStat('الخط لازم يقطع المضلع'); zDraw(); return; }
     zPush(); for (let i = 0; i < L.length; i++) if (L[i] === zSplitPoly && side(i)) L[i] = nl; const src = ZN.polys[zSplitPoly]; ZN.polys.push(Object.assign({}, src, { id: uid(), vertices: [], holes: [] })); zReindexAndRetrace([zSplitPoly, nl], null); return; }
-  if (/^g[012]$/.test(T)) { zPush(); zStroke = { group: +T[1] }; zPaintGroup(p); zStroke = null; zDraw(); return; }   // one press takes the whole polygon under it (like a picker), no painting
-  if (/^(lighten|darken|smooth|flatten|restore)$/.test(T)) { zPush(); zStroke = { mode: T, poly: l, acc: new Float32Array(ZN.W * ZN.H), last: p, level: ZN.final[Math.floor(p[1]) * ZN.W + Math.floor(p[0])] || 0 }; zDab(p[0], p[1]); zMeshUpdate(false); zDraw(); }
+  if (/^g[012]$/.test(T)) { zPush(); zStroke = { group: +T[1] }; zPaintGroup(p); zStroke = null; zDraw(); zStat(); zSaveSoon(); return; }   // one press takes the whole polygon under it (like a picker), no painting
+  if (/^(lighten|darken|smooth|flatten|restore|pW|pG|pB)$/.test(T)) { zPush(); zStroke = { mode: /^p[WGB]$/.test(T) ? 'flatten' : T, poly: l, acc: new Float32Array(ZN.W * ZN.H), last: p, level: T === 'pW' ? 1 : T === 'pG' ? 0.5 : T === 'pB' ? 0 : ZN.final[Math.floor(p[1]) * ZN.W + Math.floor(p[0])] || 0 }; /* white / grey / black brushes paint the height straight to top / middle / bottom */ zDab(p[0], p[1]); zMeshUpdate(false); zDraw(); }
 });
 let zSplitPoly = -1;
 function zPaintGroup(p) { const W = ZN.W, H = ZN.H, L = ZN.labels, x = clamp(Math.round(p[0]), 0, W - 1), y = clamp(Math.round(p[1]), 0, H - 1), hit = new Set([L[y * W + x]]);
@@ -3063,7 +3068,7 @@ function zBind() {
   zSlider('#zLaz', ZN.light, 'az', zLight, '°'); zSlider('#zLel', ZN.light, 'el', zLight, '°');
   zg('#zhHtxt').textContent = ZN.W ? `× ${fU(Z.w * (ZN.H - 1) / (ZN.W - 1), 2)} ${UL}` : '';
 }
-$$('#zTools [data-tool]').forEach(b => b.onclick = () => { ZN.tool = b.dataset.tool; zSplitA = null; if (/^(lighten|darken|smooth|flatten|restore)$/.test(ZN.tool) && ZN.view !== 'sculpting' && ZN.view !== 'height-map') ZN.view = 'sculpting'; if (/^g[012]$/.test(ZN.tool)) ZN.view = 'depth-groups'; zRenderProps(); zDraw(); });
+$$('#zTools [data-tool]').forEach(b => b.onclick = () => { ZN.tool = b.dataset.tool; zSplitA = null; if (/^(lighten|darken|smooth|flatten|restore|pW|pG|pB)$/.test(ZN.tool) && ZN.view !== 'sculpting' && ZN.view !== 'height-map') ZN.view = 'sculpting'; if (/^g[012]$/.test(ZN.tool)) ZN.view = 'depth-groups'; zRenderProps(); zDraw(); });
 $$('#zMode [data-v]').forEach(b => b.onclick = () => { ZN.view = b.dataset.v; zRenderProps(); zDraw(); });
 $$('#z3mode [data-v]').forEach(b => b.onclick = () => { ZN.mode3 = b.dataset.v; if (zMesh) zMesh.mesh.material = zMaterial(); zMeshUpdate(false); zRenderProps(); });
 zg('#zSideView').onclick = () => zFit(true); zg('#zTopView').onclick = () => zFit(false);
@@ -3125,6 +3130,7 @@ new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
   menu.querySelector('[data-act=save]').onclick = async () => { close(); const orn = ZN.srcURL ? zProject() : null;
     give(`kitab-project-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ type: 'kitab-project', version: 1, book: ST, ornament: orn })], { type: 'application/json' })); };
   menu.querySelector('[data-act=open]').onclick = () => { close(); $('#projIn').click(); };
+  menu.querySelector('[data-act=new]').onclick = () => { close(); const b = $('#hReset'); b.click(); b.click(); };   // same as «إعادة كل شيء للصفر», can be undone
   $('#projIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; let P = null; try { P = JSON.parse(await f.text()); } catch (er) {}
     if (!P || P.type !== 'kitab-project' || !P.book) { alertMsg('هذا الملف مو مشروع من هذي الأداة'); return; }
     try { localStorage.setItem(KEY, JSON.stringify(P.book)); } catch (er) { alertMsg('ما قدرت أحفظ المشروع في المتصفح (حجمه كبير)'); return; }
@@ -3147,6 +3153,14 @@ new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
   addEventListener('keydown', e => { if (onZ() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(HIST.u, HIST.r); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); histGo(HIST.r, HIST.u); } });
   setInterval(sync, 700); sync(); }
+
+// brush tip from an Alpha picture
+zg('#zTipIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; ZN.tip = await loadGray(await fileToSmallURL(f, 256)); e.target.value = ''; zTipShow(); zSaveSoon(); };
+zg('#zTipClr').onclick = () => { ZN.tip = null; zTipShow(); zSaveSoon(); };
+function zTipShow() { const c = zg('#zTipCv'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); zg('#zTipClr').hidden = !ZN.tip; if (!ZN.tip) { g.strokeStyle = '#888'; g.beginPath(); g.arc(c.width / 2, c.height / 2, c.width / 2 - 3, 0, 7); g.stroke(); return; }
+  const T = ZN.tip, im = new ImageData(T.w, T.h); for (let i = 0; i < T.w * T.h; i++) { const v = T.data[i] * 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  const t = document.createElement('canvas'); t.width = T.w; t.height = T.h; t.getContext('2d').putImageData(im, 0, 0); g.drawImage(t, 0, 0, c.width, c.height); }
+zTipShow();
 
 </script>
 </body>
