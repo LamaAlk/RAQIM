@@ -243,14 +243,19 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #flexList{max-height:150px;overflow:auto}
 .fl input{width:44px;text-align:center}
 .fl button{background:#555;border:0;border-radius:7px;min-height:20px;cursor:pointer}
+.flexpop{position:absolute;z-index:5;background:#1e1e1e;border:1px solid #444;border-radius:9px;padding:7px;display:flex;flex-direction:column;gap:6px;width:180px;box-shadow:0 6px 20px #0008}
+.fpr{display:flex;gap:4px}.fpc{flex:1;border:2px solid transparent;border-radius:7px;color:#fff;font:600 11px inherit;min-height:24px;cursor:pointer}.fpc.on{border-color:#fff}
+.fpl{display:flex;align-items:center;gap:5px;font-size:11px;color:#ddd}.fpl input[type=range]{flex:1;min-width:0}.fpl output{min-width:44px;font-size:10px}
+.fsoft{display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px}.fsoft input{flex:1}.fsoft output{min-width:34px}
 .dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.dot.hi{background:var(--hi)}.dot.mid{background:var(--mid)}.dot.lo{background:var(--lo)}
 </style>
-<div class="cvbox"><canvas id="flexCv" aria-label="خريطة المرونة"></canvas></div>
+<div class="cvbox"><canvas id="flexCv" aria-label="خريطة المرونة"></canvas><div id="flexPop" class="flexpop" hidden></div></div>
 <div class="fbar"></div>
+<div class="fsoft"><span>نعومة الإشعاع</span><input type="range" id="fSoft" min="0" max="100" step="1"><output></output></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
 <div class="row" style="margin-top:5px"><button class="b" data-addflex="hi:point">+ حرّ نقطي شعاعي</button><button class="b" data-addflex="mid:line">+ وسط نقطي خطي</button><button class="b" data-addflex="lo:line">+ ثابت نقطي خطي</button><button class="b" data-addflex="mid:path">+ خطي مساري</button><button class="b" id="flexMirror" title="ينسخ رسمتك على غلاف واحد معكوسة على الغلاف المقابل، ويحفظها التدرج الأساسي للورق">⇋ اعكسها للغلاف المقابل واحفظها أساسي</button><button class="b" id="flexReset">البداية</button></div>
 <div id="flexList"></div>
-<p class="hint">اسحبي النقاط، ولو طلعت برا الشكل عادي: التدرج يبدأ من برا ويُقرأ داخل حدود الشكل. انقري مرتين على خط لإضافة نقطة له فيصير مساري. المنحنى الأصفر يحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
+<p class="hint">اسحبي النقاط، ولو طلعت برا الشكل عادي: التدرج يبدأ من برا ويُقرأ داخل حدود الشكل. انقري مرتين على خط لإضافة نقطة له فيصير مساري. انقري على أي دائرة لتغيير لونها ومدى إشعاعها (والمسار الواحد يقدر يجمع الألوان الثلاثة). «نعومة الإشعاع» تحدد كيف يخفّ أثر الخط مع البعد عنه، ونقطتاه تنسحبان. الأكواد تُحفظ مع كل رأس في المجسّم.</p>
 </div>
 <div id="tPap" class="tpane" hidden>
 <style>
@@ -1604,6 +1609,7 @@ async function openSVG(text) {
 // ── «لوحة دليل مرونة ردة الفعل الفيزيائية»: lines of stiffness and freedom, a falloff curve, per-vertex codes ──
 const itPts = it => it.pts || (it.a ? [it.a, it.b] : []);
 const itKind = it => it.kind || 'line';
+const itV = (it, i) => (it.pv && it.pv[i]) || it.v;   // each point keeps its own colour (free / middle / fixed): one path may carry all three
 function defaultFlexItems() {
   const S = SHAPE, b = S.bb, W = b[2] - b[0], H = b[3] - b[1], sp = S.parts.find(p => p.id === 'spine');
   const u = x => (x - b[0]) / W, items = [], pg = S.parts.filter(p => p.id === 'front' || p.id === 'back');
@@ -1639,12 +1645,13 @@ function flexAt(x, y) {   // % at a sheet point (mm)
   const F = ST.flex, b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1];
   let v = F.base;
   for (const it of F.items || []) {
-    const P = itPts(it); if (!P.length) continue; let d = 1e9;
+    const P = itPts(it); if (!P.length) continue; let d = 1e9, tv = F[itV(it, 0)];
     if (P.length === 1 || itKind(it) === 'point') d = Math.hypot(x - (b[0] + P[0][0] * W), y - (b[1] + P[0][1] * H));   // radial: from one point
     else for (let k = 0; k + 1 < P.length; k++) { const ax = b[0] + P[k][0] * W, ay = b[1] + P[k][1] * H, bx = b[0] + P[k + 1][0] * W, by = b[1] + P[k + 1][1] * H;   // linear / along a path
-      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1); d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t)); }
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), dd = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+      if (dd < d) { d = dd; tv = F[itV(it, k)] + (F[itV(it, k + 1)] - F[itV(it, k)]) * t; } }   // along the path the colour runs from one point's to the next
     const w = d >= it.r ? 0 : curveAt(F.curve, d / it.r);
-    v += (F[it.v] - v) * w;
+    v += (tv - v) * w;
   }
   return v;
 }
@@ -1945,46 +1952,62 @@ function drawFlex() {
   g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(off, 0, 0, BW * k, BH * k); g.restore();
   // the mask's own edge and the division (folds), so the heat stays visibly inside the dieline
   g.save(); g.translate(ox, oy); clipOutline(g, W, H, k, b); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.2 * devicePixelRatio; g.stroke();
-  g.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = 'rgba(255,207,107,.8)'; g.lineWidth = 1 * devicePixelRatio;
+  g.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1 * devicePixelRatio;
   for (const f of SHAPE.folds) { g.beginPath(); g.moveTo((f.x1 - b[0]) * k, (b[3] - f.y1) * k); g.lineTo((f.x2 - b[0]) * k, (b[3] - f.y2) * k); g.stroke(); } g.restore();
   const P = (u, v) => [ox + u * BW * k, oy + (1 - v) * BH * k], col = { hi: '#3fbf35', mid: '#8b1020', lo: '#0d2545' };
   for (const it of ST.flex.items || []) { const Q = itPts(it).map(p => P(...p)), d = devicePixelRatio;
     g.setLineDash([6 * d, 5 * d]); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * d; g.beginPath();
     if (itKind(it) === 'point' || Q.length === 1) g.arc(Q[0][0], Q[0][1], it.r * k, 0, 7); else Q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); g.setLineDash([]);
-    for (const p of Q) { g.beginPath(); g.arc(p[0], p[1], (itKind(it) === 'point' ? 10 : 8) * d, 0, 7); g.fillStyle = col[it.v]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.stroke(); } }
-  // the falloff curve, drawn across the map like her yellow line (distance → influence)
-  const cr = [ox, oy + BH * k * 0.15, BW * k * 0.5, BH * k * 0.8], cv = ST.flex.curve, CP = (x, y) => [cr[0] + x * cr[2], cr[1] + (1 - y) * cr[3]];
-  g.strokeStyle = '#ffe14d'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = i / 40, p = CP(x, curveAt(cv, x)); i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
-  for (const [x, y] of [[cv[0], cv[1]], [cv[2], cv[3]]]) { const p = CP(x, y); g.beginPath(); g.arc(p[0], p[1], 6 * devicePixelRatio, 0, 7); g.fillStyle = '#ffe14d'; g.fill(); }
-  flexGeom.CP = CP; flexGeom.cr = cr;
+    Q.forEach((p, i) => { g.beginPath(); g.arc(p[0], p[1], (itKind(it) === 'point' ? 10 : 8) * d, 0, 7); g.fillStyle = col[itV(it, i)]; g.fill(); g.strokeStyle = flexPick && flexPick.it === it && flexPick.idx === i ? '#2ea8d8' : '#fff'; g.lineWidth = (flexPick && flexPick.it === it && flexPick.idx === i ? 3.5 : 2) * d; g.stroke(); }); }
 }
 function flexHit(e) {
   const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom; if (!G) return null;
   const P = (u, v) => [G.ox + u * G.BW * G.k, G.oy + (1 - v) * G.BH * G.k], near = p => Math.hypot(p[0] - x, p[1] - y) < 14 * devicePixelRatio;
-  const cv = ST.flex.curve; for (const j of [0, 2]) if (near(G.CP(cv[j], cv[j + 1]))) return { curve: j, x, y };
   for (const it of ST.flex.items || []) { const Q = itPts(it); for (let i = 0; i < Q.length; i++) if (near(P(...Q[i]))) { it.pts = Q; return { it, idx: i }; } }
   return null;
 }
-flexCv.addEventListener('pointerdown', e => { drag = flexHit(e); if (drag) { flexCv.setPointerCapture(e.pointerId); e.preventDefault(); } });
+let flexPick = null;
+flexCv.addEventListener('pointerdown', e => { drag = flexHit(e); if (drag) { drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; try { flexCv.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); } else closeFlexPop(); });
 flexCv.addEventListener('pointermove', e => {
   if (!drag) { flexCv.style.cursor = flexHit(e) ? 'grab' : 'default'; return; }
   const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom;
-  if (drag.curve !== undefined) { const cr = G.cr; ST.flex.curve[drag.curve] = clamp((x - cr[0]) / cr[2], 0, 1); ST.flex.curve[drag.curve + 1] = clamp(1 - (y - cr[1]) / cr[3], -0.2, 1.2); }
-  else drag.it.pts[drag.idx] = [clamp((x - G.ox) / (G.BW * G.k), -0.45, 1.45), clamp(1 - (y - G.oy) / (G.BH * G.k), -0.45, 1.45)];
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return; drag.moved = true;
+  drag.it.pts[drag.idx] = [clamp((x - G.ox) / (G.BW * G.k), -0.45, 1.45), clamp(1 - (y - G.oy) / (G.BH * G.k), -0.45, 1.45)];
   drawFlex();
 });
-flexCv.addEventListener('pointerup', () => { if (drag) { drag = null; save(); recolor(); renderFlexList(); } });
+flexCv.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; if (!d.moved) { openFlexPop(d.it, d.idx, e); return; } save(); recolor(); renderFlexList(); });
+// a click (no drag) on a circle: pick its colour, and how far its colour reaches
+function closeFlexPop() { const p = $('#flexPop'); if (p && !p.hidden) { p.hidden = true; flexPick = null; drawFlex(); } }
+function openFlexPop(it, idx, e) {
+  const pop = $('#flexPop'), F = ST.flex, box = flexCv.parentElement.getBoundingClientRect(), name = { hi: 'حرّ', mid: 'وسط', lo: 'ثابت' }, col = { hi: 'var(--hi)', mid: 'var(--mid)', lo: 'var(--lo)' };
+  flexPick = { it, idx }; const Q = itPts(it), many = Q.length > 1;
+  pop.innerHTML = `<div class="fpr">${['hi', 'mid', 'lo'].map(v => `<button class="fpc${itV(it, idx) === v ? ' on' : ''}" data-v="${v}" style="background:${col[v]}" title="${name[v]} ${F[v]}%">${name[v]}</button>`).join('')}</div>
+    ${many ? `<label class="fpl"><input type="checkbox" id="fpAll"> كل نقاط ${itKind(it) === 'path' ? 'المسار' : 'الخط'}</label>` : ''}
+    <label class="fpl">مدى الإشعاع <input type="range" id="fpR" min="3" max="${Math.round(Math.max(SHAPE.bb[2] - SHAPE.bb[0], SHAPE.bb[3] - SHAPE.bb[1]))}" step="1" value="${it.r}"><output>${fU(it.r, 1)} ${UL}</output></label>
+    ${many && Q.length > 2 ? '<button class="b" id="fpDel">حذف النقطة</button>' : ''}`;
+  pop.hidden = false; const x = e.clientX - box.left, y = e.clientY - box.top; pop.style.left = Math.min(Math.max(4, x + 12), box.width - 190) + 'px'; pop.style.top = Math.min(Math.max(4, y - 10), box.height - 130) + 'px';
+  pop.querySelectorAll('.fpc').forEach(b => b.onclick = () => { const v = b.dataset.v;
+    if (!many || pop.querySelector('#fpAll')?.checked) { it.v = v; delete it.pv; } else { it.pv = Q.map((_, i) => itV(it, i)); it.pv[idx] = v; if (it.pv.every(x => x === it.pv[0])) { it.v = it.pv[0]; delete it.pv; } }
+    pop.querySelectorAll('.fpc').forEach(o => o.classList.toggle('on', o === b)); save(); drawFlex(); recolor(); renderFlexList(); });
+  const r = pop.querySelector('#fpR'); r.oninput = () => { it.r = +r.value; r.nextElementSibling.textContent = fU(it.r, 1) + ' ' + UL; drawFlex(); }; r.onchange = () => { save(); recolor(); renderFlexList(); };
+  const del = pop.querySelector('#fpDel'); if (del) del.onclick = () => { it.pts = Q; it.pts.splice(idx, 1); if (it.pv) it.pv.splice(idx, 1); closeFlexPop(); save(); drawFlex(); recolor(); renderFlexList(); };
+  drawFlex();
+}
+addEventListener('pointerdown', e => { const p = $('#flexPop'); if (p && !p.hidden && !p.contains(e.target) && e.target !== flexCv) closeFlexPop(); });
 flexCv.addEventListener('dblclick', e => {   // a double click on a path (or a line) adds a point to it there
   const r = flexCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, G = flexGeom; if (!G) return;
   const P = (u, v) => [G.ox + u * G.BW * G.k, G.oy + (1 - v) * G.BH * G.k]; let best = null, bd = 12 * devicePixelRatio;
   for (const it of ST.flex.items || []) { if (itKind(it) === 'point') continue; const Q = itPts(it); for (let i = 0; i + 1 < Q.length; i++) { const a = P(...Q[i]), c = P(...Q[i + 1]), vx = c[0] - a[0], vy = c[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / ((vx * vx + vy * vy) || 1), 0, 1), dd = Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t); if (dd < bd) { bd = dd; best = { it, i }; } } }
-  if (!best) return; const u = (x - G.ox) / (G.BW * G.k), v = 1 - (y - G.oy) / (G.BH * G.k); best.it.pts = itPts(best.it); best.it.pts.splice(best.i + 1, 0, [u, v]); best.it.kind = 'path'; save(); renderFlexList(); drawFlex(); recolor(); });
+  if (!best) return; const u = (x - G.ox) / (G.BW * G.k), v = 1 - (y - G.oy) / (G.BH * G.k); best.it.pts = itPts(best.it); best.it.pts.splice(best.i + 1, 0, [u, v]); if (best.it.pv) best.it.pv.splice(best.i + 1, 0, best.it.pv[best.i]); best.it.kind = 'path'; save(); renderFlexList(); drawFlex(); recolor(); });
 function renderFlexList() {
   const F = ST.flex, box = $('#flexList'), name = { hi: 'حرّ', mid: 'وسط', lo: 'ثابت' };
   box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><select data-i="${i}" data-k="kind" aria-label="نوع التمثيل">${[['point', 'نقطي شعاعي'], ['line', 'نقطي خطي'], ['path', 'خطي مساري']].map(([k, n]) => `<option value="${k}"${k === itKind(it) ? ' selected' : ''}>${n}</option>`).join('')}</select><label title="نصف القطر">ر <input data-i="${i}" data-k="r" value="${fU(it.r)}" inputmode="decimal"> ${UL}</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
-  box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') it.v = el.value; else if (el.dataset.k === 'kind') { const Q = itPts(it), c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]); it.kind = el.value;
+  box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') { it.v = el.value; delete it.pv; } else if (el.dataset.k === 'kind') { const Q = itPts(it), c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]); it.kind = el.value;
       it.pts = el.value === 'point' ? [c] : el.value === 'line' ? (Q.length >= 2 ? [Q[0], Q[Q.length - 1]] : [[c[0], c[1] + 0.2], [c[0], c[1] - 0.2]]) : (Q.length >= 3 ? Q : Q.length === 2 ? [Q[0], [(Q[0][0] + Q[1][0]) / 2 + 0.05, (Q[0][1] + Q[1][1]) / 2], Q[1]] : [[c[0], c[1] + 0.25], [c[0] + 0.05, c[1]], [c[0], c[1] - 0.25]]); delete it.a; delete it.b; } else { const v = inU(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { F.items.splice(+b.dataset.del, 1); save(); renderFlexList(); drawFlex(); recolor(); });
+  { const sl = $('#fSoft'), o = sl.nextElementSibling, c = F.curve, soft = clamp((c[0] + (1 - c[2])) / 2 / 0.5, 0, 1); sl.value = Math.round(soft * 100); o.textContent = sl.value + '%';
+    // 0 = the colour holds to the edge of its reach then drops; 100 = it fades evenly all the way
+    sl.oninput = () => { const s = +sl.value / 100; F.curve = [0.5 * s, 1, 1 - 0.5 * s, 0]; o.textContent = sl.value + '%'; drawFlex(); }; sl.onchange = () => { save(); recolor(); }; }
   for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
 }
 $$('[data-addflex]').forEach(b => b.onclick = () => { const v = b.dataset.addflex.split(':')[0], kind = b.dataset.addflex.split(':')[1] || (v === 'hi' ? 'point' : 'line'); ST.flex.items.push({ id: uid(), v, kind, pts: kind === 'point' ? [[0.5, 0.5]] : kind === 'path' ? [[0.4, 0.8], [0.5, 0.5], [0.45, 0.2]] : [[0.4, 0.7], [0.6, 0.3]], r: kind === 'point' ? 50 : 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
