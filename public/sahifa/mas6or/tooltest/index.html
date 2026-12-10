@@ -126,7 +126,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 </style>
 <h2>معاينة سريعة ثري دي</h2>
 <div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
-<div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
+<div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
 <p id="stat">—</p>
@@ -1421,7 +1421,7 @@ const KEY = 'kitab-paths-v1', uid = () => Math.random().toString(36).slice(2, 8)
 const num = t => parseFloat(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-'));
 const fmt = (v, d = 2) => String(+(+v).toFixed(d));
 // her unit everywhere on screen is the centimetre; inside, every length stays in millimetres
-const MAX_TRIS = 1e6, UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
+const MAX_TRIS = 4e6, REACT_TRIS = 4e5, UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
 const strU = (s, f) => String(s || '').replace(/-?\d*\.?\d+/g, m => String(+(f(+m)).toFixed(4)));   // lists like «3, 6, -3» or «6:10»
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -2138,8 +2138,10 @@ $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire')
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
-$('#reAct').onclick = () => rebuild();
-$('#more').onclick = () => { ST.res = Math.max(0.25, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
+$('#reAct').onclick = () => {   // re-activate: rebuild the geometry well under a million triangles (about 400 thousand), the squares grown evenly to fit
+  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], r = Math.sqrt(8.4 * bw * bh / REACT_TRIS);
+  if (ST.res < r) { ST.res = +r.toFixed(2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); } rebuild(); };
+$('#more').onclick = () => { ST.res = Math.max(0.12, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
 async function give(name, blob) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); $('#stat').textContent = 'حُفظ: ' + name; return; } catch (e) { if (e?.code === 'declined') return; } }
