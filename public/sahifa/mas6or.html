@@ -149,7 +149,7 @@
 <section id="p3d" class="pane" aria-label="المنظور الثلاثي الأبعاد"><span class="tag glass">ثري دي · الكاميرا</span>
 <div id="brand" class="glass"><b>مسطور</b><span>MAS6OR</span></div>
 <div id="ptNote" class="glass">تجهيز التصوير الواقعي…</div>
-<div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="rotate" title="تدوير (E)">التدوير ⟳</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
+<div id="edit" class="glass" hidden aria-label="تعديل المجسّمات"><span class="sel" id="selName">اختاري مجسّماً</span><button type="button" data-m="translate" title="تحريك (W)">الأسهم ↔</button><button type="button" data-m="scale" title="الحجم: تكبير وتصغير (R)">الحجم ⤢</button><button type="button" id="resetBtn" title="إرجاع المجسّم كما كان">إرجاع</button><span class="num" id="selNum"></span></div>
 <nav id="modes" class="glass" aria-label="أنماط الاستديو"></nav>
 </section>
 <section id="ptop" class="pane" aria-label="منظور رأسي"><span class="tag glass">رأسي · Top</span></section>
@@ -567,9 +567,21 @@ const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).map(([k, o]
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
 function lookState() { return { mode: modeId, base: BASE.id, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
-const gizmo = new TransformControls(camera, renderer.domElement);
-overlay.add(gizmo.getHelper());
-const gizmos = [gizmo];   // the 3D pane's arrows, plus the top and front panes' (added with those views)
+// Lama (10 Dec): on whatever she picks, every pane shows the move arrows AND the rotation rings together.
+// Each pane has two controls on the same element: arrows (or the size handles) and rings, drawn a little larger so
+// they sit outside the arrows; while the pointer is on an arrow the rings step aside, and the other way round.
+function gizmoPair(cam, dom, moveAxes = 'xyz', ringAxes = 'xyz') {
+  const move = new TransformControls(cam, dom), ring = new TransformControls(cam, dom);
+  move.setMode('translate'); ring.setMode('rotate'); ring.setSize(1.3);
+  for (const [g, ax] of [[move, moveAxes], [ring, ringAxes]]) { g.showX = ax.includes('x'); g.showY = ax.includes('y'); g.showZ = ax.includes('z'); }
+  ring.isRing = true;
+  move.addEventListener('axis-changed', () => { if (!ring.dragging) ring.enabled = move.axis === null; });
+  ring.addEventListener('axis-changed', () => { if (!move.dragging) move.enabled = ring.axis === null; });
+  return [move, ring];
+}
+const [gizmo, gizmoRing] = gizmoPair(camera, renderer.domElement);
+overlay.add(gizmo.getHelper(), gizmoRing.getHelper());
+const gizmos = [gizmo, gizmoRing];   // the 3D pane's, plus the top and front panes' (added with those views)
 const gAttach = o => gizmos.forEach(g => o ? g.attach(o) : g.detach());
 let selected = null, dragging = false, publishTimer = 0;
 var refreshChips = null;   // set once the elements bar exists
@@ -580,7 +592,7 @@ function showNums() {
   const sz = new THREE.Box3().setFromObject(selected).getSize(new THREE.Vector3()).multiplyScalar(20);   // 5 units = 1 m → cm
   selNum.textContent = `${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} cm`;
 }
-function setMode(m) { gizmos.forEach(g => g.setMode(m)); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
+function setMode(m) { m = m === 'scale' ? 'scale' : 'translate'; gizmos.forEach(g => { if (!g.isRing) g.setMode(m); }); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
 function select(key) {
   selected = key ? EDITABLE[key] : null;
   gAttach(selected);
@@ -634,8 +646,10 @@ if (ADMIN) {
   editEl.hidden = false; setMode('translate'); select(null);
   modeBtns.forEach(b => b.onclick = () => setMode(b.dataset.m));
   resetBtn.onclick = () => { if (!selected) return; const k = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); put(selected, ORIGIN[k]); edited(); };
-  gizmo.addEventListener('dragging-changed', e => { dragging = e.value; controls.enabled = !e.value; if (!e.value) edited(); });
-  gizmo.addEventListener('objectChange', showNums);
+  for (const g of [gizmo, gizmoRing]) {
+    g.addEventListener('dragging-changed', e => { dragging = e.value; controls.enabled = !e.value; if (!e.value) edited(); });
+    g.addEventListener('objectChange', showNums);
+  }
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea')) return;
     const m = { w: 'translate', e: 'rotate', r: 'scale' }[e.key.toLowerCase()];
@@ -656,7 +670,7 @@ function pick(x, y, cam = camera, el = renderer.domElement) {
   const down = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
   renderer.domElement.addEventListener('pointerup', e => {
-    if (dragging || gizmo.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+    if (dragging || gizmo.axis || gizmoRing.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
     const key = pick(e.clientX, e.clientY);
     if (!ADMIN) { if (key && LINKS[key]) openCommand(key); return; }
     if (armed && key) { link(key, armed); arm(null); return; }
@@ -847,16 +861,21 @@ function orthoView(paneId, dir, up, axes) {
   const size = () => { const w = Math.max(1, pane.clientWidth), h = Math.max(1, pane.clientHeight), a = w / h; r.setSize(w, h, false); cam.left = -span * a / 2; cam.right = span * a / 2; cam.top = span / 2; cam.bottom = -span / 2; cam.updateProjectionMatrix(); };
   size();
   // her arrows here too (admin): only the two axes this view shows; dragging here moves the same element
-  const gizmoScene = new THREE.Scene(); let g = null;
+  const gizmoScene = new THREE.Scene(); let g = null, gr = null;
   if (ADMIN) {
-    g = new TransformControls(cam, r.domElement); g.showX = axes.includes('x'); g.showY = axes.includes('y'); g.showZ = axes.includes('z');
-    g.setMode(gizmo.mode); if (selected) g.attach(selected); gizmoScene.add(g.getHelper()); gizmos.push(g);
-    g.addEventListener('dragging-changed', e => { dragging = e.value; ctl.enabled = !e.value; if (!e.value) edited(); });
-    g.addEventListener('objectChange', showNums);
+    // arrows on the two axes this view shows, rings about the axis it looks along
+    const ringAxis = 'xyz'.split('').find(a => !axes.includes(a));
+    [g, gr] = gizmoPair(cam, r.domElement, axes, ringAxis);
+    g.setMode(gizmo.mode);
+    for (const c of [g, gr]) {
+      if (selected) c.attach(selected); gizmoScene.add(c.getHelper()); gizmos.push(c);
+      c.addEventListener('dragging-changed', e => { dragging = e.value; ctl.enabled = !e.value; if (!e.value) edited(); });
+      c.addEventListener('objectChange', showNums);
+    }
     const down = new THREE.Vector2();
     r.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
     r.domElement.addEventListener('pointerup', e => {   // a click (not a pan) picks the element here as in the 3D pane
-      if (dragging || g.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+      if (dragging || g.axis || gr.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
       const key = pick(e.clientX, e.clientY, cam, r.domElement);
       if (armed && key) { link(key, armed); arm(null); return; }
       select(key);
