@@ -125,7 +125,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .exp{margin-top:5px}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -178,7 +178,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rbtns label i{font-style:normal;color:var(--mut);font-size:8.5px}
 #rScale{position:relative;flex:none;height:74px;margin:4px 0 2px;direction:ltr}
 #rScaleCv{position:absolute;left:0;top:0;width:100%;height:100%}
-#rLAdd{position:absolute;right:0;top:11px;width:20px;height:20px;padding:0;border-radius:50%;font-weight:700;line-height:18px;z-index:2}
+#rLAdd{position:absolute;right:0;top:12px;width:20px;height:20px;padding:0;border-radius:50%;font-weight:700;line-height:18px;z-index:2}
 .sv{position:absolute;top:40px;display:flex;flex-direction:column;align-items:center;gap:0;font-size:8.5px;color:#ddd;transform:translateX(-50%)}
 .sv input{width:50px;height:16px;padding:0 2px;text-align:center;font-size:10px;background:var(--btn);border:1px solid #9a9a9a;direction:ltr}
 .rvals{display:flex;justify-content:space-between;gap:5px;direction:ltr}
@@ -1585,13 +1585,14 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMat
 function placeLight() {   // the sun and its shadow box follow whatever is shown
   const b = new THREE.Box3().setFromObject(coverG); if (paperG.children.length) b.union(new THREE.Box3().setFromObject(paperG)); if (b.isEmpty()) return;
   const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length();
-  sun.target.position.copy(c); sun.position.set(c.x - s * 0.45, c.y + s * 0.9, c.z + s * 0.6);
+  sun.target.position.copy(c); sun.position.set(c.x - s * 0.7, c.y + s * 0.45, c.z + s * 0.45);   // low, raking light: relief reads as light and shadow
   const cam = sun.shadow.camera; cam.left = cam.bottom = -s * 0.75; cam.right = cam.top = s * 0.75; cam.near = s * 0.05; cam.far = s * 3; cam.updateProjectionMatrix();
   ground.position.set(c.x, b.min.y - 0.4, c.z); ground.scale.set(s * 3, s * 3, 1);
 }
 const coverMat = partShade(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 }), 1.0), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+function applyFlip() { root.rotation.x = ST.flipView ? Math.PI / 2 : -Math.PI / 2; root.updateMatrixWorld(true); }   // the book open lies outside-down; turn it over to see the outside
 const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(), triG = new THREE.Group(); root.add(coverG, paperG, divG, triG);
 const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '#9c8f5a' };
 const PU = { uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
@@ -1604,8 +1605,9 @@ function partShade(mat, dark) {   // the colour comes from where the pixel sits 
 }
 function setPartColors() {
   const ps = SHAPE.parts.slice(0, 12); PU.uN.value = ps.length;
-  ps.forEach((p, i) => { PU.uR.value[i].set(p.x0, p.y0, p.x1, p.y1); PU.uC.value[i].set(PART_COL[p.id] || PART_COL.extra).convertSRGBToLinear(); });
-  PU.uX.value.set(PART_COL.extra).convertSRGBToLinear();
+  const milk = ST.milk !== false, M = '#f2ebdd';   // milky: one pale colour, so light and shadow show the relief; the division stays as lines
+  ps.forEach((p, i) => { PU.uR.value[i].set(p.x0, p.y0, p.x1, p.y1); PU.uC.value[i].set(milk ? M : PART_COL[p.id] || PART_COL.extra).convertSRGBToLinear(); });
+  PU.uX.value.set(milk ? M : PART_COL.extra).convertSRGBToLinear();
 }
 const triMat = partShade(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), 0.5);
 function buildTris() {   // «شبكة»: the cover's triangles as lines on top of the solid cover
@@ -1714,7 +1716,7 @@ function rebuild() {
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
-  setPartColors(); buildPaper(); buildDiv(); buildTris(); placeLight();
+  setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
   $('#stat').textContent = `${(SHAPE.bb[2] - SHAPE.bb[0]).toFixed(1)} × ${(SHAPE.bb[3] - SHAPE.bb[1]).toFixed(1)} مم · سماكة ${ST.edge.T} مم · دقة ${fmt(ST.res)} مم · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
@@ -2092,6 +2094,8 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
+$('#tMilk').onclick = () => { ST.milk = ST.milk === false; save(); setPartColors(); $('#tMilk').classList.toggle('on', ST.milk !== false); };
+$('#tFlipV').onclick = () => { ST.flipView = !ST.flipView; save(); applyFlip(); placeLight(); $('#tFlipV').classList.toggle('on', !!ST.flipView); };
 $('#tRot').onclick = () => { ST.rot = !ST.rot; ST.flex.items = null; firstFit = true; save(); $('#tRot').classList.toggle('on', !!ST.rot); rebuildSoon(); };
 $$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('#' + x.dataset.tab).hidden = !on; }); drawFlex(); drawRelief(); drawPaperPanels(); });
 $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
@@ -2118,7 +2122,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 // start
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم';
-  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
