@@ -157,7 +157,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="lgrid">
 <div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
-<div class="lines"><span>خطوط فارغة لتمرير التأثير (مم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
+<div class="lines"><span>خطوط فارغة لتمرير التأثير (سم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
 </div>
 <input type="file" id="svgIn" accept=".svg,image/svg+xml" hidden>
@@ -197,10 +197,10 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="tabs" role="tablist"><button class="tab on" role="tab" data-tab="tRel" aria-selected="true" title="دليل منخفضات ومرتفعات الغلاف">Alpha</button><button class="tab" role="tab" data-tab="tFlx" aria-selected="false" title="دليل مرونة ردة الفعل الفيزيائية">Animation</button><button class="tab" role="tab" data-tab="tPap" aria-selected="false" title="لوحة الورق">paper body</button><button class="tab" role="tab" data-tab="tDie" aria-selected="false" title="إطار الهيكل وإطار الورق والتقسيم">تيمبلت</button></div>
 <div id="tRel" class="tpane">
 <div class="rbtns"><button class="b" id="rAdd">أضف صورة</button><button class="b" id="rInv">عكس الألوان</button>
-<label title="عرض الصورة"><span>↔</span><input id="rIW" inputmode="decimal" aria-label="عرض الصورة"><i>مم</i></label>
-<label title="طول الصورة"><span>↕</span><input id="rIH" inputmode="decimal" aria-label="طول الصورة"><i>مم</i></label>
-<label title="إزاحة محور X"><span>X</span><input id="rOX" inputmode="decimal" aria-label="إزاحة محور X"><i>مم</i></label>
-<label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>مم</i></label>
+<label title="عرض الصورة"><span>↔</span><input id="rIW" inputmode="decimal" aria-label="عرض الصورة"><i>سم</i></label>
+<label title="طول الصورة"><span>↕</span><input id="rIH" inputmode="decimal" aria-label="طول الصورة"><i>سم</i></label>
+<label title="إزاحة محور X"><span>X</span><input id="rOX" inputmode="decimal" aria-label="إزاحة محور X"><i>سم</i></label>
+<label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>سم</i></label>
 <label title="درجة دوران الصورة"><span>↻</span><input id="rRot" inputmode="decimal" aria-label="درجة دوران الصورة"><i>°</i></label>
 <label title="التباين"><span>◐</span><input id="rCt" inputmode="decimal" aria-label="التباين"><i>%</i></label>
 <button class="b" id="rFit">ملء الألواح</button>
@@ -213,9 +213,9 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 </div></div></div>
 <div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas><div id="rThumbs" aria-label="صور الطبقات"></div></div>
 <div id="rScale"><canvas id="rScaleCv" aria-hidden="true"></canvas><button class="b" id="rLAdd" title="أضيفي طبقة: مداها يحدّد إن كانت قدّام أو ورا">+</button>
-<label class="sv" id="svB"><input id="rB" inputmode="decimal" aria-label="قيمة الأسود بالسالب (مم)"><span>الأسود</span></label>
-<label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (مم)"><span>الطبيعي</span></label>
-<label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (مم)"><span>الأبيض</span></label></div>
+<label class="sv" id="svB"><input id="rB" inputmode="decimal" aria-label="قيمة الأسود بالسالب (سم)"><span>الأسود</span></label>
+<label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (سم)"><span>الطبيعي</span></label>
+<label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (سم)"><span>الأبيض</span></label></div>
 
 
 <input type="file" id="rIn" accept="image/*" hidden>
@@ -330,9 +330,9 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <button data-c="square" aria-label="حادّة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 <button data-c="round" aria-label="مدوّرة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="9" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 </div>
-<label class="ef"><span>نصف قطر الزاوية</span><input id="eR" inputmode="decimal"><i>مم</i></label>
-<label class="ef"><span>ارتفاع السماكة</span><input id="eT" inputmode="decimal"><i>مم</i></label>
-<label class="ef"><span>عمق المقطع</span><input id="eD" inputmode="decimal"><i>مم</i></label>
+<label class="ef"><span>نصف قطر الزاوية</span><input id="eR" inputmode="decimal"><i>سم</i></label>
+<label class="ef"><span>ارتفاع السماكة</span><input id="eT" inputmode="decimal"><i>سم</i></label>
+<label class="ef"><span>عمق المقطع</span><input id="eD" inputmode="decimal"><i>سم</i></label>
 <button class="b" id="eDel" style="margin-top:4px">حذف نقطة من المقطع</button>
 </div>
 </div>
@@ -415,15 +415,15 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="seg" id="vType"><button data-v="none">بدون</button><button data-v="dots">نقاط</button><button data-v="grid">مربعات</button><button data-v="lines">أسطر</button></div>
 <div class="sub">ارتفاع السطر من حجم الخط</div>
 <div class="f2"><span>حجم الخط</span><input id="vFs" inputmode="decimal"><i>pt</i><span>تباعد الأسطر</span><input id="vLead" inputmode="decimal"><i>×</i></div>
-<div class="f2"><span>= ارتفاع السطر</span><b id="vLh" style="direction:ltr"></b><i>مم</i></div>
+<div class="f2"><span>= ارتفاع السطر</span><b id="vLh" style="direction:ltr"></b><i>سم</i></div>
 <div class="sub">شبكية الفيكتور</div>
 <div class="seg" id="vPer"><button data-p="1">كل مربع = سطر</button><button data-p="2">كل مربعين = سطر</button><button data-p="3">كل ٣ مربعات = سطر</button></div>
 <div class="sub">الشكل والتراكب</div>
-<div class="f2"><span>اللون</span><input type="color" id="vCol"><span>السماكة</span><input id="vW" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>اللون</span><input type="color" id="vCol"><span>السماكة</span><input id="vW" inputmode="decimal"><i>سم</i></div>
 <div class="fg"><span>الشفافية</span><input type="range" id="vOp" min="5" max="100"><output></output></div>
 <div class="f2"><span>نوع التراكب</span><select id="vBlend"><option value="multiply">ضرب (يندمج مع الورقة)</option><option value="color-burn">حرق اللون</option><option value="darken">تغميق</option><option value="soft-light">ضوء ناعم</option><option value="overlay">تراكب</option><option value="source-over">عادي</option></select></div>
 <div class="sub">الهوامش</div>
-<div class="f2"><span>أعلى</span><input id="mT" inputmode="decimal"><span>أسفل</span><input id="mB" inputmode="decimal"><span>جهة التجليد</span><input id="mI" inputmode="decimal"><span>الطرف</span><input id="mO" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>أعلى</span><input id="mT" inputmode="decimal"><span>أسفل</span><input id="mB" inputmode="decimal"><span>جهة التجليد</span><input id="mI" inputmode="decimal"><span>الطرف</span><input id="mO" inputmode="decimal"><i>سم</i></div>
 </div>
 
 <div id="gFont" class="tpane" hidden>
@@ -444,13 +444,13 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="seg" id="bType"><button data-b="none">بدون ثقوب</button><button data-b="stitch">خياطة</button><button data-b="zip">سستة / حلقات</button></div>
 <div class="f2"><span>جهة التجليد</span><span class="seg" id="bSide"><button data-s="auto">تلقائي</button><button data-s="right">يمين</button><button data-s="left">يسار</button><button data-s="top">أعلى</button></span></div>
 <div id="bStitch">
-<div class="f2"><span>قطر الخرم</span><input id="bD" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>قطر الخرم</span><input id="bD" inputmode="decimal"><i>سم</i></div>
 </div>
 <div id="bZip">
-<div class="f2"><span>حجم السستة</span><input id="bZ" inputmode="decimal"><i>مم</i><span>= خرم</span><b id="bZh" style="direction:ltr"></b><i>مم</i></div>
+<div class="f2"><span>حجم السستة</span><input id="bZ" inputmode="decimal"><i>سم</i><span>= خرم</span><b id="bZh" style="direction:ltr"></b><i>سم</i></div>
 </div>
 <div class="f2"><span>عدد الثقوب</span><input id="bN" inputmode="numeric"></div>
-<div class="f2"><span>بُعد الثقوب عن الحافة</span><input id="bE" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>بُعد الثقوب عن الحافة</span><input id="bE" inputmode="decimal"><i>سم</i></div>
 <p class="hint">الثقوب تنقص من الورقة فعلًا (تشوفين الخلفية من خلالها)، وتطلع في ملف SVG دوائر قصّ.</p>
 </div>
 
@@ -464,14 +464,14 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div id="gDiv" class="tpane" hidden>
 <div class="sub">لسان الفاصل — شريط جلد جاهز</div>
 <div class="swatches" id="dSw"></div>
-<div class="f2"><span>عرض اللسان</span><input id="dH" inputmode="decimal"><span>يطلع برا الصفحة</span><input id="dOut" inputmode="decimal"><span>طوله داخل الصفحة</span><input id="dIn" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>عرض اللسان</span><input id="dH" inputmode="decimal"><span>يطلع برا الصفحة</span><input id="dOut" inputmode="decimal"><span>طوله داخل الصفحة</span><input id="dIn" inputmode="decimal"><i>سم</i></div>
 <label class="f2"><input type="checkbox" id="dName"> اسم القسم على اللسان</label>
 <div class="sub">صورة على صفحة الفاصل</div>
 <div class="f2"><button class="b" id="dAdd">أضف صورة</button><button class="b" id="dDel">إزالة</button><input type="file" id="dIn2" accept="image/*" hidden></div>
 <label class="f2"><input type="checkbox" id="dCut"> قص خلفية الصورة</label>
 <div class="fg"><span>حساسية القص</span><input type="range" id="dTol" min="2" max="120"><output></output></div>
 <label class="f2"><input type="checkbox" id="dMask"> صنع ماسك من الصورة</label>
-<div class="f2"><span>حجم إضافي حولها</span><input id="dGrow" inputmode="decimal"><span>الإطار</span><input id="dFrame" inputmode="decimal"><i>مم</i></div>
+<div class="f2"><span>حجم إضافي حولها</span><input id="dGrow" inputmode="decimal"><span>الإطار</span><input id="dFrame" inputmode="decimal"><i>سم</i></div>
 <label class="f2"><input type="checkbox" id="dLeather"> الماسك بنفس خامة الشريط الجلدي</label>
 <label class="f2"><input type="checkbox" id="dDie"> قصّ الصفحة على شكل الماسك (خط قص)</label>
 <div class="fg"><span>حجم الصورة</span><input type="range" id="dSc" min="10" max="300"><output></output></div>
@@ -573,14 +573,14 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <label class="f2"><input type="checkbox" id="zpSharp"> Preserve Sharp Edges — حواف حادة لهذا المضلع</label>
 </div>
 <div id="zpH" class="tpane" hidden>
-<div class="f2"><span>أقصى بروز</span><input id="zhMax" inputmode="decimal"><i>مم</i><span>سماكة القاعدة</span><input id="zhBase" inputmode="decimal"><i>مم</i></div>
-<div class="f2"><span>عرض المجسم</span><input id="zhW" inputmode="decimal"><i>مم</i><span id="zhHtxt" class="hint" style="margin:0"></span></div>
+<div class="f2"><span>أقصى بروز</span><input id="zhMax" inputmode="decimal"><i>سم</i><span>سماكة القاعدة</span><input id="zhBase" inputmode="decimal"><i>سم</i></div>
+<div class="f2"><span>عرض المجسم</span><input id="zhW" inputmode="decimal"><i>سم</i><span id="zhHtxt" class="hint" style="margin:0"></span></div>
 <div class="fg"><span>دقة الشبكة</span><input type="range" id="zhRes" min="1" max="6"><output></output></div>
 <p class="hint">الارتفاع الفيزيائي = نسبة البروز ÷ ١٠٠ × أقصى بروز. حد الـ٥٠ للمضلعات الفيكتورية فقط، مو لشبكة المجسم.</p>
 </div>
 <div id="zpAdd" class="tpane" hidden>
 <div class="f2"><span>شكل الميدالية</span><span class="seg" id="zShape"><button data-s="rect">مستطيل</button><button data-s="circle">دائرة</button><button data-s="oval">بيضاوي</button><button data-s="image">شكل الصورة</button></span></div>
-<div class="f2"><span>قطر الخرم</span><input id="zHoleD" inputmode="decimal"><i>مم</i><span class="hint" style="margin:0">أداة «خرم الشكل» ثم انقري مكانه</span></div>
+<div class="f2"><span>قطر الخرم</span><input id="zHoleD" inputmode="decimal"><i>سم</i><span class="hint" style="margin:0">أداة «خرم الشكل» ثم انقري مكانه</span></div>
 <div id="zHoles"></div>
 <div class="sub">نماذج جاهزة — تتركّب في الخرم المختار</div>
 <div class="seg" id="zHw"><button data-k="ring">حلقة دائرية</button><button data-k="oval">حلقة بيضاوية</button><button data-k="d">حلقة D</button><button data-k="link">رابط سلسلة</button><button data-k="split">حلقة مفاتيح</button><button data-k="thread">خيط</button></div>
@@ -1405,6 +1405,9 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const KEY = 'kitab-paths-v1', uid = () => Math.random().toString(36).slice(2, 8);
 const num = t => parseFloat(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-'));
 const fmt = (v, d = 2) => String(+(+v).toFixed(d));
+// her unit everywhere on screen is the centimetre; inside, every length stays in millimetres
+const UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
+const strU = (s, f) => String(s || '').replace(/-?\d*\.?\d+/g, m => String(+(f(+m)).toFixed(4)));   // lists like «3, 6, -3» or «6:10»
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 // ── state ──
@@ -1718,7 +1721,7 @@ function rebuild() {
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en');
-  $('#stat').textContent = `${(SHAPE.bb[2] - SHAPE.bb[0]).toFixed(1)} × ${(SHAPE.bb[3] - SHAPE.bb[1]).toFixed(1)} مم · سماكة ${ST.edge.T} مم · دقة ${fmt(ST.res)} مم · ${Math.round(performance.now() - t0)} م.ث`;
+  $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
   drawDie(); drawFlex(); drawRelief(); drawPaperPanels();
 }
@@ -1816,7 +1819,7 @@ function drawDie() {   // «تيمبلت»: only the cover's frame, the paper's 
   { const [pw, ph] = paperSize(), sp = SHAPE.parts.find(p => p.id === 'spine'), cx = sp ? (sp.x0 + sp.x1) / 2 : (b[0] + b[2]) / 2, cy = sp ? (sp.y0 + sp.y1) / 2 : (b[1] + b[3]) / 2;
     const rects = ST.rot ? [[cx - ph / 2, cy, ph, pw], [cx - ph / 2, cy - pw, ph, pw]] : [[cx, cy - ph / 2, pw, ph], [cx - pw, cy - ph / 2, pw, ph]];
     for (const [x, y, w, h] of rects) o += `<rect x="${f(x)}" y="${f(Y(y + h))}" width="${f(w)}" height="${f(h)}" fill="none" stroke="#2ea8d8" stroke-width="${f(Math.max(W, H) * 0.003)}"/>`;
-    const [x, y, w, h] = rects[0]; o += `<text x="${f(x + w / 2)}" y="${f(Y(y + h) + fs * 1.1)}" font-size="${f(fs * 0.7)}" fill="#2a7fb8" text-anchor="middle">الورق ${fmt(pw, 1)} × ${fmt(ph, 1)} مم</text>`; }
+    const [x, y, w, h] = rects[0]; o += `<text x="${f(x + w / 2)}" y="${f(Y(y + h) + fs * 1.1)}" font-size="${f(fs * 0.7)}" fill="#2a7fb8" text-anchor="middle">الورق ${fU(pw, 2)} × ${fU(ph, 2)} ${UL}</text>`; }
   for (const q of SHAPE.parts) { const cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2, w = q.x1 - q.x0, h = q.y1 - q.y0, thin = w < fs * 3, nm = NAME[q.id] || 'الزائدة';
     o += `<text x="${f(cx)}" y="${f(Y(cy))}" font-size="${f(Math.min(fs, (thin ? h : w) / 4))}" font-weight="600" fill="#1d1d1d" text-anchor="middle" dominant-baseline="middle"${thin ? ` transform="rotate(-90 ${f(cx)} ${f(Y(cy))})"` : ''}>${nm}</text>`;
     o += `<text x="${f(cx)}" y="${f(Y(cy) + fs * 1.1)}" font-size="${f(Math.min(fs * 0.6, (thin ? h : w) / 6))}" fill="#555" text-anchor="middle"${thin ? ` transform="rotate(-90 ${f(cx)} ${f(Y(cy))})"` : ''}>${fmt(w, 1)} × ${fmt(h, 1)}</text>`; }
@@ -1876,9 +1879,9 @@ flexCv.addEventListener('dblclick', e => {   // a double click on a path (or a l
   if (!best) return; const u = (x - G.ox) / (G.BW * G.k), v = 1 - (y - G.oy) / (G.BH * G.k); best.it.pts = itPts(best.it); best.it.pts.splice(best.i + 1, 0, [u, v]); best.it.kind = 'path'; save(); renderFlexList(); drawFlex(); recolor(); });
 function renderFlexList() {
   const F = ST.flex, box = $('#flexList'), name = { hi: 'حرّ', mid: 'وسط', lo: 'ثابت' };
-  box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><select data-i="${i}" data-k="kind" aria-label="نوع التمثيل">${[['point', 'نقطي شعاعي'], ['line', 'نقطي خطي'], ['path', 'خطي مساري']].map(([k, n]) => `<option value="${k}"${k === itKind(it) ? ' selected' : ''}>${n}</option>`).join('')}</select><label title="نصف القطر">ر <input data-i="${i}" data-k="r" value="${fmt(it.r, 1)}" inputmode="decimal"> مم</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
+  box.innerHTML = (F.items || []).map((it, i) => `<div class="fl"><span class="dot ${it.v}"></span><select data-i="${i}" data-k="v">${['hi', 'mid', 'lo'].map(v => `<option value="${v}"${v === it.v ? ' selected' : ''}>${name[v]} ${F[v]}%</option>`).join('')}</select><select data-i="${i}" data-k="kind" aria-label="نوع التمثيل">${[['point', 'نقطي شعاعي'], ['line', 'نقطي خطي'], ['path', 'خطي مساري']].map(([k, n]) => `<option value="${k}"${k === itKind(it) ? ' selected' : ''}>${n}</option>`).join('')}</select><label title="نصف القطر">ر <input data-i="${i}" data-k="r" value="${fU(it.r)}" inputmode="decimal"> ${UL}</label><button data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="hint">لا توجد خطوط: أضيفي خطًّا.</p>';
   box.querySelectorAll('select,input').forEach(el => el.onchange = () => { const it = F.items[+el.dataset.i]; if (el.dataset.k === 'v') it.v = el.value; else if (el.dataset.k === 'kind') { const Q = itPts(it), c = Q.reduce((a, p) => [a[0] + p[0] / Q.length, a[1] + p[1] / Q.length], [0, 0]); it.kind = el.value;
-      it.pts = el.value === 'point' ? [c] : el.value === 'line' ? (Q.length >= 2 ? [Q[0], Q[Q.length - 1]] : [[c[0], c[1] + 0.2], [c[0], c[1] - 0.2]]) : (Q.length >= 3 ? Q : Q.length === 2 ? [Q[0], [(Q[0][0] + Q[1][0]) / 2 + 0.05, (Q[0][1] + Q[1][1]) / 2], Q[1]] : [[c[0], c[1] + 0.25], [c[0] + 0.05, c[1]], [c[0], c[1] - 0.25]]); delete it.a; delete it.b; } else { const v = num(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
+      it.pts = el.value === 'point' ? [c] : el.value === 'line' ? (Q.length >= 2 ? [Q[0], Q[Q.length - 1]] : [[c[0], c[1] + 0.2], [c[0], c[1] - 0.2]]) : (Q.length >= 3 ? Q : Q.length === 2 ? [Q[0], [(Q[0][0] + Q[1][0]) / 2 + 0.05, (Q[0][1] + Q[1][1]) / 2], Q[1]] : [[c[0], c[1] + 0.25], [c[0] + 0.05, c[1]], [c[0], c[1] - 0.25]]); delete it.a; delete it.b; } else { const v = inU(el.value); if (v > 0) it.r = v; } save(); drawFlex(); recolor(); });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { F.items.splice(+b.dataset.del, 1); save(); renderFlexList(); drawFlex(); recolor(); });
   for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
 }
@@ -1937,17 +1940,29 @@ function renderThumbs() {
   $('#rThumbs').innerHTML = items.map((t, i) => `<div class="rth" title="${t.tag}"><img src="${t.img}" alt=""><b>${t.tag}</b><button data-rx="${i}" aria-label="حذف ${t.tag}">✕</button></div>`).join('');
   $$('[data-rx]').forEach(b => b.onclick = async () => { await items[+b.dataset.rx].del(); save(); renderRelief(); renderLayers(); drawRelief(); rebuildSoon(); });
 }
+let scaleGeom = null, scaleDrag = null;
+{ const cv = $('#rScaleCv'), V = e => { const r = cv.getBoundingClientRect(), G = scaleGeom; return clamp(((e.clientX - r.left) - G.pad) / (G.W - 2 * G.pad) * 2 * ALPHA_LIMIT - ALPHA_LIMIT, -ALPHA_LIMIT, ALPHA_LIMIT); };
+  const hit = e => { if (!scaleGeom) return null; const x = e.clientX - cv.getBoundingClientRect().left; let best = null, bd = 9;   // her pins first, then the ends of the layer bars
+    for (const p of scaleGeom.pins) if (Math.abs(p.x - x) < bd) { bd = Math.abs(p.x - x); best = { key: p.key }; } if (best) return best;
+    for (const p of scaleGeom.layers) if (Math.abs(p.x - x) < bd) { bd = Math.abs(p.x - x); best = { l: p.l, end: p.end }; } return best; };
+  cv.addEventListener('pointerdown', e => { scaleDrag = hit(e); if (scaleDrag) { try { cv.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); } });
+  cv.addEventListener('pointermove', e => { if (!scaleDrag) { cv.style.cursor = hit(e) ? 'ew-resize' : 'default'; return; } const v = Math.round(V(e) * 20) / 20, R = ST.relief;   // half-millimetre steps by hand
+    if (scaleDrag.key) R[scaleDrag.key] = v; else scaleDrag.l[scaleDrag.end] = v;
+    $('#rW').value = fU(R.white); $('#rM').value = fU(R.mid); $('#rB').value = fU(R.black); drawScale(); drawRelief(); });
+  const up = () => { if (!scaleDrag) return; if (scaleDrag.l) placeLayer(scaleDrag.l); scaleDrag = null; save(); renderLayers(); drawRelief(); rebuildSoon(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }
 function drawScale() {   // the one scale for every layer: black −20 mm … white +20 mm; her values sit where they fall on it
   const box = $('#rScale'), cv = $('#rScaleCv'); if (!box || !box.clientWidth) return; const d = devicePixelRatio, W = box.clientWidth, H = box.clientHeight; cv.width = W * d; cv.height = H * d;
   const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
   const pad = 26, X = v => pad + (clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT) + ALPHA_LIMIT) / (2 * ALPHA_LIMIT) * (W - 2 * pad), y0 = 14, y1 = 28, R = ST.relief, blk = R.black > 0 ? -R.black : R.black;
   const gr = g.createLinearGradient(X(-ALPHA_LIMIT), 0, X(ALPHA_LIMIT), 0); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.beginPath(); g.roundRect(X(-ALPHA_LIMIT), y0, X(ALPHA_LIMIT) - X(-ALPHA_LIMIT), y1 - y0, 6); g.fill(); g.strokeStyle = '#777'; g.lineWidth = 1; g.stroke();
-  g.fillStyle = '#aaa'; g.font = '8.5px sans-serif'; g.textAlign = 'center'; for (const t of [-20, -10, 0, 10, 20]) { g.fillText((t > 0 ? '+' : '') + t, X(t), 10); g.fillRect(X(t) - 0.5, y0 - 2, 1, 2); }
+  g.fillStyle = '#aaa'; g.font = '8.5px sans-serif'; g.textAlign = 'center'; for (const t of [-20, -10, 0, 10, 20]) { g.fillText((t > 0 ? '+' : '') + fU(t) + (t === 20 ? ' ' + UL : ''), X(t), 10); g.fillRect(X(t) - 0.5, y0 - 2, 1, 2); }
   // the base layer's range, and each added layer's range, so a new one can be put in a different stretch
   g.strokeStyle = '#c9b27a'; g.lineWidth = 2; g.strokeRect(X(blk), y0 - 1, Math.max(1, X(R.white) - X(blk)), y1 - y0 + 2);
   (R.layers || []).forEach((l, i) => { const a = X(Math.min(l.black, l.white)), b = X(Math.max(l.black, l.white)); g.fillStyle = l.mode === 'front' ? '#f2f2f2' : '#111'; g.strokeStyle = l.mode === 'front' ? '#bbb' : '#888'; g.lineWidth = 1; g.fillRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); g.strokeRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); });
   // the three boxes go under their own spot, pushed apart only as much as they must be
-  const items = [['#svB', blk], ['#svM', R.mid], ['#svW', R.white]].map(([id, v]) => ({ el: $(id), v, x: X(v) })).sort((a, b) => a.x - b.x), gap = 58;
+  const items = [['#svB', blk, 'black'], ['#svM', R.mid, 'mid'], ['#svW', R.white, 'white']].map(([id, v, key]) => ({ el: $(id), v, key, x: X(v) })).sort((a, b) => a.x - b.x), gap = 58;
+  scaleGeom = { pad, W, pins: items.map(it => ({ key: it.key, x: it.x })), layers: (R.layers || []).flatMap(l => [{ l, end: 'black', x: X(l.black) }, { l, end: 'white', x: X(l.white) }]) };
   for (let i = 1; i < items.length; i++) items[i].bx = Math.max(items[i].x, (items[i - 1].bx ?? items[i - 1].x) + gap); items[0].bx = items[0].x;
   for (let i = 1; i < items.length; i++) items[i].bx = Math.max(items[i].x, items[i - 1].bx + gap);
   const over = items[items.length - 1].bx - (W - 28); if (over > 0) for (let i = items.length - 1; i >= 0; i--) items[i].bx = Math.min(items[i].bx - over, i < items.length - 1 ? items[i + 1].bx - gap : 1e9);
@@ -1956,10 +1971,10 @@ function drawScale() {   // the one scale for every layer: black −20 mm … wh
 }
 function renderLayers() {
   const R = ST.relief; R.layers ||= [];
-  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fmt(l.black, 2)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fmt(l.white, 2)}" inputmode="decimal"></label><i>مم</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
+  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fU(l.black)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fU(l.white)}" inputmode="decimal"></label><i>${UL}</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
   const lim = v => clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT), after = () => { save(); renderLayers(); drawRelief(); rebuildSoon(); };
-  $$('[data-lb]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) { R.layers[+el.dataset.lb].black = lim(v); placeLayer(R.layers[+el.dataset.lb]); } after(); });
-  $$('[data-lw]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) { R.layers[+el.dataset.lw].white = lim(v); placeLayer(R.layers[+el.dataset.lw]); } after(); });
+  $$('[data-lb]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) { R.layers[+el.dataset.lb].black = lim(v); placeLayer(R.layers[+el.dataset.lb]); } after(); });
+  $$('[data-lw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) { R.layers[+el.dataset.lw].white = lim(v); placeLayer(R.layers[+el.dataset.lw]); } after(); });
   $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
@@ -1990,9 +2005,9 @@ $('#rIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; c
 $('#rInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); renderRelief(); rebuildSoon(); };
 function renderRelief() {
   const R = ST.relief; $('#rInv').classList.toggle('on', R.invert);
-  for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = clamp(k === 'black' && v > 0 ? -v : v, -ALPHA_LIMIT, ALPHA_LIMIT); el.value = fmt(R[k]); renderLayers(); save(); rebuildSoon(); }; }
-  for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast'], ['#rRot', 'rot']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
-    el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : k === 'rot' ? ((v % 360) + 360) % 360 : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
+  for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fU(R[k]); el.onchange = () => { const v = inU(el.value); if (isFinite(v)) R[k] = clamp(k === 'black' && v > 0 ? -v : v, -ALPHA_LIMIT, ALPHA_LIMIT); el.value = fU(R[k]); renderLayers(); save(); rebuildSoon(); }; }
+  for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast'], ['#rRot', 'rot']]) { const isL = /^(iw|ih|ox|oy)$/.test(k); const el = $(id); el.value = isL ? fU(R[k] || 0) : fmt(R[k] || 0, 1);
+    el.onchange = () => { const v = isL ? inU(el.value) : num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : k === 'rot' ? ((v % 360) + 360) % 360 : v; el.value = isL ? fU(R[k]) : fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
   $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.rot = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
   renderROpts(); renderThumbs();
 }
@@ -2013,7 +2028,7 @@ function drawEdge() {
   g.strokeStyle = '#fff'; g.lineWidth = 1.6 * d; g.beginPath(); E.sec.forEach((p, i) => i ? g.lineTo(M.X(p[0]), M.Y(p[1])) : g.moveTo(M.X(p[0]), M.Y(p[1]))); g.stroke();
   g.setLineDash([3 * d, 3 * d]); g.strokeStyle = '#2a7fb8'; g.beginPath(); g.moveTo(M.X(0), M.Y(0)); g.lineTo(M.X(0), M.Y(1)); g.stroke(); g.setLineDash([]);
   const step = E.sec.length > 24 ? 2 : 1; E.sec.forEach((p, i) => { if (i % step && i !== E.sec.length - 1) return; g.beginPath(); g.arc(M.X(p[0]), M.Y(p[1]), 3.2 * d, 0, 7); g.fillStyle = '#2ea8d8'; g.fill(); });
-  g.fillStyle = '#ddd'; g.font = `${9 * d}px sans-serif`; g.textAlign = 'center'; g.fillText(`${fmt(E.T)} مم`, M.X(0) - M.body * M.k / 2, (M.Y(0) + M.Y(1)) / 2 + 3 * d);
+  g.fillStyle = '#ddd'; g.font = `${9 * d}px sans-serif`; g.textAlign = 'center'; g.fillText(`${fU(E.T)} ${UL}`, M.X(0) - M.body * M.k / 2, (M.Y(0) + M.Y(1)) / 2 + 3 * d);
 }
 edgeCv.addEventListener('pointerdown', e => {
   const r = edgeCv.getBoundingClientRect(), x = (e.clientX - r.left) * devicePixelRatio, y = (e.clientY - r.top) * devicePixelRatio, M = edgeGeom, E = ST.edge; if (!M) return;
@@ -2035,9 +2050,9 @@ function renderEdge() {
     return `<button class="pf${E.prof === k ? ' on' : ''}" data-p="${k}" title="${p.name}"><svg viewBox="0 0 44 44"><path d="${d}" fill="#6b6b6b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span>${p.name}</span></button>`; }).join('');
   $$('#profs [data-p]').forEach(b => b.onclick = () => { E.prof = b.dataset.p; E.sec = SECTIONS[E.prof].sec.map(p => p.slice()); E.sx = 1; save(); renderEdge(); drawEdge(); rebuildSoon(); });
   $$('#corners [data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === E.corner); b.onclick = () => { E.corner = b.dataset.c; save(); renderEdge(); ST.flex.items = null; rebuildSoon(); }; });
-  for (const [id, k] of [['#eT', 'T'], ['#eR', 'r']]) { const el = $(id); el.value = fmt(E[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fmt(E[k]); save(); renderEdge(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
-  { const el = $('#eD'), nat = secMax(E.sec) * E.T; el.value = fmt(nat * (E.sx || 1)); el.disabled = nat <= 0;   // depth = how far the section reaches out (mm); changing it widens/narrows only
-    el.onchange = () => { const v = num(el.value); if (isFinite(v) && v > 0 && nat > 0) E.sx = v / nat; el.value = fmt(nat * (E.sx || 1)); save(); drawEdge(); rebuildSoon(); }; }
+  for (const [id, k] of [['#eT', 'T'], ['#eR', 'r']]) { const el = $(id); el.value = fU(E[k]); el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fU(E[k]); save(); renderEdge(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
+  { const el = $('#eD'), nat = secMax(E.sec) * E.T; el.value = fU(nat * (E.sx || 1)); el.disabled = nat <= 0;   // depth = how far the section reaches out (mm); changing it widens/narrows only
+    el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v > 0 && nat > 0) E.sx = v / nat; el.value = fU(nat * (E.sx || 1)); save(); drawEdge(); rebuildSoon(); }; }
   $('#eDel').onclick = () => { if (E.sec.length > 3) { E.sec.splice(Math.floor(E.sec.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
 }
 
@@ -2054,14 +2069,14 @@ function renderLayout() {
   const f = $('#pfields'); f.innerHTML = ''; const top1 = $('#pTop1'), top2 = $('#pTop2'); top1.innerHTML = top2.innerHTML = '';   // above the shapes: the flap row, then width and height
   if (ST.pat !== 'svg') {
     const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' ? ['FL'] : []);
-    for (const k of keys) { const l = document.createElement('label'); const dest = k === 'W' || k === 'H' ? top2 : f; l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${fmt(ST.P[k], 1)}"><i>${k === 'hooks' ? '' : 'مم'}</i>`;
-      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = fmt(ST.P[k], 1); ST.flex.items = null; save(); rebuildSoon(); }; dest.append(l); }
-    { const l = document.createElement('label'); l.innerHTML = `<span>سماكة الغلاف</span><input inputmode="decimal" value="${fmt(ST.edge.T, 1)}"><i>مم</i>`;   // same value as «ارتفاع السماكة» in the edge panel
-      l.querySelector('input').onchange = e => { const v = num(e.target.value); if (isFinite(v) && v > 0) ST.edge.T = v; e.target.value = fmt(ST.edge.T, 1); $('#eT').value = fmt(ST.edge.T); save(); drawEdge(); rebuildSoon(); }; f.append(l); }
+    for (const k of keys) { const l = document.createElement('label'); const dest = k === 'W' || k === 'H' ? top2 : f; l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${k === 'hooks' ? fmt(ST.P[k], 0) : fU(ST.P[k])}"><i>${k === 'hooks' ? '' : UL}</i>`;
+      l.querySelector('input').onchange = e => { const v = k === 'hooks' ? num(e.target.value) : inU(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = k === 'hooks' ? fmt(ST.P[k], 0) : fU(ST.P[k]); ST.flex.items = null; save(); rebuildSoon(); }; dest.append(l); }
+    { const l = document.createElement('label'); l.innerHTML = `<span>سماكة الغلاف</span><input inputmode="decimal" value="${fU(ST.edge.T)}"><i>${UL}</i>`;   // same value as «ارتفاع السماكة» in the edge panel
+      l.querySelector('input').onchange = e => { const v = inU(e.target.value); if (isFinite(v) && v > 0) ST.edge.T = v; e.target.value = fU(ST.edge.T); $('#eT').value = fU(ST.edge.T); save(); drawEdge(); rebuildSoon(); }; f.append(l); }
     if (ST.pat === 'flaps') for (const k of ['flapL', 'flapR']) { const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = `<input type="checkbox"${ST.P[k] ? ' checked' : ''}> ${k === 'flapL' ? 'قلّاب الجهة اليسرى' : 'قلّاب الجهة اليمنى'}`; l.querySelector('input').onchange = e => { ST.P[k] = e.target.checked; save(); rebuildSoon(); }; top1.append(l); }
   }
-  $('#guides').value = ST.guides; $('#guides').onchange = e => { ST.guides = e.target.value; save(); drawDie(); };
-  $('#frames').value = ST.frames; $('#frames').onchange = e => { ST.frames = e.target.value; save(); drawDie(); };
+  $('#guides').value = strU(ST.guides, v => v / UNIT); $('#guides').onchange = e => { ST.guides = strU(e.target.value, v => v * UNIT); save(); drawDie(); };
+  $('#frames').value = strU(ST.frames, v => v / UNIT); $('#frames').onchange = e => { ST.frames = strU(e.target.value, v => v * UNIT); save(); drawDie(); };
 }
 $('#svgIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await openSVG(await f.text()); ST.flex.items = null; firstFit = true; save(); renderLayout(); rebuildSoon(); } catch (err) { $('#stat').textContent = 'تعذّر فتح الملف: ' + err.message; } e.target.value = ''; };
 
@@ -2084,7 +2099,7 @@ function drawPaperPanels() {
 }
 function renderPaper() {
   const P = ST.paper;
-  for (const [id, k] of [['#pN', 'n'], ['#pC', 'cal'], ['#pW', 'W'], ['#pH', 'H']]) { const el = $(id); el.value = P[k] ? fmt(P[k], 3) : ''; el.onchange = () => { const v = num(el.value); P[k] = isFinite(v) && v >= 0 ? (k === 'n' ? Math.round(v) : v) : 0; save(); rebuildSoon(); }; }
+  for (const [id, k] of [['#pN', 'n'], ['#pC', 'cal'], ['#pW', 'W'], ['#pH', 'H']]) { const el = $(id); el.value = P[k] ? (k === 'n' ? fmt(P[k], 0) : fU(P[k], 4)) : ''; el.onchange = () => { const v = k === 'n' ? num(el.value) : inU(el.value); P[k] = isFinite(v) && v >= 0 ? (k === 'n' ? Math.round(v) : v) : 0; save(); rebuildSoon(); }; }
   $$('#pmodes [data-m]').forEach(b => b.onclick = () => { P.mode = +b.dataset.m; save(); buildPaper(); drawPaperPanels(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); });
   $$('#pflex [data-f]').forEach(b => b.onclick = () => { P.flex = b.dataset.f; save(); buildPaper(); drawPaperPanels(); });
 }
@@ -2101,9 +2116,9 @@ $$('.tabs .tab').forEach(t => t.onclick = () => { [...t.parentElement.children].
 $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire').classList.remove('on'); };
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
-$('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fmt(ST.res) + ' مم'; save(); rebuildSoon(); };
+$('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 $('#reAct').onclick = () => rebuild();
-$('#more').onclick = () => { ST.res = Math.max(0.25, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم'; save(); rebuildSoon(); };
+$('#more').onclick = () => { ST.res = Math.max(0.25, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
 async function give(name, blob) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); $('#stat').textContent = 'حُفظ: ' + name; return; } catch (e) { if (e?.code === 'declined') return; } }
@@ -2121,7 +2136,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 
 // start
 (async () => {
-  $('#res').value = ST.res; $('#resV').textContent = fmt(ST.res) + ' مم';
+  $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL;
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
@@ -2315,7 +2330,7 @@ pgCv.addEventListener('wheel', e => { if (PG.view.mode !== 'div' || !pgGeom || !
 const PAPER_TONES = [['#ffffff', 'أبيض'], ['#f7f3ea', 'عاجي'], ['#f4eee0', 'كريمي'], ['#ece2cc', 'رملي'], ['#d8c3a0', 'كرافت فاتح'], ['#c4a57a', 'كرافت'], ['#2b2b2b', 'أسود']];
 const LEATHER = [['#8a5a44', 'بني'], ['#b5834e', 'عسلي'], ['#5b3a2a', 'قهوة'], ['#6e2430', 'عنابي'], ['#2f2a26', 'أسود'], ['#4f5f48', 'زيتي'], ['#c9b9a0', 'طبيعي']];
 function slider(id, get, set, unit = '') { const el = $(id), o = el.nextElementSibling; el.value = get(); if (o) o.textContent = Math.round(get()) + unit; el.oninput = () => { set(+el.value); if (o) o.textContent = Math.round(+el.value) + unit; drawPage(); }; el.onchange = () => save(); }
-function numIn(id, get, set, min = 0) { const el = $(id); el.value = fmt(get(), 2); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= min) set(v); el.value = fmt(get(), 2); save(); renderPageCtl(); drawPage(); }; }
+function numIn(id, get, set, min = 0, len = false) { const el = $(id); el.value = len ? fU(get()) : fmt(get(), 2); el.onchange = () => { const v = len ? inU(el.value) : num(el.value); if (isFinite(v) && v >= min) set(v); el.value = len ? fU(get()) : fmt(get(), 2); save(); renderPageCtl(); drawPage(); }; }
 function segIn(id, attr, get, set) { $$(`${id} [${attr}]`).forEach(b => { b.classList.toggle('on', String(get()) === b.getAttribute(attr)); b.onclick = () => { set(b.getAttribute(attr)); save(); renderPageCtl(); drawPage(); }; }); }
 function chk(id, get, set) { const el = $(id); el.checked = !!get(); el.onchange = () => { set(el.checked); save(); drawPage(); }; }
 function swatches(id, list, get, set) { $(id).innerHTML = list.map(([c, n]) => `<button style="background:${c}" title="${n}" aria-label="${n}" data-c="${c}"${get() === c ? ' class="on"' : ''}></button>`).join(''); $$(`${id} [data-c]`).forEach(b => b.onclick = () => { set(b.dataset.c); save(); renderPageCtl(); drawPage(); }); }
@@ -2325,19 +2340,19 @@ function renderPageCtl() {
   slider('#bgOp', () => PG.bgOp, v => PG.bgOp = v, '%');
   for (const [id, k] of [['#fxGrain', 'grain'], ['#fxFib', 'fib'], ['#fxAge', 'age'], ['#fxSpot', 'spot']]) slider(id, () => PG.fx[k], v => PG.fx[k] = v, '%');
   segIn('#vType', 'data-v', () => V.type, v => V.type = v); segIn('#vPer', 'data-p', () => V.per, v => V.per = +v);
-  numIn('#vFs', () => V.fs, v => V.fs = Math.max(4, v)); numIn('#vLead', () => V.lead, v => V.lead = Math.max(1, v)); $('#vLh').textContent = fmt(lineH(), 2);
+  numIn('#vFs', () => V.fs, v => V.fs = Math.max(4, v)); numIn('#vLead', () => V.lead, v => V.lead = Math.max(1, v)); $('#vLh').textContent = fU(lineH());
   $('#vCol').value = V.col; $('#vCol').oninput = e => { V.col = e.target.value; drawPage(); }; $('#vCol').onchange = () => save();
-  numIn('#vW', () => V.w, v => V.w = Math.max(0.05, v)); slider('#vOp', () => V.op, v => V.op = v, '%');
+  numIn('#vW', () => V.w, v => V.w = Math.max(0.05, v), 0, true); slider('#vOp', () => V.op, v => V.op = v, '%');
   $('#vBlend').value = V.blend; $('#vBlend').onchange = e => { V.blend = e.target.value; save(); drawPage(); };
-  for (const [id, k] of [['#mT', 't'], ['#mB', 'b'], ['#mI', 'i'], ['#mO', 'o']]) numIn(id, () => V.m[k], v => V.m[k] = v);
+  for (const [id, k] of [['#mT', 't'], ['#mB', 'b'], ['#mI', 'i'], ['#mO', 'o']]) numIn(id, () => V.m[k], v => V.m[k] = v, 0, true);
   $('#fName').textContent = USER_FONT || 'الخط الافتراضي'; chk('#fAll', () => F.all, v => F.all = v);
   $('#fText').value = F.text; $('#fText').oninput = e => { F.text = e.target.value; drawPage(); }; $('#fText').onchange = () => save();
   numIn('#fLines', () => F.lines, v => F.lines = Math.round(v)); $('#fCol').value = F.col; $('#fCol').oninput = e => { F.col = e.target.value; drawPage(); }; $('#fCol').onchange = () => save();
   segIn('#fFx', 'data-x', () => F.fx, v => F.fx = v); slider('#fOp', () => F.op, v => F.op = v, '%'); slider('#fVar', () => F.vary, v => F.vary = v, '%');
   segIn('#bType', 'data-b', () => B.type, v => B.type = v); segIn('#bSide', 'data-s', () => B.side, v => B.side = v);
   $('#bStitch').hidden = B.type !== 'stitch'; $('#bZip').hidden = B.type !== 'zip';
-  numIn('#bN', () => B.n, v => B.n = Math.max(2, Math.round(v))); numIn('#bD', () => B.d, v => B.d = v); numIn('#bZ', () => B.z, v => B.z = Math.max(1, v)); numIn('#bE', () => B.e, v => B.e = v);
-  $('#bZh').textContent = fmt(B.z + 1, 1);
+  numIn('#bN', () => B.n, v => B.n = Math.max(2, Math.round(v))); numIn('#bD', () => B.d, v => B.d = v, 0, true); numIn('#bZ', () => B.z, v => B.z = Math.max(1, v), 0, true); numIn('#bE', () => B.e, v => B.e = v, 0, true);
+  $('#bZh').textContent = fU(B.z + 1);
   $('#secList').innerHTML = PG.secs.map((s, i) => `<div class="srow"><input value="${s.name.replace(/"/g, '&quot;')}" data-sn="${i}" aria-label="اسم القسم"><input value="${s.pages}" data-sp="${i}" inputmode="numeric" aria-label="عدد الصفحات"><button class="b" data-sd="${i}" aria-label="حذف القسم">×</button></div>`).join('');
   $$('[data-sn]').forEach(el => el.onchange = () => { PG.secs[+el.dataset.sn].name = el.value; save(); renderPageCtl(); drawPage(); });
   $$('[data-sp]').forEach(el => el.onchange = () => { const v = Math.round(num(el.value)); if (v > 0) PG.secs[+el.dataset.sp].pages = v; save(); renderPageCtl(); });
@@ -2346,9 +2361,9 @@ function renderPageCtl() {
   $('#secChips').innerHTML = PG.secs.map((s, i) => `<button class="chip${i === PG.view.sec ? ' on' : ''}" data-ci="${i}">${s.name}</button>`).join('');
   $$('[data-ci]').forEach(b => b.onclick = () => { PG.view.sec = +b.dataset.ci; PG.view.mode = 'div'; save(); renderPageCtl(); drawPage(); });
   swatches('#dSw', LEATHER, () => D.col, v => D.col = v);
-  numIn('#dH', () => D.h, v => D.h = Math.max(6, v)); numIn('#dOut', () => D.out, v => D.out = v); numIn('#dIn', () => D.in, v => D.in = v);
+  numIn('#dH', () => D.h, v => D.h = Math.max(6, v), 0, true); numIn('#dOut', () => D.out, v => D.out = v, 0, true); numIn('#dIn', () => D.in, v => D.in = v, 0, true);
   chk('#dName', () => D.name, v => D.name = v); chk('#dCut', () => D.cut, v => D.cut = v); chk('#dMask', () => D.mask, v => D.mask = v); chk('#dLeather', () => D.leather, v => D.leather = v); chk('#dDie', () => D.die, v => D.die = v);
-  slider('#dTol', () => D.tol, v => D.tol = v); numIn('#dGrow', () => D.grow, v => D.grow = v); numIn('#dFrame', () => D.frame, v => D.frame = v); slider('#dSc', () => D.sc, v => D.sc = v, '%');
+  slider('#dTol', () => D.tol, v => D.tol = v); numIn('#dGrow', () => D.grow, v => D.grow = v, 0, true); numIn('#dFrame', () => D.frame, v => D.frame = v, 0, true); slider('#dSc', () => D.sc, v => D.sc = v, '%');
   segIn('#pgMode', 'data-m', () => PG.view.mode, v => PG.view.mode = v); segIn('#pgSide', 'data-s', () => PG.view.side, v => PG.view.side = v);
   $('#pgPin').classList.toggle('on', pinMode);
 }
@@ -2827,7 +2842,7 @@ function zRenderProps() {
   $$('#zMode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.view)); $$('#z3mode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.mode3));
   zg('#zMetals').innerHTML = Object.entries(METALS).map(([k, m]) => `<button data-m="${k}" style="background:${m[1]}"${k === ZN.metal ? ' class="on"' : ''}>${m[0]}</button>`).join('');
   $$('#zMetals [data-m]').forEach(b => b.onclick = () => { ZN.metal = b.dataset.m; ZN.mode3 = 'metal-preview'; if (zMesh) zMesh.mesh.material = zMaterial(); zMeshUpdate(false); zRenderProps(); zSaveSoon(); });
-  const P = ZN.polys[ZN.sel]; zg('#zPolyInfo').textContent = P ? `المضلع ${ZN.sel + 1} · ${P.vertices.length} نقطة · ارتفاعه ${Math.round(zPolyH(P) * 100)}% = ${fmt(zPolyH(P) * ZN.size.max, 2)} مم` : 'اختاري مضلعًا بأداة «تحديد مضلع».';
+  const P = ZN.polys[ZN.sel]; zg('#zPolyInfo').textContent = P ? `المضلع ${ZN.sel + 1} · ${P.vertices.length} نقطة · ارتفاعه ${Math.round(zPolyH(P) * 100)}% = ${fU(zPolyH(P) * ZN.size.max)} ${UL}` : 'اختاري مضلعًا بأداة «تحديد مضلع».';
   $$('#zpG [data-g]').forEach(b => { b.classList.toggle('on', P && P.depthGroup === +b.dataset.g); b.onclick = () => { if (!P) return; zPush(); P.depthGroup = +b.dataset.g; zReheight(); zRenderProps(); zStat(); }; });
   const t = zg('#zpT'); t.value = P ? Math.round(P.t * 100) : 70; t.nextElementSibling.textContent = t.value + '%'; t.onpointerdown = () => P && zPush(); t.oninput = () => { if (!P) return; P.t = +t.value / 100; t.nextElementSibling.textContent = t.value + '%'; zReheight(); zRenderProps(); };
   zRenderAdd();
@@ -2835,19 +2850,19 @@ function zRenderProps() {
 }
 function zRenderAdd() {
   $$('#zShape [data-s]').forEach(b => { b.classList.toggle('on', b.dataset.s === ZN.shape); b.onclick = () => { zPush(); ZN.shape = b.dataset.s; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zRenderAdd(); zDraw(); }; });
-  const hd = zg('#zHoleD'); hd.value = fmt(ZN.holeD, 2); hd.onchange = () => { const v = num(hd.value); if (v > 0) { ZN.holeD = v; const h = ZN.holes[ZN.selHole]; if (h) { zPush(); h.d = v; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zDraw(); } } hd.value = fmt(ZN.holeD, 2); zSaveSoon(); };
-  zg('#zHoles').innerHTML = ZN.holes.map((h, i) => `<span class="chip${i === ZN.selHole ? ' on' : ''}" data-hs="${i}">خرم ${i + 1} · ${fmt(h.d, 1)} مم <b data-hd="${i}" style="cursor:pointer">×</b></span>`).join(' ') || '<span class="hint">ما فيه خروم بعد.</span>';
+  const hd = zg('#zHoleD'); hd.value = fU(ZN.holeD); hd.onchange = () => { const v = inU(hd.value); if (v > 0) { ZN.holeD = v; const h = ZN.holes[ZN.selHole]; if (h) { zPush(); h.d = v; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); zDraw(); } } hd.value = fU(ZN.holeD); zSaveSoon(); };
+  zg('#zHoles').innerHTML = ZN.holes.map((h, i) => `<span class="chip${i === ZN.selHole ? ' on' : ''}" data-hs="${i}">خرم ${i + 1} · ${fU(h.d)} ${UL} <b data-hd="${i}" style="cursor:pointer">×</b></span>`).join(' ') || '<span class="hint">ما فيه خروم بعد.</span>';
   $$('[data-hs]').forEach(c => c.onclick = e => { if (e.target.dataset.hd != null) { zPush(); const h = ZN.holes.splice(+e.target.dataset.hd, 1)[0]; ZN.att = ZN.att.filter(a => a.hole !== h.id); ZN.selHole = -1; zMaskBuild(); zEmbBuild(); zMeshUpdate(true); } else ZN.selHole = +c.dataset.hs; zRenderAdd(); zDraw(); });
   $$('#zHw [data-k]').forEach(b => b.onclick = () => { const h = ZN.holes[ZN.selHole] || ZN.holes[ZN.holes.length - 1]; if (!h) { zStat('اخرمي الشكل أول (أداة «خرم الشكل»)'); return; } zPush();
     const kind = b.dataset.k; ZN.att.push({ id: uid(), kind, hole: h.id, size: kind === 'split' ? 25 : kind === 'thread' ? 6 : Math.max(8, h.d * 2.6), wire: kind === 'thread' ? 0.6 : 1.2, len: 45, color: kind === 'thread' ? '#f2ead8' : '#c9ccd1' }); zAttBuild(); zRenderAdd(); zSaveSoon(); });
-  zg('#zAtt').innerHTML = ZN.att.map((A, i) => `<div class="rlay"><b class="front">${HW[A.kind]}</b><span class="hint" style="margin:0">خرم ${ZN.holes.findIndex(h => h.id === A.hole) + 1}</span><label>${A.kind === 'thread' ? 'عرض العروة' : 'المقاس'} <input data-as="${i}" value="${fmt(A.size, 1)}"></label><label>السلك <input data-aw="${i}" value="${fmt(A.wire, 2)}"></label>${A.kind === 'thread' ? `<label>الطول <input data-al="${i}" value="${fmt(A.len, 1)}"></label>` : ''}<i>مم</i><input type="color" data-ac="${i}" value="${A.color}" aria-label="اللون"><button class="b" data-ad="${i}" aria-label="حذف">×</button></div>`).join('');
-  const upd = (sel, key) => $$(sel).forEach(el => el.onchange = () => { const A = ZN.att[+el.dataset[Object.keys(el.dataset)[0]]]; const v = key === 'color' ? el.value : num(el.value); if (key === 'color' || v > 0) { zPush(); A[key] = v; zAttBuild(); zSaveSoon(); } });
+  zg('#zAtt').innerHTML = ZN.att.map((A, i) => `<div class="rlay"><b class="front">${HW[A.kind]}</b><span class="hint" style="margin:0">خرم ${ZN.holes.findIndex(h => h.id === A.hole) + 1}</span><label>${A.kind === 'thread' ? 'عرض العروة' : 'المقاس'} <input data-as="${i}" value="${fU(A.size)}"></label><label>السلك <input data-aw="${i}" value="${fU(A.wire)}"></label>${A.kind === 'thread' ? `<label>الطول <input data-al="${i}" value="${fU(A.len)}"></label>` : ''}<i>${UL}</i><input type="color" data-ac="${i}" value="${A.color}" aria-label="اللون"><button class="b" data-ad="${i}" aria-label="حذف">×</button></div>`).join('');
+  const upd = (sel, key) => $$(sel).forEach(el => el.onchange = () => { const A = ZN.att[+el.dataset[Object.keys(el.dataset)[0]]]; const v = key === 'color' ? el.value : inU(el.value); if (key === 'color' || v > 0) { zPush(); A[key] = v; zAttBuild(); zSaveSoon(); } });
   upd('[data-as]', 'size'); upd('[data-aw]', 'wire'); upd('[data-al]', 'len'); upd('[data-ac]', 'color');
   $$('[data-ad]').forEach(b => b.onclick = () => { zPush(); ZN.att.splice(+b.dataset.ad, 1); zAttBuild(); zRenderAdd(); });
   zg('#zEmbs').innerHTML = ZN.emb.map((E, i) => `<div class="rlay" style="display:grid;grid-template-columns:auto 1fr;gap:3px 6px"><img src="${E.img}" alt="" style="width:34px;height:34px;object-fit:cover;grid-row:span 3">
-    <div class="f2" style="margin:0"><input type="color" data-ec="${i}" value="${E.color}" aria-label="لون التطريز"><label>الشفافية <input data-ea="${i}" value="${E.alpha}"></label><label>الحجم <input data-es="${i}" value="${E.size}"></label><i>%</i><label>التصغير <input data-ei="${i}" value="${E.inset}"></label><i>%</i><label>البروز <input data-eh="${i}" value="${fmt(E.h, 2)}"></label><i>مم</i></div>
+    <div class="f2" style="margin:0"><input type="color" data-ec="${i}" value="${E.color}" aria-label="لون التطريز"><label>الشفافية <input data-ea="${i}" value="${E.alpha}"></label><label>الحجم <input data-es="${i}" value="${E.size}"></label><i>%</i><label>التصغير <input data-ei="${i}" value="${E.inset}"></label><i>%</i><label>البروز <input data-eh="${i}" value="${fU(E.h)}"></label><i>${UL}</i></div>
     <div class="f2" style="margin:0"><span class="seg"><button data-eb="${i}" data-v="fade"${E.black === 'fade' ? ' class="on"' : ''}>تضاؤل الأسود</button><button data-eb="${i}" data-v="ignore"${E.black === 'ignore' ? ' class="on"' : ''}>لا تقرأ الأسود</button></span><label>الحد <input data-et="${i}" value="${E.thr}"></label><i>%</i><label><input type="checkbox" data-eo="${i}"${E.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ed="${i}" aria-label="حذف">×</button></div></div>`).join('') || '<span class="hint">ما فيه تطريز بعد.</span>';
-  const eupd = (sel, key, isNum = true) => $$(sel).forEach(el => el.onchange = () => { const E = ZN.emb[+el.dataset[Object.keys(el.dataset)[0]]]; const v = el.type === 'checkbox' ? el.checked : isNum ? num(el.value) : el.value; if (!isNum || el.type === 'checkbox' || isFinite(v)) { zPush(); E[key] = v; zEmbBuild(); zMeshUpdate(false); zDraw(); zSaveSoon(); } });
+  const eupd = (sel, key, isNum = true) => $$(sel).forEach(el => el.onchange = () => { const E = ZN.emb[+el.dataset[Object.keys(el.dataset)[0]]]; const v = el.type === 'checkbox' ? el.checked : isNum ? (key === 'h' ? inU(el.value) : num(el.value)) : el.value; if (!isNum || el.type === 'checkbox' || isFinite(v)) { zPush(); E[key] = v; zEmbBuild(); zMeshUpdate(false); zDraw(); zSaveSoon(); } });
   eupd('[data-ec]', 'color', false); eupd('[data-ea]', 'alpha'); eupd('[data-es]', 'size'); eupd('[data-ei]', 'inset'); eupd('[data-eh]', 'h'); eupd('[data-et]', 'thr'); eupd('[data-eo]', 'on');
   $$('[data-eb]').forEach(b => b.onclick = () => { zPush(); ZN.emb[+b.dataset.eb].black = b.dataset.v; zEmbBuild(); zMeshUpdate(false); zRenderAdd(); zDraw(); });
   $$('[data-ed]').forEach(b => b.onclick = () => { zPush(); ZN.emb.splice(+b.dataset.ed, 1); zEmbBuild(); zMeshUpdate(false); zRenderAdd(); zDraw(); });
@@ -2863,10 +2878,10 @@ function zBind() {
   zg('#zbCg').checked = B.cGroup; zg('#zbCg').onchange = e => { B.cGroup = e.target.checked; zFinal(); zMeshUpdate(false); zDraw(); zSaveSoon(); };
   const re = () => { if (!ZN.base) return; zProcess(); zFinal(); zMeshUpdate(false); zDraw(); };
   for (const [id, k] of [['#zeFe', 'feather'], ['#zeTw', 'tw'], ['#zeBl', 'blur'], ['#zeBv', 'bevel'], ['#zeBw', 'bw'], ['#zeSm', 'smooth']]) zSlider(id, E, k, re);
-  for (const [id, k, min] of [['#zhMax', 'max', 0.1], ['#zhBase', 'base', 0.2], ['#zhW', 'w', 5]]) { const el = zg(id); el.value = fmt(Z[k], 2); el.onchange = () => { const v = num(el.value); if (isFinite(v) && v >= min) Z[k] = v; el.value = fmt(Z[k], 2); zg('#zhHtxt').textContent = ZN.W ? `× ${fmt(Z.w * (ZN.H - 1) / (ZN.W - 1), 1)} مم` : ''; zMeshUpdate(true); zLight(); zRenderProps(); zSaveSoon(); }; }
+  for (const [id, k, min] of [['#zhMax', 'max', 0.1], ['#zhBase', 'base', 0.2], ['#zhW', 'w', 5]]) { const el = zg(id); el.value = fU(Z[k]); el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v >= min) Z[k] = v; el.value = fU(Z[k]); zg('#zhHtxt').textContent = ZN.W ? `× ${fU(Z.w * (ZN.H - 1) / (ZN.W - 1), 2)} ${UL}` : ''; zMeshUpdate(true); zLight(); zRenderProps(); zSaveSoon(); }; }
   zSlider('#zhRes', Z, 'res', () => { zMeshUpdate(true); }, ' px');
   zSlider('#zLaz', ZN.light, 'az', zLight, '°'); zSlider('#zLel', ZN.light, 'el', zLight, '°');
-  zg('#zhHtxt').textContent = ZN.W ? `× ${fmt(Z.w * (ZN.H - 1) / (ZN.W - 1), 1)} مم` : '';
+  zg('#zhHtxt').textContent = ZN.W ? `× ${fU(Z.w * (ZN.H - 1) / (ZN.W - 1), 2)} ${UL}` : '';
 }
 $$('#zTools [data-tool]').forEach(b => b.onclick = () => { ZN.tool = b.dataset.tool; zSplitA = null; if (/^(lighten|darken|smooth|flatten|restore)$/.test(ZN.tool) && ZN.view !== 'sculpting' && ZN.view !== 'height-map') ZN.view = 'sculpting'; if (/^g[012]$/.test(ZN.tool)) ZN.view = 'depth-groups'; zRenderProps(); zDraw(); });
 $$('#zMode [data-v]').forEach(b => b.onclick = () => { ZN.view = b.dataset.v; zRenderProps(); zDraw(); });
