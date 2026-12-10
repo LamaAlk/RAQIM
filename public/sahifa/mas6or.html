@@ -334,11 +334,11 @@ let PT = null;
 try { PT = await import('three-gpu-pathtracer'); } catch (e) { console.warn('[Mas6or] path tracer unavailable', e); }
 const camera = PT?.PhysicalCamera ? new PT.PhysicalCamera(40, VW() / VH(), .01, 400) : new THREE.PerspectiveCamera(40, VW() / VH(), .01, 400);
 const pose = ENGINE.pose;   // Mas6or's own opening view
-camera.position.set(...pose.pos); camera.up.set(...pose.up);
+camera.position.set(...pose.pos); camera.up.set(0, 1, 0);   // the world's up: a tilted up made the orbit lean, so the camera would not turn to a front view
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = .08;
 // the reference's limits (0.35–2.8 m, never under the desk's horizon), in the scene's units (5 = 1 m)
-controls.minDistance = .35 * 5; controls.maxDistance = 2.8 * 5; controls.maxPolarAngle = Math.PI / 2.15;
+controls.minDistance = .35 * 5; controls.maxDistance = 2.8 * 5; controls.maxPolarAngle = Math.PI / 2;   // level at most (a straight-on front view), never from under the desk
 controls.target.set(...pose.pos.map((v, i) => v + pose.dir[i] * 3));
 controls.update();
 
@@ -681,7 +681,7 @@ for (const [k, t] of Object.entries(look?.shapes || {})) if (!isCamKey(k) && EDI
 for (const k of HIDDEN) applyHidden(k);
 const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).filter(([k]) => !isCamKey(k)).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
-function lookState() { return { cameras: cameraList(), hidden: [...HIDDEN], locked: [...LOCKED], mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
+function lookState() { return { camFit: CAM_FIT, cameras: cameraList(), hidden: [...HIDDEN], locked: [...LOCKED], mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 // Lama (10 Dec): on whatever she picks, every pane shows the move arrows AND the rotation rings together.
 // Each pane has two controls on the same element: arrows (or the size handles) and rings, drawn a little larger so
@@ -919,6 +919,43 @@ function followLamp() {   // the copper lamp's light sits where the lamp is (mov
   deskLampEl.traverse(m => { if (m.userData.glow) m.material.emissiveIntensity = l.intensity > 0 ? 2.2 * l.intensity / 9 : 0; });
 }
 await loadDeskPieces().catch(e => console.warn('[Mas6or] desk pieces', e));
+// ── her five camera frames (10 Dec), worked out from where the table, the board, the lamp and the notebook are now:
+// 1 · front, tilted a little down; the screen's top edge level with the top of the standing lamp
+// 2 · the board, straight on and close: the screen's top edge at the middle of the frame's top bar
+// 3 · from above: the screen's right edge at the table's right end, its bottom edge at the table's front edge
+// 4 · as 3, centred on the notebook in the middle of the table · 5 · as 3, from the table's left end
+// (6 stays.) Fitted once, then her own adjustments stand. ──
+const CAM_FIT = 2;
+function fitCameras() {
+  camera.aspect = VW() / VH(); const fovV = THREE.MathUtils.degToRad(ed().cam.fov ?? fovOf(ENGINE.camera)), tv = Math.tan(fovV / 2), th = tv * camera.aspect;   // half-angle tangents
+  const box = o => new THREE.Box3().setFromObject(o), T = box(table), F = box(frame);
+  const lampTop = deskLampEl ? box(deskLampEl) : new THREE.Box3(new THREE.Vector3(3, .91, -.4), new THREE.Vector3(4.1, 3.7, .8));
+  const nb = EDITABLE['desk:binder_notebook'] ? box(EDITABLE['desk:binder_notebook']) : T;
+  const set = (i, pos, target) => placeRig(RIGS[i - 1], pos.toArray(), target.toArray());
+  // 1 · front, pitch −10°: far enough that the lamp is in the frame, then the height that puts the top edge on the lamp's top
+  { const p = THREE.MathUtils.degToRad(-10), up = Math.tan(p + fovV / 2), dn = Math.tan(-p + fovV / 2);
+    const lampFar = Math.max(Math.abs(lampTop.min.x), Math.abs(lampTop.max.x)) / th + lampTop.max.z;   // horizontal fit at the lamp
+    const zLamp = (lampTop.min.z + lampTop.max.z) / 2;
+    // the bottom edge on the table's front edge, unless the lamp needs the camera farther back
+    const zFront = ((lampTop.max.y - T.max.y) + up * zLamp + dn * T.max.z) / (up + dn);
+    const zc = Math.max(zFront, lampFar), h = lampTop.max.y - up * (zc - zLamp);
+    const pos = new THREE.Vector3((T.min.x + T.max.x) / 2, h, zc), d = new THREE.Vector3(0, Math.sin(p), -Math.cos(p));
+    set(1, pos, pos.clone().addScaledVector(d, zc - T.getCenter(new THREE.Vector3()).z)); }
+  // 2 · the board straight on: the top edge at the middle of the top bar (bar height = the frame's own bar, 6 cm)
+  { const cx = (F.min.x + F.max.x) / 2, cyB = (F.min.y + F.max.y) / 2, topMid = F.max.y - .15, zb = F.max.z;
+    const dist = Math.max((topMid - cyB) / tv, (F.max.x - F.min.x) / 2 / th * .98);
+    set(2, new THREE.Vector3(cx, cyB, zb + dist), new THREE.Vector3(cx, cyB, zb)); }
+  // 3, 4, 5 · from above, the table's depth fills the height; 3 = its right end, 5 = its left end, 4 = on the notebook
+  { const depth = T.max.z - T.min.z, half = depth / 2, H = T.max.y + half / tv, halfW = half * camera.aspect, cz = T.max.z - half;
+    const top = (x, z) => [new THREE.Vector3(x, H, z + .001), new THREE.Vector3(x, T.max.y, z)];
+    set(3, ...top(T.max.x - halfW, cz));
+    set(4, ...top((nb.min.x + nb.max.x) / 2, (nb.min.z + nb.max.z) / 2));
+    set(5, ...top(T.min.x + halfW, cz)); }
+}
+if (look?.camFit !== CAM_FIT) {
+  fitCameras();
+  camRig = RIGS[0]; camera.position.copy(RIGS[0].position); controls.target.copy(rigTarget(RIGS[0])); controls.update();
+}
 async function placeReferenceFile(fileKey, blob) {
   const url = URL.createObjectURL(blob);
   try { await placeGlb(url, fileKey, { local: true, prefix: 'local:' }); } finally { URL.revokeObjectURL(url); }
@@ -1315,10 +1352,12 @@ function lookThrough(rig) {
   if (selected === rig) { gizmo.detach(); gizmoRing.detach(); }
 }
 function stepGlide() {
-  if (!glide) return false; const k = Math.min(1, (performance.now() - glide.t0) / 900), e = k * k * (3 - 2 * k);
+  if (!glide) return false;
+  controls.enableDamping = false;   // no leftover swing from before may push the view off its mark
+  const k = Math.min(1, (performance.now() - glide.t0) / 900), e = k * k * (3 - 2 * k);
   controls.target.lerpVectors(glide.fromT, glide.toT, e); camera.position.lerpVectors(glide.fromP, glide.toP, e);
   if (Math.abs(glide.toF - glide.fromF) > .01) { camera.fov = glide.fromF + (glide.toF - glide.fromF) * e; camera.updateProjectionMatrix(); }
-  controls.update(); if (k >= 1) { glide = null; rigWas.p.set(NaN, 0, 0); } return true;
+  controls.update(); if (k >= 1) { glide = null; rigWas.p.set(NaN, 0, 0); controls.enableDamping = true; } return true;
 }
 // the camera and the one it looks through stay one: whichever moved last leads
 const rigWas = { p: camRig.position.clone(), q: camRig.quaternion.clone() };
@@ -1355,7 +1394,7 @@ renderer.setAnimationLoop(() => {
   }
   texels.update(camera);
   composer.render();
-  renderer.autoClear = false; renderer.render(camScene, camera); if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
+  renderer.autoClear = false; if (ADMIN && !PRESENT.on) renderer.render(camScene, camera);   // the camera shapes are for her, never in the visitors' picture if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
   orthoViews.render();
   const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); syncOutliner(); }
 });
