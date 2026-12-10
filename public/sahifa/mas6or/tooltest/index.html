@@ -626,14 +626,14 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 </main>
 <main class="ncols" id="sNote" role="tabpanel" aria-labelledby="tabNote" hidden>
 <style>
-.ncols{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px}
+.ncols{display:grid;grid-template-columns:300px minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px}
 @media(min-width:1001px){.ncols{height:calc(100vh - 30px);grid-template-rows:minmax(0,1fr)}}
 @media(max-width:1000px){.ncols{grid-template-columns:minmax(0,1fr)}#nGridBox,#n3dBox{height:55vh}}
 .ncols>.pn{min-height:0;display:flex;flex-direction:column}
 #nSide{overflow:auto;gap:4px}
-#nSide .sub{font-size:11px;font-weight:700;color:#e8d9b4;margin:7px 0 2px;border-top:1px solid #3a3a3a;padding-top:5px}
+#nSide .sub{font-size:11px;font-weight:700;color:#e8d9b4;margin:4px 0 1px;border-top:1px solid #3a3a3a;padding-top:3px}
 #nSide .sub:first-child{border:0;margin-top:0;padding-top:0}
-.nrow{display:flex;align-items:center;gap:5px;font-size:11px;margin:2px 0}.nrow>span{min-width:62px;color:#ccc}
+.nrow{display:flex;align-items:center;gap:5px;font-size:11px;margin:1px 0}.nrow>span{min-width:62px;color:#ccc}
 .nrow input[type=range]{flex:1;min-width:0}.nrow output{min-width:42px;font-size:10px;color:#ddd}
 .nrow input:not([type]),.nrow input[type=number]{width:56px}
 .nchips{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0}.nchips button{font-size:10px;padding:1px 6px;border-radius:7px;background:#333;border:1px solid #4a4a4a;color:#ddd;cursor:pointer}.nchips button.on{border-color:#c9b27a;background:#46412f;color:#fff}
@@ -649,23 +649,19 @@ textarea{background:#2a2a2a;border:1px solid var(--line);border-radius:7px;color
 <div class="nrow"><span>العرض × الطول</span><input id="nW" inputmode="decimal"> × <input id="nH" inputmode="decimal"> سم</div>
 <div class="nrow"><span>السماكة</span><input id="nT" inputmode="decimal"> مم <input type="color" id="nCol" title="لون الورقة" style="width:30px;height:22px;padding:0;border:0;background:none"></div>
 <div class="nrow"><span>النقاط</span><input type="number" id="nNx" min="3" max="30"> × <input type="number" id="nNy" min="3" max="30"></div>
-<div class="sub">التحديد</div>
-<div class="nchips"><button id="nSelAll">الكل</button><button id="nSelNone">لا شيء</button><button id="nSelInv">العكس</button></div>
-<p class="nhint">انقري نقطة لاختيارها، وShift لإضافة أكثر من نقطة، واسحبي على الفراغ لتحديد مجموعة.</p>
-<p class="nhint" id="nSelInfo"></p>
-<div class="sub">رفع النقاط المختارة</div>
+<div class="sub" title="انقري نقطة لاختيارها، وShift لإضافة أكثر من نقطة، واسحبي على الفراغ لتحديد مجموعة">التحديد <small style="font-weight:400;color:#999">نقرة · Shift للإضافة · سحب للمجموعة</small></div>
+<div class="nchips"><button id="nSelAll">الكل</button><button id="nSelNone">لا شيء</button><button id="nSelInv">العكس</button><span class="nhint" id="nSelInfo" style="margin:0 6px"></span></div>
+<div class="sub" title="الميل ٠ = لفوق مستقيم، وكل ما زاد مال للاتجاه اللي حددتيه. الانتشار يمد الحركة للنقاط اللي حولها فيصير الانحناء ناعم مثل الورق">رفع النقاط المختارة</div>
 <div class="nrow"><span>المسافة</span><input type="range" id="nLift" min="-5" max="5" step="0.05"><output></output></div>
 <div class="nrow"><span>الاتجاه</span><input type="range" id="nDir" min="0" max="359" step="1"><output></output></div>
 <div class="nrow"><span>الميل</span><input type="range" id="nTilt" min="0" max="85" step="1"><output></output></div>
 <div class="nrow"><span>الانتشار</span><input type="range" id="nSpread" min="0" max="8" step="0.5"><output></output></div>
 <div class="nchips"><button id="nLiftGo">ارفعها</button><button id="nZero">صفّر المختار</button><button id="nZeroAll">صفّر الكل</button></div>
-<p class="nhint">الميل ٠ = لفوق مستقيم، وكل ما زاد مال للاتجاه اللي حددتيه. الانتشار يمد الحركة للنقاط اللي حولها فيصير الانحناء ناعم مثل الورق.</p>
-<div class="sub">لفّ الورقة</div>
+<div class="sub" title="يبدأ اللف من النقاط المختارة باتجاه الحافة اللي اخترتيها، ولو ما فيه نقاط مختارة يبدأ من ثلث الورقة">لفّ الورقة <small style="font-weight:400;color:#999">يبدأ من المختار</small></div>
 <div class="nchips" id="nSide4"><button data-s="r">من اليمين</button><button data-s="l">من اليسار</button><button data-s="t">من فوق</button><button data-s="b">من تحت</button></div>
 <div class="nrow"><span>نصف القطر</span><input type="range" id="nR" min="0.1" max="5" step="0.05"><output></output></div>
 <div class="nrow"><span>مقدار اللف</span><input type="range" id="nAng" min="10" max="720" step="5"><output></output></div>
 <div class="nchips"><button id="nUp" class="on">لفوق</button><button id="nDown">لتحت</button><button id="nRollGo">لفّها</button></div>
-<p class="nhint">يبدأ اللف من النقاط المختارة باتجاه الحافة اللي اخترتيها، ولو ما فيه نقاط مختارة يبدأ من ثلث الورقة.</p>
 <div id="nRolls"></div>
 <div class="sub">تصدير</div>
 <div class="nchips"><button id="nGLB">مجسم GLB</button><button id="nJSON">ملف الحركة</button></div>
@@ -3312,7 +3308,7 @@ function nBuild() {
   g.computeBoundingBox(); const bb = new THREE.Box3().setFromObject(nMesh), c = bb.getCenter(new THREE.Vector3()), S = Math.max(NT.w, NT.h);
   nGround.position.y = bb.min.y - 0.02; nSun.position.set(c.x - S * 0.9, c.y + S * 1.1, c.z + S * 0.6); nSun.target.position.copy(c);
   Object.assign(nSun.shadow.camera, { left: -S * 1.5, right: S * 1.5, top: S * 1.5, bottom: -S * 1.5, near: 1, far: S * 6 }); nSun.shadow.camera.updateProjectionMatrix();
-  if (!nFitted) { nFitted = true; nCtl.target.copy(c); nCam.position.set(c.x + S * 0.2, c.y + S * 1.1, c.z + S * 1.25); nCtl.update(); }
+  if (!nFitted) { nFitted = true; nCtl.target.copy(c); nCam.position.set(c.x + S * 0.35, c.y + S * 1.6, c.z + S * 1.9); nCtl.update(); }
   $('#nStat').textContent = `${fU(NT.w, 1)} × ${fU(NT.h, 1)} سم · ${NT.nx * NT.ny} نقطة · ${NSEL.size} مختارة${NT.rolls.length ? ' · لفّات ' + NT.rolls.length : ''}`;
 }
 function nSize() { const r = nBox.getBoundingClientRect(); if (!r.width) return; nRen.setSize(r.width, r.height, false); nCam.aspect = r.width / r.height; nCam.updateProjectionMatrix(); }
