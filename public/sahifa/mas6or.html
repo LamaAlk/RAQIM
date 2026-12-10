@@ -92,6 +92,13 @@
   #strip #elems{flex:1;min-height:0;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:5px}
   #strip .chip{display:block;white-space:normal;text-align:start;border-radius:10px}
   #strip .chip em{display:block;margin:2px 0 0}
+  #strip .chip .elTools{float:left;display:flex;gap:2px;margin:-2px -4px 0 0}
+  #strip .chip .elT{width:22px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:#cdb79a;display:grid;place-items:center;cursor:pointer}
+  #strip .chip .elT:hover{background:#ffffff14}
+  #strip .chip .elT svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #strip .chip .elT.off{color:#7d6c5a}
+  #strip .chip .elT.on{color:var(--gold2)}
+  #strip .chip.hid{opacity:.5}
   #tabs{flex:none;display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid #ffffff14;background:#ffffff05}
   #tabs button{padding:7px 14px 8px;border-radius:10px 10px 0 0;color:#bfa98f;font-size:12.5px;border-bottom:2px solid transparent}
   #tabs button[aria-selected=true]{color:var(--gold2);background:#ffffff0a;border-bottom-color:var(--gold2)}
@@ -202,7 +209,7 @@
 <div id="tabsWrap"><nav id="tabs" role="tablist"><button type="button" role="tab" data-tab="props">الخصائص</button><button type="button" role="tab" data-tab="camera">الكاميرا</button><button type="button" role="tab" data-tab="lights">الإضاءات</button><button type="button" role="tab" data-tab="materials">الخامات</button></nav>
 <div class="tab" data-tab="props" role="tabpanel"><div id="bar" hidden>
   <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
-  <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="stAdd" title="محطة وقوف للكاميرا عند النقطة التي تنظرين إليها الآن">+ محطة</button><button type="button" class="glass" id="stSave" disabled title="يحفظ منظر الكاميرا الحالي لهذه المحطة">حفظ منظر المحطة</button><button type="button" class="glass" id="stDel" disabled>حذف المحطة</button><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
+  <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
 </div><div id="outl" hidden></div></div>
 <div class="tab" data-tab="camera" role="tabpanel"><aside id="info"></aside></div>
 <div class="tab" data-tab="lights" role="tabpanel"><div id="lightsHost"></div></div>
@@ -395,7 +402,7 @@ function applyMode(id) {
   renderer.toneMapping = tone[M.view.transform] ?? THREE.AgXToneMapping;
   renderer.toneMappingExposure = Math.pow(2, M.view.exposure + (ed(id).post.ev ?? (M.post.exposureEV || 0))) * M.view.gamma;
   const C = M.camera, EC = ed(id).cam; camera.fov = EC.fov ?? fovOf(C); camera.filmGauge = C.sensorWidth;
-  if (EC.pos && EC.target) { camera.position.fromArray(EC.pos); controls.target.fromArray(EC.target); controls.update(); }
+  if (EC.pos && EC.target && !look?.cameras) { camera.position.fromArray(EC.pos); controls.target.fromArray(EC.target); controls.update(); }
   camera.setViewOffset(VW(), VH(), -C.shiftX * VW(), C.shiftY * VH(), VW(), VH());   // her lens shift
   if ('fStop' in camera) { camera.fStop = C.dof ? (EC.fstop ?? C.fstop) : 1e6; camera.apertureBlades = C.blades; camera.apertureRotation = 0; camera.anamorphicRatio = C.ratio; }
   camera.updateProjectionMatrix();
@@ -607,50 +614,64 @@ boardPanel.name = 'board_panel'; boardPanel.position.set(0, cy, -1.1 + .025);
 for (const o of [wall, table, boardPanel, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
 shapes.add(wall, table, boardPanel, frame); scene.add(shapes);
 // ── her edits: arrows (move), rotate, size — admin only; published so visitors see the same ──
-// the camera is an element too (Lama): a rig that stands for it — move or turn the rig (arrows, rings, the numbers)
-// and the camera follows, keeping its distance to what it looks at; orbit the camera and the rig follows it
-const camRig = new THREE.Object3D(); camRig.name = 'camera_rig'; camRig.position.copy(camera.position); camRig.quaternion.copy(camera.quaternion);
-const EDITABLE = { camera: camRig, wall, table, board_panel: boardPanel, board_frame: frame };
-const NAMES = { camera: 'الكاميرا', wall: 'الجدار', table: 'الطاولة', board_panel: 'لوح السبورة', board_frame: 'إطار السبورة' };
-// ── camera stations (Lama): small grey circles — points the camera stops at and turns around. They are elements
-// (in the list, moved with the arrows), published; a visitor taps one and the view glides there. Never traced. ──
-const stationScene = new THREE.Scene();   // drawn over the 3D pane and the flat panes, never in the traced scene
-const stationsGroup = new THREE.Group(); stationScene.add(stationsGroup);
-const stationTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  x.beginPath(); x.arc(32, 32, 26, 0, 7); x.fillStyle = '#9a9a9a'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#ffffffcc'; x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-function makeStation(p) {
-  const o = new THREE.Object3D(); o.position.fromArray(p);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stationTex, depthTest: false, transparent: true, sizeAttenuation: false }));
-  sp.scale.setScalar(.028); sp.renderOrder = 20; o.add(sp); o.userData.station = true;
-  stationsGroup.add(o); return o;
+// ── six cameras (Lama, 10 Dec — they replace the stations): each camera is an element with its own place and view.
+// Pressing one looks through it (the view glides there); while looking through it, orbiting moves that camera.
+// The others show as small camera shapes in every pane and move with the arrows and rings. Published. ──
+const camScene = new THREE.Scene();   // the cameras' shapes: drawn over every pane, never in the traced scene
+const EDITABLE = { wall, table, board_panel: boardPanel, board_frame: frame };
+const NAMES = { wall: 'الجدار', table: 'الطاولة', board_panel: 'لوح السبورة', board_frame: 'إطار السبورة' };
+function camShape() {   // a small camera: body + lens cone outline
+  const L = .5, W = .32, H = .22, P = [[-W, -H, -L], [W, -H, -L], [W, H, -L], [-W, H, -L]], seg = [];
+  for (let i = 0; i < 4; i++) { seg.push(0, 0, 0, ...P[i], ...P[i], ...P[(i + 1) % 4]); }
+  seg.push(-.12, H + .04, -L, .12, H + .04, -L, .12, H + .04, -L, 0, H + .16, -L, 0, H + .16, -L, -.12, H + .04, -L);   // the "up" mark
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9fd8ff, depthTest: false, transparent: true }));
+  m.renderOrder = 21; return m;
 }
-let stationSeq = 0;
-// a station is a camera view: where the camera stands (cam.pos) and what it looks at (cam.target, where the circle is)
-function addStation(p, id, name, cam) {
-  id ??= ++stationSeq; stationSeq = Math.max(stationSeq, id);
-  const key = 'station:' + id, o = makeStation(p); o.name = key; o.userData.label = name || '';
-  o.userData.cam = cam || null;
-  EDITABLE[key] = o; NAMES[key] = name || 'محطة ' + id;
-  return key;
+const CAM_DEFAULTS = [
+  [ENGINE.pose.pos, ENGINE.pose.pos.map((v, i) => v + ENGINE.pose.dir[i] * 3)],   // 1 · the opening view
+  [[0, 4, 9], [0, 2, -.5]],            // 2 · the whole desk and board
+  [[0, 9.5, .9], [0, .91, .3]],         // 3 · from above
+  [[0, 3.6, 5.5], [0, 3.6, -1]],        // 4 · the board
+  [[-6.5, 4, 5], [0, 1.4, 0]],          // 5 · from the left
+  [[6.5, 4, 5], [0, 1.4, 0]],           // 6 · from the right
+];
+const RIGS = [];
+function placeRig(rig, pos, target) {
+  rig.position.fromArray(pos); const t = new THREE.Vector3(...target);   // camera-style: −Z looks at the target
+  rig.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(rig.position, t, new THREE.Vector3(0, 1, 0)));
+  rig.userData.dist = rig.position.distanceTo(new THREE.Vector3(...target)); rig.updateMatrixWorld(true);
 }
-for (const st of look?.stations || []) addStation(st.p, st.id, st.name, st.cam);
-// her named stations (10 Dec): the board's two halves and three along the table — added once; after that her list stands
-if (!look?.stationsSeeded) {
-  const named = new Set((look?.stations || []).map(s => s.name));
-  const front = (p, d) => ({ pos: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], target: p });   // a first view: in front, a little above
-  for (const [name, p, d] of [['محطة السبورة', [-1.5, 3.6, -1.0], [0, .4, 6]], ['محطة الطاولة 1', [-3, .91, .34], [0, 4.5, 4]], ['محطة الطاولة 2', [0, .91, .34], [0, 4.5, 4]], ['محطة الطاولة 3', [3, .91, .34], [0, 4.5, 4]], ['محطة السبورة 2', [1.5, 3.6, -1.0], [0, .4, 6]]])
-    if (!named.has(name)) addStation(p, undefined, name, front(p, d));
+const rigTarget = rig => rig.position.clone().addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(rig.quaternion), rig.userData.dist || 3);
+for (let i = 1; i <= 6; i++) {
+  const rig = new THREE.Object3D(), key = 'camera:' + i; rig.name = key; rig.userData.camId = i;
+  const saved = look?.cameras?.find(c => c.id === i), d = CAM_DEFAULTS[i - 1];
+  placeRig(rig, saved?.pos || d[0], saved?.target || d[1]); rig.userData.fov = saved?.fov;
+  rig.add(camShape()); camScene.add(rig); RIGS.push(rig);
+  EDITABLE[key] = rig; NAMES[key] = 'كاميرا ' + i;
 }
-const stationList = () => Object.keys(EDITABLE).filter(k => k.startsWith('station:')).map(k => ({ id: +k.split(':')[1], name: EDITABLE[k].userData.label || undefined, p: EDITABLE[k].position.toArray().map(v => +v.toFixed(4)), cam: EDITABLE[k].userData.cam || undefined }));
+let camRig = RIGS[0];   // the camera being looked through
+RIGS[0].children.forEach(c => c.visible = false);
+if (look?.cameras) { camera.position.copy(RIGS[0].position); controls.target.copy(rigTarget(RIGS[0])); controls.update(); }
+const cameraList = () => RIGS.map(r => ({ id: r.userData.camId, pos: r.position.toArray().map(v => +v.toFixed(4)), target: rigTarget(r).toArray().map(v => +v.toFixed(4)), fov: r.userData.fov }));
+const isCamKey = k => k?.startsWith('camera:');
+// ── the eye (hide / show) and the lock (not to be touched) of each element; published ──
+const HIDDEN = new Set(look?.hidden || []), LOCKED = new Set(look?.locked || []);
+const hiddenHold = new THREE.Group();   // hidden elements wait here: out of the scene, so the tracer does not see them either
+function applyHidden(key) {
+  const o = EDITABLE[key]; if (!o) return;
+  const hide = HIDDEN.has(key);
+  if (isCamKey(key)) { o.children.forEach(c => c.visible = !hide); return; }
+  if (hide && o.parent === shapes) hiddenHold.attach(o); else if (!hide && o.parent === hiddenHold) shapes.attach(o);
+}
 const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
 const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
-for (const [k, t] of Object.entries(look?.shapes || {})) if (k !== 'camera' && !k.startsWith('station:') && EDITABLE[k] && t?.p) put(EDITABLE[k], t);
-const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).filter(([k]) => k !== 'camera' && !k.startsWith('station:')).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
+for (const [k, t] of Object.entries(look?.shapes || {})) if (!isCamKey(k) && EDITABLE[k] && t?.p) put(EDITABLE[k], t);
+for (const k of HIDDEN) applyHidden(k);
+const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).filter(([k]) => !isCamKey(k)).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
-function lookState() { return { stations: stationList(), stationsSeeded: true, mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
+function lookState() { return { cameras: cameraList(), hidden: [...HIDDEN], locked: [...LOCKED], mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
-overlay.add(camRig);   // the camera's rig: never in the traced scene
 // Lama (10 Dec): on whatever she picks, every pane shows the move arrows AND the rotation rings together.
 // Each pane has two controls on the same element: arrows (or the size handles) and rings, drawn a little larger so
 // they sit outside the arrows; while the pointer is on an arrow the rings step aside, and the other way round.
@@ -674,16 +695,17 @@ const editEl = document.getElementById('edit'), selName = document.getElementByI
 const modeBtns = [...editEl.querySelectorAll('[data-m]')], resetBtn = document.getElementById('resetBtn');
 function showNums() {
   if (!selected) { selNum.textContent = ''; return; }
-  if (selected?.userData.station) { selNum.textContent = 'محطة وقوف · ' + selected.position.toArray().map(v => (v / 5).toFixed(2)).join(' · ') + ' m'; return; }
+  if (selected?.userData.camId && selected !== camRig) { selNum.textContent = `${(selected.userData.dist / 5).toFixed(2)} m إلى ما تنظر إليه`; return; }
   if (selected === camRig) { selNum.textContent = `${(camera.position.distanceTo(controls.target) / 5).toFixed(2)} m · ${camera.fov.toFixed(0)}°`; return; }
   const sz = new THREE.Box3().setFromObject(selected).getSize(new THREE.Vector3()).multiplyScalar(20);   // 5 units = 1 m → cm
   selNum.textContent = `${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} cm`;
 }
 function setMode(m) { m = m === 'scale' ? 'scale' : 'translate'; gizmos.forEach(g => { if (!g.isRing) g.setMode(m); }); modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); }
 function select(key) {
-  if (key?.startsWith('station:') && EDITABLE[key] !== selected) goStation(key);   // pressing a station takes the camera to its view
+  if (isCamKey(key) && EDITABLE[key] !== camRig) lookThrough(EDITABLE[key]);   // pressing a camera looks through it
   selected = key ? EDITABLE[key] : null;
   gAttach(selected);
+  if (selected && LOCKED.has(key)) gAttach(null);   // locked: chosen, but no arrows
   if (selected === camRig) { gizmo.detach(); gizmoRing.detach(); }   // the 3D pane looks through the camera: its arrows are in the top and front panes
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
@@ -705,7 +727,7 @@ function drawOutliner() {
     const nm = document.createElement('td'); nm.className = 'nm'; nm.textContent = NAMES[k]; nm.title = 'اختيار العنصر'; nm.onclick = () => { select(k); drawElems?.(); }; tr.append(nm);
     FIELDS.forEach(([f, i], j) => {
       const td = document.createElement('td'); if (j === 3) td.className = 'sep';
-      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.spellcheck = false; inp.dataset.f = f; inp.dataset.i = i; inp.value = readField(o, f, i);
+      const inp = document.createElement('input'); inp.type = 'text'; inp.disabled = LOCKED.has(k); inp.inputMode = 'decimal'; inp.spellcheck = false; inp.dataset.f = f; inp.dataset.i = i; inp.value = readField(o, f, i);
       const apply = () => { const v = parseFloat(String(inp.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-')); if (!isFinite(v)) return;
         if (f === 'p') o.position.setComponent(i, v * 5); else o.rotation[AX[i]] = THREE.MathUtils.degToRad(v);
         o.updateMatrixWorld(true); if (o !== selected) select(k); edited(); };
@@ -751,12 +773,14 @@ function pick(x, y, cam = camera, el = renderer.domElement) {
   const rc = el.getBoundingClientRect();
   if (x < rc.left || x > rc.right || y < rc.top || y > rc.bottom) return null;
   ray.setFromCamera(new THREE.Vector2((x - rc.left) / rc.width * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1), cam);
-  ray.camera = cam;
-  const st = ray.intersectObject(stationsGroup, true)[0]?.object?.parent;
-  if (st?.userData.station) return st.name;
-  let o = ray.intersectObject(shapes, true)[0]?.object;
-  while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
-  return o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null;
+  ray.camera = cam; ray.params.Line.threshold = .12;
+  const hits = [...ray.intersectObjects(RIGS.filter(r => r !== camRig || cam !== camera), true), ...ray.intersectObject(shapes, true)].sort((a, b) => a.distance - b.distance);
+  for (const h of hits) {
+    let o = h.object; while (o && !Object.values(EDITABLE).includes(o)) o = o.parent;
+    const key = o ? Object.keys(EDITABLE).find(k => EDITABLE[k] === o) : null;
+    if (key && !LOCKED.has(key) && !HIDDEN.has(key)) return key;   // a locked element lets the click through
+  }
+  return null;
 }
 { // a click (not a drag): the admin picks a shape (or links the armed command to it); a visitor opens its command
   const down = new THREE.Vector2();
@@ -764,12 +788,11 @@ function pick(x, y, cam = camera, el = renderer.domElement) {
   renderer.domElement.addEventListener('pointerup', e => {
     if (dragging || gizmo.axis || gizmoRing.axis || down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
     const key = pick(e.clientX, e.clientY);
-    if (key?.startsWith('station:') && !ADMIN) { goStation(key); return; }
     if (!ADMIN) { if (key && LINKS[key]) openCommand(key); return; }
     if (armed && key) { link(key, armed); arm(null); return; }
     select(key);
   });
-  renderer.domElement.addEventListener('dblclick', e => { const key = pick(e.clientX, e.clientY); if (key?.startsWith('station:')) goStation(key); else if (key && LINKS[key]) openCommand(key); });
+  renderer.domElement.addEventListener('dblclick', e => { const key = pick(e.clientX, e.clientY); if (key && LINKS[key]) openCommand(key); });
 }
 
 // ── «العناصر والأوامر»: the 3D elements on screen and the commands; drag a command onto an element (in the 3D view
@@ -792,6 +815,16 @@ function drawElems() {
     c.dataset.el = key; c.textContent = NAMES[key];
     if (EDITABLE[key].userData.local) c.title = 'من جهازك — لا يُرفع ولا يراه الزوار';
     if (LINKS[key] && CMD[LINKS[key]]) { const em = document.createElement('em'); em.textContent = '⛓ ' + CMD[LINKS[key]].label; const x = document.createElement('i'); x.textContent = '✕'; x.title = 'فك الربط'; x.onclick = ev => { ev.stopPropagation(); link(key, null); }; em.append(x); c.append(em); }
+    // the eye (hide/show) and the lock (not to be touched)
+    const tools = document.createElement('span'); tools.className = 'elTools';
+    const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'elT' + (HIDDEN.has(key) ? ' off' : ''); eye.title = HIDDEN.has(key) ? 'إظهار' : 'إخفاء';
+    eye.innerHTML = HIDDEN.has(key) ? '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.1 3.6M6.4 7.9A16 16 0 0 0 3 12s4 6 9 6a8.6 8.6 0 0 0 3.9-.9"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+    eye.onclick = ev => { ev.stopPropagation(); if (HIDDEN.has(key)) HIDDEN.delete(key); else { HIDDEN.add(key); if (EDITABLE[key] === selected) select(null); } applyHidden(key); drawElems(); edited(); };
+    const lock = document.createElement('button'); lock.type = 'button'; lock.className = 'elT' + (LOCKED.has(key) ? ' on' : ''); lock.title = LOCKED.has(key) ? 'فك القفل' : 'قفل (لا يُلمس)';
+    lock.innerHTML = LOCKED.has(key) ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+    lock.onclick = ev => { ev.stopPropagation(); if (LOCKED.has(key)) LOCKED.delete(key); else LOCKED.add(key); if (EDITABLE[key] === selected) select(key); drawElems(); drawOutliner?.(); edited(); };
+    tools.append(eye, lock); c.prepend(tools);
+    if (HIDDEN.has(key)) c.classList.add('hid'); if (LOCKED.has(key)) c.classList.add('lk');
     c.onclick = () => { if (armed) { link(key, armed); arm(null); } else select(key); drawElems(); };
     elemsEl.append(c);
   }
@@ -955,7 +988,7 @@ async function restoreLayers() {
 }
 function layerPanel() {
   const el = document.getElementById('imgLayer'), $ = id => document.getElementById(id);
-  const keyOf = () => Object.keys(EDITABLE).find(k => k !== 'camera' && !k.startsWith('station:') && EDITABLE[k] === selected);   // no image on the camera
+  const keyOf = () => Object.keys(EDITABLE).find(k => !isCamKey(k) && EDITABLE[k] === selected);   // no image on the camera
   let timer = 0; const later = key => { clearTimeout(timer); timer = setTimeout(() => applyLayer(key), 120); };
   const sliders = [['ilSize', 'size', v => v + ' cm'], ['ilFade', 'fade', v => v + '%'], ['ilRot', 'rot', v => v + '°']];
   const boxes = [['ilMirH', 'mirH'], ['ilMirV', 'mirV'], ['ilFlipH', 'flipH'], ['ilFlipV', 'flipV']];
@@ -1111,7 +1144,7 @@ function orthoView(paneId, dir, up, axes) {
     scene.background = new THREE.Color(0x15110e); scene.environment = null; scene.overrideMaterial = solid;
     r.autoClear = true; r.render(scene, cam);
     scene.background = bg; scene.environment = env; scene.overrideMaterial = ov;
-    r.autoClear = false; r.render(marks, cam); r.render(stationScene, cam); if (g && selected) r.render(gizmoScene, cam); r.autoClear = true;
+    r.autoClear = false; r.render(marks, cam); r.render(camScene, cam); if (g && selected) r.render(gizmoScene, cam); r.autoClear = true;
   } };
 }
 var orthoViews = (() => {
@@ -1163,46 +1196,37 @@ if (ADMIN) {
 }
 if (!ADMIN) ptNote.hidden = true;
 
-// a station: the view glides (0.8 s) so the camera turns around that point, keeping its direction and distance
+// looking through a camera: the view glides (0.9 s) to it, then that camera follows the orbit
 let glide = null;
-function goStation(key) {
-  const o = EDITABLE[key]; if (!o) return;
-  const c = o.userData.cam, toT = c ? new THREE.Vector3(...c.target) : o.position.clone();
-  const toP = c ? new THREE.Vector3(...c.pos) : toT.clone().add(new THREE.Vector3().subVectors(camera.position, controls.target));
-  glide = { t0: performance.now(), fromT: controls.target.clone(), toT, fromP: camera.position.clone(), toP, fromF: camera.fov, toF: c?.fov ?? camera.fov };
+function lookThrough(rig) {
+  const toT = rigTarget(rig), toP = rig.position.clone();
+  camRig.children.forEach(c => c.visible = !HIDDEN.has(camRig.name));   // the one we leave shows again
+  camRig = rig; rig.children.forEach(c => c.visible = false);
+  glide = { t0: performance.now(), fromT: controls.target.clone(), toT, fromP: camera.position.clone(), toP, fromF: camera.fov, toF: rig.userData.fov ?? camera.fov };
+  if (selected === rig) { gizmo.detach(); gizmoRing.detach(); }
 }
 function stepGlide() {
-  if (!glide) return; const k = Math.min(1, (performance.now() - glide.t0) / 900), e = k * k * (3 - 2 * k);
+  if (!glide) return false; const k = Math.min(1, (performance.now() - glide.t0) / 900), e = k * k * (3 - 2 * k);
   controls.target.lerpVectors(glide.fromT, glide.toT, e); camera.position.lerpVectors(glide.fromP, glide.toP, e);
   if (Math.abs(glide.toF - glide.fromF) > .01) { camera.fov = glide.fromF + (glide.toF - glide.fromF) * e; camera.updateProjectionMatrix(); }
-  controls.update(); if (k >= 1) glide = null;
+  controls.update(); if (k >= 1) { glide = null; rigWas.p.set(NaN, 0, 0); } return true;
 }
-if (ADMIN) {
-  const stDel = document.getElementById('stDel');
-  document.getElementById('stAdd').onclick = () => { const key = addStation(controls.target.toArray()); ORIGIN[key] = { p: EDITABLE[key].position.toArray(), r: [0, 0, 0], s: [1, 1, 1] }; select(key); edited(); ptNote.textContent = 'أُضيفت محطة — حرّكيها بالأسهم'; };
-  const stSave = document.getElementById('stSave');
-  stSave.onclick = () => {
-    const key = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); if (!key?.startsWith('station:')) return;
-    const o = EDITABLE[key];
-    o.userData.cam = { pos: camera.position.toArray().map(v => +v.toFixed(4)), target: controls.target.toArray().map(v => +v.toFixed(4)), fov: +camera.fov.toFixed(2) };
-    o.position.copy(controls.target); o.updateMatrixWorld(true);   // the circle sits where the view looks
-    edited(); showNums(); ptNote.textContent = `حُفظ منظر «${NAMES[key]}»`;
-  };
-  stDel.onclick = () => { const key = Object.keys(EDITABLE).find(k => EDITABLE[k] === selected); if (!key?.startsWith('station:')) return; select(null); stationsGroup.remove(EDITABLE[key]); delete EDITABLE[key]; delete NAMES[key]; edited(); refreshChips?.(); };
-  setInterval(() => { const on = (Object.keys(EDITABLE).find(k => EDITABLE[k] === selected) || '').startsWith('station:'); stDel.disabled = stSave.disabled = !on; }, 300);
-}
-// the camera and its rig stay one: whichever moved last leads
+// the camera and the one it looks through stay one: whichever moved last leads
 const rigWas = { p: camRig.position.clone(), q: camRig.quaternion.clone() };
+let camSaveTimer = 0;
 function syncCamRig() {
+  if (rigWas.p.x !== rigWas.p.x) { rigWas.p.copy(camRig.position); rigWas.q.copy(camRig.quaternion); }   // just arrived (after a glide)
   if (!camRig.position.equals(rigWas.p) || !camRig.quaternion.equals(rigWas.q)) {   // she moved the rig
     const dist = camera.position.distanceTo(controls.target), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camRig.quaternion);
     camera.position.copy(camRig.position); controls.target.copy(camRig.position).addScaledVector(fwd, dist); controls.update();
   }
-  camRig.position.copy(camera.position); camRig.quaternion.copy(camera.quaternion); camRig.updateMatrixWorld(true);
+  const changed = !camRig.position.equals(camera.position) || !camRig.quaternion.equals(camera.quaternion);
+  camRig.position.copy(camera.position); camRig.quaternion.copy(camera.quaternion); camRig.userData.dist = camera.position.distanceTo(controls.target); camRig.updateMatrixWorld(true);
   rigWas.p.copy(camRig.position); rigWas.q.copy(camRig.quaternion);
+  if (changed && ADMIN) { clearTimeout(camSaveTimer); camSaveTimer = setTimeout(() => publishLook(lookState()).catch(() => {}), 1500); }   // her camera's place is kept
 }
 renderer.setAnimationLoop(() => {
-  stepGlide(); syncCamRig();
+  if (!stepGlide()) syncCamRig();
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
   lastPos.copy(camera.position); lastQ.copy(camera.quaternion);
@@ -1221,7 +1245,7 @@ renderer.setAnimationLoop(() => {
   }
   texels.update(camera);
   composer.render();
-  renderer.autoClear = false; renderer.render(stationScene, camera); if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
+  renderer.autoClear = false; renderer.render(camScene, camera); if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
   orthoViews.render();
   const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); syncOutliner(); }
 });
