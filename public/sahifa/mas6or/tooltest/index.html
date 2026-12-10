@@ -126,7 +126,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .tbtns{margin-inline-start:auto;display:flex;gap:4px}.tbtns .ttab:disabled{opacity:.35;cursor:default}#hReset{color:#e8a0a0}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -1673,19 +1673,20 @@ function placeLight() {   // the sun and its shadow box follow whatever is shown
   const cam = sun.shadow.camera; cam.left = cam.bottom = -s * 0.75; cam.right = cam.top = s * 0.75; cam.near = s * 0.05; cam.far = s * 3; cam.updateProjectionMatrix();
   ground.position.set(c.x, b.min.y - 0.4, c.z); ground.scale.set(s * 3, s * 3, 1);
 }
-const coverMat = partShade(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 }), 1.0), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const coverMat = partShade(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 }), 1.0, true), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
 function applyFlip() { root.rotation.x = ST.flipView ? Math.PI / 2 : -Math.PI / 2; root.updateMatrixWorld(true); }   // the book open lies outside-down; turn it over to see the outside
 const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(), triG = new THREE.Group(); root.add(coverG, paperG, divG, triG);
 const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '#9c8f5a' };
-const PU = { uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
-function partShade(mat, dark) {   // the colour comes from where the pixel sits on the dieline (x, y in mm)
+const PU = { uSmart: { value: 0 }, uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
+function partShade(mat, dark, smart = false) {   // the colour comes from where the pixel sits on the dieline (x, y in mm)
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, PU, { uDark: { value: dark } });
-    sh.vertexShader = 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = position.xy;');
+    sh.vertexShader = (smart ? 'attribute float aSh; varying float vSh;\n' : '') + 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = position.xy;' + (smart ? ' vSh = aSh;' : ''));
     sh.fragmentShader = 'varying vec2 vXY; uniform vec4 uR[12]; uniform vec3 uC[12]; uniform int uN; uniform vec3 uX; uniform float uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n{ vec3 pc = uX; bool hit = false; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; hit = true; break; } } if (!hit) { for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 5.0 && vXY.x <= r.z + 5.0 && vXY.y >= r.y - 5.0 && vXY.y <= r.w + 5.0) { pc = uC[i]; break; } } } diffuseColor.rgb = pc * uDark; }'); };
-  mat.customProgramCacheKey = () => 'parts' + dark; return mat;
+      '#include <color_fragment>\n{ vec3 pc = uX; bool hit = false; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; hit = true; break; } } if (!hit) { for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 5.0 && vXY.x <= r.z + 5.0 && vXY.y >= r.y - 5.0 && vXY.y <= r.w + 5.0) { pc = uC[i]; break; } } } diffuseColor.rgb = pc * uDark; }' + (smart ? '\ndiffuseColor.rgb *= mix(1.0, vSh, uSmart);' : ''));
+    if (smart) sh.fragmentShader = 'varying float vSh; uniform float uSmart;\n' + sh.fragmentShader; };
+  mat.customProgramCacheKey = () => 'parts' + dark + (smart ? 's' : ''); return mat;
 }
 function setPartColors() {
   const ps = SHAPE.parts.slice(0, 12); PU.uN.value = ps.length;
@@ -1761,6 +1762,20 @@ function alphaSample(I, x, y, isFront) {   // the same placement as the base pic
   const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
   return (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
 }
+// «التظليل الذكي» (like embossed leather): what stands up from its surroundings turns pale, what sinks below them turns dark.
+// For every point: c = 0.65·(h − mean of h within 1.5 mm) + 0.35·(h − mean within 6 mm)   (h = relief height, mm)
+//                  t = ½ + ½·tanh(c / 0.4 mm)   → 0 in the creases, ½ where flat, 1 on the ridges
+//                  colour × (0.40 + 0.85·t)       → about ×0.4 (dark) … ×1.25 (pale)
+function boxBlur(a, W, H, r) { if (r < 1) return a.slice(); let s = a.slice(), t = new Float32Array(a.length); for (let pass = 0; pass < 3; pass++) {
+  for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += s[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += s[o + clamp(x + r + 1, 0, W - 1)] - s[o + clamp(x - r, 0, W - 1)]; } }
+  for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += t[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { s[y * W + x] = acc / (2 * r + 1); acc += t[clamp(y + r + 1, 0, H - 1) * W + x] - t[clamp(y - r, 0, H - 1) * W + x]; } } } return s; }
+function smartShade() {
+  const rf = reliefFn(); if (!rf) return null; const b = SHAPE.bb, st = Math.max(0.4, Math.min(1, ST.res)), W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1;
+  return [true, false].map(front => { const h = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) h[j * W + i] = rf(b[0] + i * st, b[1] + j * st, front);
+    const s1 = boxBlur(h, W, H, Math.max(1, Math.round(1.5 / st / 1.7))), s2 = boxBlur(h, W, H, Math.max(1, Math.round(6 / st / 1.7))), v = new Float32Array(W * H);
+    for (let k = 0; k < v.length; k++) { const c = 0.65 * (h[k] - s1[k]) + 0.35 * (h[k] - s2[k]); v[k] = 0.4 + 0.85 * (0.5 + 0.5 * Math.tanh(c / 0.4)); }
+    return (x, y) => { const fx = clamp((x - b[0]) / st, 0, W - 1.001), fy = clamp((y - b[1]) / st, 0, H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, w = fy - j, k = j * W + i;
+      return (v[k] * (1 - u) + v[k + 1] * u) * (1 - w) + (v[k + W] * (1 - u) + v[k + W + 1] * u) * w; }; }); }
 function reliefFn(forceFaces = false) {
   const R = ST.relief; if (!R.on) return null; const base = reliefBase(forceFaces), L = (R.layers || []).filter(l => l.on && RLAY.get(l.id)); if (!base && !L.length) return null;
   if (!L.length) return (x, y, f) => clamp(base(x, y, f), -ALPHA_LIMIT, ALPHA_LIMIT);
@@ -1799,7 +1814,9 @@ function rebuild() {
   try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.adapt ? ADAPT_TOL : 0 }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
+  const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
+    { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (ST.adapt ? ' · مختصرة بلا فقد' : '');
@@ -2198,6 +2215,7 @@ $('#tWire').onclick = () => { ST.wire = !ST.wire; save(); buildTris(); $('#tWire
 $('#tFlex').onclick = () => { ST.showFlex = !ST.showFlex; save(); recolor(); $('#tFlex').classList.toggle('on', ST.showFlex); };
 $('#tPaper').onclick = () => { ST.showPaper = !ST.showPaper; save(); buildPaper(); placeLight(); $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en'); $('#tPaper').classList.toggle('on', ST.showPaper); fit(); };
 $('#tFit').onclick = fit;
+$('#tSmart').onclick = () => { ST.smart = !ST.smart; save(); $('#tSmart').classList.toggle('on', !!ST.smart); rebuild(); };
 $('#tShade').onclick = () => { ST.shade = ST.shade === false; save(); placeLight(); $('#tShade').classList.toggle('on', ST.shade !== false); };
 $('#tMilk').onclick = () => { ST.milk = ST.milk === false; save(); setPartColors(); $('#tMilk').classList.toggle('on', ST.milk !== false); };
 $('#tFlipV').onclick = () => { ST.flipView = !ST.flipView; save(); applyFlip(); placeLight(); $('#tFlipV').classList.toggle('on', !!ST.flipView); };
@@ -2228,7 +2246,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 // start
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL;
-  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tSmart', !!ST.smart], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
@@ -2851,9 +2869,12 @@ function zMeshUpdate(rebuild) {
     const M = zMeshBuild(); zMesh = Object.assign(M, { W: ZN.W, res: ZN.size.res, base: ZN.size.base, w: ZN.size.w, maskV: ZN.maskV }); zMesh.mesh = new THREE.Mesh(M.g, zMaterial()); { const o = zg('#zhRes')?.nextElementSibling; if (o) o.textContent = `${ZN.size.res} px · ${Math.round(M.g.index.count / 3).toLocaleString('en')} مثلث`; } zMesh.mesh.castShadow = zMesh.mesh.receiveShadow = true; zMesh.mesh.rotation.x = -Math.PI / 2; zR.scene.add(zMesh.mesh); if (!zMesh.fitted) zFit(); zMesh.fitted = true; }
   const { st, grid } = zMesh, pos = zMesh.g.attributes.position.array, col = zMesh.g.attributes.color.array, f = ZN.final, mx = ZN.size.max, W = ZN.W, eh = ZN.embH;
   const base = new THREE.Color(ZN.mode3 === '3d-relief' ? '#cfc8bc' : METALS[ZN.metal][1]).convertSRGBToLinear(), tmp = new THREE.Color();
+  // «التظليل الذكي»: same rule as the cover — c = 0.65·(h − mean within 1.5 mm) + 0.35·(h − mean within 6 mm); shade = 0.40 + 0.85·(½ + ½·tanh(c / 0.4 mm))
+  let SH = null; if (ZN.smart && ZN.step >= 4) { const n = W * ZN.H, h = new Float32Array(n), px = zMMpx(); for (let i = 0; i < n; i++) h[i] = f[i] * mx + (eh ? eh[i] : 0);
+    const s1 = zBlur(h, W, ZN.H, 1.5 / px / 1.7), s2 = zBlur(h, W, ZN.H, 6 / px / 1.7); SH = new Float32Array(n); for (let i = 0; i < n; i++) SH[i] = 0.4 + 0.85 * (0.5 + 0.5 * Math.tanh((0.65 * (h[i] - s1[i]) + 0.35 * (h[i] - s2[i])) / 0.4)); }
   for (let v = 0; v < grid.length / 2; v++) { const i = grid[v * 2], j = grid[v * 2 + 1], p = Math.min(ZN.H - 1, j * st) * W + Math.min(W - 1, i * st); pos[v * 6 + 2] = ZN.step < 4 ? 0 : f[p] * mx + (eh ? eh[p] : 0);
     let r = base.r, g = base.g, b = base.b; for (const L of ZN.embLayers || []) { const w = L.wt[p] * L.a; if (w <= 0) continue; tmp.copy(L.col).convertSRGBToLinear(); r = 1 - (1 - r) * (1 - tmp.r * w); g = 1 - (1 - g) * (1 - tmp.g * w); b = 1 - (1 - b) * (1 - tmp.b * w); }   // screen: always lighter, on any colour
-    col.set([r, g, b, r, g, b], v * 6); }
+    if (SH) { const k = SH[p]; r *= k; g *= k; b *= k; } col.set([r, g, b, r, g, b], v * 6); }
   zMesh.g.attributes.position.needsUpdate = true; zMesh.g.attributes.color.needsUpdate = true; zMesh.g.computeVertexNormals(); zMesh.g.computeBoundingSphere(); zAttBuild();
 }
 // ── ready hardware and thread, threaded through a hole: the ring stands across the medal, pointing away from its middle ──
@@ -2881,7 +2902,7 @@ function zAttBuild() {
     const M = new THREE.Matrix4().makeBasis(yAx, zAx, xAx); grp.applyMatrix4(M);   // shape's x → outward, shape's y → up: the loop stands across the medal
     const R = A.size / 2, off = { ring: R, oval: R * 1.7, d: R * 0.15, link: R * 1.3, split: R, thread: 0 }[A.kind] - (A.kind === 'thread' || A.kind === 'd' ? 0 : A.wire / 2); /* the near side of the wire passes through the hole */ grp.position.set(X + out.x * off, Y + out.y * off, zc); zAttG.add(grp); }
 }
-const METALS = { gold: ['ذهب', '#d4af37', 1, 0.28], silver: ['فضة', '#c9ccd1', 1, 0.22], copper: ['نحاس', '#b87333', 1, 0.3], bronze: ['برونز', '#a97142', 1, 0.42], matte: ['معدن مطفي', '#9a9a9a', 0.9, 0.75], polished: ['معدن مصقول', '#e6e6e6', 1, 0.05] };
+const METALS = { leather: ['جلد', '#b97a45', 0, 0.72], gold: ['ذهب', '#d4af37', 1, 0.28], silver: ['فضة', '#c9ccd1', 1, 0.22], copper: ['نحاس', '#b87333', 1, 0.3], bronze: ['برونز', '#a97142', 1, 0.42], matte: ['معدن مطفي', '#9a9a9a', 0.9, 0.75], polished: ['معدن مصقول', '#e6e6e6', 1, 0.05] };
 function zMaterial() { if (ZN.mode3 === '3d-relief') return new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.85, metalness: 0 }); const m = METALS[ZN.metal]; return new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, metalness: m[2], roughness: m[3] }); }
 function zInit3D() {
   const host = zg('#z3d'), r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; host.append(r.domElement);
@@ -2942,8 +2963,8 @@ zg('#zUndo').onclick = () => { if (!ZN.undo.length) return; ZN.redo.push(zSnap()
 zg('#zRedo').onclick = () => { if (!ZN.redo.length) return; ZN.undo.push(zSnap()); zRestore(ZN.redo.pop()); };
 addEventListener('keydown', e => { if ($('#sZina').hidden || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); zg('#zUndo').click(); } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); zg('#zRedo').click(); } });
 function zProject() { const b64 = a => { const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { type: 'kitab-ornament', version: 1, padF: ZN.padF || 0, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
-async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; ZN.padF = P.padF || 0; zWorkImage(im);
+  return { type: 'kitab-ornament', version: 1, padF: ZN.padF || 0, smart: !!ZN.smart, image: ZN.srcURL, polygons: ZN.polys, sculptDelta: ZN.delta ? b64(ZN.delta) : null, W: ZN.W, H: ZN.H, edge: ZN.edge, brush: ZN.brush, size: ZN.size, light: ZN.light, metal: ZN.metal, N: ZN.N, add: zAddState(), step: ZN.step, cut: ZN.cut, fg: ZN.fg ? Array.from(ZN.fg).join('') : null }; }
+async function zOpenProject(P) { if (!P || P.type !== 'kitab-ornament') return false; const im = P.image && await zLoadPicture(P.image); if (!im) return false; ZN.srcURL = P.image; ZN.padF = P.padF || 0; ZN.smart = !!P.smart; zWorkImage(im);
   Object.assign(ZN.edge, P.edge || {}); Object.assign(ZN.brush, P.brush || {}); Object.assign(ZN.size, P.size || {}); Object.assign(ZN.light, P.light || {}); ZN.metal = P.metal || ZN.metal; ZN.N = P.N || ZN.N; ZN.polys = P.polygons || []; const kP = P.W && P.W !== ZN.W ? (ZN.W - 1) / (P.W - 1) : 1; if (kP !== 1) for (const p of ZN.polys) { p.vertices = p.vertices.map(v => [v[0] * kP, v[1] * kP]); if (p.holes) p.holes = p.holes.map(h => h.map(v => [v[0] * kP, v[1] * kP])); } ZN.cut = Object.assign(ZN.cut, P.cut || {}); ZN.fg = P.fg && P.fg.length === ZN.W * ZN.H ? Uint8Array.from(P.fg, ch => +ch) : null; ZN.step = P.step || (ZN.polys.length ? 4 : 2); await zRestoreAdd(P.add); if (kP !== 1) { for (const h of ZN.holes) { h.x *= kP; h.y *= kP; } if (!ZN.fg && P.fg && P.W && P.H) { const o = new Uint8Array(ZN.W * ZN.H); for (let y = 0; y < ZN.H; y++) for (let x = 0; x < ZN.W; x++) o[y * ZN.W + x] = +P.fg[Math.min(P.H - 1, Math.floor(y / kP)) * P.W + Math.min(P.W - 1, Math.floor(x / kP))]; ZN.fg = o; } zMaskBuild(); zEmbBuild(); }
   if (ZN.polys.length) { zRaster(); zDist(); zBase(); zProcess(); ZN.delta = new Float32Array(ZN.W * ZN.H); if (P.sculptDelta && P.W === ZN.W && P.H === ZN.H) { const s = atob(P.sculptDelta), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ZN.delta = new Float32Array(u.buffer); } zFinal(); zMeshUpdate(true); }
   zDraw(); zStat(); zRenderProps(); zLight(); return true; }
@@ -2998,7 +3019,8 @@ function zSlider(id, obj, key, after, unit = '') { const el = zg(id), o = el.nex
 function zRenderProps() {
   $$('#zTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === ZN.tool));
   $$('#zMode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.view)); $$('#z3mode [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === ZN.mode3));
-  zg('#zMetals').innerHTML = Object.entries(METALS).map(([k, m]) => `<button data-m="${k}" style="background:${m[1]}"${k === ZN.metal ? ' class="on"' : ''}>${m[0]}</button>`).join('');
+  zg('#zMetals').innerHTML = Object.entries(METALS).map(([k, m]) => `<button data-m="${k}" style="background:${m[1]}"${k === ZN.metal ? ' class="on"' : ''}>${m[0]}</button>`).join('') + `<button id="zSmart" title="البارز يفتح والغائر يغمق، مثل الجلد المضغوط"${ZN.smart ? ' class="on"' : ''} style="background:linear-gradient(90deg,#222,#eee)">تظليل ذكي</button>`;
+  zg('#zSmart').onclick = () => { ZN.smart = !ZN.smart; zMeshUpdate(false); zRenderProps(); zSaveSoon(); };
   $$('#zMetals [data-m]').forEach(b => b.onclick = () => { ZN.metal = b.dataset.m; ZN.mode3 = 'metal-preview'; if (zMesh) zMesh.mesh.material = zMaterial(); zMeshUpdate(false); zRenderProps(); zSaveSoon(); });
   const P = ZN.polys[ZN.sel]; zg('#zPolyInfo').textContent = P ? `المضلع ${ZN.sel + 1} · ${P.vertices.length} نقطة · ارتفاعه ${Math.round(zPolyH(P) * 100)}% = ${fU(zPolyH(P) * ZN.size.max)} ${UL}` : 'اختاري مضلعًا بأداة «تحديد مضلع».';
   $$('#zpG [data-g]').forEach(b => { b.classList.toggle('on', P && P.depthGroup === +b.dataset.g); b.onclick = () => { if (!P) return; zPush(); P.depthGroup = +b.dataset.g; zReheight(); zRenderProps(); zStat(); }; });
