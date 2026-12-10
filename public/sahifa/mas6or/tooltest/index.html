@@ -178,6 +178,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .rbtns label i{font-style:normal;color:var(--mut);font-size:8.5px}
 #rScale{position:relative;flex:none;height:74px;margin:4px 0 2px;direction:ltr}
 #rScaleCv{position:absolute;left:0;top:0;width:100%;height:100%}
+#rLAdd{position:absolute;right:0;top:11px;width:20px;height:20px;padding:0;border-radius:50%;font-weight:700;line-height:18px;z-index:2}
 .sv{position:absolute;top:40px;display:flex;flex-direction:column;align-items:center;gap:0;font-size:8.5px;color:#ddd;transform:translateX(-50%)}
 .sv input{width:50px;height:16px;padding:0 2px;text-align:center;font-size:10px;background:var(--btn);border:1px solid #9a9a9a;direction:ltr}
 .rvals{display:flex;justify-content:space-between;gap:5px;direction:ltr}
@@ -211,17 +212,14 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="og" data-g="face"><button data-v="front">الوجه الخارجي</button><button data-v="back">الوجه الداخلي</button><button data-v="both">الوجهين</button></div>
 </div></div></div>
 <div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas><div id="rThumbs" aria-label="صور الطبقات"></div></div>
-<div id="rScale"><canvas id="rScaleCv" aria-hidden="true"></canvas>
+<div id="rScale"><canvas id="rScaleCv" aria-hidden="true"></canvas><button class="b" id="rLAdd" title="أضيفي طبقة: مداها يحدّد إن كانت قدّام أو ورا">+</button>
 <label class="sv" id="svB"><input id="rB" inputmode="decimal" aria-label="قيمة الأسود بالسالب (مم)"><span>الأسود</span></label>
 <label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (مم)"><span>الطبيعي</span></label>
 <label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (مم)"><span>الأبيض</span></label></div>
 
 
 <input type="file" id="rIn" accept="image/*" hidden>
-<div class="sub" style="margin-top:6px">طبقات Alpha</div>
-<p class="hint">القاعدة: الأبيض أقصاه +20 مم والأسود أقصاه −20 مم. كل طبقة جديدة تاخذ مداها من أعلى نقطة في اللي قبلها (قدّام) أو من أدنى نقطة (ورا)، فتبنين تضاريس الخامة وفوقها أو تحتها تضاريس أشكال ثانية. <span id="rLExt"></span></p>
 <div id="rLayers"></div>
-<div class="row"><button class="b" id="rLFront">+ طبقة قدّام</button><button class="b" id="rLBack">+ طبقة ورا</button></div>
 <input type="file" id="rLIn" accept="image/*" hidden>
 <style>
 .rlay{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:9.5px;background:var(--pn2);border-radius:8px;padding:3px 5px;margin:3px 0}
@@ -1958,17 +1956,26 @@ function renderLayers() {
   const R = ST.relief; R.layers ||= [];
   $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fmt(l.black, 2)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fmt(l.white, 2)}" inputmode="decimal"></label><i>مم</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
   const lim = v => clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT), after = () => { save(); renderLayers(); drawRelief(); rebuildSoon(); };
-  $$('[data-lb]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) R.layers[+el.dataset.lb].black = lim(v); after(); });
-  $$('[data-lw]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) R.layers[+el.dataset.lw].white = lim(v); after(); });
+  $$('[data-lb]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) { R.layers[+el.dataset.lb].black = lim(v); placeLayer(R.layers[+el.dataset.lb]); } after(); });
+  $$('[data-lw]').forEach(el => el.onchange = () => { const v = num(el.value); if (isFinite(v)) { R.layers[+el.dataset.lw].white = lim(v); placeLayer(R.layers[+el.dataset.lw]); } after(); });
   $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
-  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`; drawScale(); renderThumbs();
+  drawScale(); renderThumbs();
 }
-$('#rLFront').onclick = () => { layerMode = 'front'; $('#rLIn').click(); }; $('#rLBack').onclick = () => { layerMode = 'back'; $('#rLIn').click(); };
+function reservedBy(skip) { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let lo = Math.min(blk, R.white, R.mid), hi = Math.max(blk, R.white, R.mid);
+  for (const l of R.layers || []) if (l !== skip) { lo = Math.min(lo, l.black, l.white); hi = Math.max(hi, l.black, l.white); } return [lo, hi]; }
+function placeLayer(l) {   // its stretch, as she typed it, says where it goes: above what is taken → in front, below → behind; if it overlaps, it slides out to the nearer free side
+  const [lo, hi] = reservedBy(l), a = Math.min(l.black, l.white), b = Math.max(l.black, l.white), span = Math.max(0.05, b - a), mid = (a + b) / 2;
+  if (a >= hi - 1e-9) l.mode = 'front'; else if (b <= lo + 1e-9) l.mode = 'back';
+  else { const up = mid >= (lo + hi) / 2 && hi + span <= ALPHA_LIMIT || lo - span < -ALPHA_LIMIT; l.mode = up ? 'front' : 'back';
+    const na = up ? hi : lo - span, nb = na + span; if (l.black <= l.white) { l.black = na; l.white = nb; } else { l.white = na; l.black = nb; } }
+  if (l.mode === 'front' && l.black > l.white) [l.black, l.white] = [l.white, l.black]; if (l.mode === 'back' && l.white > l.black && false) [l.black, l.white] = [l.white, l.black];
+}
+$('#rLAdd').onclick = () => $('#rLIn').click();
 $('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
   const I = await loadGray(url); if (!I) return; const [lo, hi] = stackExtent(), id = uid(), step = 0.5;   // a new layer starts where the stack ends: from its top, or from its bottom
-  const l = layerMode === 'front' ? { id, mode: 'front', black: clamp(hi, -ALPHA_LIMIT, ALPHA_LIMIT), white: clamp(hi + step, -ALPHA_LIMIT, ALPHA_LIMIT) } : { id, mode: 'back', white: clamp(lo, -ALPHA_LIMIT, ALPHA_LIMIT), black: clamp(lo - step, -ALPHA_LIMIT, ALPHA_LIMIT) };
+  const front = hi + step <= ALPHA_LIMIT, l = front ? { id, mode: 'front', black: hi, white: hi + step } : { id, mode: 'back', white: lo, black: Math.max(-ALPHA_LIMIT, lo - step) };   // first free stretch: above, else below
   Object.assign(l, { img: I.url, invert: false, on: true }); RLAY.set(id, I); (ST.relief.layers ||= []).push(l); save(); renderLayers(); drawRelief(); rebuildSoon(); };
 function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null; return res(); } const im = new Image();
   im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
