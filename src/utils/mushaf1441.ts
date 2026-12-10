@@ -12,11 +12,11 @@
  */
 import { SURAHS_META } from './quranData';
 
-/** [surah, ayah, firstWord, lastWord] — words on the line (0-based, ۞ and ۩ not counted) */
-export type WordSeg = [number, number, number, number];
-/** [surah, ayah, -1] — the ayah's end mark on the line */
-export type EndSeg = [number, number, -1];
-export type LineContent = Array<WordSeg | EndSeg> | { h: number } | { b: 1 };
+/** [surah, ayah, word, from, to] — one word on the line (0-based, ۞ and ۩ not counted; -1 = the ayah's end
+ *  mark). from/to: where the word sits, as a share of the line's width counted from its right edge —
+ *  measured with the 1441 print's own glyph widths (QCF4), so it falls on the drawn word. */
+export type LineItem = [number, number, number, number, number];
+export type LineContent = LineItem[] | { h: number } | { b: 1 };
 /** [top, bottom, left, right] in the page's own units, then what the line holds */
 export type PageLine = [number, number, number, number, LineContent];
 export interface Mushaf1441Layout { v: number; w: number; h: number; pages: PageLine[][] }
@@ -111,6 +111,14 @@ export async function searchMushaf1441(query: string, limit = 60): Promise<Musha
     }
   }
   return hits;
+}
+
+/** «page|surah:ayah|word» for every word and end mark of the pages, in reading order */
+export const itemKey = (page: number, it: LineItem) => page + '|' + it[0] + ':' + it[1] + '|' + it[2];
+export function spreadKeys(layout: Mushaf1441Layout, pages: number[]): string[] {
+  const keys: string[] = [];
+  for (const page of pages) for (const line of layout.pages[page - 1] || []) { const c = line[4]; if (Array.isArray(c)) for (const it of c) keys.push(itemKey(page, it)); }
+  return keys;
 }
 
 export const pageOfAyah = async (surah: number, ayah: number) => (await versePages())[verseIndex(surah, ayah)] || 1;

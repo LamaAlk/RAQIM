@@ -720,8 +720,27 @@ export interface MapMemory {
   photo?: string;
 }
 
+/** Aan_lama: a reading plan written beside the Mushaf («أدرج خطة») */
+export interface MushafPlanTask {
+  id: string;
+  /** e.g. «أقرأ سورة البقرة» */
+  title: string;
+  fromPage: number;
+  toPage: number;
+  /** ticked by hand (it also counts as done once every page of it has been read) */
+  done?: boolean;
+}
+export interface MushafPlan {
+  id: string;
+  name: string;
+  tasks: MushafPlanTask[];
+  createdAt: number;
+}
+
 export interface AppState {
   mapMemories?: MapMemory[];
+  mushafPlans?: MushafPlan[];
+  activeMushafPlanId?: string;
   page: number;
   logs: Record<number, PageLog>;
   misbahas: MisbahaItem[];
