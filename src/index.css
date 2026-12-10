@@ -2620,8 +2620,6 @@ aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hove
 .raqim-m1441-tone{position:absolute;display:block;transition:opacity .25s,background-color .25s}
 .raqim-m1441-tone.is-ahead{background:#fff;opacity:.7}
 .raqim-m1441-tone.is-next{background:#fff;opacity:.35}
-.raqim-m1441-tone.is-read{background:#1E6B3A;mix-blend-mode:lighten}
-.raqim-m1441-tone.is-done{background:#A8D5B2;mix-blend-mode:lighten}
+.raqim-m1441-tone.is-read,.raqim-m1441-tone.is-done{background:#165645;mix-blend-mode:lighten} /* Lama: the text passed and read turns #165645 */
 .raqim-m1441-page.is-dark .raqim-m1441-tone.is-ahead,.raqim-m1441-page.is-dark .raqim-m1441-tone.is-next{background:#151515}
-.raqim-m1441-page.is-dark .raqim-m1441-tone.is-read{background:#4CAF6E;mix-blend-mode:darken}
-.raqim-m1441-page.is-dark .raqim-m1441-tone.is-done{background:#7FA889;mix-blend-mode:darken}
+.raqim-m1441-page.is-dark .raqim-m1441-tone.is-read,.raqim-m1441-page.is-dark .raqim-m1441-tone.is-done{background:#3E9C83;mix-blend-mode:darken}

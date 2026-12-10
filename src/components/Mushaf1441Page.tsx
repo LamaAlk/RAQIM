@@ -7,8 +7,7 @@
  *   the word under it and the two before it — black;
  *   the two after it — soft black;
  *   everything after those — stays light grey;
- *   the words read before those, in the verse still being read — dark green;
- *   a verse already finished — pale green.
+ *   everything passed and read before those — #165645 (Lama's colour).
  * The drawing is an image, so each word is coloured by a box laid exactly on it (the 1441 print's own
  * glyph widths place it): a veil of the page colour fades it, a «lighten» tint turns its ink green.
  */
