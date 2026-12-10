@@ -609,7 +609,8 @@ const faces = g => (g.index ? g.index.count : g.attributes.position.count) / 6; 
 const shapes = new THREE.Group(); shapes.name = 'shapes';
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 9, 125, 80), clay);   // 125 × 80 = 10,000
 wall.name = 'wall'; wall.position.set(0, 4.5, -1.1);
-const table = new THREE.Mesh(bevelBox(10, .3, 2.72, 128, 4, 34, .025), clay);   // 2(128·4 + 4·34 + 34·128) = 10,000 · 5 mm bevel
+const TABLE_GLOSS = { roughness: .5, clearcoat: .22, clearcoatRoughness: .28 };   // Lama: a little reflection on the table
+const table = new THREE.Mesh(bevelBox(10, .3, 2.72, 128, 4, 34, .025), new THREE.MeshPhysicalMaterial({ color: 0xbdb6ad, ...TABLE_GLOSS }));   // 2(128·4 + 4·34 + 34·128) = 10,000 · 5 mm bevel
 table.name = 'table'; table.position.set(0, .76, .34);
 // the board: a landscape rectangle (Lama: «تميل للشكل المستطيل») — 120 × 80 cm frame, four bars of 2,500 faces
 const frame = new THREE.Group(); frame.name = 'board_frame';
@@ -894,18 +895,26 @@ function addElement(root, name, { local = false, key } = {}) {
 }
 // ── a notebook and a lamp from an earlier model (Lama): the notebook and the copper desk lamp of the Sahifa's desk
 // (desk.glb, already on the site) — taken as they are, each its own element; the copper lamp's light follows its lamp ──
-let deskLampEl = null; const lampFrom = new THREE.Vector3();
+let deskLampEl = null, boardLampEl = null; const lampFrom = new THREE.Vector3();
 async function loadDeskPieces() {
   const scn = await loadGlb('./desk.glb?v=2'); scn.updateMatrixWorld(true);
-  for (const [node, name] of [['binder_notebook', 'الدفتر'], ['lamp_desk', 'المصباح النحاسي']]) {
+  const T = new THREE.Box3().setFromObject(table), F = new THREE.Box3().setFromObject(frame);
+  for (const [node, name] of [['binder_notebook', 'الدفتر'], ['lamp_desk', 'المصباح النحاسي'], ['lamp_board', 'مصباح السبورة']]) {
     const o = scn.getObjectByName(node); if (!o) continue;
     const g = new THREE.Group(); o.matrixWorld.decompose(g.position, g.quaternion, g.scale);
     o.removeFromParent(); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); g.add(o);
     if (node === 'lamp_desk') o.traverse(m => {   // its diffuser glows with the lamp's light
       if (m.isMesh && (m.material?.name === 'lamp_diffuser' || /diffuser/i.test(m.name))) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xffe2bd); m.userData.glow = true; m.castShadow = false; }
     });
+    if (node === 'lamp_board') {   // the straight picture light, on the wall right above the board's frame
+      const b = new THREE.Box3().setFromObject(g);
+      g.position.add(new THREE.Vector3((F.min.x + F.max.x) / 2 - (b.min.x + b.max.x) / 2, F.max.y + .04 - b.min.y, F.min.z - b.min.z));
+    } else {   // Lama: they stand on the table, touching it
+      g.position.y += T.max.y - new THREE.Box3().setFromObject(g).min.y;
+    }
     const key = addElement(g, name, { key: 'desk:' + node });
     if (node === 'lamp_desk') { deskLampEl = g; lampFrom.copy(ORIGIN[key] ? new THREE.Vector3(...ORIGIN[key].p) : g.position); }
+    if (node === 'lamp_board') boardLampEl = g;
   }
   scn.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); } });   // the rest of that desk is not used
   refreshChips?.(); tracer?.setScene(scene, camera);
@@ -917,6 +926,21 @@ function followLamp() {   // the copper lamp's light sits where the lamp is (mov
   const base = new THREE.Vector3(...(ed().lights[L.name]?.pos || L.pos)), want = base.add(new THREE.Vector3().subVectors(deskLampEl.position, lampFrom));
   if (!l.position.equals(want)) { l.position.copy(want); if (l.target) { l.target.position.copy(want).add(new THREE.Vector3(...L.dir)); l.target.updateMatrixWorld(); } l.updateMatrixWorld(); tracer?.updateLights?.(); }
   deskLampEl.traverse(m => { if (m.userData.glow) m.material.emissiveIntensity = l.intensity > 0 ? 2.2 * l.intensity / 9 : 0; });
+}
+// the board's light comes from the picture light above it (Lama: «اجعله من الأعلى»), aimed down at the board's middle,
+// wide enough to wash the whole board
+function followBoardLamp() {
+  if (!boardLampEl || !lightsGroup) return;
+  const l = lightsGroup.children.find(o => o.isLight && o.name === 'مصباح السبورة'); if (!l) return;
+  const head = boardLampEl.getObjectByName('board_lamp_head') || boardLampEl, hb = new THREE.Box3().setFromObject(head), F = new THREE.Box3().setFromObject(boardPanel.parent ? boardPanel : frame);
+  const pos = new THREE.Vector3((hb.min.x + hb.max.x) / 2, hb.min.y - .03, hb.max.z), aim = new THREE.Vector3((F.min.x + F.max.x) / 2, F.min.y + (F.max.y - F.min.y) * .42, F.max.z);
+  if (l.position.distanceToSquared(pos) > 1e-8 || l.target.position.distanceToSquared(aim) > 1e-8) {
+    l.position.copy(pos); l.target.position.copy(aim); l.target.updateMatrixWorld();
+    const L = current?.lights.find(x => x.name === 'مصباح السبورة');
+    if (!ed().lights['مصباح السبورة']?.angle) l.angle = Math.min(Math.PI / 2.4, Math.atan2((F.max.x - F.min.x) / 2, pos.distanceTo(aim)) * 1.1);
+    if (!ed().lights['مصباح السبورة']?.pen) l.penumbra = .55;
+    l.updateMatrixWorld(); tracer?.updateLights?.();
+  }
 }
 await loadDeskPieces().catch(e => console.warn('[Mas6or] desk pieces', e));
 // ── her five camera frames (10 Dec), worked out from where the table, the board, the lamp and the notebook are now:
@@ -994,9 +1018,12 @@ function metricUV(mesh) {
   if (!g.userData.uvOrig) g.userData.uvOrig = g.attributes.uv ? g.attributes.uv.clone() : 'none';
   if (!g.attributes.normal) g.computeVertexNormals();
   const P = g.attributes.position, N = g.attributes.normal, s = mesh.getWorldScale(new THREE.Vector3()), uv = new Float32Array(P.count * 2);
+  // the grain runs along the piece (Lama: the frame's wood parallel to each bar): an upright piece turns its photo 90°
+  if (!g.boundingBox) g.computeBoundingBox(); const bs = g.boundingBox.getSize(new THREE.Vector3()).multiply(s), upright = bs.y > bs.x * 1.5 && bs.y > bs.z * 1.5;
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i) * s.x / 5, y = P.getY(i) * s.y / 5, z = P.getZ(i) * s.z / 5, nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
-    const [u, v] = nx >= ny && nx >= nz ? [z, y] : ny >= nz ? [x, z] : [x, y];
+    let [u, v] = nx >= ny && nx >= nz ? [z, y] : ny >= nz ? [x, z] : [x, y];
+    if (upright) [u, v] = [v, -u];
     uv[i * 2] = u; uv[i * 2 + 1] = v;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -1036,7 +1063,7 @@ async function applyLayer(key) {
   for (const m of meshesOf(o)) {
     if (!m.userData.matOrig) m.userData.matOrig = m.material;
     if (!m.userData.layerMat) { const base = Array.isArray(m.material) ? m.material[0] : m.material; m.userData.layerMat = new THREE.MeshPhysicalMaterial({ roughness: base?.roughness ?? .7, metalness: 0 }); }
-    const mat = m.userData.layerMat; mat.map?.dispose(); mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; m.material = mat;
+    const mat = m.userData.layerMat; mat.map?.dispose(); mat.map = t; mat.color.set(0xffffff); if (o === table) Object.assign(mat, TABLE_GLOSS); mat.needsUpdate = true; m.material = mat;
     if (!m.geometry.userData.uvOrig) metricUV(m);
   }
   tracer?.setScene(scene, camera);
@@ -1408,7 +1435,7 @@ function syncCamRig() {
 }
 renderer.setAnimationLoop(() => {
   const gliding = stepGlide(); guardView(); if (!gliding) syncCamRig();
-  followLamp();
+  followLamp(); followBoardLamp();
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
   lastPos.copy(camera.position); lastQ.copy(camera.quaternion);
