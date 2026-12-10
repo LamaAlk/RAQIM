@@ -752,6 +752,7 @@ function select(key) {
   selName.textContent = key ? NAMES[key] : 'اختاري مجسّماً';
   modeBtns.forEach(b => b.disabled = !selected); resetBtn.disabled = !selected; showNums();
   refreshChips?.();
+  if (ADMIN && current) { const y = info.scrollTop; drawProps(); info.scrollTop = y; }   // the studio's material section follows the selection
 }
 // ── the elements list: every element with its position (metres, Y up, like the rest of the pane) and its rotation in
 // degrees about X, Y and Z — type a value and the element moves; drag the arrows and the numbers follow ──
