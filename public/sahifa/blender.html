@@ -281,10 +281,19 @@ function applyLight(key) {
     if (fit_) { l.target.position.copy(fit_.c); l.position.copy(fit_.c).add(new THREE.Vector3(...d[2]).normalize().multiplyScalar(fit_.r + 6)); }
     l.target.updateMatrixWorld();
   }
-  if (deskLamp) deskLamp.intensity = L.desk; if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
+  if (deskLamp) { deskLamp.intensity = L.desk; deskLamp.color.set(0xffd49a); syncDeskGlow(); } if (boardLamp) { boardLamp.intensity = L.board; boardLamp.penumbra = key === 'night' ? .25 : .7; }
   if (typeof refreshProbe === 'function') refreshProbe();
 }
 world.traverse(o => { if (o.isMesh && o.material?.name === 'lamp_diffuser') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffe2bd); o.material.emissiveIntensity = 2.2; o.castShadow = false; } });
+
+function syncDeskGlow() {
+  if (!deskLamp) return;
+  world.getObjectByName('desk_diffuser')?.traverse(o => {
+    if (!o.isMesh || !o.material?.emissive) return;
+    o.material.emissive.copy(deskLamp.color);
+    o.material.emissiveIntensity = deskLamp.intensity > 0 ? 2.2 * deskLamp.intensity / 9 : 0;
+  });
+}
 
 // ── her cork on the board and her wood on the table: small tiles with faded seams ──
 const texLoader = new THREE.TextureLoader();
@@ -1380,7 +1389,7 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
   world.traverse(o => { if (o.isMesh && under(o, /wall|mur|جدار/i)) wallBounds.union(new THREE.Box3().setFromObject(o)); });
   const roomBounds = wallBounds.isEmpty() ? new THREE.Box3().setFromObject(world) : wallBounds;
   const lo = roomBounds.min, hi = roomBounds.max;
-  const sources = [['الإضاءة الرئيسية', keySpot], ['ضوء النافذة', sun], ['إضاءة التعبئة', fillLight], ['الإضاءة الخلفية', rimLight]];
+  const sources = [['الإضاءة الرئيسية', keySpot], ['ضوء النافذة', sun], ['إضاءة التعبئة', fillLight], ['الإضاءة الخلفية', rimLight], ['المصباح النحاسي', deskLamp]].filter(([, light]) => light);
   const panel = el('section', {class:'glass', style:'position:fixed;top:64px;right:12px;width:min(320px,90vw);max-height:75vh;overflow:auto;padding:12px;z-index:45;direction:rtl;display:none;background:#202020;color:white;border-radius:12px'});
   const toggle = el('button',{type:'button',onclick:()=>{panel.style.display=panel.style.display==='none'?'block':'none';sync();}},'تحرير الإضاءة');
   lightBtns.after(toggle); document.body.append(panel);
@@ -1392,8 +1401,9 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
   let timer;
   function changed(){
     const l=current(); l.target.updateMatrixWorld(true); l.updateMatrixWorld(true);
+    if (l === deskLamp) syncDeskGlow();
     if(l===keySpot){const axis=l.target.position.clone().sub(l.position), len=axis.length(); if(len>0){beam.scale.set(Math.tan(l.angle)*len,len,Math.tan(l.angle)*len);beam.position.copy(l.position).addScaledVector(axis,.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),axis.normalize());}}
-    renderer.shadowMap.needsUpdate=true; clearTimeout(timer);timer=setTimeout(()=>{refreshProbe();renderer.shadowMap.needsUpdate=true;},250);
+    renderer.shadowMap.needsUpdate=true; sceneEdited(); wake(); clearTimeout(timer);timer=setTimeout(()=>{if (!inspect.on) refreshProbe();renderer.shadowMap.needsUpdate=true;wake();},250);
   }
   function field(label,obj,axis,min,max){
     const input=el('input',{type:'range',min,max,step:.01,style:'width:100%'});
@@ -1407,9 +1417,11 @@ applyLight(saved.light || 'ref');   // also captures the scene probe
   field('ارتفاع المصدر','position','y',lo.y,hi.y);
   field('هدف الشعاع X','target','x',lo.x,hi.x);field('هدف الشعاع Y','target','y',lo.y,hi.y);field('هدف الشعاع Z','target','z',lo.z,hi.z);
   const intensity=el('input',{type:'range',min:0,max:40,step:.05,style:'width:100%'});
-  const color=el('input',{type:'color'});panel.append(el('label',{},'الشدة',intensity),el('label',{},'اللون ',color));
-  intensity.oninput=()=>{current().intensity=Number(intensity.value);changed();};color.oninput=()=>{current().color.set(color.value);changed();};
-  function sync(){fields.forEach(f=>f());intensity.value=current().intensity;color.value='#'+current().color.getHexString();}
+  const color=el('input',{type:'color'}); const power=el('input',{type:'checkbox'}); const lastPower=new WeakMap();
+  panel.append(el('label',{},'تشغيل المصدر ',power),el('label',{},'الشدة',intensity),el('label',{},'اللون ',color));
+  power.onchange=()=>{const l=current(); if(inspect.on)setInspection(false,false); if(power.checked)l.intensity=lastPower.get(l)|| (l===deskLamp?LIGHTS[lightKey].desk:1); else {if(l.intensity>0)lastPower.set(l,l.intensity);l.intensity=0;}changed();sync();};
+  intensity.oninput=()=>{if(inspect.on)setInspection(false,false);current().intensity=Number(intensity.value);changed();sync();};color.oninput=()=>{if(inspect.on)setInspection(false,false);current().color.set(color.value);changed();};
+  function sync(){fields.forEach(f=>f());intensity.value=current().intensity;power.checked=current().intensity>0;color.value='#'+current().color.getHexString();}
   select.onchange=sync;
   panel.append(el('button',{type:'button',onclick:()=>{applyLight(saved.light||'ref');sync();}},'استعادة نمط الإضاءة'),el('button',{type:'button',onclick:()=>{panel.style.display='none';}},'إغلاق'));
   sync();
