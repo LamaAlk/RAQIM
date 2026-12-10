@@ -1421,7 +1421,7 @@ const KEY = 'kitab-paths-v1', uid = () => Math.random().toString(36).slice(2, 8)
 const num = t => parseFloat(String(t).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace('−', '-'));
 const fmt = (v, d = 2) => String(+(+v).toFixed(d));
 // her unit everywhere on screen is the centimetre; inside, every length stays in millimetres
-const UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
+const MAX_TRIS = 1e6, UNIT = 10, UL = 'سم', fU = (mm, d = 3) => fmt(mm / UNIT, d), inU = s => num(s) * UNIT;
 const strU = (s, f) => String(s || '').replace(/-?\d*\.?\d+/g, m => String(+(f(+m)).toFixed(4)));   // lists like «3, 6, -3» or «6:10»
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -1701,7 +1701,7 @@ function reliefFn(forceFaces = false) {
   return (x, y, isFront) => {
     let h = base ? base(x, y, isFront) : R.mid; if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
     for (const l of L) { let g = alphaSample(RLAY.get(l.id), x, y, isFront); if (g < 0) continue; if (l.invert) g = 1 - g; const v = l.black + g * (l.white - l.black);
-      if (l.mode === 'front') { if (g > 0.02) h = Math.max(h, v); } else if (g < 0.98) h = Math.min(h, v); }   // in front: its light parts rise from the top so far; behind: its dark parts sink from the bottom
+      if (l.blend === 'add') h += v; else if (g > 0.02) h = v; }   // in order, bottom to top: «يغطي» puts its own terrain over what is under it, «يُضاف» builds on top of it   // in front: its light parts rise from the top so far; behind: its dark parts sink from the bottom
     return clamp(h, -ALPHA_LIMIT, ALPHA_LIMIT); };
 }
 function reliefBase(forceFaces = false) {
@@ -1729,7 +1729,8 @@ function rebuild() {
   const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
-  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, ST.res, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM() }); }
+  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
+  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM() }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
@@ -1951,9 +1952,13 @@ addEventListener('click', e => { const m = $('#rOptsMenu'); if (!m.hidden && !m.
 // the pictures as small squares inside the preview, each with an ✕ to remove it
 function renderThumbs() {
   const R = ST.relief, items = []; if (R.img) items.push({ img: R.img, tag: 'الأساس', del: async () => { R.img = null; await loadRelief(null); } });
-  (R.layers || []).forEach((l, i) => items.push({ img: l.img, tag: l.mode === 'front' ? 'قدّام' : 'ورا', del: () => { R.layers.splice(i, 1); RLAY.delete(l.id); } }));
-  $('#rThumbs').innerHTML = items.map((t, i) => `<div class="rth" title="${t.tag}"><img src="${t.img}" alt=""><b>${t.tag}</b><button data-rx="${i}" aria-label="حذف ${t.tag}">✕</button></div>`).join('');
+  (R.layers || []).forEach((l, i) => items.push({ img: l.img, tag: String(i + 2), li: i, del: () => { R.layers.splice(i, 1); RLAY.delete(l.id); } }));
+  $('#rThumbs').innerHTML = items.map((t, i) => `<div class="rth"${t.li != null ? ` draggable="true" data-li="${t.li}"` : ''} title="${t.li != null ? 'طبقة ' + t.tag + ' — اسحبيها لتغيير ترتيبها' : 'الأساس (أسفل الكل)'}"><img src="${t.img}" alt=""><b>${t.tag === 'الأساس' ? '1' : t.tag}</b><button data-rx="${i}" aria-label="حذف">✕</button></div>`).join('');
   $$('[data-rx]').forEach(b => b.onclick = async () => { await items[+b.dataset.rx].del(); save(); renderRelief(); renderLayers(); drawRelief(); rebuildSoon(); });
+  // drag a square over another to change the order: later = higher in the stack
+  let from = null; $$('#rThumbs [data-li]').forEach(el => { el.ondragstart = e => { from = +el.dataset.li; e.dataTransfer.effectAllowed = 'move'; el.style.opacity = .5; }; el.ondragend = () => el.style.opacity = '';
+    el.ondragover = e => { e.preventDefault(); el.style.outline = '2px solid #2ea8d8'; }; el.ondragleave = () => el.style.outline = '';
+    el.ondrop = e => { e.preventDefault(); el.style.outline = ''; const to = +el.dataset.li; if (from == null || from === to) return; const L = ST.relief.layers, [m] = L.splice(from, 1); L.splice(to, 0, m); from = null; save(); renderLayers(); drawRelief(); rebuildSoon(); }; });
 }
 let scaleGeom = null, scaleDrag = null;
 { const cv = $('#rScaleCv'), V = e => { const r = cv.getBoundingClientRect(), G = scaleGeom; return clamp(((e.clientX - r.left) - G.pad) / (G.W - 2 * G.pad) * 2 * ALPHA_LIMIT - ALPHA_LIMIT, -ALPHA_LIMIT, ALPHA_LIMIT); };
@@ -1964,7 +1969,7 @@ let scaleGeom = null, scaleDrag = null;
   cv.addEventListener('pointermove', e => { if (!scaleDrag) { cv.style.cursor = hit(e) ? 'ew-resize' : 'default'; return; } const v = Math.round(V(e) * 20) / 20, R = ST.relief;   // half-millimetre steps by hand
     if (scaleDrag.key) R[scaleDrag.key] = v; else scaleDrag.l[scaleDrag.end] = v;
     $('#rW').value = fU(R.white); $('#rM').value = fU(R.mid); $('#rB').value = fU(R.black); drawScale(); drawRelief(); });
-  const up = () => { if (!scaleDrag) return; if (scaleDrag.l) placeLayer(scaleDrag.l); scaleDrag = null; save(); renderLayers(); drawRelief(); rebuildSoon(); };
+  const up = () => { if (!scaleDrag) return; scaleDrag = null; save(); renderLayers(); drawRelief(); rebuildSoon(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }
 function drawScale() {   // the one scale for every layer: black −20 mm … white +20 mm; her values sit where they fall on it
   const box = $('#rScale'), cv = $('#rScaleCv'); if (!box || !box.clientWidth) return; const d = devicePixelRatio, W = box.clientWidth, H = box.clientHeight; cv.width = W * d; cv.height = H * d;
@@ -1974,7 +1979,7 @@ function drawScale() {   // the one scale for every layer: black −20 mm … wh
   g.fillStyle = '#aaa'; g.font = '8.5px sans-serif'; g.textAlign = 'center'; for (const t of [-20, -10, 0, 10, 20]) { g.fillText((t > 0 ? '+' : '') + fU(t) + (t === 20 ? ' ' + UL : ''), X(t), 10); g.fillRect(X(t) - 0.5, y0 - 2, 1, 2); }
   // the base layer's range, and each added layer's range, so a new one can be put in a different stretch
   g.strokeStyle = '#c9b27a'; g.lineWidth = 2; g.strokeRect(X(blk), y0 - 1, Math.max(1, X(R.white) - X(blk)), y1 - y0 + 2);
-  (R.layers || []).forEach((l, i) => { const a = X(Math.min(l.black, l.white)), b = X(Math.max(l.black, l.white)); g.fillStyle = l.mode === 'front' ? '#f2f2f2' : '#111'; g.strokeStyle = l.mode === 'front' ? '#bbb' : '#888'; g.lineWidth = 1; g.fillRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); g.strokeRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); });
+  (R.layers || []).forEach((l, i) => { const a = X(Math.min(l.black, l.white)), b = X(Math.max(l.black, l.white)); g.fillStyle = '#2ea8d8'; g.strokeStyle = '#9fd6ee'; g.lineWidth = 1; g.fillRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); g.strokeRect(a, y1 + 3 + (i % 2) * 4, Math.max(2, b - a), 3); });
   // the three boxes go under their own spot, pushed apart only as much as they must be
   const items = [['#svB', blk, 'black'], ['#svM', R.mid, 'mid'], ['#svW', R.white, 'white']].map(([id, v, key]) => ({ el: $(id), v, key, x: X(v) })).sort((a, b) => a.x - b.x), gap = 58;
   scaleGeom = { pad, W, pins: items.map(it => ({ key: it.key, x: it.x })), layers: (R.layers || []).flatMap(l => [{ l, end: 'black', x: X(l.black) }, { l, end: 'white', x: X(l.white) }]) };
@@ -1986,11 +1991,12 @@ function drawScale() {   // the one scale for every layer: black −20 mm … wh
 }
 function renderLayers() {
   const R = ST.relief; R.layers ||= [];
-  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="${l.mode}">${l.mode === 'front' ? 'قدّام' : 'ورا'}</b><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fU(l.black)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fU(l.white)}" inputmode="decimal"></label><i>${UL}</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
+  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="front">${i + 2}</b><select data-lbl="${i}" aria-label="طريقة التراكب"><option value="cover"${l.blend !== 'add' ? ' selected' : ''}>يغطي اللي تحته</option><option value="add"${l.blend === 'add' ? ' selected' : ''}>يُضاف فوقه</option></select><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fU(l.black)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fU(l.white)}" inputmode="decimal"></label><i>${UL}</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
   const lim = v => clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT), after = () => { save(); renderLayers(); drawRelief(); rebuildSoon(); };
-  $$('[data-lb]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) { R.layers[+el.dataset.lb].black = lim(v); placeLayer(R.layers[+el.dataset.lb]); } after(); });
-  $$('[data-lw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) { R.layers[+el.dataset.lw].white = lim(v); placeLayer(R.layers[+el.dataset.lw]); } after(); });
-  $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
+  $$('[data-lb]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) R.layers[+el.dataset.lb].black = lim(v); after(); });
+  $$('[data-lw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) R.layers[+el.dataset.lw].white = lim(v); after(); });
+  $$('#rLayers [data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
+  $$('[data-lbl]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lbl].blend = el.value; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
   drawScale(); renderThumbs();
@@ -2007,7 +2013,7 @@ function placeLayer(l) {   // its stretch, as she typed it, says where it goes: 
 $('#rLAdd').onclick = () => $('#rLIn').click();
 $('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
   const I = await loadGray(url); if (!I) return; const [lo, hi] = stackExtent(), id = uid(), step = 0.5;   // a new layer starts where the stack ends: from its top, or from its bottom
-  const front = hi + step <= ALPHA_LIMIT, l = front ? { id, mode: 'front', black: hi, white: hi + step } : { id, mode: 'back', white: lo, black: Math.max(-ALPHA_LIMIT, lo - step) };   // first free stretch: above, else below
+  const l = { id, mode: 'front', blend: 'cover', black: 0, white: clamp(hi, 1, ALPHA_LIMIT) };   // its own terrain, put on top of the stack
   Object.assign(l, { img: I.url, invert: false, on: true }); RLAY.set(id, I); (ST.relief.layers ||= []).push(l); save(); renderLayers(); drawRelief(); rebuildSoon(); };
 function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null; return res(); } const im = new Image();
   im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
