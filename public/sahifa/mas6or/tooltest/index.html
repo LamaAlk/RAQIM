@@ -165,7 +165,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (مم)"><span>الطبيعي</span></label>
 <label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (مم)"><span>الأبيض</span></label></div>
 
-<p class="hint">العرض والطول صفر = تتمدّد وتملأ اللوح (وإذا كتبتي واحدًا يُحسب الثاني من نسبة الصورة). الإزاحة صفر = منتصف اللوح، وX يمين موجب وY فوق موجب. التباين 0 كما هي، والموجب يزيده والسالب يقلّله.</p>
+
 <div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
 <div class="sub" style="margin-top:6px">طبقات Alpha</div>
@@ -245,6 +245,8 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <section class="pn" id="pEdge">
 <style>
 .egrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6px}
+.ecol{display:flex;flex-direction:column}
+.cvbox.tall{flex:1 1 auto;min-height:170px}
 #edgeCv{width:100%;display:block;border-radius:10px;background:#2b2b2b;touch-action:none}
 #profs2{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:4px}
 #profs2[hidden],#pats[hidden],.tpane[hidden]{display:none}
@@ -267,12 +269,12 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <h2>حواف</h2>
 <div class="egrid">
 <div class="ecol">
-<div class="lhead">حافة زاوية السمك</div>
-<div id="profs"></div>
-<div class="cvbox fixed"><canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas></div>
+<div class="cvbox tall"><canvas id="edgeCv" aria-label="مقطع السماكة الجانبي"></canvas></div>
 <p class="hint">مقطع الحافة بنسبه الحقيقية. اسحبي النقاط، وانقري مرتين على الخط لإضافة نقطة.</p>
 </div>
 <div>
+<div class="lhead">حافة زاوية السمك</div>
+<div id="profs"></div>
 <div class="lhead">حواف مخطط الهيكل من منظور رأسي</div>
 <div id="corners">
 <button data-c="concave" aria-label="مقعّرة"><svg viewBox="0 0 60 60"><path d="M14 6H46A8 8 0 0 0 54 14V46A8 8 0 0 0 46 54H14A8 8 0 0 0 6 46V14A8 8 0 0 0 14 6Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
