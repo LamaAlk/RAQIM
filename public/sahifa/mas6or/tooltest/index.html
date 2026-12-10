@@ -102,7 +102,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="mh">استخراج — الزينة</div>
 <button data-click="#zxSvg">المضلعات SVG</button><button data-click="#zxPng">خريطة الارتفاعات PNG 16-bit</button>
 <button data-click="#zxStl" data-tab="#sZina">STL</button><button data-click="#zxObj" data-tab="#sZina">OBJ</button><button data-click="#zxGlb" data-tab="#sZina">GLB</button><button data-click="#zxProj">مشروع الزينة</button>
-</div><input type="file" id="projIn" accept=".json,application/json" hidden></div><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button></nav>
+</div><input type="file" id="projIn" accept=".json,application/json" hidden></div><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button><span class="tbtns"><button class="ttab" id="hUndo" title="تراجع خطوة (Ctrl+Z)">↶ تراجع</button><button class="ttab" id="hRedo" title="تقدّم خطوة (Ctrl+Y)">↷ تقدّم</button><button class="ttab" id="hRefresh" title="يعيد تحميل الأداة ويركّب كل شيء من جديد بنفس إعداداتك">⟳ تحديث</button><button class="ttab" id="hReset" title="يرجّع كل شيء للصفر: الغلاف والورق والزينة (تقدرين تتراجعين عنه)">إعادة كل شيء للصفر</button></span></nav>
 <main class="cols" id="sBunya" role="tabpanel" aria-labelledby="tabBunya">
 <div class="col">
 <div id="popBack" hidden></div>
@@ -123,11 +123,10 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .poly b{font-size:11.9px;direction:ltr;font-variant-numeric:tabular-nums}
 .poly input[type=range]{width:100%;accent-color:var(--acc)}
 .exp{margin-top:5px}
-.row.hist{justify-content:flex-start;gap:6px;margin:4px 0 2px}.row.hist .b:disabled{opacity:.4;cursor:default}
+.tbtns{margin-inline-start:auto;display:flex;gap:4px}.tbtns .ttab:disabled{opacity:.35;cursor:default}#hReset{color:#e8a0a0}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
 <div id="view"><div class="tools"><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
-<div class="row hist"><button class="b" id="hUndo" title="تراجع خطوة">↶ تراجع</button><button class="b" id="hRedo" title="عدم التراجع">↷ عدم التراجع</button><button class="b" id="hReset" title="يرجّع كل إعدادات الغلاف للبداية (تقدرين تتراجعين عنه)">إعادة كل شيء من جديد</button></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -1470,7 +1469,7 @@ try { HIST = Object.assign(HIST, JSON.parse(sessionStorage.getItem(HK) || 'null'
 HIST.cur = JSON.stringify(ST);
 const histPut = () => { for (let k = 0; k < 40; k++) { try { sessionStorage.setItem(HK, JSON.stringify(HIST)); return; } catch (e) { if (!HIST.u.length && !HIST.r.length) return; (HIST.u.length ? HIST.u : HIST.r).shift(); } } };
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { const j = JSON.stringify(ST); if (HIST.cur && HIST.cur !== j) { HIST.u.push(HIST.cur); if (HIST.u.length > 40) HIST.u.shift(); HIST.r = []; } HIST.cur = j; histPut(); histBtns(); try { localStorage.setItem(KEY, j); } catch (e) {} }, 300); };
-const histGo = (from, to) => { if (!from.length) return; const j = from.pop(); to.push(HIST.cur || JSON.stringify(ST)); HIST.cur = j; histPut(); try { localStorage.setItem(KEY, j); } catch (e) {} location.reload(); };
+const histGo = async (from, to) => { if (!from.length) return; if (from === HIST.u && HIST.resetAt === from.length - 1) { const b = await idbGet('ornament-bak'); if (b != null) await idbSet('ornament', b); HIST.resetAt = -1; } const j = from.pop(); to.push(HIST.cur || JSON.stringify(ST)); HIST.cur = j; histPut(); try { localStorage.setItem(KEY, j); } catch (e) {} location.reload(); };
 function histBtns() { const u = document.getElementById('hUndo'), r = document.getElementById('hRedo'); if (u) u.disabled = !HIST.u.length; if (r) r.disabled = !HIST.r.length; }
 
 // ── the cover as paths ──
@@ -2154,9 +2153,6 @@ $('#tClean').onclick = () => { ST.wire = false; save(); buildTris(); $('#tWire')
 $('#a4').onclick = () => { applyA4(ST); firstFit = true; save(); renderLayout(); renderPaper(); rebuildSoon(); };
 $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#tDiv').classList.toggle('on', ST.showDiv); };
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
-$('#hUndo').onclick = () => histGo(HIST.u, HIST.r); $('#hRedo').onclick = () => histGo(HIST.r, HIST.u); histBtns();
-{ let armed = 0; const b = $('#hReset'), txt = b.textContent; b.onclick = () => { if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = txt; }, 3000); b.textContent = 'متأكدة؟ اضغطي مرة ثانية'; return; }
-  clearTimeout(armed); const j = JSON.stringify(defaults()); HIST.u.push(HIST.cur || JSON.stringify(ST)); HIST.r = []; HIST.cur = j; histPut(); try { localStorage.setItem(KEY, j); } catch (e) {} location.reload(); }; }
 $('#reAct').onclick = () => {   // re-activate: rebuild the geometry well under a million triangles (about 400 thousand), the squares grown evenly to fit
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], r = Math.sqrt(8.4 * bw * bh / REACT_TRIS);
   if (ST.res < r) { ST.res = +r.toFixed(2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); } RLAY.clear(); loadRelief(ST.relief.img).then(loadLayers).then(() => { renderLayers(); rebuild(); }); };
@@ -3025,6 +3021,22 @@ new ResizeObserver(() => zDraw()).observe(zg('#zBox'));
     if (P.ornament) await idbSet('ornament', JSON.stringify(P.ornament)); location.reload(); };
   function alertMsg(t) { const s = $('#stat'); if (s) { s.textContent = t; s.style.color = '#ffb4a8'; setTimeout(() => s.style.color = '', 4000); } }
 }
+
+// ── top bar: undo / redo (the open tab decides: ornament has its own steps), refresh, reset everything ──
+{ const onZ = () => !$('#sZina').hidden;
+  const flush = async () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} clearTimeout(zSaveT); try { await idbSet('ornament', JSON.stringify(zProject())); } catch (e) {} };
+  const sync = () => { histBtns(); if (onZ()) { $('#hUndo').disabled = !ZN.undo.length; $('#hRedo').disabled = !ZN.redo.length; } };
+  $('#hUndo').onclick = () => { if (onZ()) $('#zUndo').click(); else histGo(HIST.u, HIST.r); sync(); };
+  $('#hRedo').onclick = () => { if (onZ()) $('#zRedo').click(); else histGo(HIST.r, HIST.u); sync(); };
+  $('#hRefresh').onclick = async () => { await flush(); location.reload(); };
+  let armed = 0; const b = $('#hReset'), txt = b.textContent;
+  b.onclick = async () => { if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = txt; }, 3000); b.textContent = 'متأكدة؟ اضغطي مرة ثانية'; return; }
+    clearTimeout(armed); await flush(); const cur = await idbGet('ornament'); await idbSet('ornament-bak', cur == null ? null : cur); await idbSet('ornament', null);
+    HIST.u.push(JSON.stringify(ST)); HIST.resetAt = HIST.u.length - 1; HIST.r = []; const j = JSON.stringify(defaults()); HIST.cur = j; histPut(); try { localStorage.setItem(KEY, j); } catch (e) {} location.reload(); };
+  for (const id of ['#tabBunya', '#tabPage', '#tabZina']) $(id).addEventListener('click', () => setTimeout(sync, 0));
+  addEventListener('keydown', e => { if (onZ() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(HIST.u, HIST.r); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); histGo(HIST.r, HIST.u); } });
+  setInterval(sync, 700); sync(); }
 
 </script>
 </body>
