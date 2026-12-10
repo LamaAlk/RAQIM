@@ -886,8 +886,36 @@ function addElement(root, name, { local = false, key } = {}) {
   shapes.add(root); EDITABLE[k] = root; NAMES[k] = name;
   ORIGIN[k] = { p: root.position.toArray(), r: root.rotation.toArray().slice(0, 3), s: root.scale.toArray() };
   const t = look?.shapes?.[k]; if (t?.p) put(root, t);
+  if (HIDDEN.has(k)) applyHidden(k);
   return k;
 }
+// ── a notebook and a lamp from an earlier model (Lama): the notebook and the copper desk lamp of the Sahifa's desk
+// (desk.glb, already on the site) — taken as they are, each its own element; the copper lamp's light follows its lamp ──
+let deskLampEl = null; const lampFrom = new THREE.Vector3();
+async function loadDeskPieces() {
+  const scn = await loadGlb('./desk.glb?v=2'); scn.updateMatrixWorld(true);
+  for (const [node, name] of [['binder_notebook', 'الدفتر'], ['lamp_desk', 'المصباح النحاسي']]) {
+    const o = scn.getObjectByName(node); if (!o) continue;
+    const g = new THREE.Group(); o.matrixWorld.decompose(g.position, g.quaternion, g.scale);
+    o.removeFromParent(); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); g.add(o);
+    if (node === 'lamp_desk') o.traverse(m => {   // its diffuser glows with the lamp's light
+      if (m.isMesh && (m.material?.name === 'lamp_diffuser' || /diffuser/i.test(m.name))) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xffe2bd); m.userData.glow = true; m.castShadow = false; }
+    });
+    const key = addElement(g, name, { key: 'desk:' + node });
+    if (node === 'lamp_desk') { deskLampEl = g; lampFrom.copy(ORIGIN[key] ? new THREE.Vector3(...ORIGIN[key].p) : g.position); }
+  }
+  scn.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); } });   // the rest of that desk is not used
+  refreshChips?.(); tracer?.setScene(scene, camera);
+}
+function followLamp() {   // the copper lamp's light sits where the lamp is (moved by her arrows), its glow follows its power
+  if (!deskLampEl || !lightsGroup) return;
+  const l = lightsGroup.children.find(o => o.isLight && o.name === 'المصباح النحاسي'), L = current?.lights.find(x => x.name === 'المصباح النحاسي');
+  if (!l || !L) return;
+  const base = new THREE.Vector3(...(ed().lights[L.name]?.pos || L.pos)), want = base.add(new THREE.Vector3().subVectors(deskLampEl.position, lampFrom));
+  if (!l.position.equals(want)) { l.position.copy(want); if (l.target) { l.target.position.copy(want).add(new THREE.Vector3(...L.dir)); l.target.updateMatrixWorld(); } l.updateMatrixWorld(); tracer?.updateLights?.(); }
+  deskLampEl.traverse(m => { if (m.userData.glow) m.material.emissiveIntensity = l.intensity > 0 ? 2.2 * l.intensity / 9 : 0; });
+}
+await loadDeskPieces().catch(e => console.warn('[Mas6or] desk pieces', e));
 async function placeReferenceFile(fileKey, blob) {
   const url = URL.createObjectURL(blob);
   try { await placeGlb(url, fileKey, { local: true, prefix: 'local:' }); } finally { URL.revokeObjectURL(url); }
@@ -1296,6 +1324,7 @@ function syncCamRig() {
 }
 renderer.setAnimationLoop(() => {
   if (!stepGlide()) syncCamRig();
+  followLamp();
   controls.update();
   const moved = camera.position.distanceToSquared(lastPos) > 1e-10 || camera.quaternion.angleTo(lastQ) > 1e-6;
   lastPos.copy(camera.position); lastQ.copy(camera.quaternion);
