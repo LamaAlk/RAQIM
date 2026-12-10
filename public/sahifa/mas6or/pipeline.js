@@ -31,6 +31,18 @@ export function screenArea(object, camera, renderer) {
   return { w: (cx(x1) - cx(x0)) / 2 * size.x, h: (cx(y1) - cx(y0)) / 2 * size.y };
 }
 
+/* Lama's resolution rule (10 Dec): an element that covers less than 30 % of the screen shows its image at 1000 px at
+ * most; once it covers about 30 % it shows the image at its full original resolution. So the table and the board show
+ * in full, papers and notes by how near they are. A little hysteresis (full from 30 %, back to 1000 px under 25 %) keeps
+ * it from flickering at the edge. */
+export const LOD_CAP = 1000, LOD_FULL = .30, LOD_BACK = .25;
+/** true = full resolution, false = capped, null = out of view; remembers its state on `memo` */
+export function coverageLevel(memo, object, camera, renderer) {
+  const { w, h } = screenArea(object, camera, renderer); if (!w || !h) return null;
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2()), cover = (w * h) / (size.x * size.y);
+  memo.full = memo.full ? cover >= LOD_BACK : cover >= LOD_FULL;
+  return memo.full;
+}
 export class TexelManager {
   constructor(renderer) { this.renderer = renderer; this.items = new Set(); this.maxAniso = renderer.capabilities.getMaxAnisotropy(); this.maxSize = renderer.capabilities.maxTextureSize; }
   /** manage material[slot] of `mesh` from `source` (an image, canvas, ImageBitmap or Blob); colour maps in sRGB */
@@ -42,10 +54,10 @@ export class TexelManager {
   update(camera) {
     for (const it of this.items) {
       if (it.busy) continue;
-      const { w, h } = screenArea(it.mesh, camera, this.renderer); if (!w || !h) continue;
-      const want = Math.min(this.maxSize, Math.ceil(Math.max(w, h) * 2));
-      if (it.size && Math.abs(want - it.size) / it.size < .25) continue;
-      it.busy = true; this.#build(it, want).finally(() => { it.busy = false; });
+      const full = coverageLevel(it, it.mesh, camera, this.renderer); if (full === null) continue;
+      const want = full ? this.maxSize : LOD_CAP;   // never above the original either way (#build)
+      if (it.want === want) continue;
+      it.want = want; it.busy = true; this.#build(it, want).finally(() => { it.busy = false; });
     }
   }
   async #build(it, longSide) {

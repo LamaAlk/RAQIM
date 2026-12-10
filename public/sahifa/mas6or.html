@@ -216,7 +216,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { TexelManager, loadGlb, loadSealedGlb, putFile, getFile, fileKeys, dropFile } from './mas6or/pipeline.js';
+import { TexelManager, coverageLevel, LOD_CAP, loadGlb, loadSealedGlb, putFile, getFile, fileKeys, dropFile } from './mas6or/pipeline.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { TexturePass } from 'three/addons/postprocessing/TexturePass.js';
@@ -864,9 +864,19 @@ function layerCanvas(bmp, L) {
   } }
   x.putImageData(a, 0, 0); return c;
 }
-function applyLayer(key) {
-  const o = EDITABLE[key], L = LAYERS[key], bmp = layerSrc[key]; if (!o || !L || !bmp) return;
-  const t = new THREE.CanvasTexture(layerCanvas(bmp, L)); t.colorSpace = THREE.SRGBColorSpace;
+// her resolution rule: under 30 % of the screen the photo shows at 1000 px at most, from about 30 % at its full size
+const layerLOD = {};   // key → { full, src: the bitmap in use }
+async function layerLevel(key, full) {
+  const bmp = layerSrc[key]; if (!bmp) return null;
+  const k = full ? 1 : Math.min(1, LOD_CAP / Math.max(bmp.width, bmp.height));
+  return k === 1 ? bmp : createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: 'high' });
+}
+async function applyLayer(key) {
+  const o = EDITABLE[key], L = LAYERS[key], orig = layerSrc[key]; if (!o || !L || !orig) return;
+  const memo = layerLOD[key] ??= { full: false };
+  const lvl = await layerLevel(key, memo.full); memo.shown = memo.full; memo.res = lvl ? `${lvl.width} × ${lvl.height}` : '';
+  const bmp = orig;   // aspect and tile size follow the original
+  const t = new THREE.CanvasTexture(layerCanvas(lvl, L)); t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = L.mirH ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping; t.wrapT = L.mirV ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
   const tile = L.size / 100, aspect = bmp.width / bmp.height;   // the tile's width in metres; its height keeps the photo's ratio
   t.repeat.set(1 / tile, aspect / tile); t.center.set(.5, .5); t.rotation = THREE.MathUtils.degToRad(L.rot);
@@ -885,6 +895,13 @@ function dropLayer(key) {
   delete LAYERS[key]; delete layerSrc[key]; saveLayers(); dropFile('layer:' + key).catch(() => {});
   tracer?.setScene(scene, camera);
 }
+setInterval(() => {   // switch an element's photo between 1000 px and full as its share of the screen changes
+  for (const key of Object.keys(LAYERS)) {
+    const o = EDITABLE[key], memo = layerLOD[key]; if (!o || !memo || !layerSrc[key]) continue;
+    const full = coverageLevel(memo, o, camera, renderer);
+    if (full !== null && full !== memo.shown) { memo.shown = full; applyLayer(key); }
+  }
+}, 250);
 async function restoreLayers() {
   for (const key of Object.keys(LAYERS)) {
     if (!EDITABLE[key]) continue;
@@ -928,7 +945,7 @@ function layerPanel() {
   setInterval(() => {
     const key = keyOf(), b = layerSrc[key], L = LAYERS[key];
     if (!key || el.hidden) return;
-    $('ilPxSrc').textContent = b ? `${b.width} × ${b.height} px` : '—';
+    const lv = layerLOD[key]; $('ilPxSrc').textContent = b ? `${b.width} × ${b.height} px` + (lv?.res ? ` · المستخدم ${lv.res}${lv.shown ? ' (كامل)' : ' (حد 1000)'}` : '') : '—';
     if (!b || !L) { $('ilPxShow').textContent = '—'; return; }
     const k = pxPerMetre(EDITABLE[key]), tw = L.size / 100, th = tw / (b.width / b.height);
     const sw = Math.round(tw * k), sh = Math.round(th * k), r = Math.max(sw / b.width, sh / b.height);
