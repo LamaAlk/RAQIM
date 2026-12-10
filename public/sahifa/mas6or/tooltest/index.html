@@ -24,7 +24,18 @@ button,input,select{font:inherit;color:inherit}
 <body>
 <style>
 main[hidden]{display:none!important}
-.filemenu{position:relative}
+.filemenu,.msel{position:relative}
+.ropts{min-width:200px}
+.ropts .og{padding:2px 0}
+.ropts .og+.og{border-top:2px solid #2ea8d8;margin-top:3px;padding-top:4px}
+.ropts button::before{content:'';display:inline-block;width:10px;margin-inline-end:5px}
+.ropts button.on::before{content:'✓';color:#2ea8d8}
+#rOptsSum{font-size:8.5px;color:var(--mut)}
+#rThumbs{position:absolute;top:5px;inset-inline-start:5px;display:flex;gap:5px;z-index:2}
+.rth{position:relative;width:38px;height:38px;border-radius:6px;overflow:visible;border:1px solid #888;background:#111}
+.rth img{width:100%;height:100%;object-fit:cover;border-radius:5px;display:block}
+.rth b{position:absolute;bottom:1px;inset-inline-start:2px;font-size:7.5px;background:#000a;border-radius:4px;padding:0 3px}
+.rth button{position:absolute;top:-6px;inset-inline-end:-6px;width:16px;height:16px;border-radius:50%;border:0;background:#c0392b;color:#fff;font-size:10px;line-height:16px;padding:0;cursor:pointer}
 .menu{position:absolute;top:100%;inset-inline-start:0;z-index:80;min-width:230px;max-height:82vh;overflow:auto;background:#2f2f2f;border:1px solid #555;border-radius:10px;padding:5px;box-shadow:0 12px 30px #000a}
 .menu[hidden]{display:none}
 .menu .mh{font-size:9.5px;color:#c9b27a;font-weight:600;margin:6px 6px 2px}
@@ -187,15 +198,21 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>مم</i></label>
 <label title="درجة دوران الصورة"><span>↻</span><input id="rRot" inputmode="decimal" aria-label="درجة دوران الصورة"><i>°</i></label>
 <label title="التباين"><span>◐</span><input id="rCt" inputmode="decimal" aria-label="التباين"><i>%</i></label>
-<button class="b" id="rFit">ملء الألواح</button></div>
-<div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
+<button class="b" id="rFit">ملء الألواح</button>
+<div class="msel"><button class="b" id="rOptsBtn" aria-haspopup="true" aria-expanded="false">التطبيق ▾ <span id="rOptsSum"></span></button>
+<div class="menu ropts" id="rOptsMenu" role="menu" hidden>
+<div class="og" data-g="on"><button data-v="1">مطبّقة على المجسّم</button><button data-v="0">موقوفة</button></div>
+<div class="og" data-g="fit"><button data-v="boards">تملأ كل لوح وتتكرر</button><button data-v="cover">مرة وحدة على الغلاف كامل</button></div>
+<div class="og" data-g="boards"><button data-v="both">على اللوحين</button><button data-v="front">سطح الغلاف الأمامي فقط</button><button data-v="back">سطح الغلاف الخلفي فقط</button></div>
+<div class="og" data-g="face"><button data-v="front">الوجه الخارجي</button><button data-v="back">الوجه الداخلي</button><button data-v="both">الوجهين</button></div>
+</div></div></div>
+<div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas><div id="rThumbs" aria-label="صور الطبقات"></div></div>
 <div id="rScale"><canvas id="rScaleCv" aria-hidden="true"></canvas>
 <label class="sv" id="svB"><input id="rB" inputmode="decimal" aria-label="قيمة الأسود بالسالب (مم)"><span>الأسود</span></label>
 <label class="sv" id="svM"><input id="rM" inputmode="decimal" aria-label="المستوى الطبيعي (مم)"><span>الطبيعي</span></label>
 <label class="sv" id="svW"><input id="rW" inputmode="decimal" aria-label="قيمة الأبيض بالموجب (مم)"><span>الأبيض</span></label></div>
 
 
-<div class="row" style="margin-top:5px"><label class="row"><input type="checkbox" id="rOn"> تطبيقها على المجسّم</label><select id="rFit2"><option value="boards">تملأ كل لوح وتتكرر</option><option value="cover">مرة وحدة على الغلاف كامل</option></select><select id="rBoard" aria-label="أي لوح"><option value="both">على اللوحين</option><option value="front">سطح الغلاف الأمامي فقط</option><option value="back">سطح الغلاف الخلفي فقط</option></select><select id="rFace"><option value="front">الوجه الخارجي</option><option value="back">الوجه الداخلي</option><option value="both">الوجهين</option></select><button class="b" id="rDel">إزالة الصورة</button></div>
 <input type="file" id="rIn" accept="image/*" hidden>
 <div class="sub" style="margin-top:6px">طبقات Alpha</div>
 <p class="hint">القاعدة: الأبيض أقصاه +20 مم والأسود أقصاه −20 مم. كل طبقة جديدة تاخذ مداها من أعلى نقطة في اللي قبلها (قدّام) أو من أدنى نقطة (ورا)، فتبنين تضاريس الخامة وفوقها أو تحتها تضاريس أشكال ثانية. <span id="rLExt"></span></p>
@@ -1900,6 +1917,22 @@ async function loadLayers() { for (const l of ST.relief.layers || []) if (!RLAY.
 function stackExtent() { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let hi = Math.max(R.white, R.mid, blk), lo = Math.min(R.white, R.mid, blk);
   for (const l of R.layers || []) { hi = Math.max(hi, l.white, l.black); lo = Math.min(lo, l.white, l.black); } return [lo, hi]; }
 let layerMode = 'front';
+// one list for how the picture applies: a single choice inside each group, groups apart by a blue line
+function renderROpts() {
+  const R = ST.relief, val = { on: R.on ? '1' : '0', fit: R.fit || 'boards', boards: R.boards || 'both', face: R.face || 'front' };
+  $$('#rOptsMenu .og').forEach(g => g.querySelectorAll('button').forEach(b => { b.classList.toggle('on', val[g.dataset.g] === b.dataset.v); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', val[g.dataset.g] === b.dataset.v);
+    b.onclick = e => { e.stopPropagation(); const k = g.dataset.g, v = b.dataset.v; if (k === 'on') R.on = v === '1'; else R[k] = v; if (k === 'boards' && v !== 'both') R.face = 'front'; save(); renderROpts(); drawRelief(); rebuildSoon(); }; }));
+  const pick = g => $(`#rOptsMenu .og[data-g=${g}] button.on`)?.textContent || ''; $('#rOptsSum').textContent = R.on ? `${pick('boards')} · ${pick('face')}` : 'موقوفة';
+}
+$('#rOptsBtn').onclick = e => { e.stopPropagation(); const m = $('#rOptsMenu'); m.hidden = !m.hidden; $('#rOptsBtn').setAttribute('aria-expanded', !m.hidden); };
+addEventListener('click', e => { const m = $('#rOptsMenu'); if (!m.hidden && !m.contains(e.target)) { m.hidden = true; $('#rOptsBtn').setAttribute('aria-expanded', false); } });
+// the pictures as small squares inside the preview, each with an ✕ to remove it
+function renderThumbs() {
+  const R = ST.relief, items = []; if (R.img) items.push({ img: R.img, tag: 'الأساس', del: async () => { R.img = null; await loadRelief(null); } });
+  (R.layers || []).forEach((l, i) => items.push({ img: l.img, tag: l.mode === 'front' ? 'قدّام' : 'ورا', del: () => { R.layers.splice(i, 1); RLAY.delete(l.id); } }));
+  $('#rThumbs').innerHTML = items.map((t, i) => `<div class="rth" title="${t.tag}"><img src="${t.img}" alt=""><b>${t.tag}</b><button data-rx="${i}" aria-label="حذف ${t.tag}">✕</button></div>`).join('');
+  $$('[data-rx]').forEach(b => b.onclick = async () => { await items[+b.dataset.rx].del(); save(); renderRelief(); renderLayers(); drawRelief(); rebuildSoon(); });
+}
 function drawScale() {   // the one scale for every layer: black −20 mm … white +20 mm; her values sit where they fall on it
   const box = $('#rScale'), cv = $('#rScaleCv'); if (!box || !box.clientWidth) return; const d = devicePixelRatio, W = box.clientWidth, H = box.clientHeight; cv.width = W * d; cv.height = H * d;
   const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
@@ -1926,7 +1959,7 @@ function renderLayers() {
   $$('[data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
-  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`; drawScale();
+  const [lo, hi] = stackExtent(); $('#rLExt').textContent = `المدى الحالي من ${fmt(lo, 2)} إلى ${fmt(hi, 2)} مم`; drawScale(); renderThumbs();
 }
 $('#rLFront').onclick = () => { layerMode = 'front'; $('#rLIn').click(); }; $('#rLBack').onclick = () => { layerMode = 'back'; $('#rLIn').click(); };
 $('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
@@ -1948,11 +1981,7 @@ function renderRelief() {
   for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast'], ['#rRot', 'rot']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
     el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : k === 'rot' ? ((v % 360) + 360) % 360 : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
   $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.rot = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
-  $('#rOn').checked = R.on; $('#rOn').onchange = e => { R.on = e.target.checked; save(); rebuildSoon(); };
-  $('#rFit2').value = R.fit || 'boards'; $('#rFit2').onchange = e => { R.fit = e.target.value; save(); drawRelief(); rebuildSoon(); };
-  $('#rBoard').value = R.boards || 'both'; $('#rBoard').onchange = e => { R.boards = e.target.value; if (R.boards !== 'both') { R.face = 'front'; $('#rFace').value = 'front'; } save(); drawRelief(); rebuildSoon(); };
-  $('#rFace').value = R.face; $('#rFace').onchange = e => { R.face = e.target.value; save(); rebuildSoon(); };
-  $('#rDel').hidden = !R.img; $('#rDel').onclick = async () => { R.img = null; await loadRelief(null); save(); renderRelief(); rebuildSoon(); };
+  renderROpts(); renderThumbs();
 }
 
 // edge panel: the side section (drawn or picked) and the corner type
