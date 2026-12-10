@@ -61,10 +61,16 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <nav class="topbar" role="tablist" aria-label="أقسام الأداة"><button class="ttab on" role="tab" aria-selected="true" aria-controls="sBunya" id="tabBunya">البنية</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sPage" id="tabPage">الورق</button><button class="ttab" role="tab" aria-selected="false" aria-controls="sZina" id="tabZina">الزينة المعدنية - Metal Ornament</button></nav>
 <main class="cols" id="sBunya" role="tabpanel" aria-labelledby="tabBunya">
 <div class="col">
+<div id="popBack" hidden></div>
 <section class="pn" id="p3d">
 <style>
 #view{position:relative;height:clamp(320px,46vh,520px);border-radius:14px;overflow:hidden;background:#2b2b2b}
 #view canvas{display:block}
+#popBack{position:fixed;inset:0;background:#000b;z-index:60}
+#popBack[hidden]{display:none}
+#p3d.pop{position:fixed!important;inset:3vh 3vw;z-index:61;display:flex!important;flex-direction:column;box-shadow:0 20px 60px #000c}
+#p3d.pop>*:not(#view){display:none!important}
+#p3d.pop #view{flex:1 1 auto!important;height:auto!important}
 #busy{position:absolute;inset:auto 6px 5px auto;background:#000a;padding:1.5px 5px;border-radius:9px;font-size:9px}
 .tools{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:3px;flex-wrap:wrap}
 .tools .b{min-height:19px;padding:2px 5px;font-size:9px;background:#555c}
@@ -75,7 +81,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .exp{margin-top:5px}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.25" max="4" step="0.05" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -150,6 +156,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <label title="طول الصورة"><span>↕</span><input id="rIH" inputmode="decimal" aria-label="طول الصورة"><i>مم</i></label>
 <label title="إزاحة محور X"><span>X</span><input id="rOX" inputmode="decimal" aria-label="إزاحة محور X"><i>مم</i></label>
 <label title="إزاحة محور Y"><span>Y</span><input id="rOY" inputmode="decimal" aria-label="إزاحة محور Y"><i>مم</i></label>
+<label title="درجة دوران الصورة"><span>↻</span><input id="rRot" inputmode="decimal" aria-label="درجة دوران الصورة"><i>°</i></label>
 <label title="التباين"><span>◐</span><input id="rCt" inputmode="decimal" aria-label="التباين"><i>%</i></label>
 <button class="b" id="rFit">ملء الألواح</button></div>
 <div class="cvbox"><canvas id="reliefCv" aria-label="معاينة المنخفضات والمرتفعات"></canvas></div>
@@ -1580,6 +1587,8 @@ function buildDiv() {
     for (const f of SHAPE.folds) line(run([f.x1, f.y1], [f.x2, f.y2], top), divMat.fold);
   }
 }
+$('#tPop').onclick = () => { const on = !$('#p3d').classList.contains('pop'); $('#p3d').classList.toggle('pop', on); $('#popBack').hidden = !on; $('#tPop').textContent = on ? 'إغلاق ✕' : 'تكبير ⤢'; requestAnimationFrame(size); };
+$('#popBack').onclick = () => $('#tPop').click(); addEventListener('keydown', e => { if (e.key === 'Escape' && $('#p3d').classList.contains('pop')) $('#tPop').click(); });
 function size() { const r = host.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(host);
 (function loop() { requestAnimationFrame(loop); stepPaper(); controls.update(); renderer.render(scene, camera); })();
@@ -1608,10 +1617,11 @@ function reliefPlace() {
 // Alpha layers: the base picture, then more pictures stacked in front of (above the highest point so far) or behind (below the lowest) it
 const ALPHA_LIMIT = 20;   // her rule: white at most +20 mm, black at most −20 mm
 const RLAY = new Map();   // layer id → grey image
+function alphaUV(x, y, Q) { const a = -(ST.relief.rot || 0) * Math.PI / 180, dx = x - Q.cx, dy = y - Q.cy, c = Math.cos(a), s = Math.sin(a); return [(dx * c - dy * s) / Q.iw + 0.5, (Q.cy - (Q.cy + dx * s + dy * c)) / Q.ih + 0.5]; }   // turned by «rot» degrees, anticlockwise
 function alphaSample(I, x, y, isFront) {   // the same placement as the base picture; −1 where the picture is not
   const R = ST.relief, Pl = reliefPlace(), xl = isFront ? x : 2 * Pl.mx - x, Q = Pl.rects.find(q => xl >= q.x0 - 1e-6 && xl <= q.x1 + 1e-6 && y >= q.y0 - 1e-6 && y <= q.y1 + 1e-6); if (!Q) return -1;
   if (R.boards && R.boards !== 'both') { const B = SHAPE.parts.find(p => p.id === R.boards); if (!B || xl < B.x0 - 1e-6 || xl > B.x1 + 1e-6 || y < B.y0 - 1e-6 || y > B.y1 + 1e-6) return -1; }
-  const u = (xl - Q.cx) / Q.iw + 0.5, v = (Q.cy - y) / Q.ih + 0.5; if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
+  const [u, v] = alphaUV(xl, y, Q); if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
   const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
   return (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
 }
@@ -1632,7 +1642,7 @@ function reliefBase(forceFaces = false) {
     const xl = isFront ? x : 2 * Pl.mx - x;   // the inside face, seen from inside, is the outside mirrored
     const Q = Pl.rects.find(q => xl >= q.x0 - 1e-6 && xl <= q.x1 + 1e-6 && y >= q.y0 - 1e-6 && y <= q.y1 + 1e-6); if (!Q) return R.mid;
     if (R.boards && R.boards !== 'both') { const B = SHAPE.parts.find(p => p.id === R.boards); if (!B || xl < B.x0 - 1e-6 || xl > B.x1 + 1e-6 || y < B.y0 - 1e-6 || y > B.y1 + 1e-6) return R.mid; }
-    const u = (xl - Q.cx) / Q.iw + 0.5, v = (Q.cy - y) / Q.ih + 0.5;
+    const [u, v] = alphaUV(xl, y, Q);
     if (u < 0 || u > 1 || v < 0 || v > 1) return R.mid;   // outside the picture: the natural level
     const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
     let g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
@@ -1845,7 +1855,7 @@ function drawRelief() {   // both faces side by side — the outside, and the in
     g.setLineDash([]); g.fillStyle = '#ffcf6b'; g.font = `${9 * devicePixelRatio}px sans-serif`; g.textAlign = 'center';
     for (const q of SHAPE.parts) { const c = P([(q.x0 + q.x1) / 2, q.y1]); g.fillText(q.name, c[0], c[1] + 11 * devicePixelRatio); }
     if (fn) { const Pl = reliefPlace(); g.setLineDash([2 * devicePixelRatio, 3 * devicePixelRatio]); g.strokeStyle = '#ffffff99';
-      for (const Q of Pl.rects) { const cx = F.front ? Q.cx : 2 * Pl.mx - Q.cx, a = P([cx - Q.iw / 2, Q.cy + Q.ih / 2]), c = P([cx + Q.iw / 2, Q.cy - Q.ih / 2]); g.strokeRect(Math.min(a[0], c[0]), a[1], Math.abs(c[0] - a[0]), c[1] - a[1]); }
+      for (const Q of Pl.rects) { const t = (ST.relief.rot || 0) * Math.PI / 180, co = Math.cos(t), si = Math.sin(t); g.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy], i) => { const dx = sx * Q.iw / 2, dy = sy * Q.ih / 2, X = Q.cx + dx * co - dy * si, Y = Q.cy + dx * si + dy * co, q = P([F.front ? X : 2 * Pl.mx - X, Y]); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); g.stroke(); }
       g.setLineDash([]); }
     g.fillStyle = used(F.front) ? '#fff' : '#999'; g.font = `600 ${10 * devicePixelRatio}px sans-serif`; g.fillText(F.name, F.ox + BW * k / 2, 12 * devicePixelRatio);
   }
@@ -1904,9 +1914,9 @@ $('#rInv').onclick = () => { ST.relief.invert = !ST.relief.invert; save(); rende
 function renderRelief() {
   const R = ST.relief; $('#rInv').classList.toggle('on', R.invert);
   for (const [id, k] of [['#rW', 'white'], ['#rM', 'mid'], ['#rB', 'black']]) { const el = $(id); el.value = fmt(R[k]); el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = clamp(k === 'black' && v > 0 ? -v : v, -ALPHA_LIMIT, ALPHA_LIMIT); el.value = fmt(R[k]); renderLayers(); save(); rebuildSoon(); }; }
-  for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
-    el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
-  $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
+  for (const [id, k] of [['#rIW', 'iw'], ['#rIH', 'ih'], ['#rOX', 'ox'], ['#rOY', 'oy'], ['#rCt', 'contrast'], ['#rRot', 'rot']]) { const el = $(id); el.value = fmt(R[k] || 0, 1);
+    el.onchange = () => { const v = num(el.value); if (isFinite(v)) R[k] = (k === 'iw' || k === 'ih') ? Math.max(0, v) : k === 'contrast' ? clamp(v, -100, 400) : k === 'rot' ? ((v % 360) + 360) % 360 : v; el.value = fmt(R[k], 1); save(); drawRelief(); rebuildSoon(); }; }
+  $('#rFit').onclick = () => { R.iw = R.ih = R.ox = R.oy = 0; R.rot = 0; R.fit = 'boards'; save(); renderRelief(); drawRelief(); rebuildSoon(); };
   $('#rOn').checked = R.on; $('#rOn').onchange = e => { R.on = e.target.checked; save(); rebuildSoon(); };
   $('#rFit2').value = R.fit || 'boards'; $('#rFit2').onchange = e => { R.fit = e.target.value; save(); drawRelief(); rebuildSoon(); };
   $('#rBoard').value = R.boards || 'both'; $('#rBoard').onchange = e => { R.boards = e.target.value; if (R.boards !== 'both') { R.face = 'front'; $('#rFace').value = 'front'; } save(); drawRelief(); rebuildSoon(); };
