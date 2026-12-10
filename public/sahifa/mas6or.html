@@ -210,11 +210,9 @@
 </div></section>
 </div>
 <script type="module">
-/* «مسطور · Mas6or» — rebuilt from nothing (Lama: «احذف كل شيء»). The scene is empty on purpose; what is loaded is
- * her three Blender studios, complete, as three modes: each mode's camera, lights, shadows and render settings come
- * from RAQIM_Desk_Detective.blend (studios/mas6or_studios.json → mas6or/studios_blender.json). The wall, the
- * board, the table and the books come next, in her order. Rules: always realistic (path traced, no off switch),
- * no quality cap (render scale 1, full pixel ratio). */
+/* «مسطور · Mas6or» — its own engine (nothing from Blender): path traced, no off switch, no quality cap (render scale 1,
+ * full pixel ratio); the Sahifa page's light simulation in five presets; the wall, the table and the board frame are
+ * its own shapes; books come from the book generator. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -226,13 +224,13 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { isAdmin, loadPublishedLook, publishLook, loadPublishedModels } from './mas6or/admin.js?v=1';
+import { isAdmin, loadPublishedLook, publishLook } from './mas6or/admin.js?v=1';
 
 // ── load once: the first visit downloads everything into the device (at most 1 GB), then mas6or opens from it ──
-const APP_VERSION = 'v2', APP_LIMIT = 1e9;
+const APP_VERSION = 'v3', APP_LIMIT = 1e9;
 const ADDONS = ['controls/OrbitControls.js', 'controls/TransformControls.js', 'libs/meshopt_decoder.module.js', 'lights/RectAreaLightTexturesLib.js', 'lights/RectAreaLightUniformsLib.js', 'loaders/GLTFLoader.js', 'postprocessing/EffectComposer.js', 'postprocessing/MaskPass.js', 'postprocessing/OutputPass.js', 'postprocessing/Pass.js', 'postprocessing/RenderPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/TexturePass.js', 'postprocessing/UnrealBloomPass.js', 'shaders/CopyShader.js', 'shaders/LuminosityHighPassShader.js', 'shaders/OutputShader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js'];
 const APP_FILES = [
-  './mas6or.html', './mas6or/admin.js?v=1', './mas6or/pipeline.js', './mas6or/studios_blender.json?v=1', './mas6or/lights_sahifa.json?v=1', './mas6or.webmanifest', './mas6or/icon-192.png', './mas6or/icon-512.png', './mas6or/apple-touch-icon.png',
+  './mas6or.html', './mas6or/admin.js?v=1', './mas6or/pipeline.js', './mas6or/lights_sahifa.json?v=1', './mas6or.webmanifest', './mas6or/icon-192.png', './mas6or/icon-512.png', './mas6or/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js',
   ...ADDONS.map(a => 'https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/' + a),
   'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/alexandria@5/600.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/400.css', 'https://cdn.jsdelivr.net/npm/@fontsource/aref-ruqaa@5/700.css',
@@ -279,23 +277,25 @@ function askInstall() {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; askInstall(); });
 addEventListener('appinstalled', () => { document.getElementById('install').hidden = true; });
 
-const DATA = await fetch('./mas6or/studios_blender.json?v=1', { cache: 'no-cache' }).then(r => r.json());
-// Lama (10 Dec): only the lights of the Sahifa page (blender.html): its five presets — the window sun, the sky/ground
-// fill and room light, the key spot, the copper desk lamp, the board lamp, fill and rim — replace the studios' lights.
-// The camera, render and shadow settings stay those of her Blender studio.
+// Lama (10 Dec): «ممنوع منعاً باتاً تستند في محركاتك على بليندر» — Mas6or's engine stands on its own: its camera,
+// render and shadow settings are its own (below), its lights are the Sahifa page's light simulation (five presets:
+// window sun, sky/ground and room light, key spot, copper desk lamp, board lamp, fill and rim), and nothing is read
+// from Blender. Books come from the book generator.
+const ENGINE = {
+  camera: { type: 'PERSP', lens: 21, sensorWidth: 36, sensorHeight: 24, sensorFit: 'AUTO', shiftX: 0, shiftY: 0, fisheyeStrength: 0, dof: true, fstop: 2.3, blades: 0, ratio: 1 },
+  render: { samples: 256, bounces: { max: 8, transmission: 8 }, filterGlossy: .5 },
+  shadows: { enabled: true, resolutionScale: 1 },
+  pose: { pos: [2.92834, 4.08259, 2.24473], dir: [0, -0.80182, -0.59757], up: [0, 0.59757, -0.80182] },
+};
 const SAHIFA_LIGHTS = await fetch('./mas6or/lights_sahifa.json?v=1', { cache: 'no-cache' }).then(r => r.json());
 const ADMIN = isAdmin();
 if (!ADMIN) document.getElementById('pset').classList.add('solo');
 const look = await loadPublishedLook().catch(() => null);
-const STUDIOS = Object.fromEntries(DATA.modes.map(m => [m.id, m]));
-const BASE = STUDIOS[look?.base] || STUDIOS[look?.mode] || STUDIOS.attic;
-const MODE_LIST = SAHIFA_LIGHTS.modes.map(L => ({ ...L, camera: BASE.camera, render: BASE.render, shadows: BASE.shadows, blender: `${L.blender} · الكاميرا والتصيير: ${BASE.name}` }));
+const MODE_LIST = SAHIFA_LIGHTS.modes.map(L => ({ ...L, camera: ENGINE.camera, render: ENGINE.render, shadows: ENGINE.shadows }));
 const MODES = Object.fromEntries(MODE_LIST.map(m => [m.id, m]));
 let modeId = (look?.mode in MODES) ? look.mode : 's_ref';
-// ── her edits to each studio (lights, image, camera), published with the look so visitors see the same ──
-// The station's two big area lights glared: widened (×1.6) and lowered to 15 % (≈ 40 % of their power once wider), bloom
-// halved — until she edits them.
-const DEFAULT_EDITS = { _studio_station: { lights: { glow_textil: { k: 0.15, s: 1.6 }, 'glow_lampares.009': { k: 0.15, s: 1.6 } }, post: { bloom: 0.25 } } };
+// ── her edits to each preset (lights, image, camera), published with the look so visitors see the same ──
+const DEFAULT_EDITS = {};
 const EDITS = look?.edits ? structuredClone(look.edits) : {};
 function ed(id = modeId) { if (!EDITS[id]) EDITS[id] = structuredClone(DEFAULT_EDITS[id] || {}); const E = EDITS[id]; E.lights ??= {}; E.post ??= {}; E.cam ??= {}; return E; }
 
@@ -315,7 +315,7 @@ const scene = new THREE.Scene();
 let PT = null;
 try { PT = await import('three-gpu-pathtracer'); } catch (e) { console.warn('[Mas6or] path tracer unavailable', e); }
 const camera = PT?.PhysicalCamera ? new PT.PhysicalCamera(40, VW() / VH(), .01, 400) : new THREE.PerspectiveCamera(40, VW() / VH(), .01, 400);
-const pose = DATA.cameraPose;   // RAQIM's own station camera in her Blender file (not a studio's)
+const pose = ENGINE.pose;   // Mas6or's own opening view
 camera.position.set(...pose.pos); camera.up.set(...pose.up);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = .08;
@@ -324,17 +324,17 @@ controls.minDistance = .35 * 5; controls.maxDistance = 2.8 * 5; controls.maxPola
 controls.target.set(...pose.pos.map((v, i) => v + pose.dir[i] * 3));
 controls.update();
 
-// ── a mode: its Blender camera, lights, shadows, world and render settings ──
+// ── a mode: the engine's camera, render and shadows, with one light preset ──
 let lightsGroup = null, current = null;
 const tone = { AgX: THREE.AgXToneMapping, Filmic: THREE.AgXToneMapping, Standard: THREE.NoToneMapping, 'Khronos PBR Neutral': THREE.NeutralToneMapping };
-/** vertical field of view from her lens, sensor and fit (Blender's rules) */
+/** vertical field of view from the lens, sensor and fit */
 function fovOf(C) {
   const a = camera.aspect, w = C.sensorWidth, h = C.sensorHeight;
   const fit = C.sensorFit === 'AUTO' ? (a >= 1 ? 'HORIZONTAL' : 'VERTICAL') : C.sensorFit;
   const halfH = fit === 'VERTICAL' ? Math.atan((C.sensorFit === 'VERTICAL' ? h : w) / 2 / C.lens) : Math.atan(Math.tan(Math.atan(w / 2 / C.lens)) / a);
   return THREE.MathUtils.radToDeg(2 * halfH);
 }
-/** her sky: Blender's single-scattering sky, as an equirect the tracer and the raster both read */
+/** the world light: sky/ground hemisphere plus room light, as an equirect the tracer and the raster both read */
 function skyTexture(W) {
   if (W.hemi) {   // the Sahifa page's light: a sky/ground hemisphere plus a soft room light (its environment), as one equirect
     const w = 64, h = 32, d = new Float32Array(w * h * 4), H = W.hemi, room = W.env ?? 0;
@@ -344,24 +344,8 @@ function skyTexture(W) {
     }
     const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   }
-  if (!W.sky) { const c = W.color || [0, 0, 0]; const t = new THREE.DataTexture(new Float32Array([c[0] * W.strength, c[1] * W.strength, c[2] * W.strength, 1]), 1, 1, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; return t; }
-  const w = 512, h = 256, d = new Float32Array(w * h * 4), S = W.sky, el = S.elevation, rot = S.rotation;
-  // Blender: sun at (sin r · cos e, cos r · cos e, sin e) — this scene: x, z(up), −y
-  const sun = new THREE.Vector3(Math.sin(rot) * Math.cos(el), Math.sin(el), -Math.cos(rot) * Math.cos(el)).normalize();
-  const v = new THREE.Vector3(), haze = 1 + (S.aerosol ?? 1) * .6, dens = S.air ?? 1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const th = (y + .5) / h * Math.PI, ph = (x + .5) / w * Math.PI * 2;
-    v.set(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
-    const up = Math.max(0, v.y), cosS = v.dot(sun), mu = Math.max(.02, up);
-    const ray = new THREE.Color(.18, .36, .9).multiplyScalar(Math.pow(1 - mu, 2) * .5 + .35).multiplyScalar(dens);
-    const mie = new THREE.Color(1, .82, .62).multiplyScalar(Math.pow(Math.max(0, cosS), 8) * .9 * haze + Math.pow(1 - mu, 6) * .6);
-    let r = ray.r + mie.r, g = ray.g + mie.g, b = ray.b + mie.b;
-    if (S.sun_intensity && cosS > Math.cos(Math.max(.0047, S.sun_size / 2))) { r += 60; g += 55; b += 48; }
-    if (v.y < 0) { const k = Math.max(0, 1 + v.y * 4); r *= .3 * k; g *= .28 * k; b *= .25 * k; }
-    const i = (y * w + x) * 4, k2 = W.strength * Math.max(.05, Math.sin(el) + .15);
-    d[i] = r * k2; d[i + 1] = g * k2; d[i + 2] = b * k2; d[i + 3] = 1;
-  }
-  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.flipY = false; t.needsUpdate = true; return t;
+  const c = W.color || [0, 0, 0], t = new THREE.DataTexture(new Float32Array([c[0] * (W.strength ?? 1), c[1] * (W.strength ?? 1), c[2] * (W.strength ?? 1), 1]), 1, 1, THREE.RGBAFormat, THREE.FloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; return t;
 }
 function buildLights(M) {
   const g = new THREE.Group(); g.name = `lights-${M.id}`;
@@ -390,7 +374,7 @@ function buildLights(M) {
   }
   return g;
 }
-/** one light from her Blender values with her edits: on, strength ×k, size ×s (area) or spread (spot), softness, position, colour */
+/** one light from its preset values with her edits: on, strength ×k, size ×s (area) or spread (spot), softness, position, colour */
 function setLight(l, L, E) {
   const on = E.on !== false, k = E.k ?? 1, s = E.s ?? 1;
   l.intensity = on ? L.intensity * k : 0;
@@ -517,7 +501,7 @@ function drawProps() {
     col.oninput = () => { const c = new THREE.Color(col.value), m = Math.max(...L.color, 1e-6) > 1 ? Math.max(...L.color) : 1; LE().color = [c.r * m, c.g * m, c.b * m]; propsChanged(); };
     const nm = document.createElement('b'); nm.textContent = L.name;
     const w = document.createElement('small'); const watts = () => (L.watts * (cur().k ?? 1) * (L.type === 'AREA' ? (cur().s ?? 1) ** 2 : 1)); w.textContent = `${L.type} · ${n(watts(), 2)} W`;
-    const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'pbtn sm'; reset.textContent = 'إرجاع'; reset.title = 'كما في بلندر';
+    const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'pbtn sm'; reset.textContent = 'إرجاع'; reset.title = 'كما في النمط';
     reset.onclick = () => { delete E.lights[L.name]; propsChanged(); drawProps(); };
     head.append(on, col, nm, w, reset); box.append(head);
     const upd = () => { w.textContent = `${L.type} · ${n(watts(), 2)} W`; propsChanged(); };
@@ -532,14 +516,13 @@ function drawProps() {
     box.append(prop('الموضع (م)', ...[0, 1, 2].map(i => numField(() => m5((cur().pos || L.pos)[i]), v => { const p = (cur().pos || L.pos).slice(); p[i] = x5(v); LE().pos = p; upd(); }, .01, 3, ['X', 'Y', 'Z'][i]))));
     info.append(box);
   }
-  const det = document.createElement('details'); det.className = 'pref'; det.innerHTML = '<summary>مرجع بلندر (للقراءة)</summary>'; const ref = document.createElement('div'); det.append(ref); info.append(det);
-  drawBlenderRef(ref);
+
 }
 function syncProps() {   // the camera's numbers follow the mouse (a field being typed in is left alone)
   if (!ADMIN) return;
   for (const i of info.querySelectorAll('input.pn')) if (i !== document.activeElement && i._get) { const v = i._get(); if (i.value !== v) i.value = v; }
 }
-function drawInfo() { if (ADMIN) { drawProps(); splitLights(); } else drawBlenderRef(info); }
+function drawInfo() { if (ADMIN) { drawProps(); splitLights(); } else drawEngineRef(info); }
 // the lights part of the properties goes to the lights tab (under the light presets); camera and image stay in the camera tab
 function splitLights() {
   const host = document.getElementById('lightsHost'); host.querySelector('.lightsList')?.remove();
@@ -559,19 +542,13 @@ function splitLights() {
     document.getElementById('matHost').append(document.getElementById('imgLayer'));
   }
 }
-function drawBlenderRef(info) {
-  const M = current, C = M.camera, R = M.render, S = M.shadows, V = M.view;
-  const byType = M.lights.reduce((a, l) => (a[l.type] = (a[l.type] || 0) + 1, a), {});
-  info.innerHTML = `<h3>${M.name} · ${M.en}</h3><div style="color:#a8937a">من بلندر: ${M.blender} · ${DATA.from}</div>
+function drawEngineRef(info) {   // visitors: what they are looking at (read only)
+  const M = current, R = M.render;
+  info.innerHTML = `<h3>${M.name} · ${M.en}</h3>
   <h4>الكاميرا · الآن</h4><table class="live" id="camLive"></table>
-  <h4>الكاميرا · من بلندر</h4><table>${row('النوع', C.type)}${row('البعد البؤري', C.lens + ' mm')}${row('الحسّاس', C.sensorWidth + ' × ' + C.sensorHeight + ' mm · ' + C.sensorFit)}${row('الإزاحة', n(C.shiftX) + ', ' + n(C.shiftY))}${row('زاوية الرؤية الآن', n(camera.fov, 1) + '°')}${row('عمق الميدان', C.dof ? 'f/' + n(C.fstop, 2) + ' · ' + (C.blades || 0) + ' blades' : 'off')}${row('عين السمكة', n(C.fisheyeStrength || 0))}${row('دقة المرجع', C.resolution.join(' × '))}</table>
-  <h4>الأضواء (${M.lights.length}) · ${Object.entries(byType).map(([t, c]) => t + ' ' + c).join(' · ')}</h4><table>${M.lights.slice().sort((a, b) => b.watts - a.watts).map(l => row(`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;background:rgb(${l.color.map(c => Math.round(255 * Math.min(1, c / Math.max(...l.color, 1e-6)))).join(',')})"></span>${l.name}`, `${l.type} · ${n(l.watts, 2)} W · ${l.pos.map(v => (v / 5).toFixed(2)).join(' · ')} m`)).join('')}</table>
-  <h4>الظلال</h4><table>${row('مفعّلة', S.enabled)}${row('أشعة / خطوات', S.rays + ' / ' + S.steps)}${row('مقياس الدقة', S.resolutionScale)}${row('حجم الظل الناعم', 'من كل ضوء (soft size)')}</table>
-  <h4>التصيير</h4><table>${row('المحرّك في بلندر', R.engine)}${row('العيّنات', R.samples)}${row('الارتدادات', `max ${R.bounces.max} · diffuse ${R.bounces.diffuse} · glossy ${R.bounces.glossy} · trans ${R.bounces.transmission}`)}${row('تقليم', `direct ${R.clampDirect} · indirect ${R.clampIndirect}`)}${row('تنعيم اللمعة', R.filterGlossy)}${row('عرض المرشّح', R.filterWidth)}${row('إزالة الضجيج', R.denoise ? R.denoiser : 'off')}${R.engine.includes('EEVEE') ? row('EEVEE', `TAA ${R.eevee.taa_render_samples} · GI ${R.eevee.gi_diffuse_bounces} · fast GI ${R.eevee.use_fast_gi}`) : ''}</table>
-  <h4>اللون والصورة</h4><table>${row('تحويل العرض', V.transform + (V.transform === 'Filmic' ? ' → AgX' : ''))}${row('المظهر', V.look)}${row('التعريض', V.exposure)}${row('جاما', V.gamma)}${row('الوهج', M.post.bloom)}${row('الخطوط الضوئية', M.post.streaks)}${row('تفرّق الألوان', M.post.lateralCA)}${row('تشوّه العدسة', M.post.lensDistortion)}</table>
-  <h4>العالم</h4><table>${M.world.hemi ? row('سماء / أرض', `قوة ${M.world.hemi.intensity} · ضوء الغرفة ${M.world.env}`) : M.world.sky ? row('سماء', `${M.world.sky.type} · ارتفاع الشمس ${n(M.world.sky.elevation * 57.2958, 1)}° · قوة ${M.world.strength}`) : row('لون', (M.world.color || []).join(', ') + ' · قوة ' + M.world.strength)}</table>
-  <h4>على الجهاز</h4><table><tr><td>حجم مسطور</td><td id="appSize">…</td></tr></table>
-  <p style="color:#8f7b64;margin-top:10px">المواضع بالمتر، Y للأعلى. في المشهد: الجدار والطاولة وإطار السبورة، 10,000 مضلّع لكل واحد. الكتب بعدها.</p>`;
+  <h4>الأضواء (${M.lights.length})</h4><table>${M.lights.map(l => row(l.name, `${l.type} · ${l.pos.map(v => (v / 5).toFixed(2)).join(' · ')} m`)).join('')}</table>
+  <h4>التصيير</h4><table>${row('تصوير واقعي', `${R.samples} عيّنة · ${R.bounces.max} ارتدادات`)}${row('تحويل الألوان', 'AgX')}</table>
+  <h4>على الجهاز</h4><table><tr><td>حجم مسطور</td><td id="appSize">…</td></tr></table>`;
 }
 
 // ── loop ────────────────────────────────────────────────────────────────────
@@ -616,24 +593,28 @@ const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 9, 125, 80), clay);   //
 wall.name = 'wall'; wall.position.set(0, 4.5, -1.1);
 const table = new THREE.Mesh(bevelBox(10, .3, 2.72, 128, 4, 34, .025), clay);   // 2(128·4 + 4·34 + 34·128) = 10,000 · 5 mm bevel
 table.name = 'table'; table.position.set(0, .76, .34);
-const frame = new THREE.Group(); frame.name = 'board_frame';   // a 4 × 4 square frame on the wall: four bars of 2,500
-const S = 4, B = .3, Dp = .12, cy = 3.6, fz = -1.1 + Dp / 2;
+// the board: a landscape rectangle (Lama: «تميل للشكل المستطيل») — 120 × 80 cm frame, four bars of 2,500 faces
+const frame = new THREE.Group(); frame.name = 'board_frame';
+const SW = 6, SH = 4, B = .3, Dp = .12, cy = 3.6, fz = -1.1 + Dp / 2;
 for (const [w, h, d, a, b, c, x, y] of [
-  [S, B, Dp, 80, 10, 5, 0, cy + (S - B) / 2], [S, B, Dp, 80, 10, 5, 0, cy - (S - B) / 2],   // 2(80·10 + 10·5 + 5·80) = 2,500
-  [B, S - 2 * B, Dp, 10, 80, 5, -(S - B) / 2, cy], [B, S - 2 * B, Dp, 10, 80, 5, (S - B) / 2, cy]]) {
+  [SW, B, Dp, 80, 10, 5, 0, cy + (SH - B) / 2], [SW, B, Dp, 80, 10, 5, 0, cy - (SH - B) / 2],   // 2(80·10 + 10·5 + 5·80) = 2,500
+  [B, SH - 2 * B, Dp, 10, 80, 5, -(SW - B) / 2, cy], [B, SH - 2 * B, Dp, 10, 80, 5, (SW - B) / 2, cy]]) {
   const m = new THREE.Mesh(bevelBox(w, h, d, a, b, c, .02), clay); m.position.set(x, y, fz); frame.add(m);
 }
-for (const o of [wall, table, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
-shapes.add(wall, table, frame); scene.add(shapes);
+// the board's backing: a panel inside the frame, a little behind its bars (10,000 faces: 2(84·53 + 53·4 + 4·84))
+const boardPanel = new THREE.Mesh(bevelBox(SW - 2 * B + .1, SH - 2 * B + .1, .05, 84, 53, 4, .01), clay);
+boardPanel.name = 'board_panel'; boardPanel.position.set(0, cy, -1.1 + .025);
+for (const o of [wall, table, boardPanel, ...frame.children]) { o.castShadow = o.receiveShadow = true; }
+shapes.add(wall, table, boardPanel, frame); scene.add(shapes);
 // ── her edits: arrows (move), rotate, size — admin only; published so visitors see the same ──
-const EDITABLE = { wall, table, board_frame: frame };
-const NAMES = { wall: 'الجدار', table: 'الطاولة', board_frame: 'إطار السبورة' };
+const EDITABLE = { wall, table, board_panel: boardPanel, board_frame: frame };
+const NAMES = { wall: 'الجدار', table: 'الطاولة', board_panel: 'لوح السبورة', board_frame: 'إطار السبورة' };
 const ORIGIN = Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray(), r: o.rotation.toArray().slice(0, 3), s: o.scale.toArray() }]));
 const put = (o, t) => { o.position.fromArray(t.p); o.rotation.set(...t.r); o.scale.fromArray(t.s); o.updateMatrixWorld(true); };
 for (const [k, t] of Object.entries(look?.shapes || {})) if (EDITABLE[k] && t?.p) put(EDITABLE[k], t);
 const shapeState = () => Object.fromEntries(Object.entries(EDITABLE).map(([k, o]) => [k, { p: o.position.toArray().map(v => +v.toFixed(4)), r: o.rotation.toArray().slice(0, 3).map(v => +v.toFixed(4)), s: o.scale.toArray().map(v => +v.toFixed(4)) }]));
 const LINKS = { ...(look?.links || {}) };   // element → command, published so visitors get the same links
-function lookState() { return { mode: modeId, base: BASE.id, shapes: shapeState(), links: LINKS, edits: EDITS }; }
+function lookState() { return { mode: modeId, shapes: shapeState(), links: LINKS, edits: EDITS }; }
 const overlay = new THREE.Scene();   // the gizmo lives outside the traced scene
 // Lama (10 Dec): on whatever she picks, every pane shows the move arrows AND the rotation rings together.
 // Each pane has two controls on the same element: arrows (or the size handles) and rings, drawn a little larger so
@@ -847,14 +828,6 @@ async function placeGlb(url, fileKey, { local, prefix, sealed }) {
     }
   }
 }
-// ── what she sends from Blender (the «Mas6or» add-on): published, so everyone sees it ──
-async function loadBlenderModels() {
-  const items = (await loadPublishedModels().catch(() => null))?.items || [];
-  await Promise.all(items.map(m => placeGlb(`${m.url}?v=${m.sha.slice(0, 12)}`, 'blender:' + m.file, { local: false, prefix: 'blender:', sealed: m.sealed })
-    .catch(e => console.warn('[Mas6or] model', m.name, e))));
-  if (items.length) { refreshChips?.(); tracer?.setScene(scene, camera); }
-}
-await loadBlenderModels();
 // ── «طبقة صورة»: her own photo as the material of any element — tile size, mirrored repeat (across / along), edge
 // fade between tiles, rotation and flip. The element gets planar UVs in metres (each face from its main axis), so a
 // tile is the same size everywhere and the path tracer sees it too. Kept on this device (her photo and settings). ──
@@ -1003,7 +976,7 @@ if (ADMIN) {
   await restoreLayers(); layerPanel();
   drawOutliner();
 }
-// ── the top and front views: orthographic, solid shading like Blender's viewport (a matcap, no shadows), with
+// ── the top and front views: orthographic, solid shading (a matcap, no shadows), with
 // the camera and every light drawn where they are. Each has its own canvas; wheel zooms, drag pans. ──
 const matcap = (() => {   // a soft clay sphere, so shapes read in the flat views
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -1102,7 +1075,7 @@ async function showAppSize() {
   for (const k of await c.keys()) { const r = await c.match(k); total += (await r.clone().blob()).size; }
   el.textContent = `${mb(total)} من 1 GB`;
 }
-console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
+console.info('[Mas6or] faces', { wall: faces(wall.geometry), table: faces(table.geometry), panel: faces(boardPanel.geometry), frame: frame.children.reduce((s, m) => s + faces(m.geometry), 0) });
 
 applyMode(modeId);
 // ── presentation (Lama: at the published stage the picture must never be seen rendering, «لا ممنوع اطلاقا»):
@@ -1140,7 +1113,7 @@ renderer.setAnimationLoop(() => {
   else if (tracer) {
     tracerPass.opacity = 1; tracerPass.material.transparent = false;
     if (moved) tracer.updateCamera();
-    if (tracer.samples < current.render.samples) tracer.renderSample();   // up to her Blender sample count
+    if (tracer.samples < current.render.samples) tracer.renderSample();   // up to the engine's sample count
     // until the tracer has one whole sample (minutes on a laptop's built-in GPU) its picture is black:
     // the scene shows normally meanwhile, then the traced picture takes over
     const ready = tracer.samples >= 1;
