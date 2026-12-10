@@ -2611,6 +2611,19 @@ function zSegment(N) {   // the colour pieces are found on a 256 copy (fast, no 
     t.nb.delete(s.id); s.alive = false; s.parent = best; alive--; }
   const map = new Map(); const out = new Int16Array(n); for (let i = 0; i < n; i++) { const r = find(lab[i]); if (!map.has(r)) map.set(r, map.size); out[i] = map.get(r); }
   const big = new Int16Array(FW * FH); for (let y = 0; y < FH; y++) { const sy = Math.min(H - 1, Math.floor((y + 0.5) * H / FH)) * W; for (let x = 0; x < FW; x++) big[y * FW + x] = out[sy + Math.min(W - 1, Math.floor((x + 0.5) * W / FW))]; }
+  // sharpen the borders on the full map: a border pixel goes to whichever touching piece its own colour is closest to; the cut background stays exact
+  const M = map.size, mc = new Float64Array(M * 4), S = ZN.src, FN = FW * FH;
+  for (let i = 0; i < FN; i++) { const l = big[i]; mc[l * 4] += S[i * 4]; mc[l * 4 + 1] += S[i * 4 + 1]; mc[l * 4 + 2] += S[i * 4 + 2]; mc[l * 4 + 3]++; }
+  for (let l = 0; l < M; l++) { const c = mc[l * 4 + 3] || 1; mc[l * 4] /= c; mc[l * 4 + 1] /= c; mc[l * 4 + 2] /= c; }
+  let bgL = -1; if (ZN.fg) { const cnt = new Int32Array(M); for (let i = 0; i < FN; i++) if (!ZN.fg[i]) cnt[big[i]]++; let mx = 0; for (let l = 0; l < M; l++) if (cnt[l] > mx) { mx = cnt[l]; bgL = l; } }
+  for (let pass = 0; pass < Math.ceil(ZS) + 1; pass++) { const nb = big.slice();
+    for (let y = 1; y < FH - 1; y++) for (let x = 1; x < FW - 1; x++) { const i = y * FW + x, l = big[i];
+      if (big[i - 1] === l && big[i + 1] === l && big[i - FW] === l && big[i + FW] === l) continue;
+      if (bgL >= 0 && !ZN.fg[i]) { nb[i] = bgL; continue; }
+      let best = l, bd = 1e18; for (const q of [i, i - 1, i + 1, i - FW, i + FW]) { const L = big[q]; if (L === bgL && bgL >= 0) continue; const d = (S[i * 4] - mc[L * 4]) ** 2 + (S[i * 4 + 1] - mc[L * 4 + 1]) ** 2 + (S[i * 4 + 2] - mc[L * 4 + 2]) ** 2; if (d < bd) { bd = d; best = L; } }
+      nb[i] = best; }
+    big.set(nb); }
+  if (bgL >= 0) for (let i = 0; i < FN; i++) if (!ZN.fg[i]) big[i] = bgL;
   ZN.labels = big; return map.size;
 }
 // trace one label's boundary on the pixel grid → loops, then simplify (Douglas–Peucker)
