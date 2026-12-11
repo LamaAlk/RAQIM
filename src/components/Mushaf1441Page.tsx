@@ -91,7 +91,14 @@ export const Mushaf1441Page: React.FC<Mushaf1441PageProps> = ({ page, isDark, ma
     setSvg(null);
     setFailed(false);
     Promise.all([loadPageSvg(page), loadLayout(), loadText(), loadMarkers()])
-      .then(([s, l, t, m]) => { if (alive) { setSvg(s); setLayout(l); setText(t); setMarkers(m); } })
+      .then(([s, l, t, m]) => {
+        if (!alive) return;
+        // two pages sit in one document: give each page's clip paths their own ids, or the second page's
+        // text would be clipped by the first page's shapes (and vanish)
+        const pre = 'm1441p' + page + '-';
+        const own = s.replace(/\sid="([^"]+)"/g, ' id="' + pre + '$1"').replace(/url\(#([^)]+)\)/g, 'url(#' + pre + '$1)').replace(/href="#([^"]+)"/g, 'href="#' + pre + '$1"');
+        setSvg(own); setLayout(l); setText(t); setMarkers(m);
+      })
       .catch(() => { if (alive) setFailed(true); });
     // the neighbours, so turning the page is instant
     for (const n of [page + 2, page + 3]) if (n <= 604) void loadPageSvg(n).catch(() => undefined);
