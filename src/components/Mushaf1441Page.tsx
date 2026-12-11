@@ -16,6 +16,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SURAHS_META } from '../utils/quranData';
+import frameLama from '../assets/mushaf/frame-lama.webp';
 import { itemKey, loadLayout, loadMarkers, loadPageSvg, loadText, verseIndex, verseTokens, type Mushaf1441Layout, type PageLine } from '../utils/mushaf1441';
 
 const AR = '٠١٢٣٤٥٦٧٨٩';
@@ -26,6 +27,8 @@ const READ = '#165645';
 const READ_DARK = '#3E9C83';
 const MARKER = '#2C7A6E';
 const SELECTED = '#1D6FD1';
+/** Lama's frame: its proportions and where its inside starts (shares of its width / height) */
+const FRAME = { aspect: 0.7578, inner: 0.7255, l: 0.0564, r: 0.0568, t: 0.0367, b: 0.037 };
 
 /** A line of invisible text, stretched to the printed line's width so a selection covers the same words. */
 function TextLine({ line, W, H, children, className = '' }: { line: PageLine; W: number; H: number; children: React.ReactNode; className?: string; key?: React.Key }) {
@@ -98,9 +101,11 @@ export const Mushaf1441Page: React.FC<Mushaf1441PageProps> = ({ page, isDark, ma
   const W = layout?.w || 510.236;
   const H = layout?.h || 729.448;
   const lines = useMemo(() => layout?.pages[page - 1] || [], [layout, page]);
-  /** Lama: no grey frame, and the view comes close to the text's margins — only this box of the page shows */
-  const [cx0, cy0, cx1, cy1] = page <= 2 ? [138, 175, 372, 470] : page % 2 ? [49, 86, 398, 643] : [111, 86, 460, 643];
-  const cw = cx1 - cx0, ch = cy1 - cy0;
+  /** Lama's frame (frame-lama.webp) goes round the page; the page shows the box of the drawing that fills the
+   *  frame's inside: the text's height, and the width the frame's proportions give, centred on the text */
+  const [ty0, ty1, tcx] = page <= 2 ? [175, 480, 254] : page % 2 ? [86, 643, 223.5] : [86, 643, 285.5];
+  const ch = ty1 - ty0, cw = ch * FRAME.inner;
+  const cx0 = tcx - cw / 2, cy0 = ty0;
 
   const tokenCache = useRef(new Map<number, string[]>());
   const tokensOf = (s: number, a: number) => {
@@ -177,9 +182,11 @@ export const Mushaf1441Page: React.FC<Mushaf1441PageProps> = ({ page, isDark, ma
 
   return (
     <div className="raqim-m1441-fit">
+      <div className="raqim-m1441-frame" style={{ aspectRatio: String(FRAME.aspect), ['--r' as string]: String(FRAME.aspect) } as React.CSSProperties}>
+      <img src={frameLama} alt="" draggable={false} className="raqim-m1441-frame-img" />
       <div
         className={'raqim-m1441-page' + (isDark ? ' is-dark' : '') + (finger ? ' is-finger' : '')}
-        style={{ aspectRatio: cw + ' / ' + ch, ['--r' as string]: String(cw / ch) } as React.CSSProperties}
+        style={{ left: FRAME.l * 100 + '%', right: FRAME.r * 100 + '%', top: FRAME.t * 100 + '%', bottom: FRAME.b * 100 + '%' }}
         aria-label={'صفحة ' + page}
         onPointerDown={finger ? (e) => touchAt(e.clientX, e.clientY) : undefined}
         onPointerMove={finger ? (e) => { if (e.pointerType === 'mouse' || e.buttons) touchAt(e.clientX, e.clientY); } : undefined}
@@ -240,6 +247,7 @@ export const Mushaf1441Page: React.FC<Mushaf1441PageProps> = ({ page, isDark, ma
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
