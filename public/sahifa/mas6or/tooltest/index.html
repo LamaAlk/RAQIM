@@ -153,11 +153,14 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #pfields label input{width:72px;flex:0 0 72px}
 #pfields label.tg{display:flex}
 #pfields i{font-style:normal;color:var(--mut);font-size:9px}
+.foldrow{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px}.foldrow input{flex:1;min-width:0}.foldrow output{min-width:30px}.foldrow b{font-size:10.5px;color:#e8d9b4}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;margin-top:5px;font-size:9px}
 </style>
 <h2>هيكل</h2>
 <div class="lgrid">
-<div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div></div>
+<div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div>
+<div class="foldrow"><b>زاوية الطيّة</b><input type="range" id="foldA" min="0" max="180" step="1"><output></output></div>
+<div class="foldrow"><button class="b chip" data-fr="round" title="الكعب يلتف قوس واحد حول الورق، مثل الجلد">مدوّرة</button><button class="b chip" data-fr="sharp" title="الكعب مسطح والألواح تنطوي عند حوافه">حادة</button><span style="flex:1"></span><button class="b chip" data-fa="0">مفتوح</button><button class="b chip" data-fa="90">٩٠°</button><button class="b chip" data-fa="180">مقفل</button></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
 <div class="lines"><span>خطوط فارغة لتمرير التأثير (سم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
@@ -1738,7 +1741,7 @@ const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '
 const PU = { uSmart: { value: 0 }, uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
 function partShade(mat, dark, smart = false) {   // the colour comes from where the pixel sits on the dieline (x, y in mm)
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, PU, { uDark: { value: dark } });
-    sh.vertexShader = (smart ? 'attribute float aSh; varying float vSh;\n' : '') + 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = position.xy;' + (smart ? ' vSh = aSh;' : ''));
+    sh.vertexShader = (smart ? 'attribute float aSh; varying float vSh; attribute vec2 aXY;\n' : '') + 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = ' + (smart ? 'aXY' : 'position.xy') + ';' + (smart ? ' vSh = aSh;' : ''));
     sh.fragmentShader = 'varying vec2 vXY; uniform vec4 uR[12]; uniform vec3 uC[12]; uniform int uN; uniform vec3 uX; uniform float uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n{ vec3 pc = uX; bool hit = false; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; hit = true; break; } } if (!hit) { for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 5.0 && vXY.x <= r.z + 5.0 && vXY.y >= r.y - 5.0 && vXY.y <= r.w + 5.0) { pc = uC[i]; break; } } } diffuseColor.rgb = pc * uDark; }' + (smart ? '\ndiffuseColor.rgb *= mix(1.0, vSh, uSmart);' : ''));
     if (smart) sh.fragmentShader = 'varying float vSh; uniform float uSmart;\n' + sh.fragmentShader; };
@@ -1888,7 +1891,7 @@ function rebuild() {
     let flatB = null; try { flatB = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, Math.max(resEff, 2), triangulate, { fill: true, grid: true, triangulateHoles, section: sectionMM(), adapt: 0.02 }); } catch (e) {}
     bakeNormals(B, flatB); setBakeMat(true); } else setBakeMat(false);
   if (ST.web?.on && B._web) $('#webInfo').textContent = `مربع ${fU(B._web.res, 2)} سم · سماحية الواجهة ${fU(B._web.tol, 3)} سم`;
-  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
+  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); setFlexAttr(g); foldGeo(g); g.computeVertexNormals(); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
@@ -2388,7 +2391,8 @@ function bakeNormals(B, flatB) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   BAKE = { tex, canvas: cv, FW, FH, AH }; return BAKE;
 }
-function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, z); n.needsUpdate = true; }
+function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1, T = g.userData.foldTurn, V = g.userData.foldVert;   // the flat sheet's normal, turned with the fold
+  for (let i = 0; i < n.count; i++) { const t = T ? T[i] : 0, s = Math.sin(t) * z, c = Math.cos(t) * z; if (V) n.setXYZ(i, 0, s, c); else n.setXYZ(i, s, 0, c); } n.needsUpdate = true; }
 function bakeUV(m) {   // where each vertex reads the picture
   const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], n = m.pos.length / 3, uv = new Float32Array(n * 2), { FH, AH } = BAKE, side = m.name === 'side', o = m.name === 'back' ? 0.5 : 0, band = 4 / AH;
   for (let i = 0; i < n; i++) { if (side) { uv[i * 2] = 0.25; uv[i * 2 + 1] = band / 2; continue; } uv[i * 2] = o + 0.5 * (m.pos[i * 3] - b[0]) / W; uv[i * 2 + 1] = band + (FH / AH) * (m.pos[i * 3 + 1] - b[1]) / H; }
@@ -3518,6 +3522,42 @@ $('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () 
   addEventListener('keydown', e => { if (!onN() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NUNDO, NREDO); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NREDO, NUNDO); } }, true);
   const rs = $('#hReset'), orr = rs.onclick; rs.onclick = async e => { if (rs.textContent.includes('متأكدة')) { try { localStorage.removeItem(NKEY); } catch (er) {} } return orr(e); }; }
+
+
+// ══ «زاوية الطيّة»: the cover bent at its spine, from flat open (0°) to closed (180°) ══
+// round: the spine curls as one arc (leather wrapped round the pages); sharp: the spine stays flat and the boards turn at its edges.
+// A point at distance u from the spine's middle (across it) and z above the sheet:
+//   round, inside the spine:  φ = u / R (R = spine width / angle),   x' = c + (R + z)·sin φ,   z' = −R + (R + z)·cos φ
+//   past the spine: it carries on straight along the arc's last tangent. The surface turns by φ, so its normal does too.
+function foldInfo() {
+  const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); if (!(F.angle > 0.5) || !SHAPE) return null;
+  const I = boardsInfo(), sp = I.sp; if (!sp) return null; const vert = I.vert, s0 = vert ? sp.y0 : sp.x0, s1 = vert ? sp.y1 : sp.x1;
+  return { th: F.angle * Math.PI / 180, round: F.round !== false, vert, c: (s0 + s1) / 2, S: Math.max(0.5, s1 - s0) };
+}
+function foldPoint(Fi, a, z) {   // a: across the spine; returns [a', z', turn]
+  const u = a - Fi.c, sg = u < 0 ? -1 : 1, h = Fi.th / 2;
+  if (Fi.round) { const R = Fi.S / Fi.th, half = Fi.S / 2;
+    if (Math.abs(u) <= half) { const p = u / R; return [Fi.c + (R + z) * Math.sin(p), -R + (R + z) * Math.cos(p), p]; }
+    const p = sg * h, e = Math.abs(u) - half, bx = Fi.c + (R + z) * Math.sin(p), bz = -R + (R + z) * Math.cos(p);
+    return [bx + sg * e * Math.cos(h), bz - e * Math.sin(h), p]; }
+  const half = Fi.S / 2; if (Math.abs(u) <= half) return [a, z, 0];
+  const e = Math.abs(u) - half, hx = Fi.c + sg * half;   // turn round the spine's edge
+  return [hx + sg * (e * Math.cos(h) + z * Math.sin(h)), -e * Math.sin(h) + z * Math.cos(h), sg * h];
+}
+function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turn for the baked normals
+  const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
+  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldTurn = null; if (!Fi) return;
+  const turn = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Fi.vert ? P.getY(i) : P.getX(i), [a2, z2, t] = foldPoint(Fi, a, P.getZ(i)); if (Fi.vert) P.setY(i, a2); else P.setX(i, a2); P.setZ(i, z2); turn[i] = t; }
+  P.needsUpdate = true; g.userData.foldTurn = turn; g.userData.foldVert = Fi.vert;
+}
+function renderFold() { const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); const s = $('#foldA'); if (!s) return; s.value = F.angle; s.nextElementSibling.textContent = Math.round(F.angle) + '°';
+  $$('[data-fr]').forEach(b => b.classList.toggle('on', (b.dataset.fr === 'round') === (F.round !== false))); }
+$('#foldA').oninput = e => { ST.fold = Object.assign({ round: true }, ST.fold || {}, { angle: +e.target.value }); renderFold(); rebuildSoon(); };
+$('#foldA').onchange = () => save();
+$$('[data-fr]').forEach(b => b.onclick = () => { ST.fold = Object.assign({ angle: 0 }, ST.fold || {}, { round: b.dataset.fr === 'round' }); save(); renderFold(); rebuildSoon(); });
+$$('[data-fa]').forEach(b => b.onclick = () => { ST.fold = Object.assign({ round: true }, ST.fold || {}, { angle: +b.dataset.fa }); save(); renderFold(); rebuildSoon(); });
+renderFold();
 
 
 // ══ «البنية» laid out as two windows: the 3D on the right, a 300 px strip on the left with tabs —
