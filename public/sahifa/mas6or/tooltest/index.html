@@ -1881,7 +1881,7 @@ function rebuild() {
   if (ST.bake?.on && reliefFn()) {   // the same light build without relief: its edge profile is taken back out of the baked heights
     let flatB = null; try { flatB = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, Math.max(resEff, 2), triangulate, { fill: true, grid: true, triangulateHoles, section: sectionMM(), adapt: 0.02 }); } catch (e) {}
     bakeNormals(B, flatB); setBakeMat(true); } else setBakeMat(false);
-  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g); if (coverMat.normalMap && BAKE) g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2));
+  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
@@ -2340,7 +2340,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 
 // ══ «خبز النورمال» (normal-map baking): the big forms stay in a light mesh; every fine detail goes into a picture ══
 // The relief is known exactly at any point (her Alpha layers), so the map is computed straight from it, at any size:
-//   d   = true height − the light mesh's height there (only what the light mesh misses)
+//   d   = the true surface height (relief + edge profile) over the flat sheet; the light mesh keeps flat normals, so the picture alone shades it — exactly as the full mesh would
 //   n   = normalise(−∂d/∂x, −∂d/∂y, 1)     (tangent space, x along u, y along v — OpenGL green-up, what three, Blender and Nomad read)
 //   rgb = (n + 1) / 2
 // Both faces share one picture: the outside on the left half, the inside on the right; a flat strip at the bottom serves the edges.
@@ -2368,7 +2368,7 @@ function bakeNormals(B, flatB) {
     const m = B.meshes.find(q => q.name === name), mf = flatB?.meshes.find(q => q.name === name); if (!m || !rf) return;
     const L = rasterHeights(m, FW, FH, b, W, H, front, T), F0 = mf ? rasterHeights(mf, FW, FH, b, W, H, front, T) : null, d = new Float32Array(FW * FH);
     for (let j = 0; j < FH; j++) { const y = b[3] - (j + .5) * px; for (let i = 0; i < FW; i++) { const k = j * FW + i, l = L[k]; if (l !== l) continue;   // outside the cover: flat
-      d[k] = rf(b[0] + (i + .5) * px, y, front) - (l - (F0 && F0[k] === F0[k] ? F0[k] : 0)); } }   // the edge profile is in both, so it cancels out
+      d[k] = rf(b[0] + (i + .5) * px, y, front) + (F0 && F0[k] === F0[k] ? F0[k] : 0); } }   // the whole surface (relief + edge profile) against the flat sheet: the light mesh keeps flat normals, all shading comes from here
     for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const k = j * FW + i; if (L[k] !== L[k]) continue;
       const dl = d[j * FW + Math.max(0, i - 1)], dr = d[j * FW + Math.min(FW - 1, i + 1)], du = d[Math.max(0, j - 1) * FW + i], dd = d[Math.min(FH - 1, j + 1) * FW + i];
       const gx = (dr - dl) / (2 * px), gy = (du - dd) / (2 * px);   // rows run down the picture, y runs up
@@ -2379,6 +2379,7 @@ function bakeNormals(B, flatB) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   BAKE = { tex, canvas: cv, FW, FH, AH }; return BAKE;
 }
+function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, z); n.needsUpdate = true; }
 function bakeUV(m) {   // where each vertex reads the picture
   const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], n = m.pos.length / 3, uv = new Float32Array(n * 2), { FH, AH } = BAKE, side = m.name === 'side', o = m.name === 'back' ? 0.5 : 0, band = 4 / AH;
   for (let i = 0; i < n; i++) { if (side) { uv[i * 2] = 0.25; uv[i * 2 + 1] = band / 2; continue; } uv[i * 2] = o + 0.5 * (m.pos[i * 3] - b[0]) / W; uv[i * 2 + 1] = band + (FH / AH) * (m.pos[i * 3 + 1] - b[1]) / H; }
