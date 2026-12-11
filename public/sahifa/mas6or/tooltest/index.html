@@ -2101,8 +2101,8 @@ function drawRelief() {   // both faces side by side — the outside, and the in
 function loadGray(url) { return new Promise(res => { if (!url) return res(null); const im = new Image();
   im.onload = () => { const s = Math.min(1, 2048 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
     const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
-    const tc = document.createElement('canvas'), ts = Math.min(1, 512 / Math.max(c.width, c.height)); tc.width = Math.max(1, Math.round(c.width * ts)); tc.height = Math.max(1, Math.round(c.height * ts)); tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
-    res({ w: c.width, h: c.height, data: a, url: tc.toDataURL('image/png') }); };   /* the stored picture stays small; the grey values keep up to 2048 px */ im.onerror = () => res(null); im.src = url; }); }
+    const tc = document.createElement('canvas'), ts = 1; tc.width = Math.max(1, Math.round(c.width * ts)); tc.height = Math.max(1, Math.round(c.height * ts)); tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+    res({ w: c.width, h: c.height, data: a, url: tc.toDataURL('image/jpeg', 0.95) }); };   /* kept at its working size (up to 2048 px) so it comes back as sharp */ im.onerror = () => res(null); im.src = url; }); }
 async function loadLayers() { for (const l of ST.relief.layers || []) if (!RLAY.has(l.id)) { const I = await loadGray(l.img); if (I) RLAY.set(l.id, I); } }
 function stackExtent() { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let hi = Math.max(R.white, R.mid, blk), lo = Math.min(R.white, R.mid, blk);
   for (const l of R.layers || []) { hi = Math.max(hi, l.white, l.black); lo = Math.min(lo, l.white, l.black); } return [lo, hi]; }
