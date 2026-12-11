@@ -418,7 +418,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
       {!isImmersive&&<MushafPlanRail state={state} onUpdateState={onUpdateState} onOpenPage={handlePageChange}/>}
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
       <div className="raqim-mushaf-reader flex-1 min-w-0 w-full min-h-0 flex flex-col">
-        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className="raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto" onMouseUp={selecting||mode!=='read'?undefined:handleSelection} onTouchEnd={selecting||mode!=='read'?undefined:handleSelection}>
+        <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className={'raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto'+(edition==='kfgqpc1441'?' is-1441':'')} onMouseUp={selecting||mode!=='read'?undefined:handleSelection} onTouchEnd={selecting||mode!=='read'?undefined:handleSelection}>
           {loading?<div className="grid place-items-center py-20"><Loader2 className="animate-spin"/></div>:error?<div className="text-center py-10"><p>{error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className="border rounded px-3 py-1 mt-2">إعادة المحاولة</button></div>:
           <div className="raqim-quran-spread" style={zoom!==1?{width:zoom*100+'%',height:zoom*100+'%',margin:zoom<1?'0 auto':undefined}:undefined}>
             {[{number:page,items:verses},{number:secondPage,items:secondVerses}].map(sheet=>{
