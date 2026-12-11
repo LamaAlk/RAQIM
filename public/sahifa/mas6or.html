@@ -54,6 +54,12 @@
   #info td:last-child{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
   #presentBtn{position:absolute;top:10px;left:10px;z-index:16;padding:8px 13px;border-radius:13px;font-size:12px;color:#e9d7bd}
   #presentBtn[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
+  #exportBox{position:absolute;top:10px;left:118px;z-index:16;display:flex;align-items:center;gap:4px;padding:4px;border-radius:15px;font-size:12px}
+  #exportBox>button{padding:6px 11px;border-radius:11px;color:#e9d7bd;font-size:12px}
+  #exportBox .kind{display:flex;gap:2px;padding:2px;border-radius:11px;background:#ffffff0a}
+  #exportBox .kind button{padding:4px 9px;border-radius:9px;font-size:11.5px;color:#cdb79a}
+  #exportBox .kind button[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
+  #exportBox .st{color:#bfa98f;font-size:11px;padding:0 6px;max-width:220px}
   #imgLayer{position:absolute;top:96px;left:10px;z-index:15;width:250px;border-radius:16px;padding:10px 12px;font-size:12px;display:grid;gap:6px}
   #imgLayer h5{margin:0;color:var(--gold2);font-size:12.5px;display:flex;align-items:center;gap:6px}
   #imgLayer h5 span{flex:1}
@@ -1336,6 +1342,63 @@ if (ADMIN) {
 }
 if (!ADMIN) ptNote.hidden = true;
 
+// ── «تصدير إلى مسطور» (Lama, 12 Dec): this page is the studio that sets the scene; the button sends it to مسطور in
+// her app «آن». Scene type: «ثلاثي الأبعاد» sends the scene itself (a .glb — everything visible except her local
+// references, which never leave this device's studio); «ثنائي الأبعاد» sends the picture the camera sees now (PNG,
+// the finished picture, without her editing shapes). مسطور keeps the last one of each on the device. ──
+const AAN = 'https://lamaalk.github.io', AAN_PAGE = AAN + '/Aan_lama/?page=mas6or&view=';
+let grab2d = null;   // set → the next frame's finished picture is taken (inside the frame, before the editing overlays)
+if (ADMIN) {
+  const box = document.createElement('div'); box.id = 'exportBox'; box.className = 'glass';
+  let kind = (() => { try { return localStorage.getItem('mas6or-export-kind') || '3d'; } catch { return '3d'; } })();
+  box.innerHTML = '<button type="button" class="go" title="يرسل المشهد إلى مسطور في تطبيق «آن»">تصدير إلى مسطور ⇢</button>'
+    + '<div class="kind" role="group" aria-label="نوعية المشهد"><button type="button" data-k="3d">ثلاثي الأبعاد</button><button type="button" data-k="2d">ثنائي الأبعاد</button></div><span class="st" role="status"></span>';
+  const st = box.querySelector('.st'), go = box.querySelector('.go');
+  const showKind = () => box.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === kind)));
+  box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; showKind(); try { localStorage.setItem('mas6or-export-kind', kind); } catch {} });
+  showKind();
+  const sceneGlb = async () => {
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+    const off = [];   // her references stay here
+    for (const o of Object.values(EDITABLE)) if (String(o.userData?.file || '').startsWith('ref:') && o.visible) { o.visible = false; off.push(o); }
+    try { return await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true, maxTextureSize: 4096 }); }
+    finally { off.forEach(o => o.visible = true); }
+  };
+  const picture = () => new Promise((res, rej) => { grab2d = { res, rej }; setTimeout(() => { if (grab2d) { grab2d = null; rej(new Error('تعذّر أخذ الصورة')); } }, 8000); });
+  const send = (data, type, name) => new Promise((res, rej) => {
+    const win = window.open(AAN_PAGE + kind, 'aan-mas6or');
+    if (!win) { rej(new Error('المتصفح منع فتح النافذة — اسمحي بالنوافذ المنبثقة')); return; }
+    let sent = false;
+    const push = () => { if (sent) return; sent = true; const buf = data.slice(0); win.postMessage({ type, name, [type === 'aan:scene' ? 'glb' : 'png']: buf }, AAN, [buf]); };
+    const onMsg = e => {
+      if (e.origin !== AAN || e.source !== win) return;
+      if (e.data?.type === 'aan:mas6or-ready') push();
+      if (e.data?.type === 'aan:scene-received') { removeEventListener('message', onMsg); clearInterval(t); res(); }
+    };
+    addEventListener('message', onMsg);
+    let n = 0; const t = setInterval(() => {   // no «ready» after 4 s (a page that was open already): send it anyway, once
+      if (win.closed || ++n > 90) { clearInterval(t); removeEventListener('message', onMsg); rej(new Error('ما وصل الرد من مسطور')); return; }
+      if (n === 4) try { push(); } catch {}
+    }, 1000);
+  });
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const name = 'مسطور · ' + new Date().toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' });
+      if (kind === '3d') {
+        st.textContent = 'تجهيز المشهد…'; const glb = await sceneGlb();
+        st.textContent = `إرسال ${(glb.byteLength / 1048576).toFixed(1)} MB…`; await send(glb, 'aan:scene', name);
+      } else {
+        st.textContent = 'أخذ الصورة…'; const png = await (await picture()).arrayBuffer();
+        st.textContent = 'إرسال الصورة…'; await send(png, 'aan:scene2d', name);
+      }
+      st.textContent = 'وصل إلى مسطور ✓';
+    } catch (e) { st.textContent = e.message || String(e); console.warn('[Mas6or] export', e); }
+    finally { go.disabled = false; }
+  };
+  document.getElementById('p3d').append(box);
+}
+
 // ── the camera's own rings and arrows (camera tab): red X, green Y, blue Z. Drag a ring and the camera turns around
 // what it looks at about that axis; drag an arrow and the camera (with its point) slides along it. «منظور أمامي» and
 // «منظور رأسي» put it straight in front of, or straight above, what it looks at. ──
@@ -1513,6 +1576,7 @@ renderer.setAnimationLoop(() => {
   }
   texels.update(camera);
   composer.render();
+  if (grab2d) { const g = grab2d; grab2d = null; renderer.domElement.toBlob(b => b ? g.res(b) : g.rej(new Error('تعذّر أخذ الصورة')), 'image/png'); }
   renderer.autoClear = false; dome.visible = selected === 'dome'; if (ADMIN && !PRESENT.on) renderer.render(camScene, camera); dome.visible = true;   // the camera shapes are for her, never in the visitors' picture if (selected) renderer.render(overlay, camera); renderer.autoClear = true;
   orthoViews.render();
   const now = performance.now(); if (now - lastLive > 200) { lastLive = now; liveCamera(); syncOutliner(); }
