@@ -11,7 +11,7 @@ import { getTarteelHtml } from '../assets/tarteel/tarteelHtml';
 export type TarteelMode = 'quran' | 'dhikr';
 
 const TITLES: Record<TarteelMode, { title: string; badge: string }> = {
-  quran: { title: 'القرآن بصوتك', badge: 'تجريبي' },
+  quran: { title: 'كليم', badge: 'تجريبي' },
   dhikr: { title: 'المسبحة الصوتية', badge: 'تحت التدريب' },
 };
 

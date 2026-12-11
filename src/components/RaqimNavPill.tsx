@@ -1,7 +1,7 @@
 /**
  * Top bar — Lama's design: the page name first (green calligraphy), then the three page marks
  * with a green line under the open page, then the page's main sections.
- *   محفوظ (كانت «مكتبة»):  آيه Flow · قرآن · القرآن بصوتك (تجريبي) · سبحة · المسبحة الصوتية (تحت التدريب) · ذكر
+ *   محفوظ (كانت «مكتبة»):  ذكر فلو · قرآن · مسبحة · كليم (التسميع)
  *   مرقوم:  (name and marks only)
  *   مسطور: + مذكرة · + Stickers · + صور · + نص  (Stickers built from the letters of her artwork)
  * Everything is placed in the coordinates of her artboard (7370 × 491) so it keeps her proportions.
@@ -14,10 +14,10 @@ import nameSahifa from '../assets/brand/nav/name-sahifa.svg?raw';
 import markLibrary from '../assets/brand/nav/mark-library.svg?raw';
 import markMarqum from '../assets/brand/nav/mark-marqum.svg?raw';
 import markSahifa from '../assets/brand/nav/mark-sahifa.svg?raw';
-import wAyahFlow from '../assets/brand/nav/w-ayahflow.svg?raw';
+// (replaced by the text «ذكر فلو») import wAyahFlow from '../assets/brand/nav/w-ayahflow.svg?raw';
 import wQuran from '../assets/brand/nav/w-quran.svg?raw';
 import wMisbaha from '../assets/brand/nav/w-misbaha.svg?raw';
-import wDhikr from '../assets/brand/nav/w-dhikr.svg?raw';
+// import wDhikr from '../assets/brand/nav/w-dhikr.svg?raw';
 
 const ART_W = 7370;
 const ART_H = 491;
@@ -79,12 +79,11 @@ const LIBRARY_SECTIONS: Array<{
   box: Box;
   label: string;
 }> = [
-  { id: 'ayah_flow', svg: wAyahFlow, box: [4432, 108, 4750, 358], label: 'آيه Flow' },
+  // Lama (Dec 2026): ذكر فلو · قرآن · مسبحة · كليم («كليم» = التسميع، كان «القرآن بصوتك»)
+  { id: 'ayah_flow', text: 'ذكر فلو', box: [4300, 120, 4880, 370], label: 'ذكر فلو' },
   { id: 'quran', svg: wQuran, box: [3842, 166, 4131, 364], label: 'قرآن' },
-  { id: 'voice_quran', text: 'القرآن بصوتك', box: [2761, 120, 3541, 370], label: 'القرآن بصوتك — تجريبي' },
-  { id: 'misbaha', svg: wMisbaha, box: [2120, 181, 2460, 342], label: 'سبحة' },
-  { id: 'voice_misbaha', text: 'المسبحة الصوتية', note: 'تحت التدريب', box: [859, 95, 1819, 395], label: 'المسبحة الصوتية — تحت التدريب' },
-  { id: 'dhikr', svg: wDhikr, box: [252, 178, 558, 359], label: 'ذكر' },
+  { id: 'misbaha', svg: wMisbaha, box: [3240, 181, 3580, 342], label: 'مسبحة' },
+  { id: 'voice_quran', text: 'كليم', box: [2620, 120, 3060, 370], label: 'كليم — التسميع' },
 ];
 
 // The add buttons moved to the sahifa's add-bar (SahifaAddBar); the top bar keeps the name and the page marks.
@@ -192,9 +191,7 @@ export const RaqimNavPill: React.FC<RaqimNavPillProps> = ({
                 aria-pressed={on}
                 title={s.label}
                 className={`${itemClass} ${
-                  s.text
-                    ? 'text-[#A8A29E] dark:text-[#78716C]'
-                    : on
+                  on
                       ? 'text-[#1A1917] dark:text-[#F3EFE6]'
                       : 'text-[#5C5C5C] dark:text-[#CFC8BC]'
                 }`}
