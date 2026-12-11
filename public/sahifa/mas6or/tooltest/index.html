@@ -129,7 +129,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <h2>معاينة سريعة ثري دي</h2>
 <div id="view"><div class="tools"><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
-<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span></div>
+<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span><span class="row"><button class="b" id="webOn" title="الغلاف كله داخل عدد محدد للمواقع، والتركيز على الواجهة، والتفاصيل في صورة النورمال">للويب</button><label class="hint" style="margin:0">حد <input id="webBudget" inputmode="numeric" style="width:54px"> بوليقون</label><select id="webFocus" title="وين يتركز التفصيل"><option value="front">الواجهة الأمامية</option><option value="outer">الوجه الخارجي كله</option></select><span class="hint" id="webInfo" style="margin:0" hidden></span></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
 <p id="stat">—</p>
 </section>
@@ -1285,7 +1285,7 @@ const Core = (() => {
       if (G) {   // grid squares, each with an X: 4 triangles around its centre; then the strip from the inner ring to the grid
         const hAt = (x, y) => (PPf.length ? partHeight(PPf, x, y) : 0) + (rel ? rel(x, y, isTop) : 0);
         const vid = new Int32Array(G.xs.length * G.ys.length).fill(-1), V = (i, j) => { const k = j * G.nx + i; if (vid[k] < 0) { const x = G.xs[i], y = G.ys[j], h = hAt(x, y); vid[k] = pos.length / 3; pos.push(x, y, isTop ? T + h : -h); } return vid[k]; };
-        const TOL = opts.adapt > 0 ? opts.adapt : 0;
+        const TOL = opts.adapt > 0 ? opts.adapt : 0, TAT = opts.adaptAt || null;   // adaptAt(x, y, isTop) → its own tolerance there (where detail matters most)
         if (!TOL) { for (let j = 0; j < G.cy; j++) for (let i = 0; i < G.cx; i++) if (G.cell[j * G.cx + i]) {
           const a = V(i, j), b = V(i + 1, j), c = V(i + 1, j + 1), d = V(i, j + 1), x = (G.xs[i] + G.xs[i + 1]) / 2, y = (G.ys[j] + G.ys[j + 1]) / 2, h = hAt(x, y), m = pos.length / 3;
           pos.push(x, y, isTop ? T + h : -h); tri(a, b, m); tri(b, c, m); tri(c, d, m); tri(d, a, m); } }
@@ -1297,12 +1297,13 @@ const Core = (() => {
           const any = (i, j, sz) => { if (i >= cx || j >= cy) return false; const i1 = Math.min(i + sz, cx), j1 = Math.min(j + sz, cy); return PS[j1 * (cx + 1) + i1] - PS[j * (cx + 1) + i1] - PS[j1 * (cx + 1) + i] + PS[j * (cx + 1) + i] > 0; };
           const leaves = [], used = new Uint8Array(NX * G.ys.length);
           const fits = (i0, j0, sz) => {   // every grid corner inside lies within TOL of the leaf's four X triangles
-            const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt((G.xs[i0] + G.xs[i0 + sz]) / 2, (G.ys[j0] + G.ys[j0 + sz]) / 2);
+            const mx = (G.xs[i0] + G.xs[i0 + sz]) / 2, my = (G.ys[j0] + G.ys[j0 + sz]) / 2, tl = TAT ? TAT(mx, my, isTop) : TOL; if (!(tl < 1e8)) return true;
+            const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt(mx, my);
             for (let j = j0; j <= j0 + sz; j++) for (let i = i0; i <= i0 + sz; i++) { const u = (i - i0) / sz - 0.5, v = (j - j0) / sz - 0.5; let z;
               // which X triangle: bottom (a b m), right (b c m), top (c d m), left (d a m); inside it the surface is a plane through its three points
               if (Math.abs(v) >= Math.abs(u)) { const e = v < 0 ? [za, zb] : [zd, zc], w = Math.abs(v) * 2; z = zm * (1 - w) + (e[0] * (0.5 - u / (2 * Math.abs(v) || 1)) + e[1] * (0.5 + u / (2 * Math.abs(v) || 1))) * w; }
               else { const e = u < 0 ? [za, zd] : [zb, zc], w = Math.abs(u) * 2; z = zm * (1 - w) + (e[0] * (0.5 - v / (2 * Math.abs(u) || 1)) + e[1] * (0.5 + v / (2 * Math.abs(u) || 1))) * w; }
-              if (Math.abs(z - HC(i, j)) > TOL) return false; }
+              if (Math.abs(z - HC(i, j)) > tl) return false; }
             return true; };
           const MAXS = 64; let S0 = 1; while (S0 < Math.max(cx, cy)) S0 *= 2;
           const visit = (i, j, sz) => { if (!any(i, j, sz)) return; if (sz === 1) { if (G.cell[j * cx + i]) leaves.push(i, j, 1); return; }
@@ -1874,13 +1875,14 @@ function rebuild() {
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
-  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0 }); }
+  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0 }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0;
-  if (ST.bake?.on && reliefFn()) {   // the same light build without relief: its edge profile is taken back out of the baked heights
+  if ((ST.bake?.on || ST.web?.on) && reliefFn()) {   // the same light build without relief: its edge profile is taken back out of the baked heights
     let flatB = null; try { flatB = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, Math.max(resEff, 2), triangulate, { fill: true, grid: true, triangulateHoles, section: sectionMM(), adapt: 0.02 }); } catch (e) {}
     bakeNormals(B, flatB); setBakeMat(true); } else setBakeMat(false);
+  if (ST.web?.on && B._web) $('#webInfo').textContent = `مربع ${fU(B._web.res, 2)} سم · سماحية الواجهة ${fU(B._web.tol, 3)} سم`;
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
@@ -2396,6 +2398,31 @@ $('#bakeTol').onchange = e => { const v = inU(e.target.value); if (isFinite(v) &
 $('#bakeSave').onclick = () => { if (!BAKE) return; BAKE.canvas.toBlob(bl => give(fname('normal.png'), bl), 'image/png'); };
 renderBake();
 
+// ── «للويب»: the whole cover inside her budget (10 000 by default). The front face (where the eye lands) keeps the finest
+// squares; everything else merges into the biggest squares it can; the edge section keeps 4 points. The baked map gives the
+// detail back. It looks for the finest grid that still fits, then the smallest tolerance on the front that fits.
+function webSection() { const s = sectionMM(); if (!s || s.length <= 4) return s; const n = s.length; return [0, 1, 2, 3].map(k => s[Math.round(k * (n - 1) / 3)]); }
+function webBuild() {
+  const W = Object.assign({ budget: 10000, focus: 'front' }, ST.web || {}), N = Math.max(1000, W.budget), rf = reliefFn(), sec = webSection(), fb = SHAPE.parts.find(p => p.id === 'front');
+  const inFocus = (x, y, top) => top && (W.focus === 'outer' || !fb || (x >= fb.x0 && x <= fb.x1 && y >= fb.y0 && y <= fb.y1));
+  const build = (res, tol) => Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, res, triangulate,
+    { fill: true, grid: true, triangulateHoles, relief: rf, section: sec, adapt: 1, adaptAt: (x, y, top) => inFocus(x, y, top) ? tol : 1e9 });
+  const tris = B => B.meshes.reduce((a, m) => a + m.idx.length / 3, 0);
+  for (const res of [2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25]) {
+    let B = build(res, 0.05); if (tris(B) <= N) { B._web = { res, tol: 0.05 }; return B; }
+    const loose = build(res, 1e7); if (tris(loose) > N) continue;   // even fully merged it is too many: a coarser grid
+    let lo = 0.05, hi = 50, best = loose, bt = 1e7;
+    for (let k = 0; k < 9; k++) { const mid = Math.sqrt(lo * hi), Bm = build(res, mid); if (tris(Bm) <= N) { best = Bm; bt = mid; hi = mid; } else lo = mid; }
+    best._web = { res, tol: bt }; return best;
+  }
+  const B = build(25, 1e7); B._web = { res: 25, tol: 1e7 }; return B;
+}
+function renderWeb() { const W = Object.assign({ on: false, budget: 10000, focus: 'front' }, ST.web || {}); $('#webOn').classList.toggle('on', W.on); $('#webBudget').value = W.budget; $('#webFocus').value = W.focus; $('#webInfo').hidden = !W.on; }
+$('#webOn').onclick = () => { ST.web = Object.assign({ budget: 10000, focus: 'front' }, ST.web || {}, { on: !ST.web?.on }); save(); renderWeb(); rebuild(); };
+$('#webBudget').onchange = e => { const v = Math.round(num(e.target.value)); if (isFinite(v)) ST.web = Object.assign({ focus: 'front' }, ST.web || {}, { budget: clamp(v, 1000, 1000000) }); save(); renderWeb(); if (ST.web?.on) rebuild(); };
+$('#webFocus').onchange = e => { ST.web = Object.assign({ budget: 10000 }, ST.web || {}, { focus: e.target.value }); save(); if (ST.web?.on) rebuild(); };
+renderWeb();
+
 
 // ══ «الورق»: the page itself — background, its effects, a vector layer that sinks into the paper, her font, binding holes, sections and leather divider tabs ══
 const PAGE_DEF = () => ({
@@ -2678,7 +2705,7 @@ function rigCover() {
       parent = b; pAbs = abs; }
   }
   rig.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(bones), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  const skeleton = new THREE.Skeleton(bones), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, normalMap: coverMat.normalMap || null });   // a baked cover carries its normal map (and its UVs) into the GLB
   for (const m of coverG.children) {
     const g = m.geometry.clone(); g.deleteAttribute('flex'); partColorsAttr(g);
     const P = g.attributes.position, si4 = new Uint16Array(P.count * 4), sw = new Float32Array(P.count * 4);
