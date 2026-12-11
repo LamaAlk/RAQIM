@@ -17,8 +17,9 @@ import { SURAHS_META } from './quranData';
  *  measured with the 1441 print's own glyph widths (QCF4), so it falls on the drawn word. */
 export type LineItem = [number, number, number, number, number];
 export type LineContent = LineItem[] | { h: number } | { b: 1 };
-/** [top, bottom, left, right] in the page's own units, then what the line holds */
-export type PageLine = [number, number, number, number, LineContent];
+/** [top, bottom, left, right] in the page's own units, then what the line holds, then — for a line of words —
+ *  each word's [left, right] measured on the drawing itself (the gaps in its ink; the drawn marker for an end) */
+export type PageLine = [number, number, number, number, LineContent, Array<[number, number]>?];
 export interface Mushaf1441Layout { v: number; w: number; h: number; pages: PageLine[][] }
 
 const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
@@ -34,7 +35,8 @@ const starts: number[] = (() => { const s: number[] = []; let n = 0; for (const 
 export const verseIndex = (surah: number, ayah: number) => starts[surah] + ayah - 1;
 export const verseTokens = (text: string) => text.split(/\s+/).filter((t) => t && t !== '۞' && t !== '۩');
 
-/** The page drawing as an object URL. The files are stored gzipped (36 MB for all 604 pages instead of 278 MB). */
+/** The page drawing as SVG text (inlined, so each word's ink can be coloured on its own: every word is one
+ *  path with data-w="surah:ayah:word"). The files are stored gzipped. */
 const svgCache = new Map<number, Promise<string>>();
 export function loadPageSvg(page: number): Promise<string> {
   let p = svgCache.get(page);
@@ -43,22 +45,23 @@ export function loadPageSvg(page: number): Promise<string> {
       const res = await fetch(url('p/' + String(page).padStart(3, '0') + '.svg.gz'));
       if (!res.ok) throw new Error('page ' + page);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      let svg: Blob;
       if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
         // still gzipped (the server did not unpack it): unpack here
         const Unzip = (globalThis as unknown as { DecompressionStream: new (f: string) => TransformStream<Uint8Array, Uint8Array> }).DecompressionStream;
         const stream = new Blob([bytes]).stream().pipeThrough(new Unzip('gzip'));
-        svg = new Blob([await new Response(stream).arrayBuffer()], { type: 'image/svg+xml' });
-      } else {
-        svg = new Blob([bytes], { type: 'image/svg+xml' });
+        return await new Response(stream).text();
       }
-      return URL.createObjectURL(svg);
+      return new TextDecoder().decode(bytes);
     })();
     p.catch(() => svgCache.delete(page));
     svgCache.set(page, p);
   }
   return p;
 }
+
+/** The ayah-end marker of the 1441 print (from the QCF4 glyphs), one per number: [path in font units, [xMin, yMin, xMax, yMax]] */
+let markersP: Promise<Record<string, [string, number[]]>> | null = null;
+export const loadMarkers = () => (markersP ||= fetch(url('markers.json')).then((r) => { if (!r.ok) throw new Error('markers'); return r.json(); }));
 
 /** letters only — for searching without the diacritics */
 export function plainArabic(s: string): string {

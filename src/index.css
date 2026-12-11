@@ -2599,9 +2599,13 @@ aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hove
 .raqim-m1441-fit{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
 .raqim-m1441-page{position:relative;overflow:hidden;width:min(100cqw,calc(100cqh * var(--r)));background:#fff;user-select:none}
 .raqim-m1441-stage{position:absolute;container-type:size}
-.raqim-m1441-img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.raqim-m1441-ink{position:absolute;inset:0;pointer-events:none}
+.raqim-m1441-svg,.raqim-m1441-svg>svg,.raqim-m1441-svg-over{position:absolute;inset:0;width:100%;height:100%;display:block}
+.raqim-m1441-svg [data-w],.raqim-m1441-svg-over path{transition:fill .2s,opacity .2s}
 .raqim-m1441-page.is-dark{background:#151515}
-.raqim-m1441-page.is-dark .raqim-m1441-img{filter:invert(.9) hue-rotate(180deg)}
+.raqim-m1441-page.is-dark .raqim-m1441-svg path:not([fill]):not([style]),.raqim-m1441-page.is-dark .raqim-m1441-svg [data-w]{fill:#E8E4DA}
+.raqim-m1441-page.is-dark .raqim-m1441-svg [fill="#dcdcdc"]{fill:#3A3A3A}
+.raqim-m1441-page.is-dark .raqim-m1441-svg [style*="fill:#ffffff"]{fill:#151515 !important}
 .raqim-m1441-wait{position:absolute;inset:8%;border-radius:6px;background:linear-gradient(90deg,#f1f1f1,#e6e6e6,#f1f1f1);background-size:200% 100%;animation:m1441w 1.4s linear infinite}
 .raqim-m1441-page.is-dark .raqim-m1441-wait{background:#222}
 @keyframes m1441w{to{background-position:-200% 0}}
@@ -2611,15 +2615,7 @@ aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hove
 .raqim-m1441-page.is-finger{touch-action:none;cursor:pointer}
 .raqim-m1441-line{position:absolute;display:flex;align-items:center;justify-content:center;overflow:visible}
 .raqim-m1441-text{display:inline-block;width:max-content;white-space:nowrap;transform-origin:center;line-height:1;color:transparent;-webkit-text-fill-color:transparent}
-.raqim-m1441-layer ::selection{background:rgba(110,110,110,.32);color:transparent}
-.raqim-m1441-w.is-marked,.raqim-m1441-end.is-marked{background:rgba(120,120,120,.22);border-radius:3px}
+/* Lama: a selection colours the words' own ink (see Mushaf1441Page), so the browser's rectangle is hidden */
+.raqim-m1441-layer ::selection{background:transparent;color:transparent}
 .raqim-m1441-w.is-pick,.raqim-m1441-end{cursor:pointer}
 .raqim-m1441-line.is-head [role=button]{cursor:pointer}
-/* finger tones: a veil of the page colour fades a word; a «lighten» tint turns its black ink green */
-.raqim-m1441-tones{position:absolute;inset:0;pointer-events:none}
-.raqim-m1441-tone{position:absolute;display:block;transition:opacity .25s,background-color .25s}
-.raqim-m1441-tone.is-ahead{background:#fff;opacity:.7}
-.raqim-m1441-tone.is-next{background:#fff;opacity:.35}
-.raqim-m1441-tone.is-read,.raqim-m1441-tone.is-done{background:#165645;mix-blend-mode:lighten} /* Lama: the text passed and read turns #165645 */
-.raqim-m1441-page.is-dark .raqim-m1441-tone.is-ahead,.raqim-m1441-page.is-dark .raqim-m1441-tone.is-next{background:#151515}
-.raqim-m1441-page.is-dark .raqim-m1441-tone.is-read,.raqim-m1441-page.is-dark .raqim-m1441-tone.is-done{background:#3E9C83;mix-blend-mode:darken}
