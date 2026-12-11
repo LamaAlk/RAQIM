@@ -3529,6 +3529,7 @@ $('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () 
 // A point at distance u from the spine's middle (across it) and z above the sheet:
 //   round, inside the spine:  φ = u / R (R = spine width / angle),   x' = c + (R + z)·sin φ,   z' = −R + (R + z)·cos φ
 //   past the spine: it carries on straight along the arc's last tangent. The surface turns by φ, so its normal does too.
+//   Last, the whole cover turns by half the angle so the far board lies flat, and sits on the table.
 function foldInfo() {
   const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); if (!(F.angle > 0.5) || !SHAPE) return null;
   const I = boardsInfo(), sp = I.sp; if (!sp) return null; const vert = I.vert, s0 = vert ? sp.y0 : sp.x0, s1 = vert ? sp.y1 : sp.x1;
@@ -3548,7 +3549,11 @@ function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y f
   const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
   g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldTurn = null; if (!Fi) return;
   const turn = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const a = Fi.vert ? P.getY(i) : P.getX(i), [a2, z2, t] = foldPoint(Fi, a, P.getZ(i)); if (Fi.vert) P.setY(i, a2); else P.setX(i, a2); P.setZ(i, z2); turn[i] = t; }
+  // then the whole cover turns so the board on the far side lies flat on the table (closed = a book lying on its back, open 90° = one board standing)
+  const h = Fi.th / 2, cb = Math.cos(h), sb = Math.sin(h), rot = (a2, z2) => [Fi.c + (a2 - Fi.c) * cb - z2 * sb, (a2 - Fi.c) * sb + z2 * cb];
+  const ref = rot(...foldPoint(Fi, Fi.c + Fi.S / 2 + 1, 0).slice(0, 2)), lift = -ref[1];
+  for (let i = 0; i < n; i++) { const a = Fi.vert ? P.getY(i) : P.getX(i), [a2, z2, t] = foldPoint(Fi, a, P.getZ(i)), [a3, z3] = rot(a2, z2);
+    if (Fi.vert) P.setY(i, a3); else P.setX(i, a3); P.setZ(i, z3 + lift); turn[i] = t - h; }
   P.needsUpdate = true; g.userData.foldTurn = turn; g.userData.foldVert = Fi.vert;
 }
 function renderFold() { const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); const s = $('#foldA'); if (!s) return; s.value = F.angle; s.nextElementSibling.textContent = Math.round(F.angle) + '°';
