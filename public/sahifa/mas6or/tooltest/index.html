@@ -153,14 +153,14 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #pfields label input{width:72px;flex:0 0 72px}
 #pfields label.tg{display:flex}
 #pfields i{font-style:normal;color:var(--mut);font-size:9px}
+.frow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;font-size:9.5px;background:#2c2c2c;border-radius:7px;padding:3px 5px;margin-top:3px}.frow .fnm{flex:1 0 100%;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.frow input[type=range]{flex:1;min-width:60px}.frow output{min-width:28px}.frow label input{width:38px;text-align:center;direction:ltr}
 .foldrow{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px}.foldrow input{flex:1;min-width:0}.foldrow output{min-width:30px}.foldrow b{font-size:10.5px;color:#e8d9b4}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;margin-top:5px;font-size:9px}
 </style>
 <h2>هيكل</h2>
 <div class="lgrid">
 <div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div>
-<div class="foldrow"><b>زاوية الطيّة</b><input type="range" id="foldA" min="0" max="180" step="1"><output></output></div>
-<div class="foldrow"><button class="b chip" data-fr="round" title="الكعب يلتف قوس واحد حول الورق، مثل الجلد">مدوّرة</button><button class="b chip" data-fr="sharp" title="الكعب مسطح والألواح تنطوي عند حوافه">حادة</button><span style="flex:1"></span><button class="b chip" data-fa="0">مفتوح</button><button class="b chip" data-fa="90">٩٠°</button><button class="b chip" data-fa="180">مقفل</button></div></div>
+<div class="foldbox"><div class="foldrow"><b>زاوية الطيّة</b><span style="flex:1"></span><button class="b chip" data-fall="open">مفتوح</button><button class="b chip" data-fall="half">نص</button><button class="b chip" data-fall="closed">مقفل</button></div><div id="foldList"></div></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
 <div class="lines"><span>خطوط فارغة لتمرير التأثير (سم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
@@ -1231,7 +1231,8 @@ const Core = (() => {
         for (let i = 0; i + 1 < br.length; i++) { const L = br[i + 1] - br[i]; if (L < 1e-6) continue; const n = Math.max(1, Math.ceil(L / g - 1e-9)); for (let k = 1; k <= n; k++) out.push(br[i] + L * k / n); } return out; };
       // one square size everywhere: exactly g × g, laid from the middle of the cover outwards, so nothing is squeezed or stretched
       const even = (a, b) => { const m = (a + b) / 2, n = Math.floor((b - m) / g + 1e-9), out = []; for (let k = -n; k <= n; k++) out.push(m + k * g); return out; };
-      const xs = opts.gridEven === false ? axis(x0, x1, opts.gridX) : even(x0, x1), ys = opts.gridEven === false ? axis(y0, y1, opts.gridY) : even(y0, y1), nx = xs.length, ny = ys.length;
+      const merge = (base, extra, lo, hi) => { if (!extra || !extra.length) return base; const all = base.concat(extra.filter(v => v > lo + 1e-6 && v < hi - 1e-6)).sort((p, q) => p - q), out = []; for (const v of all) if (!out.length || v - out[out.length - 1] > g * 0.12) out.push(v); else if (extra.includes(v)) out[out.length - 1] = v; return out; };   // extra lines (fold lines and their bends) stay exact
+      const xs = merge(opts.gridEven === false ? axis(x0, x1, opts.gridX) : even(x0, x1), opts.extraX, x0, x1), ys = merge(opts.gridEven === false ? axis(y0, y1, opts.gridY) : even(y0, y1), opts.extraY, y0, y1), nx = xs.length, ny = ys.length;
       // corners usable: inside the inner ring and clear of it (so the strip between them triangulates cleanly)
       const segs = IR.map((p, i) => [p, IR[(i + 1) % IR.length]]);
       const inside = (x, y) => { let c = false; for (const [a, b] of segs) if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) c = !c; return c; };
@@ -1300,7 +1301,7 @@ const Core = (() => {
           const any = (i, j, sz) => { if (i >= cx || j >= cy) return false; const i1 = Math.min(i + sz, cx), j1 = Math.min(j + sz, cy); return PS[j1 * (cx + 1) + i1] - PS[j * (cx + 1) + i1] - PS[j1 * (cx + 1) + i] + PS[j * (cx + 1) + i] > 0; };
           const leaves = [], used = new Uint8Array(NX * G.ys.length);
           const fits = (i0, j0, sz) => {   // every grid corner inside lies within TOL of the leaf's four X triangles
-            const mx = (G.xs[i0] + G.xs[i0 + sz]) / 2, my = (G.ys[j0] + G.ys[j0 + sz]) / 2, tl = TAT ? TAT(mx, my, isTop) : TOL; if (!(tl < 1e8)) return true;
+            const mx = (G.xs[i0] + G.xs[i0 + sz]) / 2, my = (G.ys[j0] + G.ys[j0 + sz]) / 2, tl = TAT ? TAT(mx, my, isTop, G.xs[i0], G.xs[i0 + sz], G.ys[j0], G.ys[j0 + sz]) : TOL; if (tl < 0) return false; if (!(tl < 1e8)) return true;
             const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt(mx, my);
             for (let j = j0; j <= j0 + sz; j++) for (let i = i0; i <= i0 + sz; i++) { const u = (i - i0) / sz - 0.5, v = (j - j0) / sz - 0.5; let z;
               // which X triangle: bottom (a b m), right (b c m), top (c d m), left (d a m); inside it the surface is a plane through its three points
@@ -1883,7 +1884,7 @@ function rebuild() {
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
-  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0 }); }
+  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0;
@@ -1894,6 +1895,7 @@ function rebuild() {
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); setFlexAttr(g); foldGeo(g); g.computeVertexNormals(); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
+  foldLift(coverG.children); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
@@ -2391,8 +2393,8 @@ function bakeNormals(B, flatB) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   BAKE = { tex, canvas: cv, FW, FH, AH }; return BAKE;
 }
-function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1, T = g.userData.foldTurn, V = g.userData.foldVert;   // the flat sheet's normal, turned with the fold
-  for (let i = 0; i < n.count; i++) { const t = T ? T[i] : 0, s = Math.sin(t) * z, c = Math.cos(t) * z; if (V) n.setXYZ(i, 0, s, c); else n.setXYZ(i, s, 0, c); } n.needsUpdate = true; }
+function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1, N = g.userData.foldN, V = g.userData.foldVert;   // the flat sheet's normal, turned with the folds
+  for (let i = 0; i < n.count; i++) { const s = (N ? N[i * 2] : 0) * z, c = (N ? N[i * 2 + 1] : 1) * z; if (V) n.setXYZ(i, 0, s, c); else n.setXYZ(i, s, 0, c); } n.needsUpdate = true; }
 function bakeUV(m) {   // where each vertex reads the picture
   const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], n = m.pos.length / 3, uv = new Float32Array(n * 2), { FH, AH } = BAKE, side = m.name === 'side', o = m.name === 'back' ? 0.5 : 0, band = 4 / AH;
   for (let i = 0; i < n; i++) { if (side) { uv[i * 2] = 0.25; uv[i * 2 + 1] = band / 2; continue; } uv[i * 2] = o + 0.5 * (m.pos[i * 3] - b[0]) / W; uv[i * 2 + 1] = band + (FH / AH) * (m.pos[i * 3 + 1] - b[1]) / H; }
@@ -2417,7 +2419,7 @@ function webBuild() {
   const W = Object.assign({ budget: 3000, focus: 'front' }, ST.web || {}), N = Math.max(1000, W.budget), rf = reliefFn(), sec = webSection(), fb = SHAPE.parts.find(p => p.id === 'front');
   const inFocus = (x, y, top) => top && (W.focus === 'outer' || !fb || (x >= fb.x0 && x <= fb.x1 && y >= fb.y0 && y <= fb.y1));
   const build = (res, tol) => Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, res, triangulate,
-    { fill: true, grid: true, triangulateHoles, relief: rf, section: sec, adapt: 1, adaptAt: (x, y, top) => inFocus(x, y, top) ? tol : 1e9 });
+    { fill: true, grid: true, triangulateHoles, relief: rf, section: sec, adapt: 1, ...(foldExtra() || {}), adaptAt: (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : inFocus(x, y, top) ? tol : 1e9 });
   const tris = B => B.meshes.reduce((a, m) => a + m.idx.length / 3, 0);
   for (const res of [2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25]) {
     let B = build(res, 0.05); if (tris(B) <= N) { B._web = { res, tol: 0.05 }; return B; }
@@ -3524,44 +3526,81 @@ $('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () 
   const rs = $('#hReset'), orr = rs.onclick; rs.onclick = async e => { if (rs.textContent.includes('متأكدة')) { try { localStorage.removeItem(NKEY); } catch (er) {} } return orr(e); }; }
 
 
-// ══ «زاوية الطيّة»: the cover bent at its spine, from flat open (0°) to closed (180°) ══
-// round: the spine curls as one arc (leather wrapped round the pages); sharp: the spine stays flat and the boards turn at its edges.
-// A point at distance u from the spine's middle (across it) and z above the sheet:
-//   round, inside the spine:  φ = u / R (R = spine width / angle),   x' = c + (R + z)·sin φ,   z' = −R + (R + z)·cos φ
-//   past the spine: it carries on straight along the arc's last tangent. The surface turns by φ, so its normal does too.
-//   Last, the whole cover turns by half the angle so the far board lies flat, and sits on the table.
+// ══ «زاوية الطيّة»: every fold line of the layout closes on its own — its angle, and whether it turns sharp or as a dome ══
+// The cover is a chain along the axis across the spine. The front board stays where it is (outside up); walking out from it,
+// each fold turns the rest towards the inside face:
+//   sharp: a hinge on the inside face;   dome: the turn spreads over a band of width w as an arc, radius w / angle.
+// So a closed book lies on its back: front board on top, the others folded under it; then it is lifted onto the table.
+// This happens on the full mesh (the million stage); the light builds afterwards keep extra grid lines across every bend.
+const FOLD_DEF = { a: 0, round: true, w: 10 };
+function foldLines() {   // the layout's fold lines across the chain, in order, with the parts each side
+  if (!SHAPE) return []; const I = boardsInfo(), vert = I.vert, out = [];
+  for (const f of SHAPE.folds) { const isV = Math.abs(f.x1 - f.x2) < 1e-6, isH = Math.abs(f.y1 - f.y2) < 1e-6; if (vert ? !isH : !isV) continue;
+    const at = vert ? f.y1 : f.x1; if (out.some(o => Math.abs(o.at - at) < 0.5)) continue;
+    const lo = SHAPE.parts.find(p => Math.abs((vert ? p.y1 : p.x1) - at) < 0.6), hi = SHAPE.parts.find(p => Math.abs((vert ? p.y0 : p.x0) - at) < 0.6);
+    out.push({ at, key: at.toFixed(1), name: `${lo ? lo.name : '…'} | ${hi ? hi.name : '…'}`, spine: !!(lo && lo.id === 'spine' || hi && hi.id === 'spine') }); }
+  return out.sort((p, q) => p.at - q.at);
+}
+function foldCfg(L) { return Object.assign({}, FOLD_DEF, ((ST.fold || {}).lines || {})[L.key] || {}); }
 function foldInfo() {
-  const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); if (!(F.angle > 0.5) || !SHAPE) return null;
-  const I = boardsInfo(), sp = I.sp; if (!sp) return null; const vert = I.vert, s0 = vert ? sp.y0 : sp.x0, s1 = vert ? sp.y1 : sp.x1;
-  return { th: F.angle * Math.PI / 180, round: F.round !== false, vert, c: (s0 + s1) / 2, S: Math.max(0.5, s1 - s0) };
+  if (!SHAPE) return null; const lines = foldLines().map(L => Object.assign({}, L, foldCfg(L))).filter(L => L.a > 0.5); if (!lines.length) return null;
+  const I = boardsInfo(), vert = I.vert, fx = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts.find(p => p.id === 'back') || SHAPE.parts[0];
+  const p0 = vert ? fx.y0 : fx.x0, p1 = vert ? fx.y1 : fx.x1;
+  return { vert, p0, p1, right: lines.filter(L => L.at >= p1 - 0.5), left: lines.filter(L => L.at <= p0 + 0.5) };
 }
-function foldPoint(Fi, a, z) {   // a: across the spine; returns [a', z', turn]
-  const u = a - Fi.c, sg = u < 0 ? -1 : 1, h = Fi.th / 2;
-  if (Fi.round) { const R = Fi.S / Fi.th, half = Fi.S / 2;
-    if (Math.abs(u) <= half) { const p = u / R; return [Fi.c + (R + z) * Math.sin(p), -R + (R + z) * Math.cos(p), p]; }
-    const p = sg * h, e = Math.abs(u) - half, bx = Fi.c + (R + z) * Math.sin(p), bz = -R + (R + z) * Math.cos(p);
-    return [bx + sg * e * Math.cos(h), bz - e * Math.sin(h), p]; }
-  const half = Fi.S / 2; if (Math.abs(u) <= half) return [a, z, 0];
-  const e = Math.abs(u) - half, hx = Fi.c + sg * half;   // turn round the spine's edge
-  return [hx + sg * (e * Math.cos(h) + z * Math.sin(h)), -e * Math.sin(h) + z * Math.cos(h), sg * h];
+// walking out along s from the fixed board's edge, through the folds (each: d = distance from that edge, θ, w)
+function foldWalk(folds, s, z) {
+  let px = 0, pz = 0, psi = 0, prev = 0;
+  const dir = p => [Math.cos(p), Math.sin(p)], nrm = p => [-Math.sin(p), Math.cos(p)];
+  for (const F of folds) {
+    const w = F.round ? Math.max(0.5, F.w) : 0, th = F.a * Math.PI / 180, start = F.d - w / 2;
+    if (s <= start) { const d = dir(psi), n = nrm(psi), l = s - prev; return [px + d[0] * l + n[0] * z, pz + d[1] * l + n[1] * z, psi]; }
+    { const d = dir(psi), l = start - prev; px += d[0] * l; pz += d[1] * l; }
+    if (w > 0) { const R = w / th, n0 = nrm(psi), cx = px - n0[0] * R, cz = pz - n0[1] * R;   // centre on the inside
+      if (s <= start + w) { const p2 = psi - (s - start) / R, n = nrm(p2); return [cx + n[0] * (R + z), cz + n[1] * (R + z), p2]; }
+      psi -= th; const n = nrm(psi); px = cx + n[0] * R; pz = cz + n[1] * R; prev = start + w; }
+    else { psi -= th; prev = start; }
+  }
+  const d = dir(psi), n = nrm(psi), l = s - prev; return [px + d[0] * l + n[0] * z, pz + d[1] * l + n[1] * z, psi];
 }
-function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turn for the baked normals
+function foldPoint(Fi, a, z) {   // → [a', z', normal across, normal up]
+  if (a >= Fi.p0 && a <= Fi.p1) return [a, z, 0, 1];
+  if (a > Fi.p1) { const [x, zz, psi] = foldWalk(Fi.right.map(L => Object.assign({}, L, { d: L.at - Fi.p1 })), a - Fi.p1, z); return [Fi.p1 + x, zz, -Math.sin(psi), Math.cos(psi)]; }
+  const [x, zz, psi] = foldWalk(Fi.left.slice().reverse().map(L => Object.assign({}, L, { d: Fi.p0 - L.at })), Fi.p0 - a, z); return [Fi.p0 - x, zz, Math.sin(psi), Math.cos(psi)];
+}
+function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turned normal for the baked map
   const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
-  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldTurn = null; if (!Fi) return;
-  const turn = new Float32Array(n);
-  // then the whole cover turns so the board on the far side lies flat on the table (closed = a book lying on its back, open 90° = one board standing)
-  const h = Fi.th / 2, cb = Math.cos(h), sb = Math.sin(h), rot = (a2, z2) => [Fi.c + (a2 - Fi.c) * cb - z2 * sb, (a2 - Fi.c) * sb + z2 * cb];
-  const ref = rot(...foldPoint(Fi, Fi.c + Fi.S / 2 + 1, 0).slice(0, 2)), lift = -ref[1];
-  for (let i = 0; i < n; i++) { const a = Fi.vert ? P.getY(i) : P.getX(i), [a2, z2, t] = foldPoint(Fi, a, P.getZ(i)), [a3, z3] = rot(a2, z2);
-    if (Fi.vert) P.setY(i, a3); else P.setX(i, a3); P.setZ(i, z3 + lift); turn[i] = t - h; }
-  P.needsUpdate = true; g.userData.foldTurn = turn; g.userData.foldVert = Fi.vert;
+  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
+  const N = new Float32Array(n * 2), out = new Float32Array(n * 2); let lo = 1e9;
+  for (let i = 0; i < n; i++) { const r = foldPoint(Fi, Fi.vert ? P.getY(i) : P.getX(i), P.getZ(i)); out[i * 2] = r[0]; out[i * 2 + 1] = r[1]; N[i * 2] = r[2]; N[i * 2 + 1] = r[3]; lo = Math.min(lo, r[1]); }
+  g.userData.foldLo = lo;
+  for (let i = 0; i < n; i++) { if (Fi.vert) P.setY(i, out[i * 2]); else P.setX(i, out[i * 2]); P.setZ(i, out[i * 2 + 1]); }
+  P.needsUpdate = true; g.userData.foldN = N; g.userData.foldVert = Fi.vert;
 }
-function renderFold() { const F = Object.assign({ angle: 0, round: true }, ST.fold || {}); const s = $('#foldA'); if (!s) return; s.value = F.angle; s.nextElementSibling.textContent = Math.round(F.angle) + '°';
-  $$('[data-fr]').forEach(b => b.classList.toggle('on', (b.dataset.fr === 'round') === (F.round !== false))); }
-$('#foldA').oninput = e => { ST.fold = Object.assign({ round: true }, ST.fold || {}, { angle: +e.target.value }); renderFold(); rebuildSoon(); };
-$('#foldA').onchange = () => save();
-$$('[data-fr]').forEach(b => b.onclick = () => { ST.fold = Object.assign({ angle: 0 }, ST.fold || {}, { round: b.dataset.fr === 'round' }); save(); renderFold(); rebuildSoon(); });
-$$('[data-fa]').forEach(b => b.onclick = () => { ST.fold = Object.assign({ round: true }, ST.fold || {}, { angle: +b.dataset.fa }); save(); renderFold(); rebuildSoon(); });
+function foldLift(meshes) {   // after all the parts are bent: onto the table
+  let lo = 1e9; for (const m of meshes) if (m.geometry.userData.foldN) lo = Math.min(lo, m.geometry.userData.foldLo); if (!(lo < 0)) return;
+  for (const m of meshes) { const P = m.geometry.attributes.position; if (!m.geometry.userData.foldN) continue; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) - lo); P.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }
+}
+// the light builds: extra grid lines on every fold, and across every dome; no merging over a bend
+function foldExtra() {
+  const Fi = foldInfo(); if (!Fi) return null; const xs = [];
+  for (const L of Fi.left.concat(Fi.right)) { xs.push(L.at); if (L.round) { const w = Math.max(0.5, L.w), k = Math.max(4, Math.min(24, Math.ceil(L.a / 12))); for (let i = 0; i <= k; i++) xs.push(L.at - w / 2 + w * i / k); } }
+  return Fi.vert ? { extraY: xs } : { extraX: xs };
+}
+function foldBlocks(x0, x1, y0, y1) { const Fi = foldInfo(); if (!Fi) return false; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
+// the panel: one row per fold line
+function renderFold() {
+  const box = $('#foldList'); if (!box) return; const lines = foldLines();
+  box.innerHTML = lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
+    <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>';
+  const set = (k, o) => { ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; ST.fold.lines[k] = Object.assign(foldCfg({ key: k }), o); };
+  box.querySelectorAll('[data-fa]').forEach(el => { el.oninput = () => { set(el.dataset.fa, { a: +el.value }); el.nextElementSibling.textContent = el.value + '°'; rebuildSoon(); }; el.onchange = () => save(); });
+  box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.fr.split(':'); set(k, { round: r === '1' }); save(); renderFold(); rebuildSoon(); });
+  box.querySelectorAll('[data-fw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v > 0) set(el.dataset.fw, { w: clamp(v, 0.5, 200) }); save(); renderFold(); rebuildSoon(); });
+}
+$$('[data-fall]').forEach(b => b.onclick = () => { const lines = foldLines(), m = b.dataset.fall; ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {};
+  for (const L of lines) { const C = foldCfg(L); C.a = m === 'open' ? 0 : m === 'half' ? (L.spine ? 45 : 0) : (L.spine ? 90 : 0); ST.fold.lines[L.key] = C; }   // closed: the two spine lines turn 90° each
+  save(); renderFold(); rebuildSoon(); });
 renderFold();
 
 
