@@ -3842,6 +3842,464 @@ for (const [id, k] of [['#lA1', 'a1'], ['#lA2', 'a2'], ['#lLo', 'lo'], ['#lHi', 
 // first paint, once the app is up
 setTimeout(() => { try { if (ST.emb?.img) loadGray(ST.emb.img).then(I => { if (I) { THREAD = I; rebuildSoon(); } }); texRender(); colRender(); drawFlex(); drawRelief(); drawEdge(); drawDie(); dispatchEvent(new Event('resize')); } catch (e) { console.warn('[layout]', e); } }, 0);
 
+
+// ══ «ثنائي الأبعاد»: the book as a flat, unfolded sheet designed with vectors, pictures and colours.
+//    Stage 1 — the unfolded cover. (Stage 2 the paper, stage 3 the CSS moves come later.)
+//    Everything here is new 2D tooling; the 3D tools are left exactly as they are. ══
+var F2 = { on: false, side: 'out', sel: null, undo: [], redo: [], last: null, url: new Map(), view: null, drag: null, fontsIn: false, geo: null, geoKey: '', dirty3: false, tab: 'des' };
+const FLAT = () => { const F = (ST.flat ||= {}); F.items ||= []; F.bleed ??= 3; F.guides ??= true; F.dpi ||= 300; F.xGuides ??= false; return F; };
+const FFONTS = [['Amiri', 'amiri', 'أميري (نسخ)'], ['Noto Naskh Arabic', 'noto-naskh-arabic', 'نسخ نوتو'], ['Aref Ruqaa', 'aref-ruqaa', 'رقعة'], ['Reem Kufi', 'reem-kufi', 'كوفي ريم'], ['El Messiri', 'el-messiri', 'المسيري'],
+  ['Cairo', 'cairo', 'القاهرة'], ['Tajawal', 'tajawal', 'تجوال'], ['IBM Plex Sans Arabic', 'ibm-plex-sans-arabic', 'بلكس']];
+const FBLEND = [['normal', 'عادي'], ['multiply', 'ضرب (يغمّق)'], ['screen', 'شاشة (يفتّح)'], ['overlay', 'تراكب'], ['soft-light', 'ضوء ناعم'], ['hard-light', 'ضوء حاد'], ['darken', 'الأغمق'], ['lighten', 'الأفتح'], ['color-burn', 'حرق اللون'], ['color-dodge', 'تفتيح اللون'], ['luminosity', 'الإضاءة'], ['color', 'اللون فقط']];
+const FTYPE = { fill: 'لون', grad: 'تدرّج', img: 'صورة', svg: 'فيكتور', shape: 'شكل', text: 'نص' };
+const fx = n => +(+n).toFixed(3), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// ── the sheet in display coordinates (mm, y down; the inside is seen mirrored, as the sheet turned over) ──
+function f2Geo() {
+  const F = FLAT(), key = F.bleed + '|' + F2.side;
+  if (F2.geo && F2.geoKey === key && F2.geoS === SHAPE) return F2.geo; F2.geoS = SHAPE;
+  const M = F2.side === 'in' ? -1 : 1, P = p => [M * p[0], -p[1]];
+  const out = SHAPE.pts.map(P); let bl = out;
+  if (F.bleed > 0.05) { try { const L = offsetLoops([-F.bleed])[0] || []; const c = L.filter(l => l.closed).sort((a, b) => b.pts.length - a.pts.length)[0]; if (c) bl = c.pts.map(P); } catch (e) {} }
+  const bb = bbOf(bl), ob = bbOf(out), near = (a, b) => Math.abs(a - b) < 0.6;
+  const parts = SHAPE.parts.map((q, i) => { let x0 = Math.min(M * q.x0, M * q.x1), x1 = Math.max(M * q.x0, M * q.x1), y0 = -q.y1, y1 = -q.y0;
+    const r = { i, id: q.id, name: q.name, x0, x1, y0, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    const g = F.bleed; r.c = [near(x0, ob[0]) ? x0 - g : x0, near(y0, ob[1]) ? y0 - g : y0, near(x1, ob[2]) ? x1 + g : x1, near(y1, ob[3]) ? y1 + g : y1]; return r; });
+  const folds = SHAPE.folds.map(f => [M * f.x1, -f.y1, M * f.x2, -f.y2]);
+  F2.geoKey = key; return F2.geo = { out, bl, bb, ob, parts, folds, M };
+}
+const pathD = pts => 'M' + pts.map(p => fx(p[0]) + ' ' + fx(p[1])).join('L') + 'Z';
+function f2Region(it, G) { const k = it.clip ?? 'all'; if (k === 'all') return G.bb; const q = G.parts[+k]; return q ? q.c : G.bb; }
+const f2Items = () => FLAT().items.filter(it => (it.side || 'out') === F2.side);
+
+// ── one item as SVG; href(id) gives the picture's address (a blob address on screen, a data address in the export) ──
+function f2Shape(it) {
+  const w = it.w, h = it.h, k = it.kind || 'rect', fill = it.noFill ? 'none' : it.fill || '#c9a227', st = it.sw > 0 ? ` stroke="${it.stroke || '#222'}" stroke-width="${fx(it.sw)}" stroke-linejoin="round"` : '';
+  if (k === 'ellipse') return `<ellipse cx="0" cy="0" rx="${fx(w / 2)}" ry="${fx(h / 2)}" fill="${fill}"${st}/>`;
+  if (k === 'line') return `<line x1="${fx(-w / 2)}" y1="0" x2="${fx(w / 2)}" y2="0" stroke="${it.stroke || it.fill || '#222'}" stroke-width="${fx(Math.max(0.1, it.sw || 1))}" stroke-linecap="round"/>`;
+  if (k === 'poly' || k === 'star') { const n = Math.max(3, it.n | 0 || 6), m = k === 'star' ? 2 * n : n, P = [];
+    for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / m, r = k === 'star' && i % 2 ? (it.inner ?? 0.45) : 1; P.push([Math.cos(a) * r * w / 2, Math.sin(a) * r * h / 2]); }
+    return `<path d="${pathD(P)}" fill="${fill}"${st}/>`; }
+  return `<rect x="${fx(-w / 2)}" y="${fx(-h / 2)}" width="${fx(w)}" height="${fx(h)}" rx="${fx(Math.min(it.r || 0, w / 2, h / 2))}" fill="${fill}"${st}/>`;
+}
+function f2Text(it) {
+  const L = String(it.str ?? '').split('\n'), lh = (it.lh || 1.3) * it.size, y0 = -(L.length - 1) * lh / 2, fam = it.font || 'Amiri';
+  const anc = it.align === 'right' ? 'start' : it.align === 'left' ? 'end' : 'middle';   // the lines run right to left
+  return `<text font-family="'${fam}', serif" font-size="${fx(it.size)}" font-weight="${it.bold ? 700 : 400}" fill="${it.fill || '#222'}" text-anchor="${anc}" dominant-baseline="central" direction="rtl"${it.ls ? ` letter-spacing="${fx(it.ls)}"` : ''}>`
+    + L.map((t, i) => `<tspan x="0" y="${fx(y0 + i * lh)}">${esc(t) || ' '}</tspan>`).join('') + '</text>';
+}
+function f2Item(it, G, href, defs) {
+  const R = f2Region(it, G), op = it.op ?? 1, bl = it.blend && it.blend !== 'normal' ? `mix-blend-mode:${it.blend};` : '', rx = R[0], ry = R[1], rw = R[2] - R[0], rh = R[3] - R[1];
+  let body = '', tf = '';
+  if (it.type === 'fill') body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="${it.fill || '#ffffff'}"/>`;
+  else if (it.type === 'grad') { const id = 'gr' + it.id, cx = rx + rw / 2, cy = ry + rh / 2, st = `<stop offset="0" stop-color="${it.c1 || '#1d3557'}"/><stop offset="${fx(it.mid ?? 0.5)}" stop-color="${it.cm || mixHex(it.c1 || '#1d3557', it.c2 || '#e9c46a')}" stop-opacity="${it.cm ? 1 : 1}"/><stop offset="1" stop-color="${it.c2 || '#e9c46a'}"/>`;
+    if (it.kind === 'rad') defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fx(cx + (it.ox || 0))}" cy="${fx(cy + (it.oy || 0))}" r="${fx(Math.hypot(rw, rh) / 2 * (it.rad || 1))}">${st}</radialGradient>`);
+    else { const a = (it.ang ?? 90) * Math.PI / 180, d = (Math.abs(rw * Math.cos(a)) + Math.abs(rh * Math.sin(a))) / 2, ux = Math.cos(a) * d, uy = Math.sin(a) * d;
+      defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fx(cx - ux)}" y1="${fx(cy - uy)}" x2="${fx(cx + ux)}" y2="${fx(cy + uy)}">${st}</linearGradient>`); }
+    body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="url(#${id})"/>`; }
+  else if ((it.type === 'img' || it.type === 'svg') && it.tile) { const u = href(it); if (!u) return ''; const id = 'pt' + it.id, tw = Math.max(1, it.tw || 30), th = tw * (it.ih || 1) / (it.iw || 1);
+    defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" width="${fx(tw)}" height="${fx(th)}" patternTransform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})"><image href="${u}" width="${fx(tw)}" height="${fx(th)}" preserveAspectRatio="none"/></pattern>`);
+    body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="url(#${id})"/>`; }
+  else { tf = ` transform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})${it.flip ? ' scale(-1 1)' : ''}"`;
+    if (it.type === 'img' || it.type === 'svg') { const u = href(it); if (!u) return ''; body = `<image href="${u}" x="${fx(-it.w / 2)}" y="${fx(-it.h / 2)}" width="${fx(it.w)}" height="${fx(it.h)}" preserveAspectRatio="none"/>`; }
+    else if (it.type === 'shape') body = f2Shape(it); else if (it.type === 'text') body = f2Text(it); }
+  const clip = (it.clip ?? 'all') === 'all' ? '' : ` clip-path="url(#cp${it.clip})"`;
+  return `<g${clip}><g data-id="${it.id}" class="f2it" opacity="${fx(op)}"${bl ? ` style="${bl}"` : ''}${tf}>${body}</g></g>`;
+}
+function mixHex(a, b) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) || 0), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round((v + B[i]) / 2).toString(16).padStart(2, '0')).join(''); }
+// the whole design: clip paths, the items in order, then (on screen or on request) the cut, the bleed and the folds
+function f2Doc(href, opt = {}) {
+  const G = f2Geo(), defs = [`<clipPath id="cpAll"><path d="${pathD(G.bl)}"/></clipPath>`];
+  for (const q of G.parts) defs.push(`<clipPath id="cp${q.i}"><rect x="${fx(q.c[0])}" y="${fx(q.c[1])}" width="${fx(q.c[2] - q.c[0])}" height="${fx(q.c[3] - q.c[1])}"/></clipPath>`);
+  const body = f2Items().filter(it => it.vis !== false).map(it => f2Item(it, G, href, defs)).join('');
+  let guide = '';
+  if (opt.guides) { const sw = opt.sw || 0.3;
+    guide = `<g fill="none" pointer-events="none"><path d="${pathD(G.bl)}" stroke="#e57399" stroke-width="${fx(sw * 0.8)}" stroke-dasharray="${fx(sw * 6)} ${fx(sw * 4)}"/><path d="${pathD(G.out)}" stroke="#e53935" stroke-width="${fx(sw)}"/>`
+      + G.folds.map(f => `<line x1="${fx(f[0])}" y1="${fx(f[1])}" x2="${fx(f[2])}" y2="${fx(f[3])}" stroke="#1e88e5" stroke-width="${fx(sw)}" stroke-dasharray="${fx(sw * 5)} ${fx(sw * 3)}"/>`).join('')
+      + (opt.names ? G.parts.map(q => { const w = q.x1 - q.x0, h = q.y1 - q.y0, thin = w < h * 0.25, fs = Math.min(9, (thin ? h : w) / 7);
+        return `<text x="${fx(q.cx)}" y="${fx(q.cy)}" font-size="${fx(fs)}" fill="#1e88e5" fill-opacity="0.45" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Arabic, sans-serif"${thin ? ` transform="rotate(-90 ${fx(q.cx)} ${fx(q.cy)})"` : ''}>${esc(q.name)}</text>`; }).join('') : '') + '</g>'; }
+  return { G, defs: defs.join(''), body: `<g clip-path="url(#cpAll)" style="isolation:isolate">${opt.paper ? `<path d="${pathD(G.bl)}" fill="#ffffff"/>` : ''}${body}</g>`, guide };
+}
+
+// ── pictures: kept in the browser's database, shown from blob addresses ──
+async function f2Load(it) {
+  if (!(it.type === 'img' || it.type === 'svg')) return; const k = it.src; if (!k || F2.url.has(k + (it.tint || ''))) return;
+  const v = await idbGet(k); if (!v) return;
+  if (it.type === 'svg') { const t = it.tint ? f2Tint(v, it.tint) : v; F2.url.set(k + (it.tint || ''), URL.createObjectURL(new Blob([t], { type: 'image/svg+xml' }))); }
+  else F2.url.set(k, URL.createObjectURL(v));
+}
+const f2Href = it => F2.url.get(it.src + (it.type === 'svg' ? it.tint || '' : ''));
+function f2Tint(svg, c) {   // every painted colour becomes the one colour (none and url() stay)
+  const keep = v => /^(none|transparent|currentColor|url\()/i.test(v.trim());
+  return svg.replace(/(fill|stroke)\s*=\s*"([^"]*)"/g, (m, a, v) => keep(v) ? m : `${a}="${c}"`).replace(/(fill|stroke)\s*:\s*([^;"}]+)/g, (m, a, v) => keep(v) ? m : `${a}:${c}`)
+    .replace(/<svg\b/, `<svg fill="${c}"`);
+}
+function svgSize(t) { const d = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement; let w = parseFloat(d.getAttribute('width')), h = parseFloat(d.getAttribute('height'));
+  const vb = (d.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number); if (vb.length === 4 && vb[2] > 0) { if (!(w > 0) || /%/.test(d.getAttribute('width') || '')) w = vb[2]; if (!(h > 0) || /%/.test(d.getAttribute('height') || '')) h = vb[3]; }
+  if (!d.getAttribute('viewBox') && w > 0 && h > 0) t = t.replace(/<svg\b/, `<svg viewBox="0 0 ${w} ${h}"`);
+  return { w: w > 0 ? w : 100, h: h > 0 ? h : 100, t: t.replace(/<svg\b([^>]*?)\spreserveAspectRatio="[^"]*"/, '<svg$1').replace(/<svg\b([^>]*?)\swidth="[^"]*"/, '<svg$1').replace(/<svg\b([^>]*?)\sheight="[^"]*"/, '<svg$1').replace(/<svg\b/, '<svg preserveAspectRatio="none"') }; }
+
+// ── the screen ──
+const F2CSS = `
+#m3d2d{display:flex;gap:0;margin-inline-end:8px;border:1px solid #4a4a4a;border-bottom:0;border-radius:9px 9px 0 0;overflow:hidden;align-self:stretch}
+#m3d2d button{background:var(--pn2);border:0;color:var(--mut);font-weight:600;font-size:11px;font-family:inherit;padding:3px 11px;cursor:pointer}
+#m3d2d button.on{background:#2e4a5a;color:#fff}
+body.m2d .topbar>.ttab:not(#fileBtn){display:none}
+#s2D{height:calc(100vh - 30px);display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:6px;padding:0 8px 6px;box-sizing:border-box}
+#s2D[hidden]{display:none}
+#f2Main{display:flex;flex-direction:column;min-height:0;background:var(--pn);border-radius:0 0 14px 14px;padding:6px}
+#f2Head{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+#f2Head .stage{background:#2b2b2b;border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:10px;color:var(--mut)}
+#f2Head .stage.on{border-color:#7fc4e0;color:#fff;background:#24414e}
+#f2Head .stage[disabled]{opacity:.45;cursor:default}
+#f2Head .sp{flex:1}
+#f2Cv{flex:1 1 0;min-height:0;position:relative;border-radius:10px;overflow:hidden;background:#5b5b5b;background-image:linear-gradient(45deg,#555 25%,transparent 25%,transparent 75%,#555 75%),linear-gradient(45deg,#555 25%,transparent 25%,transparent 75%,#555 75%);background-size:16px 16px;background-position:0 0,8px 8px;touch-action:none}
+#f2Cv svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#f2Empty{position:absolute;inset:auto 0 14px;text-align:center;color:#eee;font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000}
+#f2Foot{display:flex;gap:8px;font-size:9.5px;color:var(--mut);margin-top:4px;direction:rtl}
+#f2Side{display:flex;flex-direction:column;min-height:0;background:var(--pn);border-radius:0 0 14px 14px;padding:6px;gap:5px}
+#f2Tabs{display:flex;gap:3px}#f2Tabs button{flex:1}
+.f2p{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:auto}
+.f2p[hidden]{display:none!important}
+.f2add{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.f2add .b{font-size:9.5px;padding:2px 2px;min-height:24px}
+#f2Layers{flex:0 1 auto;max-height:34%;min-height:54px;overflow:auto;background:#2a2a2a;border-radius:9px;padding:3px;display:flex;flex-direction:column;gap:2px}
+.f2l{display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:7px;font-size:10px;cursor:pointer;border:1px solid transparent}
+.f2l:hover{background:#363636}.f2l.on{border-color:#7fc4e0;background:#24414e}
+.f2l .sw{width:16px;height:16px;border-radius:4px;border:1px solid #777;flex:none;background-size:cover;background-position:center}
+.f2l .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f2l .ic{background:none;border:0;color:#bbb;cursor:pointer;padding:0 2px;font-size:11px}
+.f2l .ic.off{opacity:.35}
+#f2Props{flex:1 1 auto;min-height:0;overflow:auto;background:#2a2a2a;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:4px}
+.f2r{display:flex;align-items:center;gap:5px;font-size:10px}
+.f2r>span:first-child{flex:0 0 62px;color:var(--mut)}
+.f2r input[type=range]{flex:1;min-width:0;accent-color:#7fc4e0}
+.f2r input[type=number],.f2r input[type=text]{width:58px;direction:ltr;text-align:center}
+.f2r input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.f2r select{flex:1;min-width:0}
+.f2r output{min-width:30px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+.f2r .b,.f2btns .b{font-size:9.5px;min-height:20px;padding:1px 6px}
+.f2btns{display:flex;flex-wrap:wrap;gap:3px}
+#f2Props textarea{width:100%;box-sizing:border-box;min-height:42px;resize:vertical;background:#1f1f1f;color:#fff;border:1px solid var(--line);border-radius:7px;font:12px 'Amiri',serif;padding:3px}
+.f2h{font-weight:700;font-size:10.5px;color:#cfe8f3;margin-top:2px}
+#f2Lay{gap:4px}
+.f2note{font-size:9px;color:var(--mut)}
+`;
+function f2Mount() {
+  const st = document.createElement('style'); st.textContent = F2CSS; document.head.appendChild(st);
+  const sw = document.createElement('div'); sw.id = 'm3d2d'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'نوع الكتاب');
+  sw.innerHTML = '<button data-m="3d" class="on" title="الكتاب كمجسم: تضاريس وبوليقونز">ثلاثي الأبعاد</button><button data-m="2d" title="الكتاب كتصميم مسطح: فيكتور وصور وألوان">ثنائي الأبعاد</button>';
+  const fm = $('.topbar .filemenu'); fm.after(sw);
+  const m = document.createElement('main'); m.id = 's2D'; m.hidden = true; m.setAttribute('role', 'tabpanel');
+  m.innerHTML = `<section id="f2Main">
+  <div id="f2Head"><button class="stage on" data-stage="1">١ الغلاف المفرود</button><button class="stage" disabled title="المرحلة الثانية">٢ الورق</button><button class="stage" disabled title="المرحلة الثالثة">٣ الحركات CSS</button>
+  <span class="sp"></span><span class="f2btns"><button class="b chip" data-side="out">الوجه الخارجي</button><button class="b chip" data-side="in">الوجه الداخلي</button></span>
+  <button class="b chip" id="f2Gd" title="خطوط القص والطي وأسماء الأجزاء">الخطوط</button><button class="b chip" id="f2Fit" title="ملاءمة الغلاف في الشاشة">ملاءمة</button></div>
+  <div id="f2Cv"><svg id="f2Svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="f2Empty"></div></div>
+  <div id="f2Foot"><span id="f2Size"></span><span id="f2Info"></span></div></section>
+  <aside id="f2Side"><div id="f2Tabs" role="tablist"><button class="b chip" data-ft="lay">الهيكل</button><button class="b chip on" data-ft="des">التصميم</button><button class="b chip" data-ft="exp">التصدير</button></div>
+  <div class="f2p" id="f2Lay" hidden></div>
+  <div class="f2p" id="f2Des"><div class="f2add">
+   <button class="b" data-add="fill" title="لون يملأ الغلاف أو جزءاً منه">لون</button><button class="b" data-add="grad" title="تدرّج لونين">تدرّج</button><button class="b" data-add="img" title="صورة (PNG/JPG/WebP)">صورة…</button><button class="b" data-add="svg" title="ملف فيكتور SVG">فيكتور…</button><button class="b" data-add="text">نص</button>
+   <button class="b" data-add="rect">مستطيل</button><button class="b" data-add="ellipse">دائرة</button><button class="b" data-add="star">نجمة</button><button class="b" data-add="poly">مضلّع</button><button class="b" data-add="line">خط</button></div>
+   <div id="f2Layers"></div><div id="f2Props"></div></div>
+  <div class="f2p" id="f2Exp" hidden></div>
+  <input type="file" id="f2Img" accept="image/png,image/jpeg,image/webp,image/gif" hidden><input type="file" id="f2Svgf" accept=".svg,image/svg+xml" hidden></aside>`;
+  $('#sNote').after(m);
+  sw.onclick = e => { const b = e.target.closest('[data-m]'); if (b) f2Mode(b.dataset.m === '2d'); };
+}
+
+// ── switching between the two kinds of book ──
+let f2LayHome = null;
+function f2Mode(on) {
+  if (on === F2.on) return; F2.on = on; try { localStorage.setItem('kitab-mode', on ? '2d' : '3d'); } catch (e) {}
+  $$('#m3d2d button').forEach(b => b.classList.toggle('on', (b.dataset.m === '2d') === on)); document.body.classList.toggle('m2d', on);
+  if (on) { for (const s of ['#sBunya', '#sPage', '#sZina', '#sNote']) $(s).hidden = true; $('#s2D').hidden = false; f2Fonts(); f2LayIn(); F2.view = null; f2Draw(); f2Panel(); histBtns(); }
+  else { f2LayOut(); $('#s2D').hidden = true; showSection('#sBunya'); if (F2.dirty3) { F2.dirty3 = false; rebuild(); } dispatchEvent(new Event('resize')); histBtns(); }
+}
+function f2LayIn() { const p = $('#pLay'); if (!p) return; f2LayHome = [p.parentNode, p.nextSibling]; $('#f2Lay').appendChild(p); }
+function f2LayOut() { const p = $('#pLay'); if (p && f2LayHome) f2LayHome[0].insertBefore(p, f2LayHome[1]); f2LayHome = null; }
+function f2Fonts() { if (F2.fontsIn) return; F2.fontsIn = true;
+  for (const [, pkg] of FFONTS) for (const w of [400, 700]) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}/${w}.css`; document.head.appendChild(l); }
+  document.fonts?.ready.then(() => setTimeout(() => { if (F2.on) { f2Draw(); } }, 300)); }
+
+// while in 2D, a change of structure only redraws the sheet; the heavy 3D build waits until she goes back
+{ const r3 = rebuild; rebuild = function () { if (!F2.on) return r3.apply(this, arguments); makeShape(); F2.dirty3 = true; $('#busy').hidden = true;
+    const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } f2Draw(); f2Panel(); }; }
+
+// ── drawing ──
+function f2Fit() { const G = f2Geo(), b = G.bb, pad = Math.max(b[2] - b[0], b[3] - b[1]) * 0.06; F2.view = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad]; }
+function f2Draw() {
+  if (!F2.on || !SHAPE) return; const F = FLAT(); if (!F2.view) f2Fit();
+  const d = f2Doc(f2Href, { guides: F.guides, names: true, paper: true, sw: f2Px(1.2) }), svg = $('#f2Svg'), v = F2.view;
+  svg.setAttribute('viewBox', v.map(fx).join(' '));
+  svg.innerHTML = `<defs>${d.defs}</defs><path d="${pathD(d.G.bl)}" fill="#000" opacity=".35" transform="translate(${fx(f2Px(3))} ${fx(f2Px(4))})" filter="none"/>${d.body}${d.guide}<g id="f2Sel"></g>`;
+  const its = f2Items(); $('#f2Empty').textContent = its.length ? '' : 'ابدئي من «التصميم»: لون أو تدرّج للخلفية، ثم صورة أو فيكتور أو نص. اسحبي الصور وملفات SVG هنا مباشرة.';
+  const G = d.G; $('#f2Size').textContent = `الغلاف المفرود ${fU(G.ob[2] - G.ob[0], 2)} × ${fU(G.ob[3] - G.ob[1], 2)} ${UL} · مع الزيادة ${fU(G.bb[2] - G.bb[0], 2)} × ${fU(G.bb[3] - G.bb[1], 2)} ${UL}`;
+  $$('#f2Head [data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === F2.side)); $('#f2Gd').classList.toggle('on', !!F.guides);
+  f2SelDraw();
+}
+const f2Px = n => { const svg = $('#f2Svg'), r = svg?.getBoundingClientRect(), v = F2.view; if (!r || !r.width || !v) return n * 0.5; return n * Math.max(v[2] / r.width, v[3] / r.height); };
+const f2Find = id => FLAT().items.find(it => it.id === id);
+const f2Movable = it => it && !(it.type === 'fill' || it.type === 'grad' || ((it.type === 'img' || it.type === 'svg') && it.tile));
+function f2Box(it) {   // the item's own box (before its turn), in its own coordinates
+  if (it.type === 'text') { const el = $(`#f2Svg [data-id="${it.id}"] text`); if (el) { try { const b = el.getBBox(); if (b.width) return [b.x, b.y, b.width, b.height]; } catch (e) {} } const n = String(it.str || '').split('\n').length; return [-it.size * 2, -n * it.size * 0.65, it.size * 4, n * it.size * 1.3]; }
+  if (it.type === 'shape' && it.kind === 'line') return [-it.w / 2, -Math.max(it.sw || 1, f2Px(6)) / 2, it.w, Math.max(it.sw || 1, f2Px(6))];
+  return [-it.w / 2, -it.h / 2, it.w, it.h];
+}
+function f2SelDraw() {
+  const g = $('#f2Sel'); if (!g) return; const it = f2Find(F2.sel); g.innerHTML = ''; if (!it || it.vis === false || (it.side || 'out') !== F2.side) return;
+  const k = f2Px(1), G = f2Geo();
+  if (!f2Movable(it)) { const R = f2Region(it, G); g.innerHTML = `<rect x="${fx(R[0])}" y="${fx(R[1])}" width="${fx(R[2] - R[0])}" height="${fx(R[3] - R[1])}" fill="none" stroke="#7fc4e0" stroke-width="${fx(k * 2)}" stroke-dasharray="${fx(k * 6)} ${fx(k * 4)}" pointer-events="none"/>`; return; }
+  const [bx, by, bw, bh] = f2Box(it), hs = k * 9, H = [];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) { if (it.type === 'text' && (sx === 0 || sy === 0)) continue; if (it.type === 'shape' && it.kind === 'line' && sy !== 0) continue;
+    const x = bx + bw * (sx + 1) / 2, y = by + bh * (sy + 1) / 2; H.push(`<rect data-h="${sx},${sy}" x="${fx(x - hs / 2)}" y="${fx(y - hs / 2)}" width="${fx(hs)}" height="${fx(hs)}" rx="${fx(hs * 0.2)}" fill="#fff" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" style="cursor:${sx && sy ? (sx * sy > 0 ? 'nwse' : 'nesw') : sx ? 'ew' : 'ns'}-resize"/>`); }
+  const ry = by - k * 26;
+  g.innerHTML = `<g transform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})"><rect x="${fx(bx)}" y="${fx(by)}" width="${fx(bw)}" height="${fx(bh)}" fill="none" stroke="#2a8fbf" stroke-width="${fx(k * 1.6)}" pointer-events="none"/>`
+    + `<line x1="0" y1="${fx(by)}" x2="0" y2="${fx(ry)}" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" pointer-events="none"/><circle data-h="rot" cx="0" cy="${fx(ry)}" r="${fx(hs * 0.6)}" fill="#fff" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" style="cursor:grab"/>${H.join('')}</g><g id="f2Snap"></g>`;
+}
+
+// ── pointer: select, move (with snapping), scale from the opposite corner, turn; empty space pans; the wheel zooms ──
+function f2Pt(e) { const svg = $('#f2Svg'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+function f2Bind() {
+  const cv = $('#f2Cv'), svg = $('#f2Svg');
+  svg.addEventListener('pointerdown', e => {
+    if (e.button === 1 || e.button === 2) { e.preventDefault(); F2.drag = { mode: 'pan', p: [e.clientX, e.clientY], v: F2.view.slice() }; svg.setPointerCapture(e.pointerId); return; }
+    const h = e.target.closest('[data-h]'), P = f2Pt(e), it0 = f2Find(F2.sel);
+    if (h && it0) { F2.drag = { mode: h.dataset.h === 'rot' ? 'rot' : 'scale', h: h.dataset.h, it: it0, p0: P, o: JSON.parse(JSON.stringify(it0)), box: f2Box(it0), moved: false }; svg.setPointerCapture(e.pointerId); return; }
+    const g = e.target.closest('[data-id]'), it = g && f2Find(g.dataset.id);
+    if (it && !it.lock) { if (F2.sel !== it.id) { F2.sel = it.id; f2Panel(); } f2SelDraw();
+      if (f2Movable(it)) { F2.drag = { mode: 'move', it, p0: P, o: { x: it.x, y: it.y }, moved: false }; svg.setPointerCapture(e.pointerId); return; } }
+    else if (!it) { if (F2.sel) { F2.sel = null; f2Panel(); f2SelDraw(); } }
+    F2.drag = { mode: 'pan', p: [e.clientX, e.clientY], v: F2.view.slice() }; svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+  svg.addEventListener('pointermove', e => { const D = F2.drag; if (!D) return;
+    if (D.mode === 'pan') { const r = svg.getBoundingClientRect(), s = Math.max(D.v[2] / r.width, D.v[3] / r.height); F2.view = [D.v[0] - (e.clientX - D.p[0]) * s, D.v[1] - (e.clientY - D.p[1]) * s, D.v[2], D.v[3]]; svg.setAttribute('viewBox', F2.view.map(fx).join(' ')); return; }
+    const P = f2Pt(e), it = D.it; D.moved = true;
+    if (D.mode === 'move') { let x = D.o.x + P[0] - D.p0[0], y = D.o.y + P[1] - D.p0[1]; if (!e.altKey) [x, y] = f2Snap(x, y); it.x = x; it.y = y; }
+    else if (D.mode === 'rot') { let a = Math.atan2(P[1] - it.y, P[0] - it.x) * 180 / Math.PI + 90; if (e.shiftKey) a = Math.round(a / 15) * 15; else { const r = Math.round(a / 90) * 90; if (Math.abs(a - r) < 3) a = r; } it.rot = ((a % 360) + 540) % 360 - 180; }
+    else f2Scale(D, P, e);
+    const g = $(`#f2Svg [data-id="${it.id}"]`); if (g && f2Movable(it)) g.setAttribute('transform', `translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})${it.flip ? ' scale(-1 1)' : ''}`);
+    if (D.mode === 'scale' && g) { const o = it.type === 'text' ? null : g.firstElementChild; if (it.type === 'text' || it.type === 'shape') { const R = f2Item(it, f2Geo(), f2Href, []); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'); t.innerHTML = R; const ng = t.querySelector('[data-id]'); if (ng) g.innerHTML = ng.innerHTML; }
+      else if (o) { o.setAttribute('x', fx(-it.w / 2)); o.setAttribute('y', fx(-it.h / 2)); o.setAttribute('width', fx(it.w)); o.setAttribute('height', fx(it.h)); } }
+    f2SelDraw(); if (D.mode === 'move') f2SnapDraw(); f2Info(it);
+  });
+  const up = e => { const D = F2.drag; F2.drag = null; if (!D) return; if (D.mode !== 'pan' && D.moved) { f2Commit(); f2Draw(); f2Panel(); } else if (D.mode === 'pan') f2SelDraw(); };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('wheel', e => { e.preventDefault(); const P = f2Pt(e), k = Math.exp(e.deltaY * 0.0015), v = F2.view; F2.view = [P[0] - (P[0] - v[0]) * k, P[1] - (P[1] - v[1]) * k, v[2] * k, v[3] * k]; f2Draw(); }, { passive: false });
+  svg.addEventListener('dblclick', e => { const g = e.target.closest('[data-id]'), it = g && f2Find(g.dataset.id); if (it?.type === 'text') { F2.sel = it.id; f2Panel(); setTimeout(() => $('#f2Props textarea')?.focus(), 30); } });
+  cv.addEventListener('dragover', e => e.preventDefault());
+  cv.addEventListener('drop', async e => { e.preventDefault(); const P = f2Pt(e); for (const f of e.dataTransfer.files) await f2AddFile(f, P); });
+  new ResizeObserver(() => { if (F2.on) f2Draw(); }).observe(cv);
+}
+function f2Snap(x, y) {
+  const G = f2Geo(), t = f2Px(7), xs = [0, ...G.parts.map(q => q.cx), ...G.folds.map(f => f[0])], ys = [(G.ob[1] + G.ob[3]) / 2, ...G.parts.map(q => q.cy)];
+  F2.snap = [null, null]; let bx = t, by = t;
+  for (const v of xs) if (Math.abs(x - v) < bx) { bx = Math.abs(x - v); F2.snap[0] = v; }
+  for (const v of ys) if (Math.abs(y - v) < by) { by = Math.abs(y - v); F2.snap[1] = v; }
+  return [F2.snap[0] ?? x, F2.snap[1] ?? y];
+}
+function f2SnapDraw() { const g = $('#f2Snap'); if (!g) return; const v = F2.view, k = f2Px(1), s = F2.snap || [];
+  g.innerHTML = (s[0] != null ? `<line x1="${fx(s[0])}" y1="${fx(v[1])}" x2="${fx(s[0])}" y2="${fx(v[1] + v[3])}" stroke="#ff4fa3" stroke-width="${fx(k)}" pointer-events="none"/>` : '') + (s[1] != null ? `<line x1="${fx(v[0])}" y1="${fx(s[1])}" x2="${fx(v[0] + v[2])}" y2="${fx(s[1])}" stroke="#ff4fa3" stroke-width="${fx(k)}" pointer-events="none"/>` : ''); }
+function f2Scale(D, P, e) {
+  const it = D.it, o = D.o, [bx, by, bw, bh] = D.box, [sx, sy] = D.h.split(',').map(Number), a = (o.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const toL = (X, Y) => { const dx = X - o.x, dy = Y - o.y; return [dx * c + dy * s, -dx * s + dy * c]; }, toW = (u, v) => [o.x + u * c - v * s, o.y + u * s + v * c];
+  const L = toL(P[0], P[1]), ox = sx ? bx + bw * (1 - sx) / 2 : 0, oy = sy ? by + bh * (1 - sy) / 2 : 0;   // the fixed side
+  const keep = it.type === 'text' || ((it.type === 'img' || it.type === 'svg') ? !e.shiftKey : e.shiftKey) && sx && sy;
+  let fx_ = sx ? Math.max(0.02, (L[0] - ox) / (bw * sx)) : 1, fy = sy ? Math.max(0.02, (L[1] - oy) / (bh * sy)) : 1;
+  if (keep) { const f = sx && sy ? Math.max(fx_, fy) : sx ? fx_ : fy; fx_ = fy = f; }
+  // the box scales about the item's own origin, so the origin moves by fixed·(1 − f) to keep the fixed side where it was
+  const cxL = sx ? ox * (1 - fx_) : 0, cyL = sy ? oy * (1 - fy) : 0;
+  const W = toW(cxL, cyL); it.x = W[0]; it.y = W[1];
+  if (it.type === 'text') it.size = Math.max(0.5, o.size * fx_);
+  else { it.w = Math.max(0.5, o.w * fx_); if (!(it.type === 'shape' && it.kind === 'line')) it.h = Math.max(0.5, o.h * fy); }
+}
+function f2Info(it) { $('#f2Info').textContent = it ? `${FTYPE[it.type]} · ${fU(it.x - 0, 2)}، ${fU(-it.y, 2)} ${UL}${it.w ? ` · ${fU(it.w, 2)} × ${fU(it.h, 2)}` : ''}${it.rot ? ` · ${Math.round(it.rot)}°` : ''}` : ''; }
+
+// ── steps back and forward (only the design; the structure keeps its own steps) ──
+function f2Commit() { const j = JSON.stringify(FLAT().items); if (F2.last != null && F2.last !== j) { F2.undo.push(F2.last); if (F2.undo.length > 80) F2.undo.shift(); F2.redo = []; } F2.last = j; save(); histBtns(); }
+function f2Step(from, to) { if (!from.length) return; to.push(JSON.stringify(FLAT().items)); const j = from.pop(); FLAT().items = JSON.parse(j); F2.last = j; if (!f2Find(F2.sel)) F2.sel = null; save(); Promise.all(FLAT().items.map(f2Load)).then(() => { f2Draw(); f2Panel(); }); histBtns(); }
+{ const hb = histBtns; histBtns = function () { if (!F2.on) return hb(); const u = $('#hUndo'), r = $('#hRedo'); if (u) u.disabled = !F2.undo.length; if (r) r.disabled = !F2.redo.length; }; }
+
+// ── adding ──
+function f2Place() { const G = f2Geo(), q = G.parts.find(p => p.id === 'front') || null; return q ? { x: q.cx, y: q.cy, clip: String(q.i), w: q.x1 - q.x0, h: q.y1 - q.y0 } : { x: 0, y: 0, clip: 'all', w: G.ob[2] - G.ob[0], h: G.ob[3] - G.ob[1] }; }
+function f2Push(it) { it.id = uid(); it.side = F2.side; it.op ??= 1; FLAT().items.push(it); F2.sel = it.id; f2Commit(); f2Draw(); f2Panel(); }
+function f2Add(k) {
+  const P = f2Place(), m = Math.min(P.w, P.h);
+  if (k === 'fill') return f2Push({ type: 'fill', fill: '#f1e9d8', clip: 'all' });
+  if (k === 'grad') return f2Push({ type: 'grad', c1: '#16324f', c2: '#b8873b', ang: 90, kind: 'lin', clip: 'all' });
+  if (k === 'img') return $('#f2Img').click(); if (k === 'svg') return $('#f2Svgf').click();
+  if (k === 'text') return f2Push({ type: 'text', str: 'عنوان الكتاب', font: 'Amiri', size: Math.max(4, m * 0.09), bold: true, fill: '#1d1d1d', x: P.x, y: P.y - P.h * 0.2, rot: 0, clip: 'all' });
+  const sz = m * 0.35; f2Push({ type: 'shape', kind: k, w: k === 'line' ? m * 0.6 : sz, h: sz, fill: '#b8873b', stroke: '#3b2a12', sw: k === 'line' ? 0.8 : 0, n: k === 'star' ? 8 : 6, inner: 0.5, x: P.x, y: P.y, rot: 0, clip: 'all' });
+}
+async function f2AddFile(f, at) {
+  const P = f2Place(), isSvg = /svg/.test(f.type) || /\.svg$/i.test(f.name), key = 'flat-' + uid() + uid();
+  let it;
+  if (isSvg) { const s = svgSize(await f.text()); await idbSet(key, s.t); it = { type: 'svg', src: key, iw: s.w, ih: s.h, name: f.name.replace(/\.svg$/i, '') }; }
+  else { if (!/^image\//.test(f.type)) return; const bmp = await createImageBitmap(f); await idbSet(key, f); it = { type: 'img', src: key, iw: bmp.width, ih: bmp.height, name: f.name.replace(/\.[a-z0-9]+$/i, '') }; bmp.close?.(); }
+  const k = Math.min(P.w * 0.8 / it.iw, P.h * 0.8 / it.ih); Object.assign(it, { w: it.iw * k, h: it.ih * k, x: at ? at[0] : P.x, y: at ? at[1] : P.y, rot: 0, clip: 'all', tw: Math.min(P.w, P.h) / 4 });
+  await f2Load(it); f2Push(it);
+}
+
+// ── the strip: layers, the selected item's settings, the structure, the export ──
+function f2Thumb(it) {
+  if (it.type === 'fill') return `background:${it.fill}`; if (it.type === 'grad') return `background:linear-gradient(${(it.ang ?? 90) + 90}deg,${it.c1},${it.c2})`;
+  if (it.type === 'img' || it.type === 'svg') { const u = f2Href(it); return u ? `background-image:url(${u});background-color:#fff` : ''; }
+  if (it.type === 'text') return `background:#fff;color:${it.fill}`; return `background:${it.noFill ? 'transparent' : it.fill};border-color:${it.stroke || '#777'}`;
+}
+function f2Name(it) { const G = f2Geo(), cl = (it.clip ?? 'all') === 'all' ? '' : ' · ' + (G.parts[+it.clip]?.name || ''); return (it.type === 'text' ? '«' + String(it.str || '').split('\n')[0].slice(0, 18) + '»' : it.name || FTYPE[it.type] + (it.type === 'shape' ? ' ' + ({ rect: 'مستطيل', ellipse: 'دائرة', star: 'نجمة', poly: 'مضلّع', line: 'خط' }[it.kind] || '') : '')) + cl; }
+function f2Panel() {
+  if (!F2.on || !SHAPE) return; const its = f2Items(), L = $('#f2Layers');
+  L.innerHTML = its.length ? its.slice().reverse().map(it => `<div class="f2l${it.id === F2.sel ? ' on' : ''}" data-l="${it.id}" draggable="true"><span class="sw" style="${f2Thumb(it)}">${it.type === 'text' ? '<b style="font-size:9px;display:block;text-align:center;line-height:14px">ن</b>' : ''}</span><span class="nm">${esc(f2Name(it))}</span>`
+    + `<button class="ic${it.vis === false ? ' off' : ''}" data-v="${it.id}" title="إظهار/إخفاء">◉</button><button class="ic${it.lock ? '' : ' off'}" data-k="${it.id}" title="قفل">🔒</button></div>`).join('') : '<div class="f2note" style="padding:6px">لا توجد طبقات بعد</div>';
+  L.querySelectorAll('[data-l]').forEach(r => { r.onclick = e => { if (e.target.closest('.ic')) return; F2.sel = r.dataset.l; f2Panel(); f2SelDraw(); f2Info(f2Find(F2.sel)); };
+    r.ondragstart = e => { e.dataTransfer.setData('text/f2', r.dataset.l); }; r.ondragover = e => e.preventDefault();
+    r.ondrop = e => { e.preventDefault(); const a = e.dataTransfer.getData('text/f2'), b = r.dataset.l; if (!a || a === b) return; const A = FLAT().items, ia = A.findIndex(x => x.id === a), [m] = A.splice(ia, 1), ib = A.findIndex(x => x.id === b); A.splice(ib + 1, 0, m); f2Commit(); f2Draw(); f2Panel(); }; });
+  L.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const it = f2Find(b.dataset.v); it.vis = it.vis === false; f2Commit(); f2Draw(); f2Panel(); });
+  L.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const it = f2Find(b.dataset.k); it.lock = !it.lock; f2Commit(); f2Panel(); });
+  f2Props(); f2ExpPanel(); f2Info(f2Find(F2.sel));
+}
+let f2T = 0; const f2Soon = () => { clearTimeout(f2T); f2T = setTimeout(f2Commit, 450); };
+function f2Props() {
+  const box = $('#f2Props'), it = f2Find(F2.sel);
+  if (!it || (it.side || 'out') !== F2.side) { box.innerHTML = '<div class="f2note">اختاري طبقة من القائمة أو بالنقر على الغلاف لتظهر إعداداتها هنا. السحب يحرّك، المربعات البيضاء تكبّر (تثبيت الجهة المقابلة)، الدائرة فوق تدوير. العجلة للتقريب، والسحب في الفراغ للتنقل. Shift يحرر النِسب، Alt يلغي المغناطيس.</div>'; return; }
+  const G = f2Geo(), R = [];
+  const row = (lab, html) => R.push(`<div class="f2r"><span>${lab}</span>${html}</div>`);
+  const rng = (k, lab, mn, mx, st, v, fmtv = x => x) => row(lab, `<input type="range" data-p="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${fmtv(v)}</output>`);
+  const col = (k, lab, v) => row(lab, `<input type="color" data-p="${k}" value="${v}">`);
+  R.push(`<div class="f2h">${FTYPE[it.type]}</div>`);
+  if (it.type === 'text') { R.push(`<textarea data-p="str" dir="rtl">${esc(it.str || '')}</textarea>`);
+    row('الخط', `<select data-p="font">${FFONTS.map(([f, , n]) => `<option value="${f}"${f === it.font ? ' selected' : ''} style="font-family:'${f}'">${n}</option>`).join('')}</select><button class="b chip${it.bold ? ' on' : ''}" data-tg="bold">عريض</button>`);
+    row('المحاذاة', `<span class="f2btns">${[['right', 'يمين'], ['center', 'وسط'], ['left', 'يسار']].map(([v, n]) => `<button class="b chip${(it.align || 'center') === v ? ' on' : ''}" data-set="align" data-val="${v}">${n}</button>`).join('')}</span>`);
+    row('الحجم', `<input type="number" data-p="size" data-u="pt" step="1" value="${fmt(it.size / 0.3528, 1)}"><span class="f2note">نقطة</span>`);
+    rng('lh', 'تباعد الأسطر', 0.8, 2.5, 0.05, it.lh || 1.3); rng('ls', 'تباعد الحروف', -1, 5, 0.1, it.ls || 0); col('fill', 'اللون', it.fill || '#222222'); }
+  if (it.type === 'fill') col('fill', 'اللون', it.fill || '#ffffff');
+  if (it.type === 'grad') { row('النوع', `<span class="f2btns"><button class="b chip${it.kind !== 'rad' ? ' on' : ''}" data-set="kind" data-val="lin">خطي</button><button class="b chip${it.kind === 'rad' ? ' on' : ''}" data-set="kind" data-val="rad">دائري</button></span>`);
+    col('c1', 'البداية', it.c1 || '#16324f'); row('الوسط', `<input type="color" data-p="cm" value="${it.cm || mixHex(it.c1 || '#16324f', it.c2 || '#b8873b')}"><button class="b chip${it.cm ? '' : ' on'}" data-tg="cmAuto">تلقائي</button>`); col('c2', 'النهاية', it.c2 || '#b8873b');
+    rng('mid', 'موضع الوسط', 0.05, 0.95, 0.01, it.mid ?? 0.5); if (it.kind === 'rad') rng('rad', 'الامتداد', 0.2, 2, 0.02, it.rad || 1); else rng('ang', 'الزاوية', -180, 180, 1, it.ang ?? 90, v => v + '°'); }
+  if (it.type === 'shape') { row('الشكل', `<select data-p="kind">${[['rect', 'مستطيل'], ['ellipse', 'دائرة'], ['star', 'نجمة'], ['poly', 'مضلّع'], ['line', 'خط']].map(([v, n]) => `<option value="${v}"${v === it.kind ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+    if (it.kind !== 'line') row('التعبئة', `<input type="color" data-p="fill" value="${it.fill || '#b8873b'}"><button class="b chip${it.noFill ? ' on' : ''}" data-tg="noFill">بلا تعبئة</button>`);
+    col('stroke', 'لون الحد', it.stroke || '#3b2a12'); rng('sw', 'سمك الحد', 0, 6, 0.1, it.sw || 0, v => fmt(v / 10, 2));
+    if (it.kind === 'rect') rng('r', 'تدوير الزوايا', 0, Math.round(Math.min(it.w, it.h) / 2), 0.5, it.r || 0, v => fmt(v / 10, 2));
+    if (it.kind === 'star' || it.kind === 'poly') rng('n', it.kind === 'star' ? 'الرؤوس' : 'الأضلاع', 3, 24, 1, it.n || 6);
+    if (it.kind === 'star') rng('inner', 'عمق النجمة', 0.1, 0.95, 0.01, it.inner ?? 0.5); }
+  if (it.type === 'svg') row('التلوين', `<input type="color" data-p="tint" value="${it.tint || '#b8873b'}"><button class="b chip${it.tint ? '' : ' on'}" data-tg="tintOff">ألوانه الأصلية</button>`);
+  if (it.type === 'img' || it.type === 'svg') { row('العرض', `<span class="f2btns"><button class="b chip${it.tile ? '' : ' on'}" data-set="tile" data-val="0">مرة وحدة</button><button class="b chip${it.tile ? ' on' : ''}" data-set="tile" data-val="1">تكرار (نقش)</button></span>`);
+    if (it.tile) row('حجم البلاطة', `<input type="number" data-p="tw" data-u="cm" step="0.1" value="${fU(it.tw || 30, 2)}"><span class="f2note">${UL}</span>`); }
+  if (f2Movable(it) || it.tile) { const p = f2Movable(it);
+    if (p) row('الموضع', `<input type="number" data-p="x" data-u="cm" step="0.1" value="${fU(it.x, 2)}"><input type="number" data-p="y" data-u="cm" step="0.1" value="${fU(-it.y, 2)}">`);
+    if (p && it.type !== 'text') row('المقاس', `<input type="number" data-p="w" data-u="cm" step="0.1" value="${fU(it.w, 2)}"><input type="number" data-p="h" data-u="cm" step="0.1" value="${fU(it.h, 2)}"${it.kind === 'line' ? ' disabled' : ''}>`);
+    rng('rot', 'الدوران', -180, 180, 1, Math.round(it.rot || 0), v => v + '°'); }
+  rng('op', 'الشفافية', 0, 1, 0.01, it.op ?? 1, v => Math.round(v * 100) + '%');
+  row('الدمج', `<select data-p="blend">${FBLEND.map(([v, n]) => `<option value="${v}"${(it.blend || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+  row('داخل', `<select data-p="clip"><option value="all">الغلاف كامل</option>${G.parts.map(q => `<option value="${q.i}"${String(it.clip) === String(q.i) ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`);
+  R.push(`<div class="f2btns">${f2Movable(it) ? '<button class="b" data-do="center" title="يتوسّط الجزء اللي هو داخله">توسيط</button>' + (it.type === 'img' || it.type === 'svg' ? '<button class="b" data-do="cover" title="تملأ الجزء كامل وتقص الزائد">ملء</button><button class="b" data-do="contain" title="تدخل كاملة داخل الجزء">ملاءمة</button><button class="b" data-do="flip">قلب أفقي</button>' : '') : ''}`
+    + `<button class="b" data-do="up">لفوق</button><button class="b" data-do="down">لتحت</button><button class="b" data-do="dup">تكرار</button><button class="b" data-do="del" style="color:#ffb4a8">حذف</button></div>`);
+  box.innerHTML = R.join('');
+  const redrawOne = () => { f2Draw(); };
+  box.querySelectorAll('[data-p]').forEach(el => { const k = el.dataset.p;
+    const apply = async () => { let v = el.type === 'range' || el.type === 'number' ? num(el.value) : el.value; if ((el.type === 'number' || el.type === 'range') && !isFinite(v)) return;
+      if (el.dataset.u === 'cm') v = v * UNIT; if (el.dataset.u === 'pt') v = v * 0.3528; if (k === 'y') v = -v;
+      if (k === 'w' && it.type !== 'shape' && !it.tile) { it.h = it.h * v / it.w; } if (k === 'h' && it.type !== 'shape') { it.w = it.w * v / it.h; }
+      it[k] = k === 'clip' ? (v === 'all' ? 'all' : v) : v; if (k === 'tint') await f2Load(it);
+      const out = el.nextElementSibling; if (out?.tagName === 'OUTPUT') out.textContent = el.closest('.f2r').querySelector('output').textContent = (k === 'op' ? Math.round(v * 100) + '%' : k === 'rot' || k === 'ang' ? v + '°' : k === 'sw' || k === 'r' ? fmt(v / 10, 2) : v);
+      redrawOne(); f2Soon(); if (k === 'str' || k === 'font') { const n = $(`#f2Layers [data-l="${it.id}"] .nm`); if (n) n.textContent = f2Name(it); }
+      if (['kind', 'clip', 'w', 'h'].includes(k)) { clearTimeout(f2T); f2Commit(); f2Panel(); } };
+    el.addEventListener(el.tagName === 'SELECT' || el.type === 'color' ? 'input' : el.type === 'number' ? 'change' : 'input', apply); if (el.type === 'color') el.addEventListener('change', () => f2Panel()); });
+  box.querySelectorAll('[data-set]').forEach(b => b.onclick = async () => { const k = b.dataset.set; it[k] = k === 'tile' ? b.dataset.val === '1' : b.dataset.val; f2Commit(); f2Draw(); f2Panel(); });
+  box.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { const k = b.dataset.tg; if (k === 'cmAuto') it.cm = it.cm ? '' : mixHex(it.c1, it.c2); else if (k === 'tintOff') { it.tint = it.tint ? '' : '#b8873b'; await f2Load(it); } else it[k] = !it[k]; f2Commit(); f2Draw(); f2Panel(); });
+  box.querySelectorAll('[data-do]').forEach(b => b.onclick = () => f2Do(b.dataset.do));
+}
+function f2Do(a) {
+  const it = f2Find(F2.sel); if (!it) return; const A = FLAT().items, i = A.indexOf(it), R = f2Region(it, f2Geo()), rw = R[2] - R[0], rh = R[3] - R[1];
+  if (a === 'center') { it.x = (R[0] + R[2]) / 2; it.y = (R[1] + R[3]) / 2; }
+  if (a === 'cover' || a === 'contain') { const k = (a === 'cover' ? Math.max : Math.min)(rw / it.w, rh / it.h); it.w *= k; it.h *= k; it.x = (R[0] + R[2]) / 2; it.y = (R[1] + R[3]) / 2; it.rot = 0; }
+  if (a === 'flip') it.flip = !it.flip;
+  if (a === 'up' || a === 'down') { const same = A.filter(x => (x.side || 'out') === (it.side || 'out')), j = same.indexOf(it), o = same[a === 'up' ? j + 1 : j - 1]; if (!o) return; const io = A.indexOf(o); A[i] = o; A[io] = it; }
+  if (a === 'dup') { const c = JSON.parse(JSON.stringify(it)); c.id = uid(); if (f2Movable(c)) { c.x += 5; c.y += 5; } A.splice(i + 1, 0, c); F2.sel = c.id; }
+  if (a === 'del') { A.splice(i, 1); F2.sel = null; }
+  f2Commit(); f2Draw(); f2Panel();
+}
+function f2ExpPanel() {
+  const F = FLAT(), b = $('#f2Exp'); if (b.dataset.ok) { b.querySelector('#f2Bl').value = fU(F.bleed, 2); return; } b.dataset.ok = 1;
+  b.innerHTML = `<div class="f2h">الغلاف المفرود</div>
+  <div class="f2r"><span>زيادة القص</span><input type="number" id="f2Bl" step="0.05" min="0" value="${fU(F.bleed, 2)}"><span class="f2note">${UL} حول الحافة، تنقص عند القص</span></div>
+  <div class="f2r"><span>الدقة</span><span class="f2btns">${[150, 300, 600].map(d => `<button class="b chip${F.dpi === d ? ' on' : ''}" data-dpi="${d}">${d} DPI</button>`).join('')}</span></div>
+  <div class="f2r"><span>الخطوط</span><button class="b chip${F.xGuides ? ' on' : ''}" id="f2XG">مع خطوط القص والطي</button></div>
+  <div class="f2r"><span>الوجه</span><span class="f2btns"><button class="b chip on" data-xs="cur">الوجه الحالي</button><button class="b chip" data-xs="both">الوجهين</button></span></div>
+  <div class="f2btns" style="margin-top:4px"><button class="b" id="f2XPng">صورة PNG للطباعة</button><button class="b" id="f2XSvg">ملف SVG فيكتور</button></div>
+  <p class="f2note">SVG يطلع بالمقاس الحقيقي بالملم، والخطوط مضمّنة فيه، والصور داخله. الـPNG بالدقة المختارة ومقاسه مع زيادة القص. الوجه الداخلي يطلع معكوس مثل ما تشوفينه من داخل الغلاف.</p>
+  <div id="f2XMsg" class="f2note"></div>`;
+  let both = false;
+  b.querySelector('#f2Bl').onchange = e => { const v = inU(e.target.value); if (isFinite(v) && v >= 0) { F.bleed = Math.min(v, 20); F2.geo = null; save(); F2.view = null; f2Draw(); } };
+  b.querySelectorAll('[data-dpi]').forEach(x => x.onclick = () => { F.dpi = +x.dataset.dpi; save(); b.querySelectorAll('[data-dpi]').forEach(y => y.classList.toggle('on', y === x)); });
+  b.querySelector('#f2XG').onclick = e => { F.xGuides = !F.xGuides; save(); e.target.classList.toggle('on', F.xGuides); };
+  b.querySelectorAll('[data-xs]').forEach(x => x.onclick = () => { both = x.dataset.xs === 'both'; b.querySelectorAll('[data-xs]').forEach(y => y.classList.toggle('on', y === x)); });
+  const each = async f => { const s0 = F2.side; for (const s of both ? ['out', 'in'] : [s0]) { F2.side = s; F2.geo = null; await f(s); } F2.side = s0; F2.geo = null; f2Draw(); };
+  b.querySelector('#f2XSvg').onclick = () => each(async s => { $('#f2XMsg').textContent = 'أجهّز الملف…'; const t = await f2Export(); give(`${ST.pat}-غلاف-${s === 'in' ? 'داخلي' : 'خارجي'}.svg`, new Blob([t.svg], { type: 'image/svg+xml' })); $('#f2XMsg').textContent = ''; });
+  b.querySelector('#f2XPng').onclick = () => each(async s => { $('#f2XMsg').textContent = 'أرسم الصورة…'; try { const bl = await f2Png(); give(`${ST.pat}-غلاف-${s === 'in' ? 'داخلي' : 'خارجي'}-${F.dpi}dpi.png`, bl); $('#f2XMsg').textContent = ''; } catch (e) { $('#f2XMsg').textContent = 'تعذّر الرسم: ' + e.message; } });
+}
+
+// ── export: a self-contained SVG (pictures and fonts inside), and a print PNG drawn from it ──
+const blobURL64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+const AR_RANGE = 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC', LA_RANGE = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+const F2FONT = new Map();
+async function f2FontCSS(its) {
+  const need = new Set(its.filter(it => it.type === 'text' && it.vis !== false).map(it => (it.font || 'Amiri') + '|' + (it.bold ? 700 : 400))); let css = '';
+  for (const k of need) { const [fam, w] = k.split('|'), pkg = (FFONTS.find(f => f[0] === fam) || FFONTS[0])[1];
+    for (const [sub, rg] of [['arabic', AR_RANGE], ['latin', LA_RANGE]]) { const u = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}/files/${pkg}-${sub}-${w}-normal.woff2`;
+      if (!F2FONT.has(u)) { try { const r = await fetch(u); F2FONT.set(u, r.ok ? await blobURL64(await r.blob()) : null); } catch (e) { F2FONT.set(u, null); } }
+      const d = F2FONT.get(u); if (d) css += `@font-face{font-family:'${fam}';font-weight:${w};font-style:normal;src:url(${d}) format('woff2');unicode-range:${rg}}`; } }
+  return css;
+}
+async function f2Export(paper) {
+  const its = f2Items(), D = new Map();
+  for (const it of its) if ((it.type === 'img' || it.type === 'svg') && it.vis !== false) { const v = await idbGet(it.src); if (!v) continue;
+    D.set(it.id, it.type === 'svg' ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(it.tint ? f2Tint(v, it.tint) : v))) : await blobURL64(v)); }
+  const F = FLAT(), d = f2Doc(it => D.get(it.id), { guides: F.xGuides, names: false, sw: 0.25, paper }), b = d.G.bb, css = await f2FontCSS(its);
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${fx(b[2] - b[0])}mm" height="${fx(b[3] - b[1])}mm" viewBox="${fx(b[0])} ${fx(b[1])} ${fx(b[2] - b[0])} ${fx(b[3] - b[1])}">`
+    + `<defs><style>${css}</style>${d.defs}</defs>${d.body}${d.guide}</svg>`;
+  return { svg, bb: b };
+}
+async function f2Png() {
+  const F = FLAT(), { svg, bb } = await f2Export(true), W = Math.round((bb[2] - bb[0]) / 25.4 * F.dpi), H = Math.round((bb[3] - bb[1]) / 25.4 * F.dpi);
+  if (W * H > 268e6 || W > 32000 || H > 32000) throw new Error('المقاس كبير على المتصفح بهذي الدقة، اختاري دقة أقل');
+  const u = URL.createObjectURL(new Blob([svg.replace(/width="[^"]*mm" height="[^"]*mm"/, `width="${W}" height="${H}"`)], { type: 'image/svg+xml' }));
+  try { const im = new Image(); im.src = u; await im.decode(); await new Promise(r => setTimeout(r, 60));
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+    return await new Promise((res, rej) => c.toBlob(bl => bl ? res(bl) : rej(new Error('canvas')), 'image/png')); }
+  finally { URL.revokeObjectURL(u); }
+}
+
+// ── start ──
+function f2Init() {
+  f2Mount(); f2Bind(); F2.last = JSON.stringify(FLAT().items);
+  $('#f2Img').onchange = async e => { for (const f of e.target.files) await f2AddFile(f); e.target.value = ''; };
+  $('#f2Svgf').onchange = async e => { for (const f of e.target.files) await f2AddFile(f); e.target.value = ''; };
+  $$('#f2Des [data-add]').forEach(b => b.onclick = () => f2Add(b.dataset.add));
+  $$('#f2Tabs [data-ft]').forEach(b => b.onclick = () => { F2.tab = b.dataset.ft; $$('#f2Tabs [data-ft]').forEach(x => x.classList.toggle('on', x === b)); $('#f2Lay').hidden = F2.tab !== 'lay'; $('#f2Des').hidden = F2.tab !== 'des'; $('#f2Exp').hidden = F2.tab !== 'exp'; });
+  $$('#f2Head [data-side]').forEach(b => b.onclick = () => { F2.side = b.dataset.side; F2.geo = null; F2.sel = null; f2Draw(); f2Panel(); });
+  $('#f2Gd').onclick = () => { FLAT().guides = !FLAT().guides; save(); f2Draw(); };
+  $('#f2Fit').onclick = () => { F2.view = null; f2Draw(); };
+  // the top bar's steps follow the open kind of book
+  for (const [id, dir] of [['#hUndo', 1], ['#hRedo', 0]]) { const b = $(id), old = b.onclick; b.onclick = e => { if (!F2.on) return old?.call(b, e); dir ? f2Step(F2.undo, F2.redo) : f2Step(F2.redo, F2.undo); }; }
+  addEventListener('keydown', e => { if (!F2.on) return; const tag = document.activeElement?.tagName, typing = /INPUT|TEXTAREA|SELECT/.test(tag), k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !typing) { if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); f2Step(F2.undo, F2.redo); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); f2Step(F2.redo, F2.undo); } else if (k === 'd') { e.preventDefault(); f2Do('dup'); } return; }
+    if (typing) return; const it = f2Find(F2.sel); if (!it) return;
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); f2Do('del'); }
+    else if (k.startsWith('arrow') && f2Movable(it) && !it.lock) { e.preventDefault(); const s = e.shiftKey ? 5 : 0.5; if (k === 'arrowleft') it.x -= s; if (k === 'arrowright') it.x += s; if (k === 'arrowup') it.y -= s; if (k === 'arrowdown') it.y += s; f2Draw(); f2Soon(); f2Info(it); }
+    else if (k === 'escape') { F2.sel = null; f2Panel(); f2SelDraw(); } }, true);
+  // the project file carries the 2D pictures too
+  { const sv = $('#fileMenu [data-act=save]'), old = sv.onclick; sv.onclick = async e => { const its = FLAT().items.filter(it => it.src); if (!its.length) return old.call(sv, e);
+      const pics = {}; for (const it of its) { const v = await idbGet(it.src); if (v != null) pics[it.src] = typeof v === 'string' ? v : await blobURL64(v); }
+      $('#fileMenu').hidden = true; const orn = ZN.srcURL ? zProject() : null;
+      give(`kitab-project-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ type: 'kitab-project', version: 1, book: ST, ornament: orn, flatPics: pics })], { type: 'application/json' })); };
+    const pi = $('#projIn'), oldIn = pi.onchange; pi.onchange = async e => { const f = e.target.files[0]; if (f) { try { const P = JSON.parse(await f.text()); for (const [k, v] of Object.entries(P.flatPics || {})) await idbSet(k, v.startsWith('data:image/svg') ? decodeURIComponent(escape(atob(v.split(',')[1]))) : v.startsWith('data:') ? await (await fetch(v)).blob() : v); } catch (er) {} } return oldIn.call(pi, e); }; }
+  Promise.all(FLAT().items.map(f2Load)).then(() => { let m = '3d'; try { m = localStorage.getItem('kitab-mode') || '3d'; } catch (e) {} if (m === '2d') f2Mode(true); });
+}
+f2Init();
+
 </script>
 </body>
 </html>
