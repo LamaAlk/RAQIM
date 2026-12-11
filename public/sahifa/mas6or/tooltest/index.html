@@ -1746,7 +1746,7 @@ function partShade(mat, dark, smart = false) {   // the colour comes from where 
 }
 function setPartColors() {
   const ps = SHAPE.parts.slice(0, 12); PU.uN.value = ps.length;
-  const milk = ST.milk !== false, M = '#f2ebdd';   // milky: one pale colour, so light and shadow show the relief; the division stays as lines
+  const milk = ST.milk !== false, M = ST.col || '#f2ebdd';   // milky: one pale colour, so light and shadow show the relief; the division stays as lines
   ps.forEach((p, i) => { PU.uR.value[i].set(p.x0, p.y0, p.x1, p.y1); PU.uC.value[i].set(milk ? M : PART_COL[p.id] || PART_COL.extra).convertSRGBToLinear(); });
   PU.uX.value.set(milk ? M : PART_COL.extra).convertSRGBToLinear();
 }
@@ -1839,18 +1839,23 @@ function smartShade() {
     return (x, y) => { const fx = clamp((x - b[0]) / st, 0, W - 1.001), fy = clamp((y - b[1]) / st, 0, H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, w = fy - j, k = j * W + i;
       return (v[k] * (1 - u) + v[k + 1] * u) * (1 - w) + (v[k + W] * (1 - u) + v[k + W + 1] * u) * w; }; }); }
 function reliefFn(forceFaces = false) {
-  const R = ST.relief; if (!R.on) return null; const base = reliefBase(forceFaces), L = (R.layers || []).filter(l => l.on && RLAY.get(l.id)); if (!base && !L.length) return null;
-  if (!L.length) return (x, y, f) => clamp(base(x, y, f), -ALPHA_LIMIT, ALPHA_LIMIT);
+  const R = ST.relief, E = embReady(), Z = zeroReady(), base = R.on ? reliefBase(forceFaces) : null, L = R.on ? (R.layers || []).filter(l => l.on && RLAY.get(l.id)) : [];
+  if (!base && !L.length && !E) return null;
+  const sp = bumpSoft();
   return (x, y, isFront) => {
     const faceOK = forceFaces || !(R.face === 'front' && !isFront || R.face === 'back' && isFront);
     let h = faceOK ? (base ? base(x, y, isFront) : R.mid) : 0;
     for (const l of L) { const own = layerOn(l, isFront); if (own === false || (own === null && !faceOK)) continue;   // a tiled layer keeps to its own faces
-      let g = l.tile > 0 ? tileSample(RLAY.get(l.id), x, y, l.tile, l.fade ?? 0.18) : alphaSample(RLAY.get(l.id), x, y, isFront); if (g < 0) continue; if (l.invert) g = 1 - g; const v = l.black + g * (l.white - l.black);
-      if (l.blend === 'add') h += v; else if (g > 0.02) h = v; }   // in order, bottom to top: «يغطي» puts its own terrain over what is under it, «يُضاف» builds on top of it   // in front: its light parts rise from the top so far; behind: its dark parts sink from the bottom
+      const I0 = RLAY.get(l.id), I = softImg(I0, sp > 0 ? sp * I0.w / (l.tile > 0 ? l.tile : SHAPE.bb[2] - SHAPE.bb[0]) : 0);
+      let g = l.tile > 0 ? tileSample(I, x, y, l.tile, l.fade ?? 0.18) : alphaSample(I, x, y, isFront); if (g < 0) continue;
+      if (l.invert) g = 1 - g; g = curveG(g, l.curve); const v = l.black + g * (l.white - l.black);
+      if (l.blend === 'add') h += v; else if (g > 0.02) h = v; }   // in order, bottom to top: «يغطي» puts its own terrain over what is under it, «يُضاف» builds on top of it
+    if (E) h += E(x, y, isFront);   // the embroidery thread along the cover's frame
+    if (Z) h *= 1 - Z(x, y, isFront);   // her brush back to zero
     return clamp(h, -ALPHA_LIMIT, ALPHA_LIMIT); };
 }
 function reliefBase(forceFaces = false) {
-  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const I = RELIEF, Pl = reliefPlace(), k = 1 + (R.contrast || 0) / 100;
+  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const Pl = reliefPlace(), sp = bumpSoft(), I = softImg(RELIEF, sp > 0 ? sp * RELIEF.w / (Pl.rects[0] ? Pl.rects[0].iw : SHAPE.bb[2] - SHAPE.bb[0]) : 0), k = 1 + (R.contrast || 0) / 100;
   const blk = R.black > 0 ? -R.black : R.black;
   return (x, y, isFront) => {
     if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
@@ -1861,7 +1866,7 @@ function reliefBase(forceFaces = false) {
     if (u < 0 || u > 1 || v < 0 || v > 1) return R.mid;   // outside the picture: the natural level
     const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
     let g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
-    if (R.invert) g = 1 - g; g = clamp((g - 0.5) * k + 0.5, 0, 1); return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk);
+    if (R.invert) g = 1 - g; g = curveG(clamp((g - 0.5) * k + 0.5, 0, 1), R.curve); return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk);
   };
 }
 function setFlexAttr(g) {
@@ -2073,11 +2078,13 @@ $('#flexMirror').onclick = () => { mirrorFlex(); save(); renderFlexList(); drawF
 $('#flexReset').onclick = () => { const S = ST.flex.std; if (S) Object.assign(ST.flex, JSON.parse(JSON.stringify(S))); else { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; } save(); renderFlexList(); drawFlex(); recolor(); };
 
 // relief panel (her first drawing)
+var RGEO = { faces: [] };
 function drawRelief() {   // both faces side by side — the outside, and the inside as seen from inside — with the division on each
   const cv = $('#reliefCv'), b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], gapF = 0.08, top = 18 * devicePixelRatio;
   const [W, H] = fitCanvas(cv, (2 + gapF) * BW / (BH * 1.12), 320), k = Math.min(W / ((2 + gapF) * BW), (H - top) / BH), g = cv.getContext('2d'), fn = reliefFn();
   g.clearRect(0, 0, W, H); const R = ST.relief, [lo, hi] = stackExtent(), span = (hi - lo) || 1;
-  const x0 = (W - (2 + gapF) * BW * k) / 2, faces = [{ front: true, ox: x0 + (1 + gapF) * BW * k, name: 'الوجه الخارجي' }, { front: false, ox: x0, name: 'الوجه الداخلي (من الداخل)' }];
+  const x0 = (W - (2 + gapF) * BW * k) / 2, faces = RGEO.faces = [{ front: true, ox: x0 + (1 + gapF) * BW * k, name: 'الوجه الخارجي' }, { front: false, ox: x0, name: 'الوجه الداخلي (من الداخل)' }];
+  Object.assign(RGEO, { top, k, b });
   const used = f => R.face === 'both' || (R.face === 'front') === f;
   for (const F of faces) {
     const lw = 200, lh = Math.max(2, Math.round(lw * BH / BW)), off = document.createElement('canvas'); off.width = lw; off.height = lh; const og = off.getContext('2d'), id = og.createImageData(lw, lh);
@@ -3510,6 +3517,245 @@ $('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () 
   addEventListener('keydown', e => { if (!onN() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NUNDO, NREDO); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NREDO, NUNDO); } }, true);
   const rs = $('#hReset'), orr = rs.onclick; rs.onclick = async e => { if (rs.textContent.includes('متأكدة')) { try { localStorage.removeItem(NKEY); } catch (er) {} } return orr(e); }; }
+
+
+// ══ «البنية» laid out as two windows: the 3D on the right, a 300 px strip on the left with tabs —
+//    التخطيط (all the layout settings, one under the other) · الملمس (three texture layers, the bump's shape, the zero brush)
+//    · الحركة (the flex map and the paper) · اللون (the colour, and how light turns to shadow) ══
+
+// ── texture shaping shared by every layer ──
+// gradient structure between the lowest and the highest point: g (0 black … 1 white) → g'
+function curveG(g, c) {
+  if (!c || c === 'lin') return g;
+  if (c === 'smooth') return g * g * (3 - 2 * g);
+  if (c === 'sharp') { const s = v => 1 / (1 + Math.exp(-14 * (v - 0.5))); return (s(g) - s(0)) / (s(1) - s(0)); }
+  if (c === 'steps') return Math.round(g * 4) / 4;
+  if (c === 'soft') return Math.sqrt(g);   // rises quickly, settles slowly
+  return g;
+}
+const CURVES = [['lin', 'خطي'], ['smooth', 'ناعم'], ['sharp', 'حاد'], ['steps', 'مدرّج'], ['soft', 'منتفخ']];
+// «الشبكة — شكل البروز»: 0 = a sharp square step; more = the edge of every bump spreads over that many mm
+function bumpSoft() { const B = ST.bump || {}; return B.mode === 'grad' ? Math.max(0, B.soft ?? 1) : 0; }
+var SOFTC = new Map();
+function softImg(I, rpx) {   // the picture blurred by rpx pixels (box blur ×3 ≈ gaussian), kept until it changes
+  if (!I || !(rpx >= 0.5)) return I; const r = Math.min(64, Math.round(rpx)), key = r; let m = SOFTC.get(I); if (!m) SOFTC.set(I, m = new Map()); if (m.has(key)) return m.get(key);
+  const W = I.w, H = I.h; let a = Float32Array.from(I.data), t = new Float32Array(a.length);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += a[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += a[o + clamp(x + r + 1, 0, W - 1)] - a[o + clamp(x - r, 0, W - 1)]; } }
+    for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += t[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { a[y * W + x] = acc / (2 * r + 1); acc += t[clamp(y + r + 1, 0, H - 1) * W + x] - t[clamp(y - r, 0, H - 1) * W + x]; } } }
+  const out = { w: W, h: H, data: a, url: I.url }; m.set(key, out); return out;
+}
+
+// ── «طبقة التطريز»: the cover's frame (its outline, moved in) with a raised thread picture running along it ──
+var EMBF = null, THREAD = null, THREAD_DEF = null;
+function threadDefault() {   // a twisted cord: round across, three twists along each repeat
+  if (THREAD_DEF) return THREAD_DEF; const W = 256, H = 64, d = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W, v = (y + .5) / H, across = Math.pow(Math.sin(Math.PI * v), 0.55), tw = 0.5 + 0.5 * Math.cos(2 * Math.PI * (3 * u - 1.2 * v));
+    d[y * W + x] = across * (0.62 + 0.38 * tw); }
+  return THREAD_DEF = { w: W, h: H, data: d };
+}
+function embField() {   // distance to the outline and the length along it, on a 0.5 mm grid, only near the edge
+  const E = ST.emb, reach = (E.inset || 0) + (E.width || 3) + 1.5, key = SHAPE.pts.length + ':' + SHAPE.bb.join(',') + ':' + reach.toFixed(2);
+  if (EMBF && EMBF.key === key) return EMBF;
+  const b = SHAPE.bb, st = 0.5, W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1, D = new Float32Array(W * H).fill(1e9), S = new Float32Array(W * H), P = SHAPE.pts, n = P.length;
+  let acc = 0; const cum = [0]; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; acc += Math.hypot(q[0] - p[0], q[1] - p[1]); cum.push(acc); }
+  for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], vx = q[0] - p[0], vy = q[1] - p[1], L2 = vx * vx + vy * vy || 1;
+    const i0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - reach - b[0]) / st)), i1 = Math.min(W - 1, Math.ceil((Math.max(p[0], q[0]) + reach - b[0]) / st)), j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - reach - b[1]) / st)), j1 = Math.min(H - 1, Math.ceil((Math.max(p[1], q[1]) + reach - b[1]) / st));
+    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const x = b[0] + ii * st, y = b[1] + j * st, t = clamp(((x - p[0]) * vx + (y - p[1]) * vy) / L2, 0, 1), d = Math.hypot(x - p[0] - vx * t, y - p[1] - vy * t), k = j * W + ii;
+      if (d < D[k]) { D[k] = d; S[k] = cum[i] + t * Math.sqrt(L2); } } }
+  return EMBF = { key, b, st, W, H, D, S, perim: acc };
+}
+function embReady() {
+  const E = ST.emb; if (!E || !E.on || !SHAPE) return null; const F = embField(), T = THREAD || threadDefault(), sp = bumpSoft(), I = softImg(T, sp > 0 ? sp * T.h / Math.max(0.5, E.width) : 0);
+  const per = F.perim / Math.max(1, Math.round(F.perim / Math.max(2, E.period || 12)));   // a whole number of repeats round the frame, so it closes without a seam
+  return (x, y, isFront) => {
+    if (E.faces !== 'all' && !isFront) return 0;
+    const fx = (x - F.b[0]) / F.st, fy = (y - F.b[1]) / F.st, i = Math.round(fx), j = Math.round(fy); if (i < 0 || j < 0 || i >= F.W || j >= F.H) return 0;
+    const k = j * F.W + i, d = F.D[k]; if (d < E.inset || d > E.inset + E.width) return 0;
+    const v = (d - E.inset) / E.width, u = (F.S[k] / per) % 1, X = u * I.w, Y = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(X) % I.w, x1 = (x0 + 1) % I.w, y0 = Math.floor(Y), y1 = Math.min(I.h - 1, y0 + 1), tx = X - Math.floor(X), ty = Y - y0;
+    const g = curveG((I.data[y0 * I.w + x0] * (1 - tx) + I.data[y0 * I.w + x1] * tx) * (1 - ty) + (I.data[y1 * I.w + x0] * (1 - tx) + I.data[y1 * I.w + x1] * tx) * ty, E.curve);
+    return E.black + g * (E.white - E.black);
+  };
+}
+
+// ── the zero brush: wherever she paints, the relief eases back to the natural level (0) ──
+var ZMASK = null;   // { W, H, st, f: Uint8Array (outside face), k: Uint8Array (inside face) }
+const ZKEY = 'kitab-paths-zero';
+function zeroInit() { if (!SHAPE) return; const b = SHAPE.bb, st = 1, W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1;
+  if (ZMASK && ZMASK.W === W && ZMASK.H === H) return; ZMASK = { W, H, st, f: new Uint8Array(W * H), k: new Uint8Array(W * H), any: false };
+  try { const z = JSON.parse(localStorage.getItem(ZKEY) || 'null'); if (z && z.W === W && z.H === H) { const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)); ZMASK.f = dec(z.f); ZMASK.k = dec(z.k); ZMASK.any = true; } } catch (e) {} }
+function zeroSave() { try { const enc = a => { let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
+  localStorage.setItem(ZKEY, JSON.stringify({ W: ZMASK.W, H: ZMASK.H, f: enc(ZMASK.f), k: enc(ZMASK.k) })); } catch (e) {} }
+function zeroReady() { zeroInit(); if (!ZMASK || !ZMASK.any) return null; const M = ZMASK, b = SHAPE.bb;
+  return (x, y, isFront) => { const A = isFront ? M.f : M.k, fx = clamp((x - b[0]) / M.st, 0, M.W - 1.001), fy = clamp((y - b[1]) / M.st, 0, M.H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k = j * M.W + i;
+    return ((A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + M.W] * (1 - u) + A[k + M.W + 1] * u) * v) / 255; }; }
+function zeroDab(x, y, front) {
+  zeroInit(); const Z = ST.zb, M = ZMASK, A = front ? M.f : M.k, b = SHAPE.bb, r = Math.max(1, Z.size), s = clamp(Z.str, 0, 1), fo = clamp(Z.fall, 0, 1);
+  const i0 = Math.max(0, Math.floor((x - r - b[0]) / M.st)), i1 = Math.min(M.W - 1, Math.ceil((x + r - b[0]) / M.st)), j0 = Math.max(0, Math.floor((y - r - b[1]) / M.st)), j1 = Math.min(M.H - 1, Math.ceil((y + r - b[1]) / M.st));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = Math.hypot(b[0] + i * M.st - x, b[1] + j * M.st - y) / r; if (t >= 1) continue;
+    const w = fo <= 0 || t <= 1 - fo ? 1 : (1 - t) / fo, ww = w * w * (3 - 2 * w), k = j * M.W + i; A[k] = Math.min(255, A[k] + (255 - A[k]) * ww * s); }
+  M.any = true;
+}
+
+// ── light model: how the face turns from its lit side to its dark side, by the angle between the surface and the light ──
+// brightness(θ) = mix(lit, shadow, smoothstep(start, end, θ)), θ from 0° (facing the light) to 180° (facing away)
+const RAMP = { uRampOn: { value: 0 }, uRamp: { value: new THREE.Vector4(0, Math.PI / 2, 0, 1) } };
+{ const ob = coverMat.onBeforeCompile, ok = coverMat.customProgramCacheKey;
+  coverMat.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, RAMP);
+    const chunk = THREE.ShaderChunk.lights_physical_pars_fragment, rx = /vec3 irradiance = dotNL \* directLight\.color;/;
+    if (!rx.test(chunk)) { console.warn('[light model] chunk changed'); return; }
+    sh.fragmentShader = 'uniform float uRampOn; uniform vec4 uRamp;\nfloat rampL(float c){ float a = acos(clamp(c, -1.0, 1.0)); return mix(uRamp.w, uRamp.z, smoothstep(uRamp.x, uRamp.y, a)); }\n'
+      + sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', chunk.replace(rx, 'vec3 irradiance = mix(dotNL, rampL(dot(geometryNormal, directLight.direction)), uRampOn) * directLight.color;'));
+  };
+  coverMat.customProgramCacheKey = () => ok() + 'ramp'; coverMat.needsUpdate = true; }
+function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, lo: 0.04, hi: 1 }, ST.light || {}); RAMP.uRampOn.value = Lm.on ? 1 : 0;
+  RAMP.uRamp.value.set(Lm.a1 * Math.PI / 180, Math.max(Lm.a1 + 1, Lm.a2) * Math.PI / 180, Lm.lo, Lm.hi); }
+
+// ── the new frame ──
+{
+  const main = $('#sBunya'), p3d = $('#p3d'), pLay = $('#pLay'), pEdge = $('#pEdge'), pRel = $('#pRelief');
+  const side = document.createElement('aside'); side.id = 'bSide'; side.className = 'pn';
+  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spLay">التخطيط</button><button class="stab" data-sp="spTex">الملمس</button><button class="stab" data-sp="spMov">الحركة</button><button class="stab" data-sp="spCol">اللون</button></div>
+  <div class="spane" id="spLay"></div>
+  <div class="spane" id="spTex" hidden>
+    <div class="tcard" id="tcGen"><h4>طبقة الملمس العام <small>تتكرر على كل الأوجه</small></h4><div class="trow"><span class="timg" id="gImg"></span><label class="b">صورة…<input type="file" id="gIn" accept="image/*" hidden></label><label>تكرار <input id="gTile" inputmode="decimal"> سم</label></div><div class="tvals" data-for="gen"></div></div>
+    <div class="tcard" id="tcEmb"><h4>طبقة التطريز <small>خيط بارز على إطار الهيكل</small><label class="ton"><input type="checkbox" id="eOn"> تفعيل</label></h4>
+      <div class="trow"><span class="timg" id="eImg"></span><label class="b">صورة الخيط…<input type="file" id="eIn" accept="image/*" hidden></label><button class="b" id="eDef" title="الخيط المجدول الافتراضي">مجدول</button></div>
+      <div class="trow"><label>البعد عن الحافة <input id="eInset" inputmode="decimal"> سم</label><label>عرض الخيط <input id="eW" inputmode="decimal"> سم</label></div>
+      <div class="trow"><label>طول التكرار <input id="ePer" inputmode="decimal"> سم</label><select id="eFaces"><option value="front">الخارجي</option><option value="all">الوجهين</option></select></div><div class="tvals" data-for="emb"></div></div>
+    <div class="tcard" id="tcSpec"><h4>طبقة الملمس الخاص <small>صورة على اللوح</small></h4><div class="trow"><span class="timg" id="sImg"></span><button class="b" id="sPick">صورة…</button><button class="b" id="sAdv">الإعدادات الكاملة</button></div><div class="tvals" data-for="spec"></div></div>
+    <div class="tcard" id="tcGrid"><h4>الشبكة <small>شكل البروز</small></h4><div class="trow"><button class="b chip" data-bm="sharp">مربع حاد</button><button class="b chip" data-bm="grad">متدرج</button><label>المدى <input type="range" id="bSoft" min="0.1" max="6" step="0.1"><output></output></label></div></div>
+    <div class="tcard" id="tcZero"><h4>فرشاة الرجوع للصفر <small>ترسمين على المعاينة تحت</small><label class="ton"><input type="checkbox" id="zOn"> ارسمي</label></h4>
+      <div class="trow"><label>الحجم <input type="range" id="zSize" min="2" max="80" step="1"><output></output></label></div>
+      <div class="trow"><label>القوة <input type="range" id="zStr" min="5" max="100" step="5"><output></output></label></div>
+      <div class="trow"><label>تضاؤل الحواف <input type="range" id="zFall" min="0" max="100" step="5"><output></output></label><button class="b" id="zClr">امسحي الفرشاة</button></div></div>
+    <details id="advRel"><summary>المعاينة وطبقات Alpha المتقدمة</summary></details>
+  </div>
+  <div class="spane" id="spMov" hidden></div>
+  <div class="spane" id="spCol" hidden>
+    <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
+    <div class="tcard"><h4>نموذج توزيع الضوء <label class="ton"><input type="checkbox" id="lOn"> تفعيل</label></h4>
+      <canvas id="lGraph" aria-label="الضوء حسب الزاوية"></canvas>
+      <div class="trow"><label>يبدأ الظل <input type="range" id="lA1" min="0" max="179" step="1"><output></output></label></div>
+      <div class="trow"><label>يكتمل الظل <input type="range" id="lA2" min="1" max="180" step="1"><output></output></label></div>
+      <div class="trow"><label>أغمق ظل <input type="range" id="lLo" min="0" max="80" step="1"><output></output></label></div>
+      <div class="trow"><label>أقوى نور <input type="range" id="lHi" min="40" max="160" step="1"><output></output></label></div>
+      <canvas id="lBall" aria-label="كرة المعاينة"></canvas>
+      <p class="hint">الزاوية بين وجه السطح والضوء: ٠° يواجه الضوء (الجهة البيضاء) و١٨٠° معاكس له (الجهة السوداء). بين «يبدأ الظل» و«يكتمل الظل» يتحول النور لظل بالتدريج؛ كل ما ضاقت المسافة صار الخط بينهم حاد.</p></div>
+  </div>`;
+  // the old windows' contents move into the strip, ids and handlers untouched
+  side.querySelector('#spLay').append(pLay, pEdge); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); side.querySelector('#spLay').append(box); }
+  side.querySelector('#advRel').append($('#tRel')); $('#tRel').hidden = false;
+  side.querySelector('#spMov').append($('#tFlx'), $('#tPap')); $('#tFlx').hidden = false; $('#tPap').hidden = false;
+  pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(p3d, side);
+  const st = document.createElement('style'); st.textContent = `
+main.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
+main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
+#bSide{display:flex;flex-direction:column;min-height:0;padding:5px}
+.stabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
+.spane{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-inline-end:2px}
+.spane>.pn{padding:5px;border-radius:10px}
+#bSide .lgrid{grid-template-columns:minmax(0,1fr)!important}#bSide #pats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bSide .tpane{display:flex;flex-direction:column;gap:4px}#bSide .cvbox{min-height:200px;flex:none;height:220px}
+.tcard{background:var(--pn2);border-radius:10px;padding:5px 6px;display:flex;flex-direction:column;gap:3px}
+.tcard h4{margin:0;font-size:11.5px;color:#e8d9b4;display:flex;align-items:center;gap:6px}.tcard h4 small{font-weight:400;color:#999;font-size:9.5px}.tcard .ton{margin-inline-start:auto;font-size:10px;font-weight:400;color:#ddd}
+.trow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:10px}.trow label{display:flex;align-items:center;gap:3px}.trow input:not([type]){width:44px;text-align:center;direction:ltr}
+.trow input[type=range]{width:110px}.trow output{min-width:34px;font-size:9.5px;color:#ddd}
+.timg{width:34px;height:34px;border-radius:5px;background:#111 center/cover no-repeat;border:1px solid #444;flex:none}
+.tvals{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;align-items:center;font-size:10px}.tvals input{width:52px;text-align:center;direction:ltr}.tvals .cv{display:flex;flex-wrap:wrap;gap:2px}
+.chip{font-size:10px;padding:1px 7px}.chip.on{border-color:#c9b27a;background:#46412f;color:#fff}
+#advRel summary{cursor:pointer;font-size:11px;color:#e8d9b4;margin:2px 0}
+#lGraph{width:100%;height:120px;background:#202020;border-radius:8px;touch-action:none;cursor:ew-resize}#lBall{width:120px;height:120px;align-self:center}
+.sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
+#reliefCv.zb{cursor:crosshair}`;
+  document.head.append(st);
+  $$('#bSide .stab').forEach(b => b.onclick = () => { $$('#bSide .stab').forEach(o => o.classList.toggle('on', o === b)); $$('#bSide .spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
+    requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
+}
+
+// ── «الملمس» controls ──
+const layGen = () => (ST.relief.layers || []).find(l => l.role === 'gen') || (ST.relief.layers || []).find(l => l.tile > 0);
+function valsHTML(key, white, black, curve) { return `<span>أعلى صعود</span><span><input data-tv="${key}:white" value="${fU(white, 3)}" inputmode="decimal"> سم</span><span>أعلى نزول</span><span><input data-tv="${key}:black" value="${fU(black, 3)}" inputmode="decimal"> سم</span>
+  <span>التدرج بينهم</span><span class="cv">${CURVES.map(([v, n]) => `<button class="b chip${(curve || 'lin') === v ? ' on' : ''}" data-tc="${key}:${v}">${n}</button>`).join('')}</span>`; }
+function texRender() {
+  const R = ST.relief, G = layGen(), E = ST.emb = Object.assign({ on: false, inset: 6, width: 3, period: 12, white: 0.8, black: 0, curve: 'smooth', faces: 'front', img: null }, ST.emb || {}), B = ST.bump = Object.assign({ mode: 'sharp', soft: 1 }, ST.bump || {});
+  ST.zb = Object.assign({ on: false, size: 15, str: 0.6, fall: 0.6 }, ST.zb || {});
+  $('#gImg').style.backgroundImage = G ? `url(${G.img})` : ''; $('#gTile').value = G && G.tile > 0 ? fU(G.tile, 2) : ''; $('#gTile').disabled = !G;
+  $('[data-for=gen]').innerHTML = G ? valsHTML('gen', G.white, G.black, G.curve) : '<span></span><span class="hint">أضيفي صورة للملمس العام (مثل الجلد)</span>';
+  $('#eOn').checked = E.on; $('#eImg').style.backgroundImage = E.img ? `url(${E.img})` : ''; $('#eInset').value = fU(E.inset, 2); $('#eW').value = fU(E.width, 2); $('#ePer').value = fU(E.period, 2); $('#eFaces').value = E.faces;
+  $('[data-for=emb]').innerHTML = valsHTML('emb', E.white, E.black, E.curve);
+  $('#sImg').style.backgroundImage = R.img ? `url(${R.img})` : ''; $('[data-for=spec]').innerHTML = R.img ? valsHTML('spec', R.white, R.black > 0 ? -R.black : R.black, R.curve) : '<span></span><span class="hint">اختاري صورة الواجهة</span>';
+  $$('[data-bm]').forEach(b => b.classList.toggle('on', b.dataset.bm === B.mode)); { const s = $('#bSoft'); s.value = B.soft; s.nextElementSibling.textContent = fU(B.soft, 2) + ' سم'; s.disabled = B.mode !== 'grad'; }
+  const Z = ST.zb; $('#zOn').checked = Z.on; $('#reliefCv').classList.toggle('zb', Z.on);
+  for (const [id, k, f] of [['#zSize', 'size', v => fU(v, 1) + ' سم'], ['#zStr', 'str', v => Math.round(v * 100) + '%'], ['#zFall', 'fall', v => Math.round(v * 100) + '%']]) { const el = $(id); el.value = k === 'size' ? Z[k] : Z[k] * 100; el.nextElementSibling.textContent = f(Z[k]); }
+  $$('[data-tv]').forEach(el => el.onchange = () => { const [key, w] = el.dataset.tv.split(':'), v = clamp(inU(el.value), -ALPHA_LIMIT, ALPHA_LIMIT); if (!isFinite(v)) return;
+    if (key === 'gen') layGen()[w] = v; else if (key === 'emb') ST.emb[w] = v; else { if (w === 'black') R.black = v; else R.white = v; }
+    texChanged(); });
+  $$('[data-tc]').forEach(el => el.onclick = () => { const [key, c] = el.dataset.tc.split(':'); if (key === 'gen') layGen().curve = c; else if (key === 'emb') ST.emb.curve = c; else R.curve = c; texChanged(); });
+}
+function texChanged() { save(); texRender(); try { renderLayers(); renderRelief(); } catch (e) {} drawRelief(); rebuildSoon(); }
+$('#gIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
+  const I = await loadGray(url); if (!I) return; let G = layGen(); if (G) RLAY.delete(G.id);
+  if (!G) { G = { id: uid(), role: 'gen', mode: 'front', blend: 'add', black: -0.15, white: 0.15, tile: 40, faces: 'all', curve: 'lin', invert: false, on: true }; (ST.relief.layers ||= []).unshift(G); }
+  G.img = I.url; G.role = 'gen'; RLAY.set(G.id, I); ST.relief.on = true; texChanged(); };
+$('#gTile').onchange = e => { const G = layGen(); if (!G) return; const v = inU(e.target.value); if (isFinite(v) && v > 0) G.tile = clamp(v, 2, 2000); texChanged(); };
+$('#eOn').onchange = e => { ST.emb.on = e.target.checked; texChanged(); };
+$('#eIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
+  const I = await loadGray(url); if (!I) return; THREAD = I; ST.emb.img = I.url; ST.emb.on = true; texChanged(); };
+$('#eDef').onclick = () => { THREAD = null; ST.emb.img = null; texChanged(); };
+for (const [id, k, lo, hi] of [['#eInset', 'inset', 0, 200], ['#eW', 'width', 0.3, 60], ['#ePer', 'period', 1, 500]]) $(id).onchange = e => { const v = inU(e.target.value); if (isFinite(v)) ST.emb[k] = clamp(v, lo, hi); EMBF = null; texChanged(); };
+$('#eFaces').onchange = e => { ST.emb.faces = e.target.value; texChanged(); };
+$('#sPick').onclick = () => $('#rIn').click();
+$('#sAdv').onclick = () => { const d = $('#advRel'); d.open = true; d.scrollIntoView({ block: 'start' }); };
+$$('[data-bm]').forEach(b => b.onclick = () => { ST.bump.mode = b.dataset.bm; texChanged(); });
+$('#bSoft').oninput = e => { ST.bump.soft = +e.target.value * UNIT / UNIT; e.target.nextElementSibling.textContent = fU(ST.bump.soft, 2) + ' سم'; };
+$('#bSoft').onchange = () => texChanged();
+$('#zOn').onchange = e => { ST.zb.on = e.target.checked; save(); texRender(); if (ST.zb.on) { const d = $('#advRel'); d.open = true; } };
+for (const [id, k] of [['#zSize', 'size'], ['#zStr', 'str'], ['#zFall', 'fall']]) $(id).oninput = e => { ST.zb[k] = k === 'size' ? +e.target.value : +e.target.value / 100; texRender(); save(); };
+$('#zClr').onclick = () => { zeroInit(); ZMASK.f.fill(0); ZMASK.k.fill(0); ZMASK.any = false; try { localStorage.removeItem(ZKEY); } catch (e) {} drawRelief(); rebuildSoon(); };
+// painting on the relief preview: which face, and where on it
+{ const cv = $('#reliefCv'); let down = false;
+  const at = e => { const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * devicePixelRatio, py = (e.clientY - r.top) * devicePixelRatio, G = RGEO, b = G.b; if (!b) return null;
+    for (const F of G.faces) { let X = b[0] + (px - F.ox) / G.k; const Y = b[3] - (py - G.top) / G.k; if (X < b[0] || X > b[2] || Y < b[1] || Y > b[3]) continue; if (!F.front) X = b[0] + b[2] - X; return { x: X, y: Y, front: F.front }; } return null; };
+  const paint = e => { const p = at(e); if (!p) return; zeroDab(p.x, p.y, p.front); drawRelief(); };
+  cv.addEventListener('pointerdown', e => { if (!ST.zb?.on) return; down = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} paint(e); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (down) paint(e); });
+  cv.addEventListener('pointerup', () => { if (!down) return; down = false; zeroSave(); rebuildSoon(); }); }
+
+// ── «اللون» ──
+function colRender() {
+  const Lm = ST.light = Object.assign({ on: false, a1: 15, a2: 105, lo: 0.04, hi: 1 }, ST.light || {});
+  $('#cCol').value = ST.col || '#f2ebdd'; $('#cSw').style.background = ST.col || '#f2ebdd'; $('#lOn').checked = Lm.on;
+  for (const [id, k, f] of [['#lA1', 'a1', v => v + '°'], ['#lA2', 'a2', v => v + '°'], ['#lLo', 'lo', v => Math.round(v * 100) + '%'], ['#lHi', 'hi', v => Math.round(v * 100) + '%']]) { const el = $(id); el.value = k === 'lo' || k === 'hi' ? Lm[k] * 100 : Lm[k]; el.nextElementSibling.textContent = f(Lm[k]); }
+  drawLight(); lightApply();
+}
+function rampJS(c) { const L = ST.light, a = Math.acos(clamp(c, -1, 1)) * 180 / Math.PI, t = (() => { const e0 = L.a1, e1 = Math.max(L.a1 + 1, L.a2), x = clamp((a - e0) / (e1 - e0), 0, 1); return x * x * (3 - 2 * x); })(); return L.hi + (L.lo - L.hi) * t; }
+function drawLight() {
+  const g1 = $('#lGraph'), r = g1.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio, W = g1.width = Math.round(r.width * d), H = g1.height = Math.round(r.height * d), g = g1.getContext('2d'), L = ST.light;
+  const pad = 14 * d, X = a => pad + a / 180 * (W - 2 * pad), Y = v => H - pad - clamp(v / 1.6, 0, 1) * (H - 2 * pad);
+  g.clearRect(0, 0, W, H); const gr = g.createLinearGradient(pad, 0, W - pad, 0); gr.addColorStop(0, '#eee'); gr.addColorStop(1, '#111'); g.fillStyle = gr; g.globalAlpha = 0.18; g.fillRect(pad, pad, W - 2 * pad, H - 2 * pad); g.globalAlpha = 1;
+  g.strokeStyle = '#555'; g.lineWidth = d; g.font = `${9 * d}px sans-serif`; g.fillStyle = '#aaa'; g.textAlign = 'center';
+  for (const a of [0, 45, 90, 135, 180]) { g.beginPath(); g.moveTo(X(a), pad); g.lineTo(X(a), H - pad); g.stroke(); g.fillText(a + '°', X(a), H - 3 * d); }
+  // the plain law (cos) for comparison, then hers
+  g.strokeStyle = '#777'; g.setLineDash([4 * d, 3 * d]); g.beginPath(); for (let a = 0; a <= 180; a += 2) { const v = Math.max(0, Math.cos(a * Math.PI / 180)); a ? g.lineTo(X(a), Y(v)) : g.moveTo(X(a), Y(v)); } g.stroke(); g.setLineDash([]);
+  g.strokeStyle = L.on ? '#2ea8d8' : '#6a8a99'; g.lineWidth = 2.2 * d; g.beginPath(); for (let a = 0; a <= 180; a += 1) { const v = rampJS(Math.cos(a * Math.PI / 180)); a ? g.lineTo(X(a), Y(v)) : g.moveTo(X(a), Y(v)); } g.stroke();
+  for (const a of [L.a1, L.a2]) { g.fillStyle = '#2ea8d8'; g.beginPath(); g.arc(X(a), Y(rampJS(Math.cos(a * Math.PI / 180))), 5 * d, 0, 7); g.fill(); }
+  // the ball: the cover's colour lit by her law, light from the upper left
+  const b2 = $('#lBall'), S = b2.width = b2.height = Math.round(120 * d), bg = b2.getContext('2d'), im = bg.createImageData(S, S), col = new THREE.Color(ST.col || '#f2ebdd'), Lv = new THREE.Vector3(-0.6, 0.55, 0.58).normalize();
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const nx = (x + .5) / S * 2 - 1, ny = 1 - (y + .5) / S * 2, r2 = nx * nx + ny * ny, q = (y * S + x) * 4; if (r2 > 1) { im.data[q + 3] = 0; continue; }
+    const nz = Math.sqrt(1 - r2), c = nx * Lv.x + ny * Lv.y + nz * Lv.z, v = (L.on ? rampJS(c) : Math.max(0, c)) + 0.06; im.data[q] = clamp(col.r * v, 0, 1) * 255; im.data[q + 1] = clamp(col.g * v, 0, 1) * 255; im.data[q + 2] = clamp(col.b * v, 0, 1) * 255; im.data[q + 3] = 255; }
+  bg.putImageData(im, 0, 0);
+}
+$('#cCol').oninput = e => { ST.col = e.target.value; ST.milk = true; $('#cSw').style.background = ST.col; setPartColors(); drawLight(); }; $('#cCol').onchange = () => { save(); try { $('#tMilk').classList.add('on'); } catch (er) {} };
+$('#cParts').onclick = () => { ST.milk = false; save(); setPartColors(); try { $('#tMilk').classList.remove('on'); } catch (er) {} };
+$('#lOn').onchange = e => { ST.light.on = e.target.checked; save(); colRender(); };
+for (const [id, k] of [['#lA1', 'a1'], ['#lA2', 'a2'], ['#lLo', 'lo'], ['#lHi', 'hi']]) $(id).oninput = e => { const v = +e.target.value; ST.light[k] = k === 'lo' || k === 'hi' ? v / 100 : v; if (k === 'a1' && ST.light.a2 <= v) ST.light.a2 = v + 1; if (k === 'a2' && ST.light.a1 >= v) ST.light.a1 = v - 1; save(); colRender(); };
+{ const g1 = $('#lGraph'); let dr = null; const A = e => { const r = g1.getBoundingClientRect(), pad = 14; return clamp(((e.clientX - r.left) - pad) / (r.width - 2 * pad) * 180, 0, 180); };
+  g1.addEventListener('pointerdown', e => { const a = A(e), L = ST.light; dr = Math.abs(a - L.a1) < Math.abs(a - L.a2) ? 'a1' : 'a2'; try { g1.setPointerCapture(e.pointerId); } catch (er) {} });
+  g1.addEventListener('pointermove', e => { if (!dr) return; const a = Math.round(A(e)), L = ST.light; if (dr === 'a1') L.a1 = Math.min(a, L.a2 - 1); else L.a2 = Math.max(a, L.a1 + 1); if (!L.on) L.on = true; colRender(); });
+  g1.addEventListener('pointerup', () => { if (dr) { dr = null; save(); } }); }
+// first paint, once the app is up
+setTimeout(() => { try { if (ST.emb?.img) loadGray(ST.emb.img).then(I => { if (I) { THREAD = I; rebuildSoon(); } }); texRender(); colRender(); drawFlex(); drawRelief(); drawEdge(); drawDie(); dispatchEvent(new Event('resize')); } catch (e) { console.warn('[layout]', e); } }, 0);
 
 </script>
 </body>
