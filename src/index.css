@@ -2621,6 +2621,6 @@ aside[aria-label="الشريط الجانبي"] button:not([class*="!bg-"]):hove
 .raqim-m1441-layer ::selection{background:transparent;color:transparent}
 .raqim-m1441-w.is-pick,.raqim-m1441-end{cursor:pointer}
 .raqim-m1441-line.is-head [role=button]{cursor:pointer}
-/* Lama: the 1441 spread's margins after the frame — top 25px, left 30px, right 200px — on white */
-.raqim-mushaf-viewport.is-1441{padding:25px 200px 0 30px;box-sizing:border-box;background:#fff}
+/* Lama: the 1441 spread's margins after the frame — top 25px, left 30px; on the right the 150px strip of statistics — on white */
+.raqim-mushaf-viewport.is-1441{padding:25px 0 0 30px;box-sizing:border-box;background:#fff}
 .raqim-mushaf-viewport.is-1441 .raqim-quran-spread,.raqim-mushaf-viewport.is-1441 .raqim-m1441-sheet{background:#fff}

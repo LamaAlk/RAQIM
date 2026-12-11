@@ -52,7 +52,10 @@ export const MushafPlanRail: React.FC<{
   state: AppState;
   onUpdateState: (updater: (prev: AppState) => AppState) => void;
   onOpenPage: (page: number) => void;
-}> = ({ state, onUpdateState, onOpenPage }) => {
+  /** Lama: the 150px margin right of the Mushaf's frame */
+  compact?: boolean;
+}> = ({ state, onUpdateState, onOpenPage, compact }) => {
+  const ringSize = compact ? 112 : 118;
   const plans = state.mushafPlans || [];
   const plan = plans.find((p) => p.id === state.activeMushafPlanId) || plans[0];
   const [menu, setMenu] = useState(false);
@@ -80,10 +83,10 @@ export const MushafPlanRail: React.FC<{
     setTaskText('');
   };
 
-  const logs = state.logs || {};
+  const logs: AppState['logs'] = state.logs || {};
   const stats = useMemo(() => {
-    const readPages = Object.entries(logs).filter(([, l]) => l && l.dur > 0);
-    const avg = readPages.length ? readPages.reduce((s, [, l]) => s + l.dur, 0) / readPages.length : 0;
+    const readPages = (Object.values(logs) as Array<{ dur: number } | undefined>).filter((l): l is { dur: number } => !!l && l.dur > 0);
+    const avg = readPages.length ? readPages.reduce((s, l) => s + l.dur, 0) / readPages.length : 0;
     const tasks = plan?.tasks || [];
     const pageSet = new Set<number>();
     for (const t of tasks) for (let p = t.fromPage; p <= t.toPage; p++) pageSet.add(p);
@@ -99,7 +102,7 @@ export const MushafPlanRail: React.FC<{
   }, [logs, plan]);
 
   return (
-    <aside dir="rtl" aria-label="خطط القراءة" className="w-[230px] shrink-0 h-full min-h-0 flex flex-col gap-2 p-2 border-s border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FAF9F6] dark:bg-[#171614] text-[#1A1917] dark:text-[#F3EFE7] font-tajawal text-[12px]">
+    <aside dir="rtl" aria-label="خطط القراءة" className={(compact ? 'w-[150px] text-[11px] bg-white dark:bg-[#151515] ' : 'w-[230px] border-s border-[#E5E1D8] dark:border-[#2C2A26] bg-[#FAF9F6] dark:bg-[#171614] ') + 'shrink-0 h-full min-h-0 flex flex-col gap-2 p-2 text-[#1A1917] dark:text-[#F3EFE7] font-tajawal' + (compact ? '' : ' text-[12px]')}>
       {/* the plan menu */}
       <div className="relative">
         <button type="button" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}
@@ -158,14 +161,14 @@ export const MushafPlanRail: React.FC<{
             placeholder="نص المهمة (اختياري)" className="rounded border border-[#E5E1D8] dark:border-[#34302A] bg-transparent px-2 py-1" />
 
           {/* ring 1: done vs not done */}
-          <Ring id="mp-ring-done" value={stats.total ? stats.done / stats.total : 0} size={118}>
+          <Ring id="mp-ring-done" value={stats.total ? stats.done / stats.total : 0} size={ringSize}>
             <span className="text-[20px] font-bold text-[#1E6B3A] dark:text-[#8FC79D]">{toAr(stats.total ? Math.round((stats.done / stats.total) * 100) : 0)}٪</span>
             <span className="text-[11px]">منجز {toAr(stats.done)} من {toAr(stats.total)}</span>
             <span className="text-[10px] text-[#8A857C]">باقي {toAr(stats.total - stats.done)}</span>
           </Ring>
 
           {/* ring 2: time */}
-          <Ring id="mp-ring-time" value={stats.doneSec + stats.leftSec > 0 ? stats.doneSec / (stats.doneSec + stats.leftSec) : 0} size={118}>
+          <Ring id="mp-ring-time" value={stats.doneSec + stats.leftSec > 0 ? stats.doneSec / (stats.doneSec + stats.leftSec) : 0} size={ringSize}>
             <span className="text-[10px] text-[#8A857C]">متوسط الصفحة</span>
             <span className="text-[15px] font-bold text-[#1E6B3A] dark:text-[#8FC79D]">{stats.avg ? dur(stats.avg) : '—'}</span>
             <span className="text-[10px]">منجز {dur(stats.doneSec)}</span>

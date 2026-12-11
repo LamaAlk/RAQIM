@@ -123,6 +123,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [edition,setEdition]=useState<'kfgqpc1441'|'text'>(()=>{try{return localStorage.getItem('raqim.mushaf.edition')==='text'?'text':'kfgqpc1441'}catch{return 'kfgqpc1441'}});
   const chooseEdition=(e:'kfgqpc1441'|'text')=>{setEdition(e);if(e==='kfgqpc1441')setMode(m=>m==='voice'?'read':m);try{localStorage.setItem('raqim.mushaf.edition',e)}catch{/* private mode */}};
   const [searchQ,setSearchQ]=useState('');
+  const [goTo,setGoTo]=useState('');
   const [searchHits,setSearchHits]=useState<Mushaf1441Hit[]|null>(null);
   const [searchKey,setSearchKey]=useState<string|null>(null);
   useEffect(()=>{
@@ -415,7 +416,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
       )}
 
       {/* Aan_lama: the plans strip on the right («أدرج خطة» and its two rings) */}
-      {!isImmersive&&<MushafPlanRail state={state} onUpdateState={onUpdateState} onOpenPage={handlePageChange}/>}
+      {!isImmersive&&<MushafPlanRail state={state} onUpdateState={onUpdateState} onOpenPage={handlePageChange} compact={edition==='kfgqpc1441'}/>}
       {/* Madinah Mushaf Reading Sheet (مصحف المدينة النبوية) */}
       <div className="raqim-mushaf-reader flex-1 min-w-0 w-full min-h-0 flex flex-col">
         <div ref={containerRef} id="qView" onDoubleClick={()=>{if(!selecting)onToggleImmersive()}} className={'raqim-mushaf-viewport relative flex-1 min-h-0 overflow-auto'+(edition==='kfgqpc1441'?' is-1441':'')} onMouseUp={selecting||mode!=='read'?undefined:handleSelection} onTouchEnd={selecting||mode!=='read'?undefined:handleSelection}>
@@ -460,6 +461,25 @@ export const QuranView: React.FC<QuranViewProps> = ({
             })}
           </div>}
         </div>
+        {/* Lama: page navigation under the spread — arrows right and left, scroll dots, and a box for a page number or a surah's name */}
+        <nav aria-label="التنقل بين الصفحات" dir="rtl" className="raqim-m1441-nav shrink-0 flex items-center justify-center gap-3 py-1.5 bg-white dark:bg-[#151515]">
+          <button type="button" aria-label="الصفحتان السابقتان" title="السابق" disabled={page<=1} onClick={()=>handlePageChange(page-2)} className="w-8 h-8 rounded-full border flex items-center justify-center disabled:opacity-30"><ChevronRight size={18}/></button>
+          <div className="flex items-center gap-1.5" role="group" aria-label="مواضع قريبة">
+            {Array.from({length:9},(_,i)=>page+(i-4)*2).filter(n=>n>=1&&n<=603).map(n=>
+              <button key={n} type="button" aria-label={'صفحة '+n} aria-current={n===page?'page':undefined} title={'ص '+toArIndic(n)+'–'+toArIndic(n+1)} onClick={()=>handlePageChange(n)}
+                className={'rounded-full transition-all '+(n===page?'w-3 h-3 bg-[#165645]':'w-2 h-2 bg-[#C9C9C9] hover:bg-[#8A8A8A]')}/>)}
+          </div>
+          <button type="button" aria-label="الصفحتان التاليتان" title="التالي" disabled={page>=603} onClick={()=>handlePageChange(page+2)} className="w-8 h-8 rounded-full border flex items-center justify-center disabled:opacity-30"><ChevronLeft size={18}/></button>
+          <form className="flex items-center gap-1" onSubmit={e=>{e.preventDefault();const v=goTo.trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(!v)return;
+            const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=604){handlePageChange(n);setGoTo('');return}
+            const plain=(x:string)=>x.replace(/^سورة\s*/,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
+            const m=SURAHS_META.find(x=>plain(x.name)===plain(v))||SURAHS_META.find(x=>plain(x.name).startsWith(plain(v)));
+            if(m){handlePageChange(m.startPage);setGoTo('')}else flash('ما لقيت صفحة أو سورة بهذا الاسم')}}>
+            <input list="raqim-surah-names" value={goTo} onChange={e=>setGoTo(e.target.value)} placeholder="رقم الصفحة أو اسم السورة" aria-label="رقم الصفحة أو اسم السورة" className="w-44 rounded-full border px-3 py-1 text-xs bg-transparent"/>
+            <datalist id="raqim-surah-names">{SURAHS_META.map(m=><option key={m.number} value={m.name}/>)}</datalist>
+            <button type="submit" className="rounded-full bg-[#165645] text-white text-xs px-3 py-1">انتقال</button>
+          </form>
+        </nav>
         {!isImmersive&&showFavorites&&<div className="shrink-0 max-h-32 overflow-auto rounded border p-2 mt-1 text-xs flex flex-wrap gap-2">
           {favoriteSurahs.length===0&&<p>اضغطي على القلب بجوار اسم السورة لإضافتها.</p>}
           {SURAHS_META.filter(m=>favoriteSurahs.includes(m.number)).map(m=><div key={m.number} className="flex items-center border rounded"><button type="button" className="px-2 py-1" onClick={()=>{handlePageChange(m.startPage);setShowFavorites(false)}}>سورة {m.name}</button><button type="button" className="px-2 py-1" aria-label={'إزالة سورة '+m.name} onClick={()=>toggleSurah(m.number)}>×</button></div>)}
