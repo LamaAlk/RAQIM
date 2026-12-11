@@ -2343,7 +2343,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tSmart', !!ST.smart], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
-  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
+  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('#sBunya')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
 
 
@@ -3652,6 +3652,7 @@ main.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;padding:
 main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
 #bSide{display:flex;flex-direction:column;min-height:0;padding:5px}
 .stabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
+.spane[hidden]{display:none!important}
 .spane{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-inline-end:2px}
 .spane>.pn{padding:5px;border-radius:10px}
 #bSide .lgrid{grid-template-columns:minmax(0,1fr)!important}#bSide #pats{grid-template-columns:repeat(3,minmax(0,1fr))}
