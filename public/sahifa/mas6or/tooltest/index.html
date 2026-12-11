@@ -2405,12 +2405,12 @@ $('#bakeTol').onchange = e => { const v = inU(e.target.value); if (isFinite(v) &
 $('#bakeSave').onclick = () => { if (!BAKE) return; BAKE.canvas.toBlob(bl => give(fname('normal.png'), bl), 'image/png'); };
 renderBake();
 
-// ── «للويب»: the whole cover inside her budget (10 000 by default). The front face (where the eye lands) keeps the finest
+// ── «للويب»: the whole cover inside her budget (3 000 by default). The front face (where the eye lands) keeps the finest
 // squares; everything else merges into the biggest squares it can; the edge section keeps 4 points. The baked map gives the
 // detail back. It looks for the finest grid that still fits, then the smallest tolerance on the front that fits.
 function webSection() { const s = sectionMM(); if (!s || s.length <= 4) return s; const n = s.length; return [0, 1, 2, 3].map(k => s[Math.round(k * (n - 1) / 3)]); }
 function webBuild() {
-  const W = Object.assign({ budget: 10000, focus: 'front' }, ST.web || {}), N = Math.max(1000, W.budget), rf = reliefFn(), sec = webSection(), fb = SHAPE.parts.find(p => p.id === 'front');
+  const W = Object.assign({ budget: 3000, focus: 'front' }, ST.web || {}), N = Math.max(1000, W.budget), rf = reliefFn(), sec = webSection(), fb = SHAPE.parts.find(p => p.id === 'front');
   const inFocus = (x, y, top) => top && (W.focus === 'outer' || !fb || (x >= fb.x0 && x <= fb.x1 && y >= fb.y0 && y <= fb.y1));
   const build = (res, tol) => Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, res, triangulate,
     { fill: true, grid: true, triangulateHoles, relief: rf, section: sec, adapt: 1, adaptAt: (x, y, top) => inFocus(x, y, top) ? tol : 1e9 });
@@ -2424,10 +2424,11 @@ function webBuild() {
   }
   const B = build(25, 1e7); B._web = { res: 25, tol: 1e7 }; return B;
 }
-function renderWeb() { const W = Object.assign({ on: false, budget: 10000, focus: 'front' }, ST.web || {}); $('#webOn').classList.toggle('on', W.on); $('#webBudget').value = W.budget; $('#webFocus').value = W.focus; $('#webInfo').hidden = !W.on; }
-$('#webOn').onclick = () => { ST.web = Object.assign({ budget: 10000, focus: 'front' }, ST.web || {}, { on: !ST.web?.on }); save(); renderWeb(); rebuild(); };
+if (ST.web && (ST.web.budget === 10000 || ST.web.budget === 9000)) ST.web.budget = 3000;   // her standard for site covers: 3 000, the rest in the baked map
+function renderWeb() { const W = Object.assign({ on: false, budget: 3000, focus: 'front' }, ST.web || {}); $('#webOn').classList.toggle('on', W.on); $('#webBudget').value = W.budget; $('#webFocus').value = W.focus; $('#webInfo').hidden = !W.on; }
+$('#webOn').onclick = () => { ST.web = Object.assign({ budget: 3000, focus: 'front' }, ST.web || {}, { on: !ST.web?.on }); save(); renderWeb(); rebuild(); };
 $('#webBudget').onchange = e => { const v = Math.round(num(e.target.value)); if (isFinite(v)) ST.web = Object.assign({ focus: 'front' }, ST.web || {}, { budget: clamp(v, 1000, 1000000) }); save(); renderWeb(); if (ST.web?.on) rebuild(); };
-$('#webFocus').onchange = e => { ST.web = Object.assign({ budget: 10000 }, ST.web || {}, { focus: e.target.value }); save(); if (ST.web?.on) rebuild(); };
+$('#webFocus').onchange = e => { ST.web = Object.assign({ budget: 3000 }, ST.web || {}, { focus: e.target.value }); save(); if (ST.web?.on) rebuild(); };
 renderWeb();
 
 
