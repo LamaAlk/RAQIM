@@ -3647,7 +3647,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   side.querySelector('#spLay').append(pLay, pEdge); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); side.querySelector('#spLay').append(box); }
   side.querySelector('#advRel').append($('#tRel')); $('#tRel').hidden = false;
   side.querySelector('#spMov').append($('#tFlx'), $('#tPap')); $('#tFlx').hidden = false; $('#tPap').hidden = false;
-  pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(p3d, side);
+  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(pop, p3d, side);
   const st = document.createElement('style'); st.textContent = `
 main.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
 main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
