@@ -114,7 +114,7 @@
   #navGizmo{flex:none;width:230px;padding:12px 12px 12px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;border-inline-start:1px solid #ffffff10}
   #pset #navGizmo canvas{position:static;inset:auto;display:block;width:200px;height:200px;cursor:grab;touch-action:none;border-radius:50%;background:radial-gradient(circle,#ffffff0a,#0000 70%)}
   #navGizmo canvas.drag{cursor:grabbing}
-  #navGizmo .navShow{display:flex;gap:2px;padding:3px;border-radius:12px;background:#ffffff0a}
+  #navGizmo .navShow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;padding:3px;border-radius:12px;background:#ffffff0a}
   #navGizmo .navShow button{padding:5px 10px;border-radius:9px;font-size:11.5px;color:#cdb79a}
   #navGizmo .navShow button[aria-pressed=true]{background:linear-gradient(180deg,#ffe2b4,#e8b874);color:#1b120c}
   #navGizmo .navViews{display:flex;gap:6px}
@@ -227,7 +227,7 @@
   <div class="grp"><b>الأوامر</b><span id="cmds"></span></div>
   <div class="grp tools"><b>أدوات</b><button type="button" class="glass" id="refBtn" title="ملف GLB من جهازك — يبقى عندك فقط ولا يُرفع">المراجع من جهازك</button><button type="button" class="glass" id="genBtn">مولّد الكتب</button><input type="file" id="refIn" accept=".glb,model/gltf-binary" multiple hidden /></div>
 </div><div id="outl" hidden></div></div>
-<div class="tab" data-tab="camera" role="tabpanel"><div class="camRow"><aside id="info"></aside><div id="navGizmo" hidden><div class="navShow" role="group" aria-label="ما يظهر"><button type="button" data-show="arrows">الأسهم</button><button type="button" data-show="rings">التدوير</button><button type="button" data-show="both">كلاهما</button></div><canvas id="navCv" aria-label="دوائر تدوير الكاميرا وأسهم تحريكها"></canvas><div class="navViews"><button type="button" class="glass" data-v="front">منظور أمامي</button><button type="button" class="glass" data-v="top">منظور رأسي</button></div><p class="navHint">اسحبي دائرة لتدوير الكاميرا حول محورها، أو سهماً لتحريكها عليه</p></div></div></div>
+<div class="tab" data-tab="camera" role="tabpanel"><div class="camRow"><aside id="info"></aside><div id="navGizmo" hidden><div class="navShow" role="group" aria-label="ما يظهر"><button type="button" data-show="arrows">الأسهم</button><button type="button" data-show="rings">التدوير</button><button type="button" data-show="both">كلاهما</button><button type="button" data-show="scale">مربعات الحجم</button></div><canvas id="navCv" aria-label="دوائر تدوير الكاميرا وأسهم تحريكها"></canvas><div class="navViews"><button type="button" class="glass" data-v="front">منظور أمامي</button><button type="button" class="glass" data-v="top">منظور رأسي</button></div><p class="navHint">اسحبي دائرة لتدوير الكاميرا حول محورها، أو سهماً لتحريكها عليه</p></div></div></div>
 <div class="tab" data-tab="lights" role="tabpanel"><div id="lightsHost"></div></div>
 <div class="tab" data-tab="materials" role="tabpanel"><div id="matHost"><p class="tabNote" id="matNote">اختاري عنصراً من الشريط لتضعي عليه طبقة صورة.</p></div></div>
 </div></section>
@@ -1359,24 +1359,46 @@ if (ADMIN) {
     arrow.add(shaft, cone, hitA);
     if (a === 'x') arrow.rotation.z = -Math.PI / 2; if (a === 'z') arrow.rotation.x = Math.PI / 2;
     ns.add(ring, hitR, arrow); parts.push(hitR, hitA); ring.userData.navRing = true; arrow.userData.navArrow = true;
+    // the size boxes (Lama, 11 Dec): a little box at the end of each axis — drag it out and the view grows (the camera
+    // backs away from what it looks at), drag it in and it closes in
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .2), am.clone()); sb.position.copy(AXV[a]).multiplyScalar(1.1);
+    const hitB = new THREE.Mesh(new THREE.BoxGeometry(.38, .38, .38), new THREE.MeshBasicMaterial({ visible: false })); hitB.position.copy(sb.position);
+    const sline = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1, 8), am.clone()); sline.position.copy(AXV[a]).multiplyScalar(.5);
+    if (a === 'x') sline.rotation.z = Math.PI / 2; if (a === 'z') sline.rotation.x = Math.PI / 2;
+    const sg = new THREE.Group(); sg.add(sb, sline); sg.userData.navBox = true;
+    hitB.userData = { kind: 'box', axis: a, show: sg };
+    ns.add(sg, hitB); parts.push(hitB);
   }
+  { const cb = new THREE.Mesh(new THREE.BoxGeometry(.26, .26, .26), new THREE.MeshBasicMaterial({ color: 0xffe2b4, transparent: true, depthTest: false })), g = new THREE.Group();
+    g.add(cb); g.userData.navBox = true;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .42), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.userData = { kind: 'box', axis: null, show: g }; ns.add(g, hit); parts.push(hit); }
   ns.add(new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })));
   // what shows: the arrows, the rings, or both (her choice, kept on this device)
   let show = (() => { try { return localStorage.getItem('mas6or-nav-show') || 'both'; } catch { return 'both'; } })();
   const applyShow = () => {
-    ns.traverse(o => { if (o.userData.navRing) o.visible = show !== 'arrows'; if (o.userData.navArrow) o.visible = show !== 'rings'; });
+    ns.traverse(o => { if (o.userData.navRing) o.visible = show === 'rings' || show === 'both'; if (o.userData.navArrow) o.visible = show === 'arrows' || show === 'both'; if (o.userData.navBox) o.visible = show === 'scale'; });
+    setMode(show === 'scale' ? 'scale' : 'translate');
+    box.querySelector('.navHint').textContent = show === 'scale' ? 'اسحبي مربعاً للخارج لتوسيع المنظر، أو للداخل لتقريبه' : 'اسحبي دائرة لتدوير الكاميرا حول محورها، أو سهماً لتحريكها عليه';   // the panes' handles follow: boxes with «مربعات الحجم», arrows otherwise
     for (const b of box.querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === show));
     try { localStorage.setItem('mas6or-nav-show', show); } catch {}
   };
   for (const b of box.querySelectorAll('[data-show]')) b.onclick = () => { show = b.dataset.show; applyShow(); };
   applyShow();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let hover = null, drag = null;
-  const at = e => { const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, nc); return ray.intersectObjects(parts.filter(p => p.userData.kind === 'ring' ? show !== 'arrows' : show !== 'rings'), false)[0]?.object || null; };
-  const light = (o, on) => { if (!o) return; o.userData.show.traverse(m => { if (m.material?.visible !== false && m.material) m.material.opacity = on ? 1 : (m.geometry.type === 'TorusGeometry' ? .85 : 1); if (m.material?.color) m.material.color.setHex(on ? 0xffffff : COL[o.userData.axis]); }); };
+  const at = e => { const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, nc); return ray.intersectObjects(parts.filter(p => p.userData.kind === 'box' ? show === 'scale' : p.userData.kind === 'ring' ? (show === 'rings' || show === 'both') : (show === 'arrows' || show === 'both')), false)[0]?.object || null; };
+  const light = (o, on) => { if (!o) return; o.userData.show.traverse(m => { if (m.material?.visible !== false && m.material) m.material.opacity = on ? 1 : (m.geometry.type === 'TorusGeometry' ? .85 : 1); if (m.material?.color) m.material.color.setHex(on ? 0xffffff : (COL[o.userData.axis] ?? 0xffe2b4)); }); };
   cv.addEventListener('pointermove', e => {
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
       const A = AXV[drag.axis];
+      if (drag.kind === 'box') {   // size: out along the box's axis (or up/right on the middle box) = a wider view
+        let sd = new THREE.Vector2(.7071, -.7071);
+        if (A) { const p0 = new THREE.Vector3().project(nc), p1 = A.clone().project(nc); sd.set(p1.x - p0.x, -(p1.y - p0.y)); if (sd.lengthSq() < 1e-6) sd.set(.7071, -.7071); sd.normalize(); }
+        const off = new THREE.Vector3().subVectors(camera.position, controls.target), d0 = off.length();
+        const d1 = THREE.MathUtils.clamp(d0 * Math.exp((dx * sd.x + dy * sd.y) * .008), .25, 120);
+        camera.position.copy(controls.target).addScaledVector(off.normalize(), d1); controls.update(); return;
+      }
       if (drag.kind === 'ring') {   // turn around the point it looks at
         const off = new THREE.Vector3().subVectors(camera.position, controls.target).applyAxisAngle(A, -(dx + dy) * .012);
         camera.position.copy(controls.target).add(off);
