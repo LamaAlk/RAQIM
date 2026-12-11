@@ -1770,7 +1770,7 @@ function label3D(text) {
 }
 function buildDiv() {
   divG.children.slice().forEach(o => { o.geometry?.dispose(); o.material?.map?.dispose(); if (o.isSprite) o.material.dispose(); divG.remove(o); });
-  if (!ST.showDiv || !SHAPE) return;
+  if (!ST.showDiv || !SHAPE || foldInfo()) return;   // the flat division lines would float off a folded cover
   const rel = reliefFn(), T = Math.max(0.3, ST.edge.T), lift = Math.max(0.15, ST.res * 0.2);
   const zAt = (x, y, top) => top ? T + (rel ? rel(x, y, true) : 0) + lift : -(rel ? rel(x, y, false) : 0) - lift;
   const run = (a, b, top) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / Math.max(1, ST.res))), out = [];
