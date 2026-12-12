@@ -129,7 +129,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <h2>معاينة سريعة ثري دي</h2>
 <div id="view"><div class="tools"><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
-<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button></span></div>
+<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span><span class="row"><button class="b" id="webOn" title="الغلاف كله داخل عدد محدد للمواقع، والتركيز على الواجهة، والتفاصيل في صورة النورمال">للويب</button><label class="hint" style="margin:0">حد <input id="webBudget" inputmode="numeric" style="width:54px"> بوليقون</label><select id="webFocus" title="وين يتركز التفصيل"><option value="front">الواجهة الأمامية</option><option value="outer">الوجه الخارجي كله</option></select><span class="hint" id="webInfo" style="margin:0" hidden></span></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
 <p id="stat">—</p>
 </section>
@@ -153,11 +153,14 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 #pfields label input{width:72px;flex:0 0 72px}
 #pfields label.tg{display:flex}
 #pfields i{font-style:normal;color:var(--mut);font-size:9px}
+.frow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;font-size:9.5px;background:#2c2c2c;border-radius:7px;padding:3px 5px;margin-top:3px}.frow .fnm{flex:1 0 100%;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.frow input[type=range]{flex:1;min-width:60px}.frow output{min-width:28px}.frow label input{width:38px;text-align:center;direction:ltr}
+.foldrow{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px}.foldrow input{flex:1;min-width:0}.foldrow output{min-width:30px}.foldrow b{font-size:10.5px;color:#e8d9b4}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 5px;align-items:center;margin-top:5px;font-size:9px}
 </style>
 <h2>هيكل</h2>
 <div class="lgrid">
-<div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div></div>
+<div><div id="pTop1" class="ptop"></div><div id="pTop2" class="ptop"></div><div id="pats"></div>
+<div class="foldbox"><div class="foldrow"><b>زاوية الطيّة</b><span style="flex:1"></span><button class="b chip" data-fall="open">مفتوح</button><button class="b chip" data-fall="half">نص</button><button class="b chip" data-fall="closed">مقفل</button></div><div id="foldList"></div></div></div>
 <div><div class="lhead">بيانات الحجم <button class="b" id="a4">مثال A4</button></div><div id="pfields"></div>
 <div class="lines"><span>خطوط فارغة لتمرير التأثير (سم)</span><input id="guides" aria-label="إزاحات الخطوط الفارغة"><span>خطوط الإطار (إزاحة:عرض)</span><input id="frames" aria-label="خطوط الإطار"></div>
 <p class="hint">الموجب داخل الغلاف والسالب خارجه. كل إطار يعطي خطّيه ومسار منتصفه، ويُصدَّر في طبقة لحاله.</p></div>
@@ -1228,7 +1231,8 @@ const Core = (() => {
         for (let i = 0; i + 1 < br.length; i++) { const L = br[i + 1] - br[i]; if (L < 1e-6) continue; const n = Math.max(1, Math.ceil(L / g - 1e-9)); for (let k = 1; k <= n; k++) out.push(br[i] + L * k / n); } return out; };
       // one square size everywhere: exactly g × g, laid from the middle of the cover outwards, so nothing is squeezed or stretched
       const even = (a, b) => { const m = (a + b) / 2, n = Math.floor((b - m) / g + 1e-9), out = []; for (let k = -n; k <= n; k++) out.push(m + k * g); return out; };
-      const xs = opts.gridEven === false ? axis(x0, x1, opts.gridX) : even(x0, x1), ys = opts.gridEven === false ? axis(y0, y1, opts.gridY) : even(y0, y1), nx = xs.length, ny = ys.length;
+      const merge = (base, extra, lo, hi) => { if (!extra || !extra.length) return base; const all = base.concat(extra.filter(v => v > lo + 1e-6 && v < hi - 1e-6)).sort((p, q) => p - q), out = []; for (const v of all) if (!out.length || v - out[out.length - 1] > g * 0.12) out.push(v); else if (extra.includes(v)) out[out.length - 1] = v; return out; };   // extra lines (fold lines and their bends) stay exact
+      const xs = merge(opts.gridEven === false ? axis(x0, x1, opts.gridX) : even(x0, x1), opts.extraX, x0, x1), ys = merge(opts.gridEven === false ? axis(y0, y1, opts.gridY) : even(y0, y1), opts.extraY, y0, y1), nx = xs.length, ny = ys.length;
       // corners usable: inside the inner ring and clear of it (so the strip between them triangulates cleanly)
       const segs = IR.map((p, i) => [p, IR[(i + 1) % IR.length]]);
       const inside = (x, y) => { let c = false; for (const [a, b] of segs) if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) c = !c; return c; };
@@ -1285,7 +1289,7 @@ const Core = (() => {
       if (G) {   // grid squares, each with an X: 4 triangles around its centre; then the strip from the inner ring to the grid
         const hAt = (x, y) => (PPf.length ? partHeight(PPf, x, y) : 0) + (rel ? rel(x, y, isTop) : 0);
         const vid = new Int32Array(G.xs.length * G.ys.length).fill(-1), V = (i, j) => { const k = j * G.nx + i; if (vid[k] < 0) { const x = G.xs[i], y = G.ys[j], h = hAt(x, y); vid[k] = pos.length / 3; pos.push(x, y, isTop ? T + h : -h); } return vid[k]; };
-        const TOL = opts.adapt > 0 ? opts.adapt : 0;
+        const TOL = opts.adapt > 0 ? opts.adapt : 0, TAT = opts.adaptAt || null;   // adaptAt(x, y, isTop) → its own tolerance there (where detail matters most)
         if (!TOL) { for (let j = 0; j < G.cy; j++) for (let i = 0; i < G.cx; i++) if (G.cell[j * G.cx + i]) {
           const a = V(i, j), b = V(i + 1, j), c = V(i + 1, j + 1), d = V(i, j + 1), x = (G.xs[i] + G.xs[i + 1]) / 2, y = (G.ys[j] + G.ys[j + 1]) / 2, h = hAt(x, y), m = pos.length / 3;
           pos.push(x, y, isTop ? T + h : -h); tri(a, b, m); tri(b, c, m); tri(c, d, m); tri(d, a, m); } }
@@ -1297,12 +1301,13 @@ const Core = (() => {
           const any = (i, j, sz) => { if (i >= cx || j >= cy) return false; const i1 = Math.min(i + sz, cx), j1 = Math.min(j + sz, cy); return PS[j1 * (cx + 1) + i1] - PS[j * (cx + 1) + i1] - PS[j1 * (cx + 1) + i] + PS[j * (cx + 1) + i] > 0; };
           const leaves = [], used = new Uint8Array(NX * G.ys.length);
           const fits = (i0, j0, sz) => {   // every grid corner inside lies within TOL of the leaf's four X triangles
-            const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt((G.xs[i0] + G.xs[i0 + sz]) / 2, (G.ys[j0] + G.ys[j0 + sz]) / 2);
+            const mx = (G.xs[i0] + G.xs[i0 + sz]) / 2, my = (G.ys[j0] + G.ys[j0 + sz]) / 2, tl = TAT ? TAT(mx, my, isTop, G.xs[i0], G.xs[i0 + sz], G.ys[j0], G.ys[j0 + sz]) : TOL; if (tl < 0) return false; if (!(tl < 1e8)) return true;
+            const za = HC(i0, j0), zb = HC(i0 + sz, j0), zc = HC(i0 + sz, j0 + sz), zd = HC(i0, j0 + sz), zm = hAt(mx, my);
             for (let j = j0; j <= j0 + sz; j++) for (let i = i0; i <= i0 + sz; i++) { const u = (i - i0) / sz - 0.5, v = (j - j0) / sz - 0.5; let z;
               // which X triangle: bottom (a b m), right (b c m), top (c d m), left (d a m); inside it the surface is a plane through its three points
               if (Math.abs(v) >= Math.abs(u)) { const e = v < 0 ? [za, zb] : [zd, zc], w = Math.abs(v) * 2; z = zm * (1 - w) + (e[0] * (0.5 - u / (2 * Math.abs(v) || 1)) + e[1] * (0.5 + u / (2 * Math.abs(v) || 1))) * w; }
               else { const e = u < 0 ? [za, zd] : [zb, zc], w = Math.abs(u) * 2; z = zm * (1 - w) + (e[0] * (0.5 - v / (2 * Math.abs(u) || 1)) + e[1] * (0.5 + v / (2 * Math.abs(u) || 1))) * w; }
-              if (Math.abs(z - HC(i, j)) > TOL) return false; }
+              if (Math.abs(z - HC(i, j)) > tl) return false; }
             return true; };
           const MAXS = 64; let S0 = 1; while (S0 < Math.max(cx, cy)) S0 *= 2;
           const visit = (i, j, sz) => { if (!any(i, j, sz)) return; if (sz === 1) { if (G.cell[j * cx + i]) leaves.push(i, j, 1); return; }
@@ -1737,7 +1742,7 @@ const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '
 const PU = { uSmart: { value: 0 }, uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
 function partShade(mat, dark, smart = false) {   // the colour comes from where the pixel sits on the dieline (x, y in mm)
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, PU, { uDark: { value: dark } });
-    sh.vertexShader = (smart ? 'attribute float aSh; varying float vSh;\n' : '') + 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = position.xy;' + (smart ? ' vSh = aSh;' : ''));
+    sh.vertexShader = (smart ? 'attribute float aSh; varying float vSh; attribute vec2 aXY;\n' : '') + 'varying vec2 vXY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvXY = ' + (smart ? 'aXY' : 'position.xy') + ';' + (smart ? ' vSh = aSh;' : ''));
     sh.fragmentShader = 'varying vec2 vXY; uniform vec4 uR[12]; uniform vec3 uC[12]; uniform int uN; uniform vec3 uX; uniform float uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n{ vec3 pc = uX; bool hit = false; for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 0.01 && vXY.x <= r.z + 0.01 && vXY.y >= r.y - 0.01 && vXY.y <= r.w + 0.01) { pc = uC[i]; hit = true; break; } } if (!hit) { for (int i = 0; i < 12; i++) { if (i >= uN) break; vec4 r = uR[i]; if (vXY.x >= r.x - 5.0 && vXY.x <= r.z + 5.0 && vXY.y >= r.y - 5.0 && vXY.y <= r.w + 5.0) { pc = uC[i]; break; } } } diffuseColor.rgb = pc * uDark; }' + (smart ? '\ndiffuseColor.rgb *= mix(1.0, vSh, uSmart);' : ''));
     if (smart) sh.fragmentShader = 'varying float vSh; uniform float uSmart;\n' + sh.fragmentShader; };
@@ -1745,7 +1750,7 @@ function partShade(mat, dark, smart = false) {   // the colour comes from where 
 }
 function setPartColors() {
   const ps = SHAPE.parts.slice(0, 12); PU.uN.value = ps.length;
-  const milk = ST.milk !== false, M = '#f2ebdd';   // milky: one pale colour, so light and shadow show the relief; the division stays as lines
+  const milk = ST.milk !== false, M = ST.col || '#f2ebdd';   // milky: one pale colour, so light and shadow show the relief; the division stays as lines
   ps.forEach((p, i) => { PU.uR.value[i].set(p.x0, p.y0, p.x1, p.y1); PU.uC.value[i].set(milk ? M : PART_COL[p.id] || PART_COL.extra).convertSRGBToLinear(); });
   PU.uX.value.set(milk ? M : PART_COL.extra).convertSRGBToLinear();
 }
@@ -1766,7 +1771,7 @@ function label3D(text) {
 }
 function buildDiv() {
   divG.children.slice().forEach(o => { o.geometry?.dispose(); o.material?.map?.dispose(); if (o.isSprite) o.material.dispose(); divG.remove(o); });
-  if (!ST.showDiv || !SHAPE) return;
+  if (!ST.showDiv || !SHAPE || foldInfo()) return;   // the flat division lines would float off a folded cover
   const rel = reliefFn(), T = Math.max(0.3, ST.edge.T), lift = Math.max(0.15, ST.res * 0.2);
   const zAt = (x, y, top) => top ? T + (rel ? rel(x, y, true) : 0) + lift : -(rel ? rel(x, y, false) : 0) - lift;
   const run = (a, b, top) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / Math.max(1, ST.res))), out = [];
@@ -1810,6 +1815,12 @@ function reliefPlace() {
 const ALPHA_LIMIT = 20;   // her rule: white at most +20 mm, black at most −20 mm
 const RLAY = new Map();   // layer id → grey image
 function alphaUV(x, y, Q) { const a = -(ST.relief.rot || 0) * Math.PI / 180, dx = x - Q.cx, dy = y - Q.cy, c = Math.cos(a), s = Math.sin(a); return [(dx * c - dy * s) / Q.iw + 0.5, (Q.cy - (Q.cy + dx * s + dy * c)) / Q.ih + 0.5]; }   // turned by «rot» degrees, anticlockwise
+function tileSample(I, x, y, tile, fade) {   // repeated every «tile» mm from the cover's corner; near each tile's edge it fades into a half-shifted copy, so no seam shows
+  const b = SHAPE.bb, fr = t => t - Math.floor(t), u = fr((x - b[0]) / tile), v = fr((b[3] - y) / tile), at = (u, v) => { const fx = u * I.w - .5, fy = v * I.h - .5, x0 = ((Math.floor(fx) % I.w) + I.w) % I.w, y0 = ((Math.floor(fy) % I.h) + I.h) % I.h, x1 = (x0 + 1) % I.w, y1 = (y0 + 1) % I.h, tx = fx - Math.floor(fx), ty = fy - Math.floor(fy), d = I.data;
+    return (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty; };
+  const e = Math.min(u, 1 - u, v, 1 - v), w = fade > 0 ? Math.min(1, e / fade) : 1, ww = w * w * (3 - 2 * w); if (ww >= 1) return at(u, v);
+  return at(u, v) * ww + at(fr(u + .5), fr(v + .5)) * (1 - ww); }
+function layerOn(l, isFront) { const f = l.faces || (l.tile > 0 ? 'all' : null); if (!f) return null; return f === 'all' || (f === 'front') === isFront; }
 function alphaSample(I, x, y, isFront) {   // the same placement as the base picture; −1 where the picture is not
   const R = ST.relief, Pl = reliefPlace(), xl = isFront ? x : 2 * Pl.mx - x, Q = Pl.rects.find(q => xl >= q.x0 - 1e-6 && xl <= q.x1 + 1e-6 && y >= q.y0 - 1e-6 && y <= q.y1 + 1e-6); if (!Q) return -1;
   if (R.boards && R.boards !== 'both') { const B = SHAPE.parts.find(p => p.id === R.boards); if (!B || xl < B.x0 - 1e-6 || xl > B.x1 + 1e-6 || y < B.y0 - 1e-6 || y > B.y1 + 1e-6) return -1; }
@@ -1832,16 +1843,23 @@ function smartShade() {
     return (x, y) => { const fx = clamp((x - b[0]) / st, 0, W - 1.001), fy = clamp((y - b[1]) / st, 0, H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, w = fy - j, k = j * W + i;
       return (v[k] * (1 - u) + v[k + 1] * u) * (1 - w) + (v[k + W] * (1 - u) + v[k + W + 1] * u) * w; }; }); }
 function reliefFn(forceFaces = false) {
-  const R = ST.relief; if (!R.on) return null; const base = reliefBase(forceFaces), L = (R.layers || []).filter(l => l.on && RLAY.get(l.id)); if (!base && !L.length) return null;
-  if (!L.length) return (x, y, f) => clamp(base(x, y, f), -ALPHA_LIMIT, ALPHA_LIMIT);
+  const R = ST.relief, E = embReady(), Z = zeroReady(), base = R.on ? reliefBase(forceFaces) : null, L = R.on ? (R.layers || []).filter(l => l.on && RLAY.get(l.id)) : [];
+  if (!base && !L.length && !E) return null;
+  const sp = bumpSoft();
   return (x, y, isFront) => {
-    let h = base ? base(x, y, isFront) : R.mid; if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
-    for (const l of L) { let g = alphaSample(RLAY.get(l.id), x, y, isFront); if (g < 0) continue; if (l.invert) g = 1 - g; const v = l.black + g * (l.white - l.black);
-      if (l.blend === 'add') h += v; else if (g > 0.02) h = v; }   // in order, bottom to top: «يغطي» puts its own terrain over what is under it, «يُضاف» builds on top of it   // in front: its light parts rise from the top so far; behind: its dark parts sink from the bottom
+    const faceOK = forceFaces || !(R.face === 'front' && !isFront || R.face === 'back' && isFront);
+    let h = faceOK ? (base ? base(x, y, isFront) : R.mid) : 0;
+    for (const l of L) { const own = layerOn(l, isFront); if (own === false || (own === null && !faceOK)) continue;   // a tiled layer keeps to its own faces
+      const I0 = RLAY.get(l.id), I = softImg(I0, sp > 0 ? sp * I0.w / (l.tile > 0 ? l.tile : SHAPE.bb[2] - SHAPE.bb[0]) : 0);
+      let g = l.tile > 0 ? tileSample(I, x, y, l.tile, l.fade ?? 0.18) : alphaSample(I, x, y, isFront); if (g < 0) continue;
+      if (l.invert) g = 1 - g; g = curveG(g, l.curve); const v = l.black + g * (l.white - l.black);
+      if (l.blend === 'add') h += v; else if (g > 0.02) h = v; }   // in order, bottom to top: «يغطي» puts its own terrain over what is under it, «يُضاف» builds on top of it
+    if (E) h += E(x, y, isFront);   // the embroidery thread along the cover's frame
+    if (Z) h *= 1 - Z(x, y, isFront);   // her brush back to zero
     return clamp(h, -ALPHA_LIMIT, ALPHA_LIMIT); };
 }
 function reliefBase(forceFaces = false) {
-  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const I = RELIEF, Pl = reliefPlace(), k = 1 + (R.contrast || 0) / 100;
+  const R = ST.relief; if (!R.on || !RELIEF || !R.img) return null; const Pl = reliefPlace(), sp = bumpSoft(), I = softImg(RELIEF, sp > 0 ? sp * RELIEF.w / (Pl.rects[0] ? Pl.rects[0].iw : SHAPE.bb[2] - SHAPE.bb[0]) : 0), k = 1 + (R.contrast || 0) / 100;
   const blk = R.black > 0 ? -R.black : R.black;
   return (x, y, isFront) => {
     if (!forceFaces && (R.face === 'front' && !isFront || R.face === 'back' && isFront)) return 0;
@@ -1852,7 +1870,7 @@ function reliefBase(forceFaces = false) {
     if (u < 0 || u > 1 || v < 0 || v > 1) return R.mid;   // outside the picture: the natural level
     const fx = clamp(u * I.w - .5, 0, I.w - 1), fy = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(I.w - 1, x0 + 1), y1 = Math.min(I.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0, d = I.data;
     let g = (d[y0 * I.w + x0] * (1 - tx) + d[y0 * I.w + x1] * tx) * (1 - ty) + (d[y1 * I.w + x0] * (1 - tx) + d[y1 * I.w + x1] * tx) * ty;
-    if (R.invert) g = 1 - g; g = clamp((g - 0.5) * k + 0.5, 0, 1); return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk);
+    if (R.invert) g = 1 - g; g = curveG(clamp((g - 0.5) * k + 0.5, 0, 1), R.curve); return g >= 0.5 ? R.mid + (g - 0.5) * 2 * (R.white - R.mid) : blk + g * 2 * (R.mid - blk);
   };
 }
 function setFlexAttr(g) {
@@ -1866,15 +1884,20 @@ function rebuild() {
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
-  try { B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.adapt ? ADAPT_TOL : 0 }); }
+  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0;
-  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeVertexNormals(); setFlexAttr(g);
+  if ((ST.bake?.on || ST.web?.on) && reliefFn()) {   // the same light build without relief: its edge profile is taken back out of the baked heights
+    let flatB = null; try { flatB = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, Math.max(resEff, 2), triangulate, { fill: true, grid: true, triangulateHoles, section: sectionMM(), adapt: 0.02 }); } catch (e) {}
+    bakeNormals(B, flatB); setBakeMat(true); } else setBakeMat(false);
+  if (ST.web?.on && B._web) $('#webInfo').textContent = `مربع ${fU(B._web.res, 2)} سم · سماحية الواجهة ${fU(B._web.tol, 3)} سم`;
+  for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); setFlexAttr(g); foldGeo(g); g.computeVertexNormals(); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
+  foldLift(coverG.children); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
-  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (ST.adapt ? ' · مختصرة بلا فقد' : '');
+  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
   drawDie(); drawFlex(); drawRelief(); drawPaperPanels();
@@ -2060,11 +2083,13 @@ $('#flexMirror').onclick = () => { mirrorFlex(); save(); renderFlexList(); drawF
 $('#flexReset').onclick = () => { const S = ST.flex.std; if (S) Object.assign(ST.flex, JSON.parse(JSON.stringify(S))); else { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; } save(); renderFlexList(); drawFlex(); recolor(); };
 
 // relief panel (her first drawing)
+var RGEO = { faces: [] };
 function drawRelief() {   // both faces side by side — the outside, and the inside as seen from inside — with the division on each
   const cv = $('#reliefCv'), b = SHAPE.bb, BW = b[2] - b[0], BH = b[3] - b[1], gapF = 0.08, top = 18 * devicePixelRatio;
   const [W, H] = fitCanvas(cv, (2 + gapF) * BW / (BH * 1.12), 320), k = Math.min(W / ((2 + gapF) * BW), (H - top) / BH), g = cv.getContext('2d'), fn = reliefFn();
   g.clearRect(0, 0, W, H); const R = ST.relief, [lo, hi] = stackExtent(), span = (hi - lo) || 1;
-  const x0 = (W - (2 + gapF) * BW * k) / 2, faces = [{ front: true, ox: x0 + (1 + gapF) * BW * k, name: 'الوجه الخارجي' }, { front: false, ox: x0, name: 'الوجه الداخلي (من الداخل)' }];
+  const x0 = (W - (2 + gapF) * BW * k) / 2, faces = RGEO.faces = [{ front: true, ox: x0 + (1 + gapF) * BW * k, name: 'الوجه الخارجي' }, { front: false, ox: x0, name: 'الوجه الداخلي (من الداخل)' }];
+  Object.assign(RGEO, { top, k, b });
   const used = f => R.face === 'both' || (R.face === 'front') === f;
   for (const F of faces) {
     const lw = 200, lh = Math.max(2, Math.round(lw * BH / BW)), off = document.createElement('canvas'); off.width = lw; off.height = lh; const og = off.getContext('2d'), id = og.createImageData(lw, lh);
@@ -2088,9 +2113,10 @@ function drawRelief() {   // both faces side by side — the outside, and the in
   if (!fn) { g.fillStyle = '#cfcfcf'; g.font = `${10 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText('أضيفي صورة: الأبيض يرتفع، والأسود ينخفض (بالمليمتر)', W / 2, top + BH * k / 2); }
 }
 function loadGray(url) { return new Promise(res => { if (!url) return res(null); const im = new Image();
-  im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+  im.onload = () => { const s = Math.min(1, 2048 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
     const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
-    res({ w: c.width, h: c.height, data: a, url: c.toDataURL('image/png') }); }; im.onerror = () => res(null); im.src = url; }); }
+    const tc = document.createElement('canvas'), ts = 1; tc.width = Math.max(1, Math.round(c.width * ts)); tc.height = Math.max(1, Math.round(c.height * ts)); tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+    res({ w: c.width, h: c.height, data: a, url: tc.toDataURL('image/jpeg', 0.95) }); };   /* kept at its working size (up to 2048 px) so it comes back as sharp */ im.onerror = () => res(null); im.src = url; }); }
 async function loadLayers() { for (const l of ST.relief.layers || []) if (!RLAY.has(l.id)) { const I = await loadGray(l.img); if (I) RLAY.set(l.id, I); } }
 function stackExtent() { const R = ST.relief, blk = R.black > 0 ? -R.black : R.black; let hi = Math.max(R.white, R.mid, blk), lo = Math.min(R.white, R.mid, blk);
   for (const l of R.layers || []) { hi = Math.max(hi, l.white, l.black); lo = Math.min(lo, l.white, l.black); } return [lo, hi]; }
@@ -2146,12 +2172,14 @@ function drawScale() {   // the one scale for every layer: black −20 mm … wh
 }
 function renderLayers() {
   const R = ST.relief; R.layers ||= [];
-  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="front">${i + 2}</b><select data-lbl="${i}" aria-label="طريقة التراكب"><option value="cover"${l.blend !== 'add' ? ' selected' : ''}>يغطي اللي تحته</option><option value="add"${l.blend === 'add' ? ' selected' : ''}>يُضاف فوقه</option></select><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fU(l.black)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fU(l.white)}" inputmode="decimal"></label><i>${UL}</i><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
+  $('#rLayers').innerHTML = R.layers.map((l, i) => `<div class="rlay"><b class="front">${i + 2}</b><select data-lbl="${i}" aria-label="طريقة التراكب"><option value="cover"${l.blend !== 'add' ? ' selected' : ''}>يغطي اللي تحته</option><option value="add"${l.blend === 'add' ? ' selected' : ''}>يُضاف فوقه</option></select><img src="${l.img}" alt=""><label>أسود <input data-lb="${i}" value="${fU(l.black)}" inputmode="decimal"></label><label>أبيض <input data-lw="${i}" value="${fU(l.white)}" inputmode="decimal"></label><i>${UL}</i><label title="0 = مكانها مثل الصورة الأساسية؛ رقم = تتكرر بهذا الحجم على الغلاف كله">تكرار <input data-lt="${i}" value="${l.tile > 0 ? fU(l.tile, 2) : 0}" inputmode="decimal" style="width:34px"></label><select data-lf="${i}" aria-label="الأوجه"${l.tile > 0 ? '' : ' hidden'}><option value="all"${(l.faces || 'all') === 'all' ? ' selected' : ''}>كل الأوجه</option><option value="front"${l.faces === 'front' ? ' selected' : ''}>الخارجي</option><option value="back"${l.faces === 'back' ? ' selected' : ''}>الداخلي</option></select><label><input type="checkbox" data-li="${i}"${l.invert ? ' checked' : ''}> عكس</label><label><input type="checkbox" data-lo="${i}"${l.on ? ' checked' : ''}> تفعيل</label><button class="b" data-ld="${i}" aria-label="حذف الطبقة">×</button></div>`).join('');
   const lim = v => clamp(v, -ALPHA_LIMIT, ALPHA_LIMIT), after = () => { save(); renderLayers(); drawRelief(); rebuildSoon(); };
   $$('[data-lb]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) R.layers[+el.dataset.lb].black = lim(v); after(); });
   $$('[data-lw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v)) R.layers[+el.dataset.lw].white = lim(v); after(); });
   $$('#rLayers [data-li]').forEach(el => el.onchange = () => { R.layers[+el.dataset.li].invert = el.checked; after(); });
   $$('[data-lbl]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lbl].blend = el.value; after(); });
+  $$('[data-lt]').forEach(el => el.onchange = () => { const v = inU(el.value), l = R.layers[+el.dataset.lt]; l.tile = isFinite(v) && v > 0 ? clamp(v, 2, 2000) : 0; if (l.tile && !l.faces) l.faces = 'all'; after(); });
+  $$('[data-lf]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lf].faces = el.value; after(); });
   $$('[data-lo]').forEach(el => el.onchange = () => { R.layers[+el.dataset.lo].on = el.checked; after(); });
   $$('[data-ld]').forEach(el => el.onclick = () => { const l = R.layers.splice(+el.dataset.ld, 1)[0]; RLAY.delete(l.id); after(); });
   drawScale(); renderThumbs();
@@ -2171,7 +2199,7 @@ $('#rLIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; 
   const l = { id, mode: 'front', blend: 'cover', black: 0, white: clamp(hi, 1, ALPHA_LIMIT) };   // its own terrain, put on top of the stack
   Object.assign(l, { img: I.url, invert: false, on: true }); RLAY.set(id, I); (ST.relief.layers ||= []).push(l); save(); renderLayers(); drawRelief(); rebuildSoon(); };
 function loadRelief(url) { return new Promise(res => { if (!url) { RELIEF = null; return res(); } const im = new Image();
-  im.onload = () => { const s = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+  im.onload = () => { const s = Math.min(1, 2048 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
     const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
     RELIEF = { w: c.width, h: c.height, data: a }; res(); }; im.onerror = () => { RELIEF = null; res(); }; im.src = url; }); }
 $('#rAdd').onclick = () => $('#rIn').click();
@@ -2320,8 +2348,94 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tSmart', !!ST.smart], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
   await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
-  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('.cols')); $$('.cvbox').forEach(b => ro.observe(b)); }
+  { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('#sBunya')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
+
+
+// ══ «خبز النورمال» (normal-map baking): the big forms stay in a light mesh; every fine detail goes into a picture ══
+// The relief is known exactly at any point (her Alpha layers), so the map is computed straight from it, at any size:
+//   d   = the true surface height (relief + edge profile) over the flat sheet; the light mesh keeps flat normals, so the picture alone shades it — exactly as the full mesh would
+//   n   = normalise(−∂d/∂x, −∂d/∂y, 1)     (tangent space, x along u, y along v — OpenGL green-up, what three, Blender and Nomad read)
+//   rgb = (n + 1) / 2
+// Both faces share one picture: the outside on the left half, the inside on the right; a flat strip at the bottom serves the edges.
+var BAKE = null;   // { tex, canvas, FW, FH, AH }
+function bakeOpts() { return Object.assign({ on: false, size: 4096, tol: 0.3 }, ST.bake || {}); }
+function rasterHeights(mesh, FW, FH, b, W, H, top, T) {   // the light mesh's height (mm) at every pixel centre
+  const L = new Float32Array(FW * FH).fill(NaN), P = mesh.pos, I = mesh.idx, sx = FW / W, sy = FH / H;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, c = I[t + 1] * 3, e = I[t + 2] * 3;
+    const ax = (P[a] - b[0]) * sx - .5, ay = (b[3] - P[a + 1]) * sy - .5, cx = (P[c] - b[0]) * sx - .5, cy = (b[3] - P[c + 1]) * sy - .5, ex = (P[e] - b[0]) * sx - .5, ey = (b[3] - P[e + 1]) * sy - .5;
+    const az = top ? P[a + 2] - T : -P[a + 2], cz = top ? P[c + 2] - T : -P[c + 2], ez = top ? P[e + 2] - T : -P[e + 2];
+    const den = (cy - ey) * (ax - ex) + (ex - cx) * (ay - ey); if (Math.abs(den) < 1e-12) continue;
+    const x0 = Math.max(0, Math.ceil(Math.min(ax, cx, ex))), x1 = Math.min(FW - 1, Math.floor(Math.max(ax, cx, ex))), y0 = Math.max(0, Math.ceil(Math.min(ay, cy, ey))), y1 = Math.min(FH - 1, Math.floor(Math.max(ay, cy, ey)));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const w1 = ((cy - ey) * (x - ex) + (ex - cx) * (y - ey)) / den, w2 = ((ey - ay) * (x - ex) + (ax - ex) * (y - ey)) / den, w3 = 1 - w1 - w2;
+      if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue; L[y * FW + x] = w1 * az + w2 * cz + w3 * ez; } }
+  return L;
+}
+function bakeNormals(B, flatB) {
+  const O = bakeOpts(), b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], T = Math.max(0.3, ST.edge.T), rf = reliefFn();
+  const FW = Math.round(O.size), FH = Math.max(8, Math.round(O.size * H / W)), AW = FW * 2, AH = FH + 4, px = W / FW;
+  const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'), im = g.createImageData(AW, AH), D = im.data;
+  for (let i = 0; i < AW * AH; i++) { D[i * 4] = 128; D[i * 4 + 1] = 128; D[i * 4 + 2] = 255; D[i * 4 + 3] = 255; }
+  [['front', true, 0], ['back', false, FW]].forEach(([name, front, ox]) => {
+    const m = B.meshes.find(q => q.name === name), mf = flatB?.meshes.find(q => q.name === name); if (!m || !rf) return;
+    const L = rasterHeights(m, FW, FH, b, W, H, front, T), F0 = mf ? rasterHeights(mf, FW, FH, b, W, H, front, T) : null, d = new Float32Array(FW * FH);
+    for (let j = 0; j < FH; j++) { const y = b[3] - (j + .5) * px; for (let i = 0; i < FW; i++) { const k = j * FW + i, l = L[k]; if (l !== l) continue;   // outside the cover: flat
+      d[k] = rf(b[0] + (i + .5) * px, y, front) + (F0 && F0[k] === F0[k] ? F0[k] : 0); } }   // the whole surface (relief + edge profile) against the flat sheet: the light mesh keeps flat normals, all shading comes from here
+    for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const k = j * FW + i; if (L[k] !== L[k]) continue;
+      const dl = d[j * FW + Math.max(0, i - 1)], dr = d[j * FW + Math.min(FW - 1, i + 1)], du = d[Math.max(0, j - 1) * FW + i], dd = d[Math.min(FH - 1, j + 1) * FW + i];
+      const gx = (dr - dl) / (2 * px), gy = (du - dd) / (2 * px);   // rows run down the picture, y runs up
+      let nx = -gx, ny = -gy, nz = 1; const n = Math.hypot(nx, ny, nz); nx /= n; ny /= n; nz /= n;
+      const q = (j * AW + ox + i) * 4; D[q] = (nx * .5 + .5) * 255; D[q + 1] = (ny * .5 + .5) * 255; D[q + 2] = (nz * .5 + .5) * 255; } });
+  g.putImageData(im, 0, 0);
+  if (BAKE?.tex) BAKE.tex.dispose();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  BAKE = { tex, canvas: cv, FW, FH, AH }; return BAKE;
+}
+function bakeFlatNormals(g, m) { if (m.name === 'side') return; const n = g.attributes.normal, z = m.name === 'back' ? -1 : 1, N = g.userData.foldN, V = g.userData.foldVert;   // the flat sheet's normal, turned with the folds
+  for (let i = 0; i < n.count; i++) { const s = (N ? N[i * 2] : 0) * z, c = (N ? N[i * 2 + 1] : 1) * z; if (V) n.setXYZ(i, 0, s, c); else n.setXYZ(i, s, 0, c); } n.needsUpdate = true; }
+function bakeUV(m) {   // where each vertex reads the picture
+  const b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1], n = m.pos.length / 3, uv = new Float32Array(n * 2), { FH, AH } = BAKE, side = m.name === 'side', o = m.name === 'back' ? 0.5 : 0, band = 4 / AH;
+  for (let i = 0; i < n; i++) { if (side) { uv[i * 2] = 0.25; uv[i * 2 + 1] = band / 2; continue; } uv[i * 2] = o + 0.5 * (m.pos[i * 3] - b[0]) / W; uv[i * 2 + 1] = band + (FH / AH) * (m.pos[i * 3 + 1] - b[1]) / H; }
+  return uv;
+}
+function setBakeMat(on) { const want = on && BAKE ? BAKE.tex : null; if (coverMat.normalMap !== want) { coverMat.normalMap = want; coverMat.needsUpdate = true; } }
+function renderBake() {
+  const O = bakeOpts(); $('#bakeOn').classList.toggle('on', O.on); $('#bakeOn').textContent = O.on ? 'مخبوز ✓ (فكّ)' : 'اخبز النورمال';
+  $('#bakeSize').value = O.size; $('#bakeTol').value = fU(O.tol, 3); $('#bakeSave').hidden = !O.on;
+}
+$('#bakeOn').onclick = () => { ST.bake = Object.assign(bakeOpts(), { on: !bakeOpts().on }); save(); renderBake(); rebuild(); };
+$('#bakeSize').onchange = e => { ST.bake = Object.assign(bakeOpts(), { size: +e.target.value }); save(); if (ST.bake.on) rebuild(); };
+$('#bakeTol').onchange = e => { const v = inU(e.target.value); if (isFinite(v) && v > 0) ST.bake = Object.assign(bakeOpts(), { tol: clamp(v, 0.02, 5) }); save(); renderBake(); if (ST.bake.on) rebuild(); };
+$('#bakeSave').onclick = () => { if (!BAKE) return; BAKE.canvas.toBlob(bl => give(fname('normal.png'), bl), 'image/png'); };
+renderBake();
+
+// ── «للويب»: the whole cover inside her budget (3 000 by default). The front face (where the eye lands) keeps the finest
+// squares; everything else merges into the biggest squares it can; the edge section keeps 4 points. The baked map gives the
+// detail back. It looks for the finest grid that still fits, then the smallest tolerance on the front that fits.
+function webSection() { const s = sectionMM(); if (!s || s.length <= 4) return s; const n = s.length; return [0, 1, 2, 3].map(k => s[Math.round(k * (n - 1) / 3)]); }
+function webBuild() {
+  const W = Object.assign({ budget: 3000, focus: 'front' }, ST.web || {}), N = Math.max(1000, W.budget), rf = reliefFn(), sec = webSection(), fb = SHAPE.parts.find(p => p.id === 'front');
+  const inFocus = (x, y, top) => top && (W.focus === 'outer' || !fb || (x >= fb.x0 && x <= fb.x1 && y >= fb.y0 && y <= fb.y1));
+  const build = (res, tol) => Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, res, triangulate,
+    { fill: true, grid: true, triangulateHoles, relief: rf, section: sec, adapt: 1, ...(foldExtra() || {}), adaptAt: (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : inFocus(x, y, top) ? tol : 1e9 });
+  const tris = B => B.meshes.reduce((a, m) => a + m.idx.length / 3, 0);
+  for (const res of [2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25]) {
+    let B = build(res, 0.05); if (tris(B) <= N) { B._web = { res, tol: 0.05 }; return B; }
+    const loose = build(res, 1e7); if (tris(loose) > N) continue;   // even fully merged it is too many: a coarser grid
+    let lo = 0.05, hi = 50, best = loose, bt = 1e7;
+    for (let k = 0; k < 9; k++) { const mid = Math.sqrt(lo * hi), Bm = build(res, mid); if (tris(Bm) <= N) { best = Bm; bt = mid; hi = mid; } else lo = mid; }
+    best._web = { res, tol: bt }; return best;
+  }
+  const B = build(25, 1e7); B._web = { res: 25, tol: 1e7 }; return B;
+}
+if (ST.web && (ST.web.budget === 10000 || ST.web.budget === 9000)) ST.web.budget = 3000;   // her standard for site covers: 3 000, the rest in the baked map
+function renderWeb() { const W = Object.assign({ on: false, budget: 3000, focus: 'front' }, ST.web || {}); $('#webOn').classList.toggle('on', W.on); $('#webBudget').value = W.budget; $('#webFocus').value = W.focus; $('#webInfo').hidden = !W.on; }
+$('#webOn').onclick = () => { ST.web = Object.assign({ budget: 3000, focus: 'front' }, ST.web || {}, { on: !ST.web?.on }); save(); renderWeb(); rebuild(); };
+$('#webBudget').onchange = e => { const v = Math.round(num(e.target.value)); if (isFinite(v)) ST.web = Object.assign({ focus: 'front' }, ST.web || {}, { budget: clamp(v, 1000, 1000000) }); save(); renderWeb(); if (ST.web?.on) rebuild(); };
+$('#webFocus').onchange = e => { ST.web = Object.assign({ budget: 3000 }, ST.web || {}, { focus: e.target.value }); save(); if (ST.web?.on) rebuild(); };
+renderWeb();
 
 
 // ══ «الورق»: the page itself — background, its effects, a vector layer that sinks into the paper, her font, binding holes, sections and leather divider tabs ══
@@ -2605,7 +2719,7 @@ function rigCover() {
       parent = b; pAbs = abs; }
   }
   rig.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(bones), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  const skeleton = new THREE.Skeleton(bones), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, normalMap: coverMat.normalMap || null });   // a baked cover carries its normal map (and its UVs) into the GLB
   for (const m of coverG.children) {
     const g = m.geometry.clone(); g.deleteAttribute('flex'); partColorsAttr(g);
     const P = g.attributes.position, si4 = new Uint16Array(P.count * 4), sw = new Float32Array(P.count * 4);
@@ -3410,6 +3524,781 @@ $('#tabNote').onclick = () => showSection('#sNote'); $('#tabZina').onclick = () 
   addEventListener('keydown', e => { if (!onN() || !(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NUNDO, NREDO); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); nRestore(NREDO, NUNDO); } }, true);
   const rs = $('#hReset'), orr = rs.onclick; rs.onclick = async e => { if (rs.textContent.includes('متأكدة')) { try { localStorage.removeItem(NKEY); } catch (er) {} } return orr(e); }; }
+
+
+// ══ «زاوية الطيّة»: every fold line of the layout closes on its own — its angle, and whether it turns sharp or as a dome ══
+// The cover is a chain along the axis across the spine. The front board stays where it is (outside up); walking out from it,
+// each fold turns the rest towards the inside face:
+//   sharp: a hinge on the inside face;   dome: the turn spreads over a band of width w as an arc, radius w / angle.
+// So a closed book lies on its back: front board on top, the others folded under it; then it is lifted onto the table.
+// This happens on the full mesh (the million stage); the light builds afterwards keep extra grid lines across every bend.
+const FOLD_DEF = { a: 0, round: true, w: 10 };
+function foldLines() {   // the layout's fold lines across the chain, in order, with the parts each side
+  if (!SHAPE) return []; const I = boardsInfo(), vert = I.vert, out = [];
+  for (const f of SHAPE.folds) { const isV = Math.abs(f.x1 - f.x2) < 1e-6, isH = Math.abs(f.y1 - f.y2) < 1e-6; if (vert ? !isH : !isV) continue;
+    const at = vert ? f.y1 : f.x1; if (out.some(o => Math.abs(o.at - at) < 0.5)) continue;
+    const lo = SHAPE.parts.find(p => Math.abs((vert ? p.y1 : p.x1) - at) < 0.6), hi = SHAPE.parts.find(p => Math.abs((vert ? p.y0 : p.x0) - at) < 0.6);
+    out.push({ at, key: at.toFixed(1), name: `${lo ? lo.name : '…'} | ${hi ? hi.name : '…'}`, spine: !!(lo && lo.id === 'spine' || hi && hi.id === 'spine') }); }
+  return out.sort((p, q) => p.at - q.at);
+}
+function foldCfg(L) { return Object.assign({}, FOLD_DEF, ((ST.fold || {}).lines || {})[L.key] || {}); }
+function foldInfo() {
+  if (!SHAPE) return null; const lines = foldLines().map(L => Object.assign({}, L, foldCfg(L))).filter(L => L.a > 0.5); if (!lines.length) return null;
+  const I = boardsInfo(), vert = I.vert, fx = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts.find(p => p.id === 'back') || SHAPE.parts[0];
+  const p0 = vert ? fx.y0 : fx.x0, p1 = vert ? fx.y1 : fx.x1;
+  return { vert, p0, p1, right: lines.filter(L => L.at >= p1 - 0.5), left: lines.filter(L => L.at <= p0 + 0.5) };
+}
+// walking out along s from the fixed board's edge, through the folds (each: d = distance from that edge, θ, w)
+function foldWalk(folds, s, z) {
+  let px = 0, pz = 0, psi = 0, prev = 0;
+  const dir = p => [Math.cos(p), Math.sin(p)], nrm = p => [-Math.sin(p), Math.cos(p)];
+  for (const F of folds) {
+    const w = F.round ? Math.max(0.5, F.w) : 0, th = F.a * Math.PI / 180, start = F.d - w / 2;
+    if (s <= start) { const d = dir(psi), n = nrm(psi), l = s - prev; return [px + d[0] * l + n[0] * z, pz + d[1] * l + n[1] * z, psi]; }
+    { const d = dir(psi), l = start - prev; px += d[0] * l; pz += d[1] * l; }
+    if (w > 0) { const R = w / th, n0 = nrm(psi), cx = px - n0[0] * R, cz = pz - n0[1] * R;   // centre on the inside
+      if (s <= start + w) { const p2 = psi - (s - start) / R, n = nrm(p2); return [cx + n[0] * (R + z), cz + n[1] * (R + z), p2]; }
+      psi -= th; const n = nrm(psi); px = cx + n[0] * R; pz = cz + n[1] * R; prev = start + w; }
+    else { psi -= th; prev = start; }
+  }
+  const d = dir(psi), n = nrm(psi), l = s - prev; return [px + d[0] * l + n[0] * z, pz + d[1] * l + n[1] * z, psi];
+}
+function foldPoint(Fi, a, z) {   // → [a', z', normal across, normal up]
+  if (a >= Fi.p0 && a <= Fi.p1) return [a, z, 0, 1];
+  if (a > Fi.p1) { const [x, zz, psi] = foldWalk(Fi.right.map(L => Object.assign({}, L, { d: L.at - Fi.p1 })), a - Fi.p1, z); return [Fi.p1 + x, zz, -Math.sin(psi), Math.cos(psi)]; }
+  const [x, zz, psi] = foldWalk(Fi.left.slice().reverse().map(L => Object.assign({}, L, { d: Fi.p0 - L.at })), Fi.p0 - a, z); return [Fi.p0 - x, zz, Math.sin(psi), Math.cos(psi)];
+}
+function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turned normal for the baked map
+  const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
+  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
+  const N = new Float32Array(n * 2), out = new Float32Array(n * 2); let lo = 1e9;
+  for (let i = 0; i < n; i++) { const r = foldPoint(Fi, Fi.vert ? P.getY(i) : P.getX(i), P.getZ(i)); out[i * 2] = r[0]; out[i * 2 + 1] = r[1]; N[i * 2] = r[2]; N[i * 2 + 1] = r[3]; lo = Math.min(lo, r[1]); }
+  g.userData.foldLo = lo;
+  for (let i = 0; i < n; i++) { if (Fi.vert) P.setY(i, out[i * 2]); else P.setX(i, out[i * 2]); P.setZ(i, out[i * 2 + 1]); }
+  P.needsUpdate = true; g.userData.foldN = N; g.userData.foldVert = Fi.vert;
+}
+function foldLift(meshes) {   // after all the parts are bent: onto the table
+  let lo = 1e9; for (const m of meshes) if (m.geometry.userData.foldN) lo = Math.min(lo, m.geometry.userData.foldLo); if (!(lo < 0)) return;
+  for (const m of meshes) { const P = m.geometry.attributes.position; if (!m.geometry.userData.foldN) continue; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) - lo); P.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }
+}
+// the light builds: extra grid lines on every fold, and across every dome; no merging over a bend
+function foldExtra() {
+  const Fi = foldInfo(); if (!Fi) return null; const xs = [];
+  for (const L of Fi.left.concat(Fi.right)) { xs.push(L.at); if (L.round) { const w = Math.max(0.5, L.w), k = Math.max(4, Math.min(24, Math.ceil(L.a / 12))); for (let i = 0; i <= k; i++) xs.push(L.at - w / 2 + w * i / k); } }
+  return Fi.vert ? { extraY: xs } : { extraX: xs };
+}
+function foldBlocks(x0, x1, y0, y1) { const Fi = foldInfo(); if (!Fi) return false; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
+// the panel: one row per fold line
+function renderFold() {
+  const box = $('#foldList'); if (!box) return; const lines = foldLines();
+  box.innerHTML = lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
+    <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>';
+  const set = (k, o) => { ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; ST.fold.lines[k] = Object.assign(foldCfg({ key: k }), o); };
+  box.querySelectorAll('[data-fa]').forEach(el => { el.oninput = () => { set(el.dataset.fa, { a: +el.value }); el.nextElementSibling.textContent = el.value + '°'; rebuildSoon(); }; el.onchange = () => save(); });
+  box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.fr.split(':'); set(k, { round: r === '1' }); save(); renderFold(); rebuildSoon(); });
+  box.querySelectorAll('[data-fw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v > 0) set(el.dataset.fw, { w: clamp(v, 0.5, 200) }); save(); renderFold(); rebuildSoon(); });
+}
+$$('[data-fall]').forEach(b => b.onclick = () => { const lines = foldLines(), m = b.dataset.fall; ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {};
+  for (const L of lines) { const C = foldCfg(L); C.a = m === 'open' ? 0 : m === 'half' ? (L.spine ? 45 : 0) : (L.spine ? 90 : 0); ST.fold.lines[L.key] = C; }   // closed: the two spine lines turn 90° each
+  save(); renderFold(); rebuildSoon(); });
+renderFold();
+
+
+// ══ «البنية» laid out as two windows: the 3D on the right, a 300 px strip on the left with tabs —
+//    التخطيط (all the layout settings, one under the other) · الملمس (three texture layers, the bump's shape, the zero brush)
+//    · الحركة (the flex map and the paper) · اللون (the colour, and how light turns to shadow) ══
+
+// ── texture shaping shared by every layer ──
+// gradient structure between the lowest and the highest point: g (0 black … 1 white) → g'
+function curveG(g, c) {
+  if (!c || c === 'lin') return g;
+  if (c === 'smooth') return g * g * (3 - 2 * g);
+  if (c === 'sharp') { const s = v => 1 / (1 + Math.exp(-14 * (v - 0.5))); return (s(g) - s(0)) / (s(1) - s(0)); }
+  if (c === 'steps') return Math.round(g * 4) / 4;
+  if (c === 'soft') return Math.sqrt(g);   // rises quickly, settles slowly
+  return g;
+}
+const CURVES = [['lin', 'خطي'], ['smooth', 'ناعم'], ['sharp', 'حاد'], ['steps', 'مدرّج'], ['soft', 'منتفخ']];
+// «الشبكة — شكل البروز»: 0 = a sharp square step; more = the edge of every bump spreads over that many mm
+function bumpSoft() { const B = ST.bump || {}; return B.mode === 'grad' ? Math.max(0, B.soft ?? 1) : 0; }
+var SOFTC = new Map();
+function softImg(I, rpx) {   // the picture blurred by rpx pixels (box blur ×3 ≈ gaussian), kept until it changes
+  if (!I || !(rpx >= 0.5)) return I; const r = Math.min(64, Math.round(rpx)), key = r; let m = SOFTC.get(I); if (!m) SOFTC.set(I, m = new Map()); if (m.has(key)) return m.get(key);
+  const W = I.w, H = I.h; let a = Float32Array.from(I.data), t = new Float32Array(a.length);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += a[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += a[o + clamp(x + r + 1, 0, W - 1)] - a[o + clamp(x - r, 0, W - 1)]; } }
+    for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += t[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { a[y * W + x] = acc / (2 * r + 1); acc += t[clamp(y + r + 1, 0, H - 1) * W + x] - t[clamp(y - r, 0, H - 1) * W + x]; } } }
+  const out = { w: W, h: H, data: a, url: I.url }; m.set(key, out); return out;
+}
+
+// ── «طبقة التطريز»: the cover's frame (its outline, moved in) with a raised thread picture running along it ──
+var EMBF = null, THREAD = null, THREAD_DEF = null;
+function threadDefault() {   // a twisted cord: round across, three twists along each repeat
+  if (THREAD_DEF) return THREAD_DEF; const W = 256, H = 64, d = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = x / W, v = (y + .5) / H, across = Math.pow(Math.sin(Math.PI * v), 0.55), tw = 0.5 + 0.5 * Math.cos(2 * Math.PI * (3 * u - 1.2 * v));
+    d[y * W + x] = across * (0.62 + 0.38 * tw); }
+  return THREAD_DEF = { w: W, h: H, data: d };
+}
+function embField() {   // distance to the outline and the length along it, on a 0.5 mm grid, only near the edge
+  const E = ST.emb, reach = (E.inset || 0) + (E.width || 3) + 1.5, key = SHAPE.pts.length + ':' + SHAPE.bb.join(',') + ':' + reach.toFixed(2);
+  if (EMBF && EMBF.key === key) return EMBF;
+  const b = SHAPE.bb, st = 0.5, W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1, D = new Float32Array(W * H).fill(1e9), S = new Float32Array(W * H), P = SHAPE.pts, n = P.length;
+  let acc = 0; const cum = [0]; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; acc += Math.hypot(q[0] - p[0], q[1] - p[1]); cum.push(acc); }
+  for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], vx = q[0] - p[0], vy = q[1] - p[1], L2 = vx * vx + vy * vy || 1;
+    const i0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - reach - b[0]) / st)), i1 = Math.min(W - 1, Math.ceil((Math.max(p[0], q[0]) + reach - b[0]) / st)), j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - reach - b[1]) / st)), j1 = Math.min(H - 1, Math.ceil((Math.max(p[1], q[1]) + reach - b[1]) / st));
+    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const x = b[0] + ii * st, y = b[1] + j * st, t = clamp(((x - p[0]) * vx + (y - p[1]) * vy) / L2, 0, 1), d = Math.hypot(x - p[0] - vx * t, y - p[1] - vy * t), k = j * W + ii;
+      if (d < D[k]) { D[k] = d; S[k] = cum[i] + t * Math.sqrt(L2); } } }
+  return EMBF = { key, b, st, W, H, D, S, perim: acc };
+}
+function embReady() {
+  const E = ST.emb; if (!E || !E.on || !SHAPE) return null; const F = embField(), T = THREAD || threadDefault(), sp = bumpSoft(), I = softImg(T, sp > 0 ? sp * T.h / Math.max(0.5, E.width) : 0);
+  const per = F.perim / Math.max(1, Math.round(F.perim / Math.max(2, E.period || 12)));   // a whole number of repeats round the frame, so it closes without a seam
+  return (x, y, isFront) => {
+    if (E.faces !== 'all' && !isFront) return 0;
+    const fx = (x - F.b[0]) / F.st, fy = (y - F.b[1]) / F.st, i = Math.round(fx), j = Math.round(fy); if (i < 0 || j < 0 || i >= F.W || j >= F.H) return 0;
+    const k = j * F.W + i, d = F.D[k]; if (d < E.inset || d > E.inset + E.width) return 0;
+    const v = (d - E.inset) / E.width, u = (F.S[k] / per) % 1, X = u * I.w, Y = clamp(v * I.h - .5, 0, I.h - 1), x0 = Math.floor(X) % I.w, x1 = (x0 + 1) % I.w, y0 = Math.floor(Y), y1 = Math.min(I.h - 1, y0 + 1), tx = X - Math.floor(X), ty = Y - y0;
+    const g = curveG((I.data[y0 * I.w + x0] * (1 - tx) + I.data[y0 * I.w + x1] * tx) * (1 - ty) + (I.data[y1 * I.w + x0] * (1 - tx) + I.data[y1 * I.w + x1] * tx) * ty, E.curve);
+    return E.black + g * (E.white - E.black);
+  };
+}
+
+// ── the zero brush: wherever she paints, the relief eases back to the natural level (0) ──
+var ZMASK = null;   // { W, H, st, f: Uint8Array (outside face), k: Uint8Array (inside face) }
+const ZKEY = 'kitab-paths-zero';
+function zeroInit() { if (!SHAPE) return; const b = SHAPE.bb, st = 1, W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1;
+  if (ZMASK && ZMASK.W === W && ZMASK.H === H) return; ZMASK = { W, H, st, f: new Uint8Array(W * H), k: new Uint8Array(W * H), any: false };
+  try { const z = JSON.parse(localStorage.getItem(ZKEY) || 'null'); if (z && z.W === W && z.H === H) { const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)); ZMASK.f = dec(z.f); ZMASK.k = dec(z.k); ZMASK.any = true; } } catch (e) {} }
+function zeroSave() { try { const enc = a => { let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
+  localStorage.setItem(ZKEY, JSON.stringify({ W: ZMASK.W, H: ZMASK.H, f: enc(ZMASK.f), k: enc(ZMASK.k) })); } catch (e) {} }
+function zeroReady() { zeroInit(); if (!ZMASK || !ZMASK.any) return null; const M = ZMASK, b = SHAPE.bb;
+  return (x, y, isFront) => { const A = isFront ? M.f : M.k, fx = clamp((x - b[0]) / M.st, 0, M.W - 1.001), fy = clamp((y - b[1]) / M.st, 0, M.H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k = j * M.W + i;
+    return ((A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + M.W] * (1 - u) + A[k + M.W + 1] * u) * v) / 255; }; }
+function zeroDab(x, y, front) {
+  zeroInit(); const Z = ST.zb, M = ZMASK, A = front ? M.f : M.k, b = SHAPE.bb, r = Math.max(1, Z.size), s = clamp(Z.str, 0, 1), fo = clamp(Z.fall, 0, 1);
+  const i0 = Math.max(0, Math.floor((x - r - b[0]) / M.st)), i1 = Math.min(M.W - 1, Math.ceil((x + r - b[0]) / M.st)), j0 = Math.max(0, Math.floor((y - r - b[1]) / M.st)), j1 = Math.min(M.H - 1, Math.ceil((y + r - b[1]) / M.st));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = Math.hypot(b[0] + i * M.st - x, b[1] + j * M.st - y) / r; if (t >= 1) continue;
+    const w = fo <= 0 || t <= 1 - fo ? 1 : (1 - t) / fo, ww = w * w * (3 - 2 * w), k = j * M.W + i; A[k] = Math.min(255, A[k] + (255 - A[k]) * ww * s); }
+  M.any = true;
+}
+
+// ── light model: how the face turns from its lit side to its dark side, by the angle between the surface and the light ──
+// brightness(θ) = mix(lit, shadow, smoothstep(start, end, θ)), θ from 0° (facing the light) to 180° (facing away)
+const RAMP = { uRampOn: { value: 0 }, uRamp: { value: new THREE.Vector4(0, Math.PI / 2, 0, 1) } };
+{ const ob = coverMat.onBeforeCompile, ok = coverMat.customProgramCacheKey;
+  coverMat.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, RAMP);
+    const chunk = THREE.ShaderChunk.lights_physical_pars_fragment, rx = /vec3 irradiance = dotNL \* directLight\.color;/;
+    if (!rx.test(chunk)) { console.warn('[light model] chunk changed'); return; }
+    sh.fragmentShader = 'uniform float uRampOn; uniform vec4 uRamp;\nfloat rampL(float c){ float a = acos(clamp(c, -1.0, 1.0)); return mix(uRamp.w, uRamp.z, smoothstep(uRamp.x, uRamp.y, a)); }\n'
+      + sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', chunk.replace(rx, 'vec3 irradiance = mix(dotNL, rampL(dot(geometryNormal, directLight.direction)), uRampOn) * directLight.color;'));
+  };
+  coverMat.customProgramCacheKey = () => ok() + 'ramp'; coverMat.needsUpdate = true; }
+function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, lo: 0.04, hi: 1 }, ST.light || {}); RAMP.uRampOn.value = Lm.on ? 1 : 0;
+  RAMP.uRamp.value.set(Lm.a1 * Math.PI / 180, Math.max(Lm.a1 + 1, Lm.a2) * Math.PI / 180, Lm.lo, Lm.hi); }
+
+// ── the new frame ──
+{
+  const main = $('#sBunya'), p3d = $('#p3d'), pLay = $('#pLay'), pEdge = $('#pEdge'), pRel = $('#pRelief');
+  const side = document.createElement('aside'); side.id = 'bSide'; side.className = 'pn';
+  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spLay">التخطيط</button><button class="stab" data-sp="spTex">الملمس</button><button class="stab" data-sp="spMov">الحركة</button><button class="stab" data-sp="spCol">اللون</button></div>
+  <div class="spane" id="spLay"></div>
+  <div class="spane" id="spTex" hidden>
+    <div class="tcard" id="tcGen"><h4>طبقة الملمس العام <small>تتكرر على كل الأوجه</small></h4><div class="trow"><span class="timg" id="gImg"></span><label class="b">صورة…<input type="file" id="gIn" accept="image/*" hidden></label><label>تكرار <input id="gTile" inputmode="decimal"> سم</label></div><div class="tvals" data-for="gen"></div></div>
+    <div class="tcard" id="tcEmb"><h4>طبقة التطريز <small>خيط بارز على إطار الهيكل</small><label class="ton"><input type="checkbox" id="eOn"> تفعيل</label></h4>
+      <div class="trow"><span class="timg" id="eImg"></span><label class="b">صورة الخيط…<input type="file" id="eIn" accept="image/*" hidden></label><button class="b" id="eDef" title="الخيط المجدول الافتراضي">مجدول</button></div>
+      <div class="trow"><label>البعد عن الحافة <input id="eInset" inputmode="decimal"> سم</label><label>عرض الخيط <input id="eW" inputmode="decimal"> سم</label></div>
+      <div class="trow"><label>طول التكرار <input id="ePer" inputmode="decimal"> سم</label><select id="eFaces"><option value="front">الخارجي</option><option value="all">الوجهين</option></select></div><div class="tvals" data-for="emb"></div></div>
+    <div class="tcard" id="tcSpec"><h4>طبقة الملمس الخاص <small>صورة على اللوح</small></h4><div class="trow"><span class="timg" id="sImg"></span><button class="b" id="sPick">صورة…</button><button class="b" id="sAdv">الإعدادات الكاملة</button></div><div class="tvals" data-for="spec"></div></div>
+    <div class="tcard" id="tcGrid"><h4>الشبكة <small>شكل البروز</small></h4><div class="trow"><button class="b chip" data-bm="sharp">مربع حاد</button><button class="b chip" data-bm="grad">متدرج</button><label>المدى <input type="range" id="bSoft" min="0.1" max="6" step="0.1"><output></output></label></div></div>
+    <div class="tcard" id="tcZero"><h4>فرشاة الرجوع للصفر <small>ترسمين على المعاينة تحت</small><label class="ton"><input type="checkbox" id="zOn"> ارسمي</label></h4>
+      <div class="trow"><label>الحجم <input type="range" id="zSize" min="2" max="80" step="1"><output></output></label></div>
+      <div class="trow"><label>القوة <input type="range" id="zStr" min="5" max="100" step="5"><output></output></label></div>
+      <div class="trow"><label>تضاؤل الحواف <input type="range" id="zFall" min="0" max="100" step="5"><output></output></label><button class="b" id="zClr">امسحي الفرشاة</button></div></div>
+    <details id="advRel"><summary>المعاينة وطبقات Alpha المتقدمة</summary></details>
+  </div>
+  <div class="spane" id="spMov" hidden></div>
+  <div class="spane" id="spCol" hidden>
+    <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
+    <div class="tcard"><h4>نموذج توزيع الضوء <label class="ton"><input type="checkbox" id="lOn"> تفعيل</label></h4>
+      <canvas id="lGraph" aria-label="الضوء حسب الزاوية"></canvas>
+      <div class="trow"><label>يبدأ الظل <input type="range" id="lA1" min="0" max="179" step="1"><output></output></label></div>
+      <div class="trow"><label>يكتمل الظل <input type="range" id="lA2" min="1" max="180" step="1"><output></output></label></div>
+      <div class="trow"><label>أغمق ظل <input type="range" id="lLo" min="0" max="80" step="1"><output></output></label></div>
+      <div class="trow"><label>أقوى نور <input type="range" id="lHi" min="40" max="160" step="1"><output></output></label></div>
+      <canvas id="lBall" aria-label="كرة المعاينة"></canvas>
+      <p class="hint">الزاوية بين وجه السطح والضوء: ٠° يواجه الضوء (الجهة البيضاء) و١٨٠° معاكس له (الجهة السوداء). بين «يبدأ الظل» و«يكتمل الظل» يتحول النور لظل بالتدريج؛ كل ما ضاقت المسافة صار الخط بينهم حاد.</p></div>
+  </div>`;
+  // the old windows' contents move into the strip, ids and handlers untouched
+  side.querySelector('#spLay').append(pLay, pEdge); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); side.querySelector('#spLay').append(box); }
+  { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); side.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
+  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(pop, p3d, side);
+  const st = document.createElement('style'); st.textContent = `
+main.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
+main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
+#bSide{display:flex;flex-direction:column;min-height:0;padding:5px}
+.stabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
+.spane[hidden]{display:none!important}
+.spane{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-inline-end:2px}
+.spane>.pn{padding:5px;border-radius:10px}
+#bSide .lgrid{grid-template-columns:minmax(0,1fr)!important}#bSide #pats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bSide .tpane{display:flex;flex-direction:column;gap:4px}#bSide .cvbox{min-height:200px;flex:none;height:220px}
+.tcard{background:var(--pn2);border-radius:10px;padding:5px 6px;display:flex;flex-direction:column;gap:3px}
+.tcard h4{margin:0;font-size:11.5px;color:#e8d9b4;display:flex;align-items:center;gap:6px}.tcard h4 small{font-weight:400;color:#999;font-size:9.5px}.tcard .ton{margin-inline-start:auto;font-size:10px;font-weight:400;color:#ddd}
+.trow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:10px}.trow label{display:flex;align-items:center;gap:3px}.trow input:not([type]){width:44px;text-align:center;direction:ltr}
+.trow input[type=range]{width:110px}.trow output{min-width:34px;font-size:9.5px;color:#ddd}
+.timg{width:34px;height:34px;border-radius:5px;background:#111 center/cover no-repeat;border:1px solid #444;flex:none}
+.tvals{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;align-items:center;font-size:10px}.tvals input{width:52px;text-align:center;direction:ltr}.tvals .cv{display:flex;flex-wrap:wrap;gap:2px}
+.chip{font-size:10px;padding:1px 7px}.chip.on{border-color:#c9b27a;background:#46412f;color:#fff}
+#advRel summary{cursor:pointer;font-size:11px;color:#e8d9b4;margin:2px 0}
+#lGraph{width:100%;height:120px;background:#202020;border-radius:8px;touch-action:none;cursor:ew-resize}#lBall{width:120px;height:120px;align-self:center}
+.sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
+#reliefCv.zb{cursor:crosshair}`;
+  document.head.append(st);
+  $$('#bSide .stab').forEach(b => b.onclick = () => { $$('#bSide .stab').forEach(o => o.classList.toggle('on', o === b)); $$('#bSide .spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
+    requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
+}
+
+// ── «الملمس» controls ──
+const layGen = () => (ST.relief.layers || []).find(l => l.role === 'gen') || (ST.relief.layers || []).find(l => l.tile > 0);
+function valsHTML(key, white, black, curve) { return `<span>أعلى صعود</span><span><input data-tv="${key}:white" value="${fU(white, 3)}" inputmode="decimal"> سم</span><span>أعلى نزول</span><span><input data-tv="${key}:black" value="${fU(black, 3)}" inputmode="decimal"> سم</span>
+  <span>التدرج بينهم</span><span class="cv">${CURVES.map(([v, n]) => `<button class="b chip${(curve || 'lin') === v ? ' on' : ''}" data-tc="${key}:${v}">${n}</button>`).join('')}</span>`; }
+function texRender() {
+  const R = ST.relief, G = layGen(), E = ST.emb = Object.assign({ on: false, inset: 6, width: 3, period: 12, white: 0.8, black: 0, curve: 'smooth', faces: 'front', img: null }, ST.emb || {}), B = ST.bump = Object.assign({ mode: 'sharp', soft: 1 }, ST.bump || {});
+  ST.zb = Object.assign({ on: false, size: 15, str: 0.6, fall: 0.6 }, ST.zb || {});
+  $('#gImg').style.backgroundImage = G ? `url(${G.img})` : ''; $('#gTile').value = G && G.tile > 0 ? fU(G.tile, 2) : ''; $('#gTile').disabled = !G;
+  $('[data-for=gen]').innerHTML = G ? valsHTML('gen', G.white, G.black, G.curve) : '<span></span><span class="hint">أضيفي صورة للملمس العام (مثل الجلد)</span>';
+  $('#eOn').checked = E.on; $('#eImg').style.backgroundImage = E.img ? `url(${E.img})` : ''; $('#eInset').value = fU(E.inset, 2); $('#eW').value = fU(E.width, 2); $('#ePer').value = fU(E.period, 2); $('#eFaces').value = E.faces;
+  $('[data-for=emb]').innerHTML = valsHTML('emb', E.white, E.black, E.curve);
+  $('#sImg').style.backgroundImage = R.img ? `url(${R.img})` : ''; $('[data-for=spec]').innerHTML = R.img ? valsHTML('spec', R.white, R.black > 0 ? -R.black : R.black, R.curve) : '<span></span><span class="hint">اختاري صورة الواجهة</span>';
+  $$('[data-bm]').forEach(b => b.classList.toggle('on', b.dataset.bm === B.mode)); { const s = $('#bSoft'); s.value = B.soft; s.nextElementSibling.textContent = fU(B.soft, 2) + ' سم'; s.disabled = B.mode !== 'grad'; }
+  const Z = ST.zb; $('#zOn').checked = Z.on; $('#reliefCv').classList.toggle('zb', Z.on);
+  for (const [id, k, f] of [['#zSize', 'size', v => fU(v, 1) + ' سم'], ['#zStr', 'str', v => Math.round(v * 100) + '%'], ['#zFall', 'fall', v => Math.round(v * 100) + '%']]) { const el = $(id); el.value = k === 'size' ? Z[k] : Z[k] * 100; el.nextElementSibling.textContent = f(Z[k]); }
+  $$('[data-tv]').forEach(el => el.onchange = () => { const [key, w] = el.dataset.tv.split(':'), v = clamp(inU(el.value), -ALPHA_LIMIT, ALPHA_LIMIT); if (!isFinite(v)) return;
+    if (key === 'gen') layGen()[w] = v; else if (key === 'emb') ST.emb[w] = v; else { if (w === 'black') R.black = v; else R.white = v; }
+    texChanged(); });
+  $$('[data-tc]').forEach(el => el.onclick = () => { const [key, c] = el.dataset.tc.split(':'); if (key === 'gen') layGen().curve = c; else if (key === 'emb') ST.emb.curve = c; else R.curve = c; texChanged(); });
+}
+function texChanged() { save(); texRender(); try { renderLayers(); renderRelief(); } catch (e) {} drawRelief(); rebuildSoon(); }
+$('#gIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
+  const I = await loadGray(url); if (!I) return; let G = layGen(); if (G) RLAY.delete(G.id);
+  if (!G) { G = { id: uid(), role: 'gen', mode: 'front', blend: 'add', black: -0.15, white: 0.15, tile: 40, faces: 'all', curve: 'lin', invert: false, on: true }; (ST.relief.layers ||= []).unshift(G); }
+  G.img = I.url; G.role = 'gen'; RLAY.set(G.id, I); ST.relief.on = true; texChanged(); };
+$('#gTile').onchange = e => { const G = layGen(); if (!G) return; const v = inU(e.target.value); if (isFinite(v) && v > 0) G.tile = clamp(v, 2, 2000); texChanged(); };
+$('#eOn').onchange = e => { ST.emb.on = e.target.checked; texChanged(); };
+$('#eIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); e.target.value = '';
+  const I = await loadGray(url); if (!I) return; THREAD = I; ST.emb.img = I.url; ST.emb.on = true; texChanged(); };
+$('#eDef').onclick = () => { THREAD = null; ST.emb.img = null; texChanged(); };
+for (const [id, k, lo, hi] of [['#eInset', 'inset', 0, 200], ['#eW', 'width', 0.3, 60], ['#ePer', 'period', 1, 500]]) $(id).onchange = e => { const v = inU(e.target.value); if (isFinite(v)) ST.emb[k] = clamp(v, lo, hi); EMBF = null; texChanged(); };
+$('#eFaces').onchange = e => { ST.emb.faces = e.target.value; texChanged(); };
+$('#sPick').onclick = () => $('#rIn').click();
+$('#sAdv').onclick = () => { const d = $('#advRel'); d.open = true; d.scrollIntoView({ block: 'start' }); };
+$$('[data-bm]').forEach(b => b.onclick = () => { ST.bump.mode = b.dataset.bm; texChanged(); });
+$('#bSoft').oninput = e => { ST.bump.soft = +e.target.value * UNIT / UNIT; e.target.nextElementSibling.textContent = fU(ST.bump.soft, 2) + ' سم'; };
+$('#bSoft').onchange = () => texChanged();
+$('#zOn').onchange = e => { ST.zb.on = e.target.checked; save(); texRender(); if (ST.zb.on) { const d = $('#advRel'); d.open = true; } };
+for (const [id, k] of [['#zSize', 'size'], ['#zStr', 'str'], ['#zFall', 'fall']]) $(id).oninput = e => { ST.zb[k] = k === 'size' ? +e.target.value : +e.target.value / 100; texRender(); save(); };
+$('#zClr').onclick = () => { zeroInit(); ZMASK.f.fill(0); ZMASK.k.fill(0); ZMASK.any = false; try { localStorage.removeItem(ZKEY); } catch (e) {} drawRelief(); rebuildSoon(); };
+// painting on the relief preview: which face, and where on it
+{ const cv = $('#reliefCv'); let down = false;
+  const at = e => { const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * devicePixelRatio, py = (e.clientY - r.top) * devicePixelRatio, G = RGEO, b = G.b; if (!b) return null;
+    for (const F of G.faces) { let X = b[0] + (px - F.ox) / G.k; const Y = b[3] - (py - G.top) / G.k; if (X < b[0] || X > b[2] || Y < b[1] || Y > b[3]) continue; if (!F.front) X = b[0] + b[2] - X; return { x: X, y: Y, front: F.front }; } return null; };
+  const paint = e => { const p = at(e); if (!p) return; zeroDab(p.x, p.y, p.front); drawRelief(); };
+  cv.addEventListener('pointerdown', e => { if (!ST.zb?.on) return; down = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} paint(e); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (down) paint(e); });
+  cv.addEventListener('pointerup', () => { if (!down) return; down = false; zeroSave(); rebuildSoon(); }); }
+
+// ── «اللون» ──
+function colRender() {
+  const Lm = ST.light = Object.assign({ on: false, a1: 15, a2: 105, lo: 0.04, hi: 1 }, ST.light || {});
+  $('#cCol').value = ST.col || '#f2ebdd'; $('#cSw').style.background = ST.col || '#f2ebdd'; $('#lOn').checked = Lm.on;
+  for (const [id, k, f] of [['#lA1', 'a1', v => v + '°'], ['#lA2', 'a2', v => v + '°'], ['#lLo', 'lo', v => Math.round(v * 100) + '%'], ['#lHi', 'hi', v => Math.round(v * 100) + '%']]) { const el = $(id); el.value = k === 'lo' || k === 'hi' ? Lm[k] * 100 : Lm[k]; el.nextElementSibling.textContent = f(Lm[k]); }
+  drawLight(); lightApply();
+}
+function rampJS(c) { const L = ST.light, a = Math.acos(clamp(c, -1, 1)) * 180 / Math.PI, t = (() => { const e0 = L.a1, e1 = Math.max(L.a1 + 1, L.a2), x = clamp((a - e0) / (e1 - e0), 0, 1); return x * x * (3 - 2 * x); })(); return L.hi + (L.lo - L.hi) * t; }
+function drawLight() {
+  const g1 = $('#lGraph'), r = g1.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio, W = g1.width = Math.round(r.width * d), H = g1.height = Math.round(r.height * d), g = g1.getContext('2d'), L = ST.light;
+  const pad = 14 * d, X = a => pad + a / 180 * (W - 2 * pad), Y = v => H - pad - clamp(v / 1.6, 0, 1) * (H - 2 * pad);
+  g.clearRect(0, 0, W, H); const gr = g.createLinearGradient(pad, 0, W - pad, 0); gr.addColorStop(0, '#eee'); gr.addColorStop(1, '#111'); g.fillStyle = gr; g.globalAlpha = 0.18; g.fillRect(pad, pad, W - 2 * pad, H - 2 * pad); g.globalAlpha = 1;
+  g.strokeStyle = '#555'; g.lineWidth = d; g.font = `${9 * d}px sans-serif`; g.fillStyle = '#aaa'; g.textAlign = 'center';
+  for (const a of [0, 45, 90, 135, 180]) { g.beginPath(); g.moveTo(X(a), pad); g.lineTo(X(a), H - pad); g.stroke(); g.fillText(a + '°', X(a), H - 3 * d); }
+  // the plain law (cos) for comparison, then hers
+  g.strokeStyle = '#777'; g.setLineDash([4 * d, 3 * d]); g.beginPath(); for (let a = 0; a <= 180; a += 2) { const v = Math.max(0, Math.cos(a * Math.PI / 180)); a ? g.lineTo(X(a), Y(v)) : g.moveTo(X(a), Y(v)); } g.stroke(); g.setLineDash([]);
+  g.strokeStyle = L.on ? '#2ea8d8' : '#6a8a99'; g.lineWidth = 2.2 * d; g.beginPath(); for (let a = 0; a <= 180; a += 1) { const v = rampJS(Math.cos(a * Math.PI / 180)); a ? g.lineTo(X(a), Y(v)) : g.moveTo(X(a), Y(v)); } g.stroke();
+  for (const a of [L.a1, L.a2]) { g.fillStyle = '#2ea8d8'; g.beginPath(); g.arc(X(a), Y(rampJS(Math.cos(a * Math.PI / 180))), 5 * d, 0, 7); g.fill(); }
+  // the ball: the cover's colour lit by her law, light from the upper left
+  const b2 = $('#lBall'), S = b2.width = b2.height = Math.round(120 * d), bg = b2.getContext('2d'), im = bg.createImageData(S, S), col = new THREE.Color(ST.col || '#f2ebdd'), Lv = new THREE.Vector3(-0.6, 0.55, 0.58).normalize();
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const nx = (x + .5) / S * 2 - 1, ny = 1 - (y + .5) / S * 2, r2 = nx * nx + ny * ny, q = (y * S + x) * 4; if (r2 > 1) { im.data[q + 3] = 0; continue; }
+    const nz = Math.sqrt(1 - r2), c = nx * Lv.x + ny * Lv.y + nz * Lv.z, v = (L.on ? rampJS(c) : Math.max(0, c)) + 0.06; im.data[q] = clamp(col.r * v, 0, 1) * 255; im.data[q + 1] = clamp(col.g * v, 0, 1) * 255; im.data[q + 2] = clamp(col.b * v, 0, 1) * 255; im.data[q + 3] = 255; }
+  bg.putImageData(im, 0, 0);
+}
+$('#cCol').oninput = e => { ST.col = e.target.value; ST.milk = true; $('#cSw').style.background = ST.col; setPartColors(); drawLight(); }; $('#cCol').onchange = () => { save(); try { $('#tMilk').classList.add('on'); } catch (er) {} };
+$('#cParts').onclick = () => { ST.milk = false; save(); setPartColors(); try { $('#tMilk').classList.remove('on'); } catch (er) {} };
+$('#lOn').onchange = e => { ST.light.on = e.target.checked; save(); colRender(); };
+for (const [id, k] of [['#lA1', 'a1'], ['#lA2', 'a2'], ['#lLo', 'lo'], ['#lHi', 'hi']]) $(id).oninput = e => { const v = +e.target.value; ST.light[k] = k === 'lo' || k === 'hi' ? v / 100 : v; if (k === 'a1' && ST.light.a2 <= v) ST.light.a2 = v + 1; if (k === 'a2' && ST.light.a1 >= v) ST.light.a1 = v - 1; save(); colRender(); };
+{ const g1 = $('#lGraph'); let dr = null; const A = e => { const r = g1.getBoundingClientRect(), pad = 14; return clamp(((e.clientX - r.left) - pad) / (r.width - 2 * pad) * 180, 0, 180); };
+  g1.addEventListener('pointerdown', e => { const a = A(e), L = ST.light; dr = Math.abs(a - L.a1) < Math.abs(a - L.a2) ? 'a1' : 'a2'; try { g1.setPointerCapture(e.pointerId); } catch (er) {} });
+  g1.addEventListener('pointermove', e => { if (!dr) return; const a = Math.round(A(e)), L = ST.light; if (dr === 'a1') L.a1 = Math.min(a, L.a2 - 1); else L.a2 = Math.max(a, L.a1 + 1); if (!L.on) L.on = true; colRender(); });
+  g1.addEventListener('pointerup', () => { if (dr) { dr = null; save(); } }); }
+// first paint, once the app is up
+setTimeout(() => { try { if (ST.emb?.img) loadGray(ST.emb.img).then(I => { if (I) { THREAD = I; rebuildSoon(); } }); texRender(); colRender(); drawFlex(); drawRelief(); drawEdge(); drawDie(); dispatchEvent(new Event('resize')); } catch (e) { console.warn('[layout]', e); } }, 0);
+
+
+// ══ «ثنائي الأبعاد»: the book as a flat, unfolded sheet designed with vectors, pictures and colours.
+//    Stage 1 — the unfolded cover. (Stage 2 the paper, stage 3 the CSS moves come later.)
+//    Everything here is new 2D tooling; the 3D tools are left exactly as they are. ══
+var F2 = { on: false, side: 'out', sel: null, undo: [], redo: [], last: null, url: new Map(), view: null, drag: null, fontsIn: false, geo: null, geoKey: '', dirty3: false, tab: 'des' };
+const FLAT = () => { const F = (ST.flat ||= {}); F.items ||= []; F.bleed ??= 3; F.guides ??= true; F.dpi ||= 300; F.xGuides ??= false; return F; };
+const FFONTS = [['Amiri', 'amiri', 'أميري (نسخ)'], ['Noto Naskh Arabic', 'noto-naskh-arabic', 'نسخ نوتو'], ['Aref Ruqaa', 'aref-ruqaa', 'رقعة'], ['Reem Kufi', 'reem-kufi', 'كوفي ريم'], ['El Messiri', 'el-messiri', 'المسيري'],
+  ['Cairo', 'cairo', 'القاهرة'], ['Tajawal', 'tajawal', 'تجوال'], ['IBM Plex Sans Arabic', 'ibm-plex-sans-arabic', 'بلكس']];
+const FBLEND = [['normal', 'عادي'], ['multiply', 'ضرب (يغمّق)'], ['screen', 'شاشة (يفتّح)'], ['overlay', 'تراكب'], ['soft-light', 'ضوء ناعم'], ['hard-light', 'ضوء حاد'], ['darken', 'الأغمق'], ['lighten', 'الأفتح'], ['color-burn', 'حرق اللون'], ['color-dodge', 'تفتيح اللون'], ['luminosity', 'الإضاءة'], ['color', 'اللون فقط']];
+const FTYPE = { fill: 'لون', grad: 'تدرّج', img: 'صورة', svg: 'فيكتور', shape: 'شكل', text: 'نص' };
+const fx = n => +(+n).toFixed(3), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// ── the sheet in display coordinates (mm, y down; the inside is seen mirrored, as the sheet turned over) ──
+function f2Geo() {
+  const F = FLAT(), key = F.bleed + '|' + F2.side;
+  if (F2.geo && F2.geoKey === key && F2.geoS === SHAPE) return F2.geo; F2.geoS = SHAPE;
+  const M = F2.side === 'in' ? -1 : 1, P = p => [M * p[0], -p[1]];
+  const out = SHAPE.pts.map(P); let bl = out;
+  if (F.bleed > 0.05) { try { const L = offsetLoops([-F.bleed])[0] || []; const c = L.filter(l => l.closed).sort((a, b) => b.pts.length - a.pts.length)[0]; if (c) bl = c.pts.map(P); } catch (e) {} }
+  const bb = bbOf(bl), ob = bbOf(out), near = (a, b) => Math.abs(a - b) < 0.6;
+  const parts = SHAPE.parts.map((q, i) => { let x0 = Math.min(M * q.x0, M * q.x1), x1 = Math.max(M * q.x0, M * q.x1), y0 = -q.y1, y1 = -q.y0;
+    const r = { i, id: q.id, name: q.name, x0, x1, y0, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    const g = F.bleed; r.c = [near(x0, ob[0]) ? x0 - g : x0, near(y0, ob[1]) ? y0 - g : y0, near(x1, ob[2]) ? x1 + g : x1, near(y1, ob[3]) ? y1 + g : y1]; return r; });
+  const folds = SHAPE.folds.map(f => [M * f.x1, -f.y1, M * f.x2, -f.y2]);
+  F2.geoKey = key; return F2.geo = { out, bl, bb, ob, parts, folds, M };
+}
+const pathD = pts => 'M' + pts.map(p => fx(p[0]) + ' ' + fx(p[1])).join('L') + 'Z';
+function f2Region(it, G) { const k = it.clip ?? 'all'; if (k === 'all') return G.bb; const q = G.parts[+k]; return q ? q.c : G.bb; }
+const f2Items = () => FLAT().items.filter(it => (it.side || 'out') === F2.side);
+
+// ── one item as SVG; href(id) gives the picture's address (a blob address on screen, a data address in the export) ──
+function f2Shape(it) {
+  const w = it.w, h = it.h, k = it.kind || 'rect', fill = it.noFill ? 'none' : it.fill || '#c9a227', st = it.sw > 0 ? ` stroke="${it.stroke || '#222'}" stroke-width="${fx(it.sw)}" stroke-linejoin="round"` : '';
+  if (k === 'ellipse') return `<ellipse cx="0" cy="0" rx="${fx(w / 2)}" ry="${fx(h / 2)}" fill="${fill}"${st}/>`;
+  if (k === 'line') return `<line x1="${fx(-w / 2)}" y1="0" x2="${fx(w / 2)}" y2="0" stroke="${it.stroke || it.fill || '#222'}" stroke-width="${fx(Math.max(0.1, it.sw || 1))}" stroke-linecap="round"/>`;
+  if (k === 'poly' || k === 'star') { const n = Math.max(3, it.n | 0 || 6), m = k === 'star' ? 2 * n : n, P = [];
+    for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / m, r = k === 'star' && i % 2 ? (it.inner ?? 0.45) : 1; P.push([Math.cos(a) * r * w / 2, Math.sin(a) * r * h / 2]); }
+    return `<path d="${pathD(P)}" fill="${fill}"${st}/>`; }
+  return `<rect x="${fx(-w / 2)}" y="${fx(-h / 2)}" width="${fx(w)}" height="${fx(h)}" rx="${fx(Math.min(it.r || 0, w / 2, h / 2))}" fill="${fill}"${st}/>`;
+}
+function f2Text(it) {
+  const L = String(it.str ?? '').split('\n'), lh = (it.lh || 1.3) * it.size, y0 = -(L.length - 1) * lh / 2, fam = it.font || 'Amiri';
+  const anc = it.align === 'right' ? 'start' : it.align === 'left' ? 'end' : 'middle';   // the lines run right to left
+  return `<text font-family="'${fam}', serif" font-size="${fx(it.size)}" font-weight="${it.bold ? 700 : 400}" fill="${it.fill || '#222'}" text-anchor="${anc}" dominant-baseline="central" direction="rtl"${it.ls ? ` letter-spacing="${fx(it.ls)}"` : ''}>`
+    + L.map((t, i) => `<tspan x="0" y="${fx(y0 + i * lh)}">${esc(t) || ' '}</tspan>`).join('') + '</text>';
+}
+function f2Item(it, G, href, defs) {
+  const R = f2Region(it, G), op = it.op ?? 1, bl = it.blend && it.blend !== 'normal' ? `mix-blend-mode:${it.blend};` : '', rx = R[0], ry = R[1], rw = R[2] - R[0], rh = R[3] - R[1];
+  let body = '', tf = '';
+  if (it.type === 'fill') body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="${it.fill || '#ffffff'}"/>`;
+  else if (it.type === 'grad') { const id = 'gr' + it.id, cx = rx + rw / 2, cy = ry + rh / 2, st = `<stop offset="0" stop-color="${it.c1 || '#1d3557'}"/><stop offset="${fx(it.mid ?? 0.5)}" stop-color="${it.cm || mixHex(it.c1 || '#1d3557', it.c2 || '#e9c46a')}" stop-opacity="${it.cm ? 1 : 1}"/><stop offset="1" stop-color="${it.c2 || '#e9c46a'}"/>`;
+    if (it.kind === 'rad') defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${fx(cx + (it.ox || 0))}" cy="${fx(cy + (it.oy || 0))}" r="${fx(Math.hypot(rw, rh) / 2 * (it.rad || 1))}">${st}</radialGradient>`);
+    else { const a = (it.ang ?? 90) * Math.PI / 180, d = (Math.abs(rw * Math.cos(a)) + Math.abs(rh * Math.sin(a))) / 2, ux = Math.cos(a) * d, uy = Math.sin(a) * d;
+      defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fx(cx - ux)}" y1="${fx(cy - uy)}" x2="${fx(cx + ux)}" y2="${fx(cy + uy)}">${st}</linearGradient>`); }
+    body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="url(#${id})"/>`; }
+  else if ((it.type === 'img' || it.type === 'svg') && it.tile) { const u = href(it); if (!u) return ''; const id = 'pt' + it.id, tw = Math.max(1, it.tw || 30), th = tw * (it.ih || 1) / (it.iw || 1);
+    defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" width="${fx(tw)}" height="${fx(th)}" patternTransform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})"><image href="${u}" width="${fx(tw)}" height="${fx(th)}" preserveAspectRatio="none"/></pattern>`);
+    body = `<rect x="${fx(rx)}" y="${fx(ry)}" width="${fx(rw)}" height="${fx(rh)}" fill="url(#${id})"/>`; }
+  else { tf = ` transform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})${it.flip ? ' scale(-1 1)' : ''}"`;
+    if (it.type === 'img' || it.type === 'svg') { const u = href(it); if (!u) return ''; body = `<image href="${u}" x="${fx(-it.w / 2)}" y="${fx(-it.h / 2)}" width="${fx(it.w)}" height="${fx(it.h)}" preserveAspectRatio="none"/>`; }
+    else if (it.type === 'shape') body = f2Shape(it); else if (it.type === 'text') body = f2Text(it); }
+  const clip = (it.clip ?? 'all') === 'all' ? '' : ` clip-path="url(#cp${it.clip})"`;
+  return `<g${clip}><g data-id="${it.id}" class="f2it" opacity="${fx(op)}"${bl ? ` style="${bl}"` : ''}${tf}>${body}</g></g>`;
+}
+function mixHex(a, b) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) || 0), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round((v + B[i]) / 2).toString(16).padStart(2, '0')).join(''); }
+// the whole design: clip paths, the items in order, then (on screen or on request) the cut, the bleed and the folds
+function f2Doc(href, opt = {}) {
+  const G = f2Geo(), defs = [`<clipPath id="cpAll"><path d="${pathD(G.bl)}"/></clipPath>`];
+  for (const q of G.parts) defs.push(`<clipPath id="cp${q.i}"><rect x="${fx(q.c[0])}" y="${fx(q.c[1])}" width="${fx(q.c[2] - q.c[0])}" height="${fx(q.c[3] - q.c[1])}"/></clipPath>`);
+  const body = f2Items().filter(it => it.vis !== false).map(it => f2Item(it, G, href, defs)).join('');
+  let guide = '';
+  if (opt.guides) { const sw = opt.sw || 0.3;
+    guide = `<g fill="none" pointer-events="none"><path d="${pathD(G.bl)}" stroke="#e57399" stroke-width="${fx(sw * 0.8)}" stroke-dasharray="${fx(sw * 6)} ${fx(sw * 4)}"/><path d="${pathD(G.out)}" stroke="#e53935" stroke-width="${fx(sw)}"/>`
+      + G.folds.map(f => `<line x1="${fx(f[0])}" y1="${fx(f[1])}" x2="${fx(f[2])}" y2="${fx(f[3])}" stroke="#1e88e5" stroke-width="${fx(sw)}" stroke-dasharray="${fx(sw * 5)} ${fx(sw * 3)}"/>`).join('')
+      + (opt.names ? G.parts.map(q => { const w = q.x1 - q.x0, h = q.y1 - q.y0, thin = w < h * 0.25, fs = Math.min(9, (thin ? h : w) / 7);
+        return `<text x="${fx(q.cx)}" y="${fx(q.cy)}" font-size="${fx(fs)}" fill="#1e88e5" fill-opacity="0.45" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Arabic, sans-serif"${thin ? ` transform="rotate(-90 ${fx(q.cx)} ${fx(q.cy)})"` : ''}>${esc(q.name)}</text>`; }).join('') : '') + '</g>'; }
+  return { G, defs: defs.join(''), body: `<g clip-path="url(#cpAll)" style="isolation:isolate">${opt.paper ? `<path d="${pathD(G.bl)}" fill="#ffffff"/>` : ''}${body}</g>`, guide };
+}
+
+// ── pictures: kept in the browser's database, shown from blob addresses ──
+async function f2Load(it) {
+  if (!(it.type === 'img' || it.type === 'svg')) return; const k = it.src; if (!k || F2.url.has(k + (it.tint || ''))) return;
+  const v = await idbGet(k); if (!v) return;
+  if (it.type === 'svg') { const t = it.tint ? f2Tint(v, it.tint) : v; F2.url.set(k + (it.tint || ''), URL.createObjectURL(new Blob([t], { type: 'image/svg+xml' }))); }
+  else F2.url.set(k, URL.createObjectURL(v));
+}
+const f2Href = it => F2.url.get(it.src + (it.type === 'svg' ? it.tint || '' : ''));
+function f2Tint(svg, c) {   // every painted colour becomes the one colour (none and url() stay)
+  const keep = v => /^(none|transparent|currentColor|url\()/i.test(v.trim());
+  return svg.replace(/(fill|stroke)\s*=\s*"([^"]*)"/g, (m, a, v) => keep(v) ? m : `${a}="${c}"`).replace(/(fill|stroke)\s*:\s*([^;"}]+)/g, (m, a, v) => keep(v) ? m : `${a}:${c}`)
+    .replace(/<svg\b/, `<svg fill="${c}"`);
+}
+function svgSize(t) { const d = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement; let w = parseFloat(d.getAttribute('width')), h = parseFloat(d.getAttribute('height'));
+  const vb = (d.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number); if (vb.length === 4 && vb[2] > 0) { if (!(w > 0) || /%/.test(d.getAttribute('width') || '')) w = vb[2]; if (!(h > 0) || /%/.test(d.getAttribute('height') || '')) h = vb[3]; }
+  if (!d.getAttribute('viewBox') && w > 0 && h > 0) t = t.replace(/<svg\b/, `<svg viewBox="0 0 ${w} ${h}"`);
+  return { w: w > 0 ? w : 100, h: h > 0 ? h : 100, t: t.replace(/<svg\b([^>]*?)\spreserveAspectRatio="[^"]*"/, '<svg$1').replace(/<svg\b([^>]*?)\swidth="[^"]*"/, '<svg$1').replace(/<svg\b([^>]*?)\sheight="[^"]*"/, '<svg$1').replace(/<svg\b/, '<svg preserveAspectRatio="none"') }; }
+
+// ── the screen ──
+const F2CSS = `
+#m3d2d{display:flex;gap:0;margin-inline-end:8px;border:1px solid #4a4a4a;border-bottom:0;border-radius:9px 9px 0 0;overflow:hidden;align-self:stretch}
+#m3d2d button{background:var(--pn2);border:0;color:var(--mut);font-weight:600;font-size:11px;font-family:inherit;padding:3px 11px;cursor:pointer}
+#m3d2d button.on{background:#2e4a5a;color:#fff}
+body.m2d .topbar>.ttab:not(#fileBtn){display:none}
+#s2D{height:calc(100vh - 30px);display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:6px;padding:0 8px 6px;box-sizing:border-box}
+#s2D[hidden]{display:none}
+#f2Main{display:flex;flex-direction:column;min-height:0;background:var(--pn);border-radius:0 0 14px 14px;padding:6px}
+#f2Head{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+#f2Head .stage{background:#2b2b2b;border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:10px;color:var(--mut)}
+#f2Head .stage.on{border-color:#7fc4e0;color:#fff;background:#24414e}
+#f2Head .stage[disabled]{opacity:.45;cursor:default}
+#f2Head .sp{flex:1}
+#f2Cv{flex:1 1 0;min-height:0;position:relative;border-radius:10px;overflow:hidden;background:#5b5b5b;background-image:linear-gradient(45deg,#555 25%,transparent 25%,transparent 75%,#555 75%),linear-gradient(45deg,#555 25%,transparent 25%,transparent 75%,#555 75%);background-size:16px 16px;background-position:0 0,8px 8px;touch-action:none}
+#f2Cv svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#f2Empty{position:absolute;inset:auto 0 14px;text-align:center;color:#eee;font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000}
+#f2Foot{display:flex;gap:8px;font-size:9.5px;color:var(--mut);margin-top:4px;direction:rtl}
+#f2Side{display:flex;flex-direction:column;min-height:0;background:var(--pn);border-radius:0 0 14px 14px;padding:6px;gap:5px}
+#f2Tabs{display:flex;gap:3px}#f2Tabs button{flex:1}
+.f2p{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:auto}
+.f2p[hidden]{display:none!important}
+.f2add{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.f2add .b{font-size:9.5px;padding:2px 2px;min-height:24px}
+#f2Layers{flex:0 1 auto;max-height:34%;min-height:54px;overflow:auto;background:#2a2a2a;border-radius:9px;padding:3px;display:flex;flex-direction:column;gap:2px}
+.f2l{display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:7px;font-size:10px;cursor:pointer;border:1px solid transparent}
+.f2l:hover{background:#363636}.f2l.on{border-color:#7fc4e0;background:#24414e}
+.f2l .sw{width:16px;height:16px;border-radius:4px;border:1px solid #777;flex:none;background-size:cover;background-position:center}
+.f2l .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f2l .ic{background:none;border:0;color:#bbb;cursor:pointer;padding:0 2px;font-size:11px}
+.f2l .ic.off{opacity:.35}
+#f2Props{flex:1 1 auto;min-height:0;overflow:auto;background:#2a2a2a;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:4px}
+.f2r{display:flex;align-items:center;gap:5px;font-size:10px}
+.f2r>span:first-child{flex:0 0 62px;color:var(--mut)}
+.f2r input[type=range]{flex:1;min-width:0;accent-color:#7fc4e0}
+.f2r input[type=number],.f2r input[type=text]{width:58px;direction:ltr;text-align:center}
+.f2r input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.f2r select{flex:1;min-width:0}
+.f2r output{min-width:30px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
+.f2r .b,.f2btns .b{font-size:9.5px;min-height:20px;padding:1px 6px}
+.f2btns{display:flex;flex-wrap:wrap;gap:3px}
+#f2Props textarea{width:100%;box-sizing:border-box;min-height:42px;resize:vertical;background:#1f1f1f;color:#fff;border:1px solid var(--line);border-radius:7px;font:12px 'Amiri',serif;padding:3px}
+.f2h{font-weight:700;font-size:10.5px;color:#cfe8f3;margin-top:2px}
+#f2Lay{gap:4px}
+.f2note{font-size:9px;color:var(--mut)}
+`;
+function f2Mount() {
+  const st = document.createElement('style'); st.textContent = F2CSS; document.head.appendChild(st);
+  const sw = document.createElement('div'); sw.id = 'm3d2d'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'نوع الكتاب');
+  sw.innerHTML = '<button data-m="3d" class="on" title="الكتاب كمجسم: تضاريس وبوليقونز">ثلاثي الأبعاد</button><button data-m="2d" title="الكتاب كتصميم مسطح: فيكتور وصور وألوان">ثنائي الأبعاد</button>';
+  const fm = $('.topbar .filemenu'); fm.after(sw);
+  const m = document.createElement('main'); m.id = 's2D'; m.hidden = true; m.setAttribute('role', 'tabpanel');
+  m.innerHTML = `<section id="f2Main">
+  <div id="f2Head"><button class="stage on" data-stage="1">١ الغلاف المفرود</button><button class="stage" disabled title="المرحلة الثانية">٢ الورق</button><button class="stage" disabled title="المرحلة الثالثة">٣ الحركات CSS</button>
+  <span class="sp"></span><span class="f2btns"><button class="b chip" data-side="out">الوجه الخارجي</button><button class="b chip" data-side="in">الوجه الداخلي</button></span>
+  <button class="b chip" id="f2Gd" title="خطوط القص والطي وأسماء الأجزاء">الخطوط</button><button class="b chip" id="f2Fit" title="ملاءمة الغلاف في الشاشة">ملاءمة</button></div>
+  <div id="f2Cv"><svg id="f2Svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="f2Empty"></div></div>
+  <div id="f2Foot"><span id="f2Size"></span><span id="f2Info"></span></div></section>
+  <aside id="f2Side"><div id="f2Tabs" role="tablist"><button class="b chip" data-ft="lay">الهيكل</button><button class="b chip on" data-ft="des">التصميم</button><button class="b chip" data-ft="exp">التصدير</button></div>
+  <div class="f2p" id="f2Lay" hidden></div>
+  <div class="f2p" id="f2Des"><div class="f2add">
+   <button class="b" data-add="fill" title="لون يملأ الغلاف أو جزءاً منه">لون</button><button class="b" data-add="grad" title="تدرّج لونين">تدرّج</button><button class="b" data-add="img" title="صورة (PNG/JPG/WebP)">صورة…</button><button class="b" data-add="svg" title="ملف فيكتور SVG">فيكتور…</button><button class="b" data-add="text">نص</button>
+   <button class="b" data-add="rect">مستطيل</button><button class="b" data-add="ellipse">دائرة</button><button class="b" data-add="star">نجمة</button><button class="b" data-add="poly">مضلّع</button><button class="b" data-add="line">خط</button></div>
+   <div id="f2Layers"></div><div id="f2Props"></div></div>
+  <div class="f2p" id="f2Exp" hidden></div>
+  <input type="file" id="f2Img" accept="image/png,image/jpeg,image/webp,image/gif" hidden><input type="file" id="f2Svgf" accept=".svg,image/svg+xml" hidden></aside>`;
+  $('#sNote').after(m);
+  sw.onclick = e => { const b = e.target.closest('[data-m]'); if (b) f2Mode(b.dataset.m === '2d'); };
+}
+
+// ── switching between the two kinds of book ──
+let f2LayHome = null;
+function f2Mode(on) {
+  if (on === F2.on) return; F2.on = on; try { localStorage.setItem('kitab-mode', on ? '2d' : '3d'); } catch (e) {}
+  $$('#m3d2d button').forEach(b => b.classList.toggle('on', (b.dataset.m === '2d') === on)); document.body.classList.toggle('m2d', on);
+  if (on) { for (const s of ['#sBunya', '#sPage', '#sZina', '#sNote']) $(s).hidden = true; $('#s2D').hidden = false; f2Fonts(); f2LayIn(); F2.view = null; f2Draw(); f2Panel(); histBtns(); }
+  else { f2LayOut(); $('#s2D').hidden = true; showSection('#sBunya'); if (F2.dirty3) { F2.dirty3 = false; rebuild(); } dispatchEvent(new Event('resize')); histBtns(); }
+}
+function f2LayIn() { const p = $('#pLay'); if (!p) return; f2LayHome = [p.parentNode, p.nextSibling]; $('#f2Lay').appendChild(p); }
+function f2LayOut() { const p = $('#pLay'); if (p && f2LayHome) f2LayHome[0].insertBefore(p, f2LayHome[1]); f2LayHome = null; }
+function f2Fonts() { if (F2.fontsIn) return; F2.fontsIn = true;
+  for (const [, pkg] of FFONTS) for (const w of [400, 700]) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}/${w}.css`; document.head.appendChild(l); }
+  document.fonts?.ready.then(() => setTimeout(() => { if (F2.on) { f2Draw(); } }, 300)); }
+
+// while in 2D, a change of structure only redraws the sheet; the heavy 3D build waits until she goes back
+{ const r3 = rebuild; rebuild = function () { if (!F2.on) return r3.apply(this, arguments); makeShape(); F2.dirty3 = true; $('#busy').hidden = true;
+    const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } f2Draw(); f2Panel(); }; }
+
+// ── drawing ──
+function f2Fit() { const G = f2Geo(), b = G.bb, pad = Math.max(b[2] - b[0], b[3] - b[1]) * 0.06; F2.view = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad]; }
+function f2Draw() {
+  if (!F2.on || !SHAPE) return; const F = FLAT(); if (!F2.view) f2Fit();
+  const d = f2Doc(f2Href, { guides: F.guides, names: true, paper: true, sw: f2Px(1.2) }), svg = $('#f2Svg'), v = F2.view;
+  svg.setAttribute('viewBox', v.map(fx).join(' '));
+  svg.innerHTML = `<defs>${d.defs}</defs><path d="${pathD(d.G.bl)}" fill="#000" opacity=".35" transform="translate(${fx(f2Px(3))} ${fx(f2Px(4))})" filter="none"/>${d.body}${d.guide}<g id="f2Sel"></g>`;
+  const its = f2Items(); $('#f2Empty').textContent = its.length ? '' : 'ابدئي من «التصميم»: لون أو تدرّج للخلفية، ثم صورة أو فيكتور أو نص. اسحبي الصور وملفات SVG هنا مباشرة.';
+  const G = d.G; $('#f2Size').textContent = `الغلاف المفرود ${fU(G.ob[2] - G.ob[0], 2)} × ${fU(G.ob[3] - G.ob[1], 2)} ${UL} · مع الزيادة ${fU(G.bb[2] - G.bb[0], 2)} × ${fU(G.bb[3] - G.bb[1], 2)} ${UL}`;
+  $$('#f2Head [data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === F2.side)); $('#f2Gd').classList.toggle('on', !!F.guides);
+  f2SelDraw();
+}
+const f2Px = n => { const svg = $('#f2Svg'), r = svg?.getBoundingClientRect(), v = F2.view; if (!r || !r.width || !v) return n * 0.5; return n * Math.max(v[2] / r.width, v[3] / r.height); };
+const f2Find = id => FLAT().items.find(it => it.id === id);
+const f2Movable = it => it && !(it.type === 'fill' || it.type === 'grad' || ((it.type === 'img' || it.type === 'svg') && it.tile));
+function f2Box(it) {   // the item's own box (before its turn), in its own coordinates
+  if (it.type === 'text') { const el = $(`#f2Svg [data-id="${it.id}"] text`); if (el) { try { const b = el.getBBox(); if (b.width) return [b.x, b.y, b.width, b.height]; } catch (e) {} } const n = String(it.str || '').split('\n').length; return [-it.size * 2, -n * it.size * 0.65, it.size * 4, n * it.size * 1.3]; }
+  if (it.type === 'shape' && it.kind === 'line') return [-it.w / 2, -Math.max(it.sw || 1, f2Px(6)) / 2, it.w, Math.max(it.sw || 1, f2Px(6))];
+  return [-it.w / 2, -it.h / 2, it.w, it.h];
+}
+function f2SelDraw() {
+  const g = $('#f2Sel'); if (!g) return; const it = f2Find(F2.sel); g.innerHTML = ''; if (!it || it.vis === false || (it.side || 'out') !== F2.side) return;
+  const k = f2Px(1), G = f2Geo();
+  if (!f2Movable(it)) { const R = f2Region(it, G); g.innerHTML = `<rect x="${fx(R[0])}" y="${fx(R[1])}" width="${fx(R[2] - R[0])}" height="${fx(R[3] - R[1])}" fill="none" stroke="#7fc4e0" stroke-width="${fx(k * 2)}" stroke-dasharray="${fx(k * 6)} ${fx(k * 4)}" pointer-events="none"/>`; return; }
+  const [bx, by, bw, bh] = f2Box(it), hs = k * 9, H = [];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]]) { if (it.type === 'text' && (sx === 0 || sy === 0)) continue; if (it.type === 'shape' && it.kind === 'line' && sy !== 0) continue;
+    const x = bx + bw * (sx + 1) / 2, y = by + bh * (sy + 1) / 2; H.push(`<rect data-h="${sx},${sy}" x="${fx(x - hs / 2)}" y="${fx(y - hs / 2)}" width="${fx(hs)}" height="${fx(hs)}" rx="${fx(hs * 0.2)}" fill="#fff" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" style="cursor:${sx && sy ? (sx * sy > 0 ? 'nwse' : 'nesw') : sx ? 'ew' : 'ns'}-resize"/>`); }
+  const ry = by - k * 26;
+  g.innerHTML = `<g transform="translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})"><rect x="${fx(bx)}" y="${fx(by)}" width="${fx(bw)}" height="${fx(bh)}" fill="none" stroke="#2a8fbf" stroke-width="${fx(k * 1.6)}" pointer-events="none"/>`
+    + `<line x1="0" y1="${fx(by)}" x2="0" y2="${fx(ry)}" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" pointer-events="none"/><circle data-h="rot" cx="0" cy="${fx(ry)}" r="${fx(hs * 0.6)}" fill="#fff" stroke="#2a8fbf" stroke-width="${fx(k * 1.4)}" style="cursor:grab"/>${H.join('')}</g><g id="f2Snap"></g>`;
+}
+
+// ── pointer: select, move (with snapping), scale from the opposite corner, turn; empty space pans; the wheel zooms ──
+function f2Pt(e) { const svg = $('#f2Svg'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+function f2Bind() {
+  const cv = $('#f2Cv'), svg = $('#f2Svg');
+  svg.addEventListener('pointerdown', e => {
+    if (e.button === 1 || e.button === 2) { e.preventDefault(); F2.drag = { mode: 'pan', p: [e.clientX, e.clientY], v: F2.view.slice() }; svg.setPointerCapture(e.pointerId); return; }
+    const h = e.target.closest('[data-h]'), P = f2Pt(e), it0 = f2Find(F2.sel);
+    if (h && it0) { F2.drag = { mode: h.dataset.h === 'rot' ? 'rot' : 'scale', h: h.dataset.h, it: it0, p0: P, o: JSON.parse(JSON.stringify(it0)), box: f2Box(it0), moved: false }; svg.setPointerCapture(e.pointerId); return; }
+    const g = e.target.closest('[data-id]'), it = g && f2Find(g.dataset.id);
+    if (it && !it.lock) { if (F2.sel !== it.id) { F2.sel = it.id; f2Panel(); } f2SelDraw();
+      if (f2Movable(it)) { F2.drag = { mode: 'move', it, p0: P, o: { x: it.x, y: it.y }, moved: false }; svg.setPointerCapture(e.pointerId); return; } }
+    else if (!it) { if (F2.sel) { F2.sel = null; f2Panel(); f2SelDraw(); } }
+    F2.drag = { mode: 'pan', p: [e.clientX, e.clientY], v: F2.view.slice() }; svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+  svg.addEventListener('pointermove', e => { const D = F2.drag; if (!D) return;
+    if (D.mode === 'pan') { const r = svg.getBoundingClientRect(), s = Math.max(D.v[2] / r.width, D.v[3] / r.height); F2.view = [D.v[0] - (e.clientX - D.p[0]) * s, D.v[1] - (e.clientY - D.p[1]) * s, D.v[2], D.v[3]]; svg.setAttribute('viewBox', F2.view.map(fx).join(' ')); return; }
+    const P = f2Pt(e), it = D.it; D.moved = true;
+    if (D.mode === 'move') { let x = D.o.x + P[0] - D.p0[0], y = D.o.y + P[1] - D.p0[1]; if (!e.altKey) [x, y] = f2Snap(x, y); it.x = x; it.y = y; }
+    else if (D.mode === 'rot') { let a = Math.atan2(P[1] - it.y, P[0] - it.x) * 180 / Math.PI + 90; if (e.shiftKey) a = Math.round(a / 15) * 15; else { const r = Math.round(a / 90) * 90; if (Math.abs(a - r) < 3) a = r; } it.rot = ((a % 360) + 540) % 360 - 180; }
+    else f2Scale(D, P, e);
+    const g = $(`#f2Svg [data-id="${it.id}"]`); if (g && f2Movable(it)) g.setAttribute('transform', `translate(${fx(it.x)} ${fx(it.y)}) rotate(${fx(it.rot || 0)})${it.flip ? ' scale(-1 1)' : ''}`);
+    if (D.mode === 'scale' && g) { const o = it.type === 'text' ? null : g.firstElementChild; if (it.type === 'text' || it.type === 'shape') { const R = f2Item(it, f2Geo(), f2Href, []); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'); t.innerHTML = R; const ng = t.querySelector('[data-id]'); if (ng) g.innerHTML = ng.innerHTML; }
+      else if (o) { o.setAttribute('x', fx(-it.w / 2)); o.setAttribute('y', fx(-it.h / 2)); o.setAttribute('width', fx(it.w)); o.setAttribute('height', fx(it.h)); } }
+    f2SelDraw(); if (D.mode === 'move') f2SnapDraw(); f2Info(it);
+  });
+  const up = e => { const D = F2.drag; F2.drag = null; if (!D) return; if (D.mode !== 'pan' && D.moved) { f2Commit(); f2Draw(); f2Panel(); } else if (D.mode === 'pan') f2SelDraw(); };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  svg.addEventListener('wheel', e => { e.preventDefault(); const P = f2Pt(e), k = Math.exp(e.deltaY * 0.0015), v = F2.view; F2.view = [P[0] - (P[0] - v[0]) * k, P[1] - (P[1] - v[1]) * k, v[2] * k, v[3] * k]; f2Draw(); }, { passive: false });
+  svg.addEventListener('dblclick', e => { const g = e.target.closest('[data-id]'), it = g && f2Find(g.dataset.id); if (it?.type === 'text') { F2.sel = it.id; f2Panel(); setTimeout(() => $('#f2Props textarea')?.focus(), 30); } });
+  cv.addEventListener('dragover', e => e.preventDefault());
+  cv.addEventListener('drop', async e => { e.preventDefault(); const P = f2Pt(e); for (const f of e.dataTransfer.files) await f2AddFile(f, P); });
+  new ResizeObserver(() => { if (F2.on) f2Draw(); }).observe(cv);
+}
+function f2Snap(x, y) {
+  const G = f2Geo(), t = f2Px(7), xs = [0, ...G.parts.map(q => q.cx), ...G.folds.map(f => f[0])], ys = [(G.ob[1] + G.ob[3]) / 2, ...G.parts.map(q => q.cy)];
+  F2.snap = [null, null]; let bx = t, by = t;
+  for (const v of xs) if (Math.abs(x - v) < bx) { bx = Math.abs(x - v); F2.snap[0] = v; }
+  for (const v of ys) if (Math.abs(y - v) < by) { by = Math.abs(y - v); F2.snap[1] = v; }
+  return [F2.snap[0] ?? x, F2.snap[1] ?? y];
+}
+function f2SnapDraw() { const g = $('#f2Snap'); if (!g) return; const v = F2.view, k = f2Px(1), s = F2.snap || [];
+  g.innerHTML = (s[0] != null ? `<line x1="${fx(s[0])}" y1="${fx(v[1])}" x2="${fx(s[0])}" y2="${fx(v[1] + v[3])}" stroke="#ff4fa3" stroke-width="${fx(k)}" pointer-events="none"/>` : '') + (s[1] != null ? `<line x1="${fx(v[0])}" y1="${fx(s[1])}" x2="${fx(v[0] + v[2])}" y2="${fx(s[1])}" stroke="#ff4fa3" stroke-width="${fx(k)}" pointer-events="none"/>` : ''); }
+function f2Scale(D, P, e) {
+  const it = D.it, o = D.o, [bx, by, bw, bh] = D.box, [sx, sy] = D.h.split(',').map(Number), a = (o.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const toL = (X, Y) => { const dx = X - o.x, dy = Y - o.y; return [dx * c + dy * s, -dx * s + dy * c]; }, toW = (u, v) => [o.x + u * c - v * s, o.y + u * s + v * c];
+  const L = toL(P[0], P[1]), ox = sx ? bx + bw * (1 - sx) / 2 : 0, oy = sy ? by + bh * (1 - sy) / 2 : 0;   // the fixed side
+  const keep = it.type === 'text' || ((it.type === 'img' || it.type === 'svg') ? !e.shiftKey : e.shiftKey) && sx && sy;
+  let fx_ = sx ? Math.max(0.02, (L[0] - ox) / (bw * sx)) : 1, fy = sy ? Math.max(0.02, (L[1] - oy) / (bh * sy)) : 1;
+  if (keep) { const f = sx && sy ? Math.max(fx_, fy) : sx ? fx_ : fy; fx_ = fy = f; }
+  // the box scales about the item's own origin, so the origin moves by fixed·(1 − f) to keep the fixed side where it was
+  const cxL = sx ? ox * (1 - fx_) : 0, cyL = sy ? oy * (1 - fy) : 0;
+  const W = toW(cxL, cyL); it.x = W[0]; it.y = W[1];
+  if (it.type === 'text') it.size = Math.max(0.5, o.size * fx_);
+  else { it.w = Math.max(0.5, o.w * fx_); if (!(it.type === 'shape' && it.kind === 'line')) it.h = Math.max(0.5, o.h * fy); }
+}
+function f2Info(it) { $('#f2Info').textContent = it ? `${FTYPE[it.type]} · ${fU(it.x - 0, 2)}، ${fU(-it.y, 2)} ${UL}${it.w ? ` · ${fU(it.w, 2)} × ${fU(it.h, 2)}` : ''}${it.rot ? ` · ${Math.round(it.rot)}°` : ''}` : ''; }
+
+// ── steps back and forward (only the design; the structure keeps its own steps) ──
+function f2Commit() { const j = JSON.stringify(FLAT().items); if (F2.last != null && F2.last !== j) { F2.undo.push(F2.last); if (F2.undo.length > 80) F2.undo.shift(); F2.redo = []; } F2.last = j; save(); histBtns(); }
+function f2Step(from, to) { if (!from.length) return; to.push(JSON.stringify(FLAT().items)); const j = from.pop(); FLAT().items = JSON.parse(j); F2.last = j; if (!f2Find(F2.sel)) F2.sel = null; save(); Promise.all(FLAT().items.map(f2Load)).then(() => { f2Draw(); f2Panel(); }); histBtns(); }
+{ const hb = histBtns; histBtns = function () { if (!F2.on) return hb(); const u = $('#hUndo'), r = $('#hRedo'); if (u) u.disabled = !F2.undo.length; if (r) r.disabled = !F2.redo.length; }; }
+
+// ── adding ──
+function f2Place() { const G = f2Geo(), q = G.parts.find(p => p.id === 'front') || null; return q ? { x: q.cx, y: q.cy, clip: String(q.i), w: q.x1 - q.x0, h: q.y1 - q.y0 } : { x: 0, y: 0, clip: 'all', w: G.ob[2] - G.ob[0], h: G.ob[3] - G.ob[1] }; }
+function f2Push(it) { it.id = uid(); it.side = F2.side; it.op ??= 1; FLAT().items.push(it); F2.sel = it.id; f2Commit(); f2Draw(); f2Panel(); }
+function f2Add(k) {
+  const P = f2Place(), m = Math.min(P.w, P.h);
+  if (k === 'fill') return f2Push({ type: 'fill', fill: '#f1e9d8', clip: 'all' });
+  if (k === 'grad') return f2Push({ type: 'grad', c1: '#16324f', c2: '#b8873b', ang: 90, kind: 'lin', clip: 'all' });
+  if (k === 'img') return $('#f2Img').click(); if (k === 'svg') return $('#f2Svgf').click();
+  if (k === 'text') return f2Push({ type: 'text', str: 'عنوان الكتاب', font: 'Amiri', size: Math.max(4, m * 0.09), bold: true, fill: '#1d1d1d', x: P.x, y: P.y - P.h * 0.2, rot: 0, clip: 'all' });
+  const sz = m * 0.35; f2Push({ type: 'shape', kind: k, w: k === 'line' ? m * 0.6 : sz, h: sz, fill: '#b8873b', stroke: '#3b2a12', sw: k === 'line' ? 0.8 : 0, n: k === 'star' ? 8 : 6, inner: 0.5, x: P.x, y: P.y, rot: 0, clip: 'all' });
+}
+async function f2AddFile(f, at) {
+  const P = f2Place(), isSvg = /svg/.test(f.type) || /\.svg$/i.test(f.name), key = 'flat-' + uid() + uid();
+  let it;
+  if (isSvg) { const s = svgSize(await f.text()); await idbSet(key, s.t); it = { type: 'svg', src: key, iw: s.w, ih: s.h, name: f.name.replace(/\.svg$/i, '') }; }
+  else { if (!/^image\//.test(f.type)) return; const bmp = await createImageBitmap(f); await idbSet(key, f); it = { type: 'img', src: key, iw: bmp.width, ih: bmp.height, name: f.name.replace(/\.[a-z0-9]+$/i, '') }; bmp.close?.(); }
+  const k = Math.min(P.w * 0.8 / it.iw, P.h * 0.8 / it.ih); Object.assign(it, { w: it.iw * k, h: it.ih * k, x: at ? at[0] : P.x, y: at ? at[1] : P.y, rot: 0, clip: 'all', tw: Math.min(P.w, P.h) / 4 });
+  await f2Load(it); f2Push(it);
+}
+
+// ── the strip: layers, the selected item's settings, the structure, the export ──
+function f2Thumb(it) {
+  if (it.type === 'fill') return `background:${it.fill}`; if (it.type === 'grad') return `background:linear-gradient(${(it.ang ?? 90) + 90}deg,${it.c1},${it.c2})`;
+  if (it.type === 'img' || it.type === 'svg') { const u = f2Href(it); return u ? `background-image:url(${u});background-color:#fff` : ''; }
+  if (it.type === 'text') return `background:#fff;color:${it.fill}`; return `background:${it.noFill ? 'transparent' : it.fill};border-color:${it.stroke || '#777'}`;
+}
+function f2Name(it) { const G = f2Geo(), cl = (it.clip ?? 'all') === 'all' ? '' : ' · ' + (G.parts[+it.clip]?.name || ''); return (it.type === 'text' ? '«' + String(it.str || '').split('\n')[0].slice(0, 18) + '»' : it.name || FTYPE[it.type] + (it.type === 'shape' ? ' ' + ({ rect: 'مستطيل', ellipse: 'دائرة', star: 'نجمة', poly: 'مضلّع', line: 'خط' }[it.kind] || '') : '')) + cl; }
+function f2Panel() {
+  if (!F2.on || !SHAPE) return; const its = f2Items(), L = $('#f2Layers');
+  L.innerHTML = its.length ? its.slice().reverse().map(it => `<div class="f2l${it.id === F2.sel ? ' on' : ''}" data-l="${it.id}" draggable="true"><span class="sw" style="${f2Thumb(it)}">${it.type === 'text' ? '<b style="font-size:9px;display:block;text-align:center;line-height:14px">ن</b>' : ''}</span><span class="nm">${esc(f2Name(it))}</span>`
+    + `<button class="ic${it.vis === false ? ' off' : ''}" data-v="${it.id}" title="إظهار/إخفاء">◉</button><button class="ic${it.lock ? '' : ' off'}" data-k="${it.id}" title="قفل">🔒</button></div>`).join('') : '<div class="f2note" style="padding:6px">لا توجد طبقات بعد</div>';
+  L.querySelectorAll('[data-l]').forEach(r => { r.onclick = e => { if (e.target.closest('.ic')) return; F2.sel = r.dataset.l; f2Panel(); f2SelDraw(); f2Info(f2Find(F2.sel)); };
+    r.ondragstart = e => { e.dataTransfer.setData('text/f2', r.dataset.l); }; r.ondragover = e => e.preventDefault();
+    r.ondrop = e => { e.preventDefault(); const a = e.dataTransfer.getData('text/f2'), b = r.dataset.l; if (!a || a === b) return; const A = FLAT().items, ia = A.findIndex(x => x.id === a), [m] = A.splice(ia, 1), ib = A.findIndex(x => x.id === b); A.splice(ib + 1, 0, m); f2Commit(); f2Draw(); f2Panel(); }; });
+  L.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const it = f2Find(b.dataset.v); it.vis = it.vis === false; f2Commit(); f2Draw(); f2Panel(); });
+  L.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const it = f2Find(b.dataset.k); it.lock = !it.lock; f2Commit(); f2Panel(); });
+  f2Props(); f2ExpPanel(); f2Info(f2Find(F2.sel));
+}
+let f2T = 0; const f2Soon = () => { clearTimeout(f2T); f2T = setTimeout(f2Commit, 450); };
+function f2Props() {
+  const box = $('#f2Props'), it = f2Find(F2.sel);
+  if (!it || (it.side || 'out') !== F2.side) { box.innerHTML = '<div class="f2note">اختاري طبقة من القائمة أو بالنقر على الغلاف لتظهر إعداداتها هنا. السحب يحرّك، المربعات البيضاء تكبّر (تثبيت الجهة المقابلة)، الدائرة فوق تدوير. العجلة للتقريب، والسحب في الفراغ للتنقل. Shift يحرر النِسب، Alt يلغي المغناطيس.</div>'; return; }
+  const G = f2Geo(), R = [];
+  const row = (lab, html) => R.push(`<div class="f2r"><span>${lab}</span>${html}</div>`);
+  const rng = (k, lab, mn, mx, st, v, fmtv = x => x) => row(lab, `<input type="range" data-p="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${fmtv(v)}</output>`);
+  const col = (k, lab, v) => row(lab, `<input type="color" data-p="${k}" value="${v}">`);
+  R.push(`<div class="f2h">${FTYPE[it.type]}</div>`);
+  if (it.type === 'text') { R.push(`<textarea data-p="str" dir="rtl">${esc(it.str || '')}</textarea>`);
+    row('الخط', `<select data-p="font">${FFONTS.map(([f, , n]) => `<option value="${f}"${f === it.font ? ' selected' : ''} style="font-family:'${f}'">${n}</option>`).join('')}</select><button class="b chip${it.bold ? ' on' : ''}" data-tg="bold">عريض</button>`);
+    row('المحاذاة', `<span class="f2btns">${[['right', 'يمين'], ['center', 'وسط'], ['left', 'يسار']].map(([v, n]) => `<button class="b chip${(it.align || 'center') === v ? ' on' : ''}" data-set="align" data-val="${v}">${n}</button>`).join('')}</span>`);
+    row('الحجم', `<input type="number" data-p="size" data-u="pt" step="1" value="${fmt(it.size / 0.3528, 1)}"><span class="f2note">نقطة</span>`);
+    rng('lh', 'تباعد الأسطر', 0.8, 2.5, 0.05, it.lh || 1.3); rng('ls', 'تباعد الحروف', -1, 5, 0.1, it.ls || 0); col('fill', 'اللون', it.fill || '#222222'); }
+  if (it.type === 'fill') col('fill', 'اللون', it.fill || '#ffffff');
+  if (it.type === 'grad') { row('النوع', `<span class="f2btns"><button class="b chip${it.kind !== 'rad' ? ' on' : ''}" data-set="kind" data-val="lin">خطي</button><button class="b chip${it.kind === 'rad' ? ' on' : ''}" data-set="kind" data-val="rad">دائري</button></span>`);
+    col('c1', 'البداية', it.c1 || '#16324f'); row('الوسط', `<input type="color" data-p="cm" value="${it.cm || mixHex(it.c1 || '#16324f', it.c2 || '#b8873b')}"><button class="b chip${it.cm ? '' : ' on'}" data-tg="cmAuto">تلقائي</button>`); col('c2', 'النهاية', it.c2 || '#b8873b');
+    rng('mid', 'موضع الوسط', 0.05, 0.95, 0.01, it.mid ?? 0.5); if (it.kind === 'rad') rng('rad', 'الامتداد', 0.2, 2, 0.02, it.rad || 1); else rng('ang', 'الزاوية', -180, 180, 1, it.ang ?? 90, v => v + '°'); }
+  if (it.type === 'shape') { row('الشكل', `<select data-p="kind">${[['rect', 'مستطيل'], ['ellipse', 'دائرة'], ['star', 'نجمة'], ['poly', 'مضلّع'], ['line', 'خط']].map(([v, n]) => `<option value="${v}"${v === it.kind ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+    if (it.kind !== 'line') row('التعبئة', `<input type="color" data-p="fill" value="${it.fill || '#b8873b'}"><button class="b chip${it.noFill ? ' on' : ''}" data-tg="noFill">بلا تعبئة</button>`);
+    col('stroke', 'لون الحد', it.stroke || '#3b2a12'); rng('sw', 'سمك الحد', 0, 6, 0.1, it.sw || 0, v => fmt(v / 10, 2));
+    if (it.kind === 'rect') rng('r', 'تدوير الزوايا', 0, Math.round(Math.min(it.w, it.h) / 2), 0.5, it.r || 0, v => fmt(v / 10, 2));
+    if (it.kind === 'star' || it.kind === 'poly') rng('n', it.kind === 'star' ? 'الرؤوس' : 'الأضلاع', 3, 24, 1, it.n || 6);
+    if (it.kind === 'star') rng('inner', 'عمق النجمة', 0.1, 0.95, 0.01, it.inner ?? 0.5); }
+  if (it.type === 'svg') row('التلوين', `<input type="color" data-p="tint" value="${it.tint || '#b8873b'}"><button class="b chip${it.tint ? '' : ' on'}" data-tg="tintOff">ألوانه الأصلية</button>`);
+  if (it.type === 'img' || it.type === 'svg') { row('العرض', `<span class="f2btns"><button class="b chip${it.tile ? '' : ' on'}" data-set="tile" data-val="0">مرة وحدة</button><button class="b chip${it.tile ? ' on' : ''}" data-set="tile" data-val="1">تكرار (نقش)</button></span>`);
+    if (it.tile) row('حجم البلاطة', `<input type="number" data-p="tw" data-u="cm" step="0.1" value="${fU(it.tw || 30, 2)}"><span class="f2note">${UL}</span>`); }
+  if (f2Movable(it) || it.tile) { const p = f2Movable(it);
+    if (p) row('الموضع', `<input type="number" data-p="x" data-u="cm" step="0.1" value="${fU(it.x, 2)}"><input type="number" data-p="y" data-u="cm" step="0.1" value="${fU(-it.y, 2)}">`);
+    if (p && it.type !== 'text') row('المقاس', `<input type="number" data-p="w" data-u="cm" step="0.1" value="${fU(it.w, 2)}"><input type="number" data-p="h" data-u="cm" step="0.1" value="${fU(it.h, 2)}"${it.kind === 'line' ? ' disabled' : ''}>`);
+    rng('rot', 'الدوران', -180, 180, 1, Math.round(it.rot || 0), v => v + '°'); }
+  rng('op', 'الشفافية', 0, 1, 0.01, it.op ?? 1, v => Math.round(v * 100) + '%');
+  row('الدمج', `<select data-p="blend">${FBLEND.map(([v, n]) => `<option value="${v}"${(it.blend || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+  row('داخل', `<select data-p="clip"><option value="all">الغلاف كامل</option>${G.parts.map(q => `<option value="${q.i}"${String(it.clip) === String(q.i) ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`);
+  R.push(`<div class="f2btns">${f2Movable(it) ? '<button class="b" data-do="center" title="يتوسّط الجزء اللي هو داخله">توسيط</button>' + (it.type === 'img' || it.type === 'svg' ? '<button class="b" data-do="cover" title="تملأ الجزء كامل وتقص الزائد">ملء</button><button class="b" data-do="contain" title="تدخل كاملة داخل الجزء">ملاءمة</button><button class="b" data-do="flip">قلب أفقي</button>' : '') : ''}`
+    + `<button class="b" data-do="up">لفوق</button><button class="b" data-do="down">لتحت</button><button class="b" data-do="dup">تكرار</button><button class="b" data-do="del" style="color:#ffb4a8">حذف</button></div>`);
+  box.innerHTML = R.join('');
+  const redrawOne = () => { f2Draw(); };
+  box.querySelectorAll('[data-p]').forEach(el => { const k = el.dataset.p;
+    const apply = async () => { let v = el.type === 'range' || el.type === 'number' ? num(el.value) : el.value; if ((el.type === 'number' || el.type === 'range') && !isFinite(v)) return;
+      if (el.dataset.u === 'cm') v = v * UNIT; if (el.dataset.u === 'pt') v = v * 0.3528; if (k === 'y') v = -v;
+      if (k === 'w' && it.type !== 'shape' && !it.tile) { it.h = it.h * v / it.w; } if (k === 'h' && it.type !== 'shape') { it.w = it.w * v / it.h; }
+      it[k] = k === 'clip' ? (v === 'all' ? 'all' : v) : v; if (k === 'tint') await f2Load(it);
+      const out = el.nextElementSibling; if (out?.tagName === 'OUTPUT') out.textContent = el.closest('.f2r').querySelector('output').textContent = (k === 'op' ? Math.round(v * 100) + '%' : k === 'rot' || k === 'ang' ? v + '°' : k === 'sw' || k === 'r' ? fmt(v / 10, 2) : v);
+      redrawOne(); f2Soon(); if (k === 'str' || k === 'font') { const n = $(`#f2Layers [data-l="${it.id}"] .nm`); if (n) n.textContent = f2Name(it); }
+      if (['kind', 'clip', 'w', 'h'].includes(k)) { clearTimeout(f2T); f2Commit(); f2Panel(); } };
+    el.addEventListener(el.tagName === 'SELECT' || el.type === 'color' ? 'input' : el.type === 'number' ? 'change' : 'input', apply); if (el.type === 'color') el.addEventListener('change', () => f2Panel()); });
+  box.querySelectorAll('[data-set]').forEach(b => b.onclick = async () => { const k = b.dataset.set; it[k] = k === 'tile' ? b.dataset.val === '1' : b.dataset.val; f2Commit(); f2Draw(); f2Panel(); });
+  box.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { const k = b.dataset.tg; if (k === 'cmAuto') it.cm = it.cm ? '' : mixHex(it.c1, it.c2); else if (k === 'tintOff') { it.tint = it.tint ? '' : '#b8873b'; await f2Load(it); } else it[k] = !it[k]; f2Commit(); f2Draw(); f2Panel(); });
+  box.querySelectorAll('[data-do]').forEach(b => b.onclick = () => f2Do(b.dataset.do));
+}
+function f2Do(a) {
+  const it = f2Find(F2.sel); if (!it) return; const A = FLAT().items, i = A.indexOf(it), R = f2Region(it, f2Geo()), rw = R[2] - R[0], rh = R[3] - R[1];
+  if (a === 'center') { it.x = (R[0] + R[2]) / 2; it.y = (R[1] + R[3]) / 2; }
+  if (a === 'cover' || a === 'contain') { const k = (a === 'cover' ? Math.max : Math.min)(rw / it.w, rh / it.h); it.w *= k; it.h *= k; it.x = (R[0] + R[2]) / 2; it.y = (R[1] + R[3]) / 2; it.rot = 0; }
+  if (a === 'flip') it.flip = !it.flip;
+  if (a === 'up' || a === 'down') { const same = A.filter(x => (x.side || 'out') === (it.side || 'out')), j = same.indexOf(it), o = same[a === 'up' ? j + 1 : j - 1]; if (!o) return; const io = A.indexOf(o); A[i] = o; A[io] = it; }
+  if (a === 'dup') { const c = JSON.parse(JSON.stringify(it)); c.id = uid(); if (f2Movable(c)) { c.x += 5; c.y += 5; } A.splice(i + 1, 0, c); F2.sel = c.id; }
+  if (a === 'del') { A.splice(i, 1); F2.sel = null; }
+  f2Commit(); f2Draw(); f2Panel();
+}
+function f2ExpPanel() {
+  const F = FLAT(), b = $('#f2Exp'); if (b.dataset.ok) { b.querySelector('#f2Bl').value = fU(F.bleed, 2); return; } b.dataset.ok = 1;
+  b.innerHTML = `<div class="f2h">الغلاف المفرود</div>
+  <div class="f2r"><span>زيادة القص</span><input type="number" id="f2Bl" step="0.05" min="0" value="${fU(F.bleed, 2)}"><span class="f2note">${UL} حول الحافة، تنقص عند القص</span></div>
+  <div class="f2r"><span>الدقة</span><span class="f2btns">${[150, 300, 600].map(d => `<button class="b chip${F.dpi === d ? ' on' : ''}" data-dpi="${d}">${d} DPI</button>`).join('')}</span></div>
+  <div class="f2r"><span>الخطوط</span><button class="b chip${F.xGuides ? ' on' : ''}" id="f2XG">مع خطوط القص والطي</button></div>
+  <div class="f2r"><span>الوجه</span><span class="f2btns"><button class="b chip on" data-xs="cur">الوجه الحالي</button><button class="b chip" data-xs="both">الوجهين</button></span></div>
+  <div class="f2btns" style="margin-top:4px"><button class="b" id="f2XPng">صورة PNG للطباعة</button><button class="b" id="f2XSvg">ملف SVG فيكتور</button></div>
+  <p class="f2note">SVG يطلع بالمقاس الحقيقي بالملم، والخطوط مضمّنة فيه، والصور داخله. الـPNG بالدقة المختارة ومقاسه مع زيادة القص. الوجه الداخلي يطلع معكوس مثل ما تشوفينه من داخل الغلاف.</p>
+  <div id="f2XMsg" class="f2note"></div>`;
+  let both = false;
+  b.querySelector('#f2Bl').onchange = e => { const v = inU(e.target.value); if (isFinite(v) && v >= 0) { F.bleed = Math.min(v, 20); F2.geo = null; save(); F2.view = null; f2Draw(); } };
+  b.querySelectorAll('[data-dpi]').forEach(x => x.onclick = () => { F.dpi = +x.dataset.dpi; save(); b.querySelectorAll('[data-dpi]').forEach(y => y.classList.toggle('on', y === x)); });
+  b.querySelector('#f2XG').onclick = e => { F.xGuides = !F.xGuides; save(); e.target.classList.toggle('on', F.xGuides); };
+  b.querySelectorAll('[data-xs]').forEach(x => x.onclick = () => { both = x.dataset.xs === 'both'; b.querySelectorAll('[data-xs]').forEach(y => y.classList.toggle('on', y === x)); });
+  const each = async f => { const s0 = F2.side; for (const s of both ? ['out', 'in'] : [s0]) { F2.side = s; F2.geo = null; await f(s); } F2.side = s0; F2.geo = null; f2Draw(); };
+  b.querySelector('#f2XSvg').onclick = () => each(async s => { $('#f2XMsg').textContent = 'أجهّز الملف…'; const t = await f2Export(); give(`${ST.pat}-غلاف-${s === 'in' ? 'داخلي' : 'خارجي'}.svg`, new Blob([t.svg], { type: 'image/svg+xml' })); $('#f2XMsg').textContent = ''; });
+  b.querySelector('#f2XPng').onclick = () => each(async s => { $('#f2XMsg').textContent = 'أرسم الصورة…'; try { const bl = await f2Png(); give(`${ST.pat}-غلاف-${s === 'in' ? 'داخلي' : 'خارجي'}-${F.dpi}dpi.png`, bl); $('#f2XMsg').textContent = ''; } catch (e) { $('#f2XMsg').textContent = 'تعذّر الرسم: ' + e.message; } });
+}
+
+// ── export: a self-contained SVG (pictures and fonts inside), and a print PNG drawn from it ──
+const blobURL64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+const AR_RANGE = 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC', LA_RANGE = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+const F2FONT = new Map();
+async function f2FontCSS(its) {
+  const need = new Set(its.filter(it => it.type === 'text' && it.vis !== false).map(it => (it.font || 'Amiri') + '|' + (it.bold ? 700 : 400))); let css = '';
+  for (const k of need) { const [fam, w] = k.split('|'), pkg = (FFONTS.find(f => f[0] === fam) || FFONTS[0])[1];
+    for (const [sub, rg] of [['arabic', AR_RANGE], ['latin', LA_RANGE]]) { const u = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}/files/${pkg}-${sub}-${w}-normal.woff2`;
+      if (!F2FONT.has(u)) { try { const r = await fetch(u); F2FONT.set(u, r.ok ? await blobURL64(await r.blob()) : null); } catch (e) { F2FONT.set(u, null); } }
+      const d = F2FONT.get(u); if (d) css += `@font-face{font-family:'${fam}';font-weight:${w};font-style:normal;src:url(${d}) format('woff2');unicode-range:${rg}}`; } }
+  return css;
+}
+async function f2Export(paper) {
+  const its = f2Items(), D = new Map();
+  for (const it of its) if ((it.type === 'img' || it.type === 'svg') && it.vis !== false) { const v = await idbGet(it.src); if (!v) continue;
+    D.set(it.id, it.type === 'svg' ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(it.tint ? f2Tint(v, it.tint) : v))) : await blobURL64(v)); }
+  const F = FLAT(), d = f2Doc(it => D.get(it.id), { guides: F.xGuides, names: false, sw: 0.25, paper }), b = d.G.bb, css = await f2FontCSS(its);
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${fx(b[2] - b[0])}mm" height="${fx(b[3] - b[1])}mm" viewBox="${fx(b[0])} ${fx(b[1])} ${fx(b[2] - b[0])} ${fx(b[3] - b[1])}">`
+    + `<defs><style>${css}</style>${d.defs}</defs>${d.body}${d.guide}</svg>`;
+  return { svg, bb: b };
+}
+async function f2Png() {
+  const F = FLAT(), { svg, bb } = await f2Export(true), W = Math.round((bb[2] - bb[0]) / 25.4 * F.dpi), H = Math.round((bb[3] - bb[1]) / 25.4 * F.dpi);
+  if (W * H > 268e6 || W > 32000 || H > 32000) throw new Error('المقاس كبير على المتصفح بهذي الدقة، اختاري دقة أقل');
+  const u = URL.createObjectURL(new Blob([svg.replace(/width="[^"]*mm" height="[^"]*mm"/, `width="${W}" height="${H}"`)], { type: 'image/svg+xml' }));
+  try { const im = new Image(); im.src = u; await im.decode(); await new Promise(r => setTimeout(r, 60));
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+    return await new Promise((res, rej) => c.toBlob(bl => bl ? res(bl) : rej(new Error('canvas')), 'image/png')); }
+  finally { URL.revokeObjectURL(u); }
+}
+
+// ── start ──
+function f2Init() {
+  f2Mount(); f2Bind(); F2.last = JSON.stringify(FLAT().items);
+  $('#f2Img').onchange = async e => { for (const f of e.target.files) await f2AddFile(f); e.target.value = ''; };
+  $('#f2Svgf').onchange = async e => { for (const f of e.target.files) await f2AddFile(f); e.target.value = ''; };
+  $$('#f2Des [data-add]').forEach(b => b.onclick = () => f2Add(b.dataset.add));
+  $$('#f2Tabs [data-ft]').forEach(b => b.onclick = () => { F2.tab = b.dataset.ft; $$('#f2Tabs [data-ft]').forEach(x => x.classList.toggle('on', x === b)); $('#f2Lay').hidden = F2.tab !== 'lay'; $('#f2Des').hidden = F2.tab !== 'des'; $('#f2Exp').hidden = F2.tab !== 'exp'; });
+  $$('#f2Head [data-side]').forEach(b => b.onclick = () => { F2.side = b.dataset.side; F2.geo = null; F2.sel = null; f2Draw(); f2Panel(); });
+  $('#f2Gd').onclick = () => { FLAT().guides = !FLAT().guides; save(); f2Draw(); };
+  $('#f2Fit').onclick = () => { F2.view = null; f2Draw(); };
+  // the top bar's steps follow the open kind of book
+  for (const [id, dir] of [['#hUndo', 1], ['#hRedo', 0]]) { const b = $(id), old = b.onclick; b.onclick = e => { if (!F2.on) return old?.call(b, e); dir ? f2Step(F2.undo, F2.redo) : f2Step(F2.redo, F2.undo); }; }
+  addEventListener('keydown', e => { if (!F2.on) return; const tag = document.activeElement?.tagName, typing = /INPUT|TEXTAREA|SELECT/.test(tag), k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !typing) { if (k === 'z' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); f2Step(F2.undo, F2.redo); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); f2Step(F2.redo, F2.undo); } else if (k === 'd') { e.preventDefault(); f2Do('dup'); } return; }
+    if (typing) return; const it = f2Find(F2.sel); if (!it) return;
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); f2Do('del'); }
+    else if (k.startsWith('arrow') && f2Movable(it) && !it.lock) { e.preventDefault(); const s = e.shiftKey ? 5 : 0.5; if (k === 'arrowleft') it.x -= s; if (k === 'arrowright') it.x += s; if (k === 'arrowup') it.y -= s; if (k === 'arrowdown') it.y += s; f2Draw(); f2Soon(); f2Info(it); }
+    else if (k === 'escape') { F2.sel = null; f2Panel(); f2SelDraw(); } }, true);
+  // the project file carries the 2D pictures too
+  { const sv = $('#fileMenu [data-act=save]'), old = sv.onclick; sv.onclick = async e => { const its = FLAT().items.filter(it => it.src); if (!its.length) return old.call(sv, e);
+      const pics = {}; for (const it of its) { const v = await idbGet(it.src); if (v != null) pics[it.src] = typeof v === 'string' ? v : await blobURL64(v); }
+      $('#fileMenu').hidden = true; const orn = ZN.srcURL ? zProject() : null;
+      give(`kitab-project-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ type: 'kitab-project', version: 1, book: ST, ornament: orn, flatPics: pics })], { type: 'application/json' })); };
+    const pi = $('#projIn'), oldIn = pi.onchange; pi.onchange = async e => { const f = e.target.files[0]; if (f) { try { const P = JSON.parse(await f.text()); for (const [k, v] of Object.entries(P.flatPics || {})) await idbSet(k, v.startsWith('data:image/svg') ? decodeURIComponent(escape(atob(v.split(',')[1]))) : v.startsWith('data:') ? await (await fetch(v)).blob() : v); } catch (er) {} } return oldIn.call(pi, e); }; }
+  Promise.all(FLAT().items.map(f2Load)).then(() => { let m = '3d'; try { m = localStorage.getItem('kitab-mode') || '3d'; } catch (e) {} if (m === '2d') f2Mode(true); });
+}
+f2Init();
 
 </script>
 </body>
