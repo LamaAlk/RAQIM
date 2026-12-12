@@ -168,7 +168,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3b2d23');
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.minDistance = .3; controls.maxDistance = 14;
+controls.enableZoom = false; controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.minDistance = .3; controls.maxDistance = 14;
 
 // ── light: the desk look (golden window from the front-left, the three lamps lit) ──
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -899,6 +899,32 @@ function stepTween(dt) {   // ~800 ms smoothstep on position, target and lens; t
 }
 // an intentional gesture cancels a running transition (and leaves the orbit free, not locked to a half-way view)
 controls.addEventListener('start', () => { if (tween) { tween = null; relaxBounds(); } });
+// Lens zoom preserves the camera position and respects the stage frustum.
+function zoomLens(delta) {
+  if (!controls.enabled || tween || !Number.isFinite(delta)) return;
+  const next = THREE.MathUtils.clamp(camera.fov * Math.exp(THREE.MathUtils.clamp(delta, -1, 1)), 15, 65);
+  if (stage && !stageOK(camera.position, controls.target, next)) return;
+  camera.fov = next; camera.updateProjectionMatrix(); controls.dispatchEvent({ type: 'change' });
+}
+renderer.domElement.addEventListener('wheel', e => {
+  if (!controls.enabled) return;
+  e.preventDefault();
+  zoomLens(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? renderer.domElement.clientHeight : 1) * .001);
+}, { passive: false });
+const lensTouches = new Map();
+let lensDistance = 0;
+function updateLensTouch(e) {
+  if (e.pointerType !== 'touch') return;
+  if (e.type === 'pointerdown') lensTouches.set(e.pointerId, [e.clientX, e.clientY]);
+  else if (e.type === 'pointermove' && lensTouches.has(e.pointerId)) lensTouches.set(e.pointerId, [e.clientX, e.clientY]);
+  else lensTouches.delete(e.pointerId);
+  if (lensTouches.size !== 2) { lensDistance = 0; return; }
+  const [a, b] = lensTouches.values(), distance = Math.hypot(a[0]-b[0], a[1]-b[1]);
+  if (e.type === 'pointermove' && lensDistance > 0 && distance > 0) zoomLens(Math.log(lensDistance / distance));
+  lensDistance = distance;
+}
+for (const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+  renderer.domElement.addEventListener(type, updateLensTouch);
 // refit the ready station on aspect changes (iPad portrait ↔ landscape), without a tween
 let lastAspect = 0;
 function refitOnAspect() { if (Math.abs(camera.aspect - lastAspect) < 1e-3) return; lastAspect = camera.aspect; if (activeStation?.frame && !tween) goTo(activeStation, { instant: true }); }
