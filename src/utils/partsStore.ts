@@ -173,7 +173,7 @@ export const readParts = (): PartsState => {
   };
   if (cache.booksFrame && !cache.frames?.books) cache.frames = { ...cache.frames, books: cache.booksFrame };
   // Lama's wood (14 Dec) replaces whatever table picture was kept before, once
-  if (!cache.tableWood2) { cache.looks.table = DEFAULT_PART_LOOKS.table; cache.tableWood2 = true; }
+  if (!cache.tableWood2) { cache.looks.table = DEFAULT_PART_LOOKS.table!; cache.tableWood2 = true; }
   return cache;
 };
 
