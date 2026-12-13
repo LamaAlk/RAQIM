@@ -44,22 +44,20 @@ export interface PartDef {
   /** this part's space is set by screen margins */
   frame?: 'calendar' | 'timeline' | 'books' | 'notebook';
   view: 'top' | 'front';
-  /** the library material it wears until one is chosen (see materialLibrary) */
-  defMat?: string;
 }
 
 export const PARTS: PartDef[] = [
   { key: 'notebook-cover', label: 'غلاف الدفتر', def: '#1F6FE0', sel: '.cover-flat, .closed-book-page-edge, .front-cover', surface: true, frame: 'notebook', view: 'top' },
-  { key: 'notebook-paper', label: 'ورق الدفتر', def: '#F8EFD9', sel: '[data-part="notebook-paper"], .paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right', surface: true, frame: 'notebook', view: 'top', defMat: 'paper-fine' },
+  { key: 'notebook-paper', label: 'ورق الدفتر', def: '#F8EFD9', sel: '[data-part="notebook-paper"], .paper-flat, .book-paper-block-left, .book-paper-block-right, .page-stack-left, .page-stack-right', surface: true, frame: 'notebook', view: 'top' },
   { key: 'notebook-binding', label: 'تجليدة الدفتر', def: '#E02020', sel: '[data-part="notebook-binding"], .stitched-leather-spine, .book-spine-valley-cradle', surface: true, frame: 'notebook', view: 'top' },
-  { key: 'calendar-paper', label: 'ورق التقويم', def: '#4FC3F7', sel: '.calendar-backdrop-panel', surface: true, frame: 'calendar', view: 'top', defMat: 'paper-smooth' },
+  { key: 'calendar-paper', label: 'ورق التقويم', def: '#E8DFCC', sel: '.calendar-backdrop-panel', surface: true, frame: 'calendar', view: 'top' },
   { key: 'calendar-leather', label: 'جلد التقويم', def: '#8A3FD1', sel: '[data-part="calendar-leather"]', surface: true, frame: 'calendar', view: 'top' },
   { key: 'whiteboard', label: 'السبورة', def: '#00C2B8', sel: '[data-part="whiteboard"]', surface: true, view: 'front' },
-  { key: 'board-frame', label: 'اطار السبورة', def: '#3A2A1C', sel: '[data-part="board-frame"]', surface: true, view: 'front', defMat: 'carved-dark' },
+  { key: 'board-frame', label: 'اطار السبورة', def: '#3A2A1C', sel: '[data-part="board-frame"]', surface: true, view: 'front' },
   { key: 'pins', label: 'الوان الدبابيس', def: '#B23A2E', sel: '', surface: false, view: 'front' },
   { key: 'notes', label: 'الملاحظات', def: '#E2E0DC', sel: '', surface: false, view: 'front' },
   { key: 'table', label: 'الطاولة', def: '#78634D', sel: '[data-part="table"]', surface: true, view: 'top' },
-  { key: 'wall', label: 'الجدر', def: '#2FB34A', sel: '[data-part="wall"]', surface: true, view: 'front', defMat: 'plaster-warm' },
+  { key: 'wall', label: 'الجدر', def: '#2FB34A', sel: '[data-part="wall"]', surface: true, view: 'front' },
 ];
 
 /** `parent`: the part the others in the group belong to (drawn nested under it); none = separate parts. */
@@ -128,7 +126,7 @@ export interface PartsState {
   showFrames?: boolean;
 }
 
-/** Defaults beyond the material itself (the material comes from each part's `defMat`). */
+/** Per-part defaults beyond the flat colour: the wall's vignette and the table's oak picture. */
 export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
   wall: { vignette: 12 },
   table: { img: tableWood, bump: tableWoodHeight, reliefDepth: 26, scale: 56, repeatPattern: { overlap: 18 } },

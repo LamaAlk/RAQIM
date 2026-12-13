@@ -2156,7 +2156,7 @@ img {
   --part-notebook-paper: #F8EFD9; /* ورق الدفتر */
   --part-notebook-cover: #1F6FE0; /* غلاف الدفتر */
   --part-notebook-binding: #E02020; /* جلدة تجليدة الدفتر */
-  --part-calendar-paper: #4FC3F7; /* ورق التقويم */
+  --part-calendar-paper: #E8DFCC; /* ورق التقويم (بيج) */
   --part-calendar-leather: #8A3FD1; /* جلدة التقويم */
   --part-whiteboard: #00C2B8;     /* السبورة */
 }
