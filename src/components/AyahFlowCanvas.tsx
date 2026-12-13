@@ -50,6 +50,7 @@ import {
   getFlowReciterById,
   getRecitersForGroup,
 } from '../data/reciterGroups';
+import { toArabicDigits as toAr, toAsciiDigits as normalizeAsciiDigits } from '../utils/arabicDigits';
 
 /** Drag payload of a verse card dropped onto a flow group. */
 export const VERSE_DRAG_MIME = 'application/x-raqim-verse';
@@ -118,7 +119,6 @@ const MIN_ZOOM = 0.42;
 const MAX_ZOOM = 1.45;
 const QUICK_REP_PRESETS = [1, 3, 5, 7, 10, 21];
 
-const AR_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 /** Group names are numbers: old automatic / sample names show as the group's number; a name you typed stays. */
 const AUTO_GROUP_TITLE = /^([\u0660-\u0669\d]+|اسم المجموعة|مجموعة [\u0660-\u0669\d]+|مجموعة اليسر والانشراح|مجموعة الطمأنينة والتوكل)?$/;
 function groupLabel(title: string | undefined, number: number): string {
@@ -126,19 +126,11 @@ function groupLabel(title: string | undefined, number: number): string {
   return AUTO_GROUP_TITLE.test(t) ? toAr(number) : t;
 }
 
-function toAr(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => AR_INDIC[Number(d)] ?? d);
-}
 
 function makeId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function normalizeAsciiDigits(str: string): string {
-  return str
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-}
 
 function resolveLibraryVerse(verse: LibraryVerseItem): {
   surahNumber: number;

@@ -35,6 +35,7 @@ import { CloudError, deletePost, parseHallKey, publishPost } from '../cloud/clou
 import { planSharingOf } from '../cloud/sahifaViews';
 import { FlagTextInput } from './social/FlagTextInput';
 import { FlagGlyph, PRIVACY_CHOICES } from './social/ui';
+import { toArabicDigits } from '../utils/arabicDigits';
 
 interface DailyGanttTimelineRailProps {
   project: ProjectPlan | null;
@@ -65,10 +66,6 @@ const TIMELINE_HOURS = Array.from({ length: 24 }, (_, i) => i);
 const ROW_HEIGHT_PX = 68;
 const DURATION_QUICK_OPTIONS = [0.5, 1, 1.5, 2, 2.5, 3];
 
-const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-function toArabicDigits(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => AR_DIGITS[Number(d)] ?? d);
-}
 
 function formatHourArIndic(hour24: number): string {
   const h = ((Math.floor(hour24) % 24) + 24) % 24;

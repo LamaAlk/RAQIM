@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RenderEffects } from './RenderEffects';
+import { disposeModel } from './OpenModels';
 
 export const deskDepthScale = (step:number) => 1.13 ** -THREE.MathUtils.clamp(step,-2,2);
 
@@ -56,13 +57,12 @@ export class SceneManager {
  private schedule(){if(!this.disposed&&!this.contextLost&&!this.failed&&!document.hidden&&!this.frame)this.frame=requestAnimationFrame(this.tick)}
  private report(error:unknown){this.host.dispatchEvent(new CustomEvent('raqim:scene-error',{detail:String(error),bubbles:true}))}
  resume(){if(this.disposed)return;this.failed=false;this.previous=0;this.schedule()}
- unregister(id:string){if(this.disposed)return false;const root=this.objects.get(id);if(!root)return false;root.traverse(o=>{const key=o.userData.sceneId;if(this.objects.get(key)===o)this.objects.delete(key);delete o.userData.sceneId});root.removeFromParent();return true}
 
  private onContextLost=(event:Event)=>{event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frame);this.frame=0;this.previous=0};
  private onContextRestored=()=>{if(this.disposed||!this.contextLost)return;this.contextLost=false;this.resize();this.schedule()};
  constructor(readonly host:HTMLElement){
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-  this.renderer.setPixelRatio(window.devicePixelRatio || 1);
+  this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // past 2× the eye sees no difference; the post-processing would pay for every extra pixel
   this.renderer.shadowMap.enabled=true;
   this.renderer.shadowMap.type=THREE.PCFShadowMap;
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -197,5 +197,15 @@ export class SceneManager {
   if(this.frameSurface&&(Math.abs(this.frameOffset-this.frameOffsetGoal)+Math.abs(this.frameDepth-this.frameDepthGoal)+Math.abs(this.frameLift-this.frameLiftGoal)>0.00001))this.constrainFrame();
   try{this.onFrame?.();this.effects.render()}catch(error){this.failed=true;this.report(error);return}this.schedule();
  };
- dispose(){if(this.disposed)return;this.disposed=true;document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);cancelAnimationFrame(this.frame);this.observer.disconnect();const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.scene.clear();this.objects.clear();this.effects.dispose();this.renderer.dispose();this.renderer.domElement.remove()}
+ dispose(){
+  if(this.disposed)return;this.disposed=true;
+  document.removeEventListener('visibilitychange',this.onVisibility);this.destination=null;
+  this.renderer.domElement.removeEventListener('webglcontextlost',this.onContextLost);this.renderer.domElement.removeEventListener('webglcontextrestored',this.onContextRestored);
+  cancelAnimationFrame(this.frame);this.observer.disconnect();
+  // free everything the scene holds on the GPU, and the scene's own background/environment
+  const own=[this.scene.background,this.scene.environment].filter((t):t is THREE.Texture=>t instanceof THREE.Texture);
+  disposeModel(this.scene);own.forEach(t=>t.dispose());
+  this.scene.clear();this.objects.clear();this.effects.dispose();
+  this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();
+ }
 }

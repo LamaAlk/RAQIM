@@ -48,6 +48,7 @@ import { getPenKind, resetPenTravel, strokeSegment } from '../utils/penKind';
 import { SvgDigits } from '../utils/radialCalligraphySvg';
 import { LayeredShadowPhysics, TactileSurfaceId } from '../utils/tactilePbrEngine';
 import { SeamlessAlphaPbrLayer } from './AlphaOverlayControl';
+import { toArabicDigits } from '../utils/arabicDigits';
 
 export type NotebookActiveTool = 'type' | 'draw' | 'eraser';
 export type NotebookPageSide = 'right' | 'left';
@@ -104,10 +105,6 @@ interface ProjectNotebookViewProps {
   onUpdateCalPrefs?: (patch: Partial<CalendarStylePreferences>) => void;
 }
 
-const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-function toArabicDigits(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => AR_DIGITS[Number(d)] ?? d);
-}
 
 function formatMarginHourAscii(hourNum: number): string {
   const h = ((Math.floor(hourNum) % 24) + 24) % 24;

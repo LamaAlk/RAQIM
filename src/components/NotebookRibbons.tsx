@@ -45,7 +45,8 @@ export const showSetOf = (b: NotebookBookmark) =>
     all: (b.show || 'cover-all') === 'cover-all' && b.kind !== 'page',
   };
 
-export const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+import { toArabicDigits as toAr } from '../utils/arabicDigits';
+export { toAr };
 export const nextSectionName = (list: NotebookBookmark[]) =>
   `قسم ${toAr(list.filter((b) => b.kind === 'section').length + 1)}`;
 

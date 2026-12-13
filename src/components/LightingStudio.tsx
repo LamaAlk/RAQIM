@@ -78,16 +78,16 @@ export function PhysicalLightPreview({ list = emptyPreviewLamps, studioBeam }: {
    const h=THREE.MathUtils.degToRad(l.tiltH??0),v=THREE.MathUtils.degToRad(l.tiltV??0),a=THREE.MathUtils.degToRad(l.angle??0);
    const direction=new THREE.Vector3(Math.sin(h),-Math.cos(v),Math.sin(v)).applyAxisAngle(new THREE.Vector3(0,1,0),a).normalize();
    if(l.beam==='diffuse'||l.beam==='ring'){
-    const light=new THREE.PointLight(l.color,power,Math.max(1,(l.beamHeight??60)/5),2);light.position.set(x,y,z);light.castShadow=true;scene.add(light);lights.push(light);
+    const light=new THREE.PointLight(l.color,power,Math.max(1,(l.beamHeight??60)/5),2);light.position.set(x,y,z);light.castShadow=true;light.shadow.normalBias=.01;scene.add(light);lights.push(light);
    }else{
     const light=new THREE.SpotLight(l.color,power,Math.max(1,(l.beamHeight??60)/5),THREE.MathUtils.degToRad(Math.min(85,Math.max(2,(l.spread??60)*(l.beam==='spot'?.25:.6)))),.5,2);
-    light.position.set(x,y,z);light.target.position.copy(light.position).add(direction);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.bias=-.0002;scene.add(light,light.target);lights.push(light);
+    light.position.set(x,y,z);light.target.position.copy(light.position).add(direction);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.bias=-.0002;light.shadow.normalBias=.01;scene.add(light,light.target);lights.push(light);
    }
   }
   el.appendChild(renderer.domElement);
   const draw=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};
   const observer=new ResizeObserver(draw);observer.observe(el);draw();
-  return()=>{observer.disconnect();lights.forEach(l=>{if(l instanceof THREE.PointLight||l instanceof THREE.SpotLight)l.shadow.dispose();l.dispose();});materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());renderer.dispose();renderer.domElement.remove();};
+  return()=>{observer.disconnect();lights.forEach(l=>{if(l instanceof THREE.PointLight||l instanceof THREE.SpotLight)l.shadow.dispose();l.dispose();});materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
  },[list,hasStudioBeam]);
  useEffect(()=>{if(studioBeam)beamApplier.current?.(studioBeam)},[studioBeam]);
  return <><div ref={host} data-light-preview style={{height:220,width:'100%'}}/>{error&&<span role="alert">{error}</span>}</>;

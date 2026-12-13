@@ -39,6 +39,7 @@ import { VerseCardsPanel } from './VerseCardsPanel';
 import { createDefaultAyahFlowState } from '../data/reciterGroups';
 import { PageRail } from './PageRail';
 import { LIBRARY_SECTION_EVENT, LibrarySectionRequest, takePendingLibrarySection } from '../utils/libraryRequest';
+import { toArabicDigits as toArabicIndicDigits, toAsciiDigits as normalizeAsciiDigits } from '../utils/arabicDigits';
 
 type VersePlayMode = 'play' | 'repeat' | 'shuffle_cards' | 'rotate_reciter';
 
@@ -52,16 +53,7 @@ const VERSE_RECITERS = [
   { id: 'Saood_ash-Shuraym_128kbps', name: 'سعود الشريم' },
 ] as const;
 
-const AR_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-function toArabicIndicDigits(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => AR_INDIC[Number(d)] ?? d);
-}
 
-function normalizeAsciiDigits(str: string): string {
-  return str
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-}
 
 function resolveVerseMeta(verse: LibraryVerseItem): {
   surahNumber: number;

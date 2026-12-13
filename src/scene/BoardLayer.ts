@@ -215,6 +215,7 @@ export class BoardLayer {
         const h = .62, w = h * item.aspect;
         object = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ roughness: .55 }));
         new THREE.TextureLoader().loadAsync(item.url).then(map => {
+          if (!object.parent) { map.dispose(); return; }   // the board was redrawn before the picture arrived
           map.colorSpace = THREE.SRGBColorSpace;
           const material = object.material as THREE.MeshStandardMaterial;
           material.map = map; material.needsUpdate = true;

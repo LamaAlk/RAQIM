@@ -43,6 +43,7 @@ import {
   TactileSurfaceId,
 } from '../utils/tactilePbrEngine';
 import { DeviceFontMenu } from './DeviceFontMenu';
+import { toArabicDigits as toArNum } from '../utils/arabicDigits';
 
 export interface Loaded4kTextureInfo {
   url: string;
@@ -113,10 +114,6 @@ const PBR_SURFACE_OPTIONS: Array<{ id: TactileSurfaceId; label: string }> = [
   { id: 'timeline', label: 'اللوح الزمني' },
 ];
 
-const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-function toArNum(val: number | string): string {
-  return String(val).replace(/\d/g, (d) => AR_DIGITS[Number(d)] ?? d);
-}
 
 interface AtelierLeftRailProps {
   projects: ProjectPlan[];
