@@ -2,15 +2,10 @@ import { LightingPresetMenu } from './LightingStudio';
 import { SceneStudio } from './SceneStudio';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  BarChart3,
-  Bell,
   Maximize2,
   Volume2,
   VolumeX,
   Minimize2,
-  BookOpen,
-  Bookmark,
-  CalendarDays,
   Database,
   Eye,
   FileCode2,
@@ -21,19 +16,16 @@ import {
   Shield,
   SlidersHorizontal,
   Sun,
-  Target,
   Palette,
   Type,
 } from 'lucide-react';
 import { setAmbient, useAmbient } from '../utils/ambientLight';
-import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
+import { ActiveTab, AppState, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
-import type { StatsViewSection } from './StatsView';
 import { useCloudSession } from '../cloud/CloudSession';
-import { FlagGlyph } from './social/ui';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
 import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
-import { DEDICATION } from './social/WelcomeGate';
+import { DEDICATION } from '../utils/dedication';
 import { DeskCornerButtons } from './DeskCornerButtons';
 import { MonitorSmartphone } from 'lucide-react';
 import { InstallGuide } from './InstallGuide';
@@ -96,27 +88,18 @@ const Divider = () => <span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] m
 interface AppLeftRailProps {
   state: AppState;
   activeTab: ActiveTab;
-  inputsSubTab: InputsSubTab;
   outputsSubTab: OutputsSubTab;
-  statsSection: StatsViewSection;
-  onChangeStatsSection: (sec: StatsViewSection) => void;
-  onJumpToPage: (pageNum: number) => void;
   hasLamaData?: boolean;
   perspective: ViewPerspective;
   onChangePerspective: (next: ViewPerspective) => void;
   onOpenOwnerSync: () => void;
   onPrepareForGitHub: () => void;
   onExportAsHtml: () => void;
-  onJumpToBookmark: () => void;
   onToggleTheme: () => void;
-  onSelectInputs: (sub: InputsSubTab) => void;
   onOpenManualEntry: () => void;
-  onOpenProfileModal: () => void;
   onOpenSettings: () => void;
   /** Called with the DOM node where the active page renders its own tools. */
   onSlotRef: (el: HTMLDivElement | null) => void;
-  onOpenNotifications: () => void;
-  onOpenHalls: () => void;
   isImmersive: boolean;
 }
 
@@ -131,26 +114,17 @@ interface AppLeftRailProps {
 export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   state,
   activeTab,
-  inputsSubTab,
   outputsSubTab,
-  statsSection,
-  onChangeStatsSection,
-  onJumpToPage,
   hasLamaData = false,
   perspective,
   onChangePerspective,
   onOpenOwnerSync,
   onPrepareForGitHub,
   onExportAsHtml,
-  onJumpToBookmark,
   onToggleTheme,
-  onSelectInputs,
   onOpenManualEntry,
-  onOpenProfileModal,
   onOpenSettings,
   onSlotRef,
-  onOpenNotifications,
-  onOpenHalls,
   isImmersive,
 }) => {
   const session = useCloudSession();
@@ -200,35 +174,10 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   if (isImmersive) return null;
 
   const isDarkMode = state.theme === 'dark';
-  const hasBookmark = !!state.savedBookmark;
   const isLibraryActive = activeTab === 'inputs';
   const isMarqumActive = activeTab === 'outputs' && outputsSubTab === 'stats';
   const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'صحيفة';
 
-  const userName = (session.profile?.name || state.userName || '').trim();
-  const userCode = (session.profile?.code || state.userCode || '').trim();
-  const signedIn = Boolean(session.profile);
-  const initial = userName ? Array.from(userName)[0] : '؟';
-  const accountTip = signedIn
-    ? `${userName} · ${userCode}`
-    : session.guest
-    ? 'بدون حساب — اضغط لحجز كود'
-    : session.configured
-    ? 'الحساب — احجز كودك أو ادخل به'
-    : 'الحساب';
-
-  const marqumSectionItems: Array<{ id: StatsViewSection; label: string; icon: React.ReactNode }> = [
-    { id: 'charts', label: 'الرسوم البيانية', icon: <BarChart3 className="w-3 h-3" /> },
-    { id: 'plans', label: 'تحليل الخطط', icon: <Target className="w-3 h-3" /> },
-    { id: 'period', label: 'تقرير الفترة', icon: <CalendarDays className="w-3 h-3" /> },
-  ];
-
-  const subBtn = (active: boolean) =>
-    `w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer ${
-      active
-        ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
-        : 'text-[#5E584F] dark:text-[#A59D90] hover:bg-[#FFFFFF] dark:hover:bg-[#191816] hover:text-[#1A1917] dark:hover:text-[#F3EFE7]'
-    }`;
 
   return (
     <aside
@@ -239,44 +188,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       <InstallGuide open={showInstallHint} onClose={() => setShowInstallHint(false)} />
       
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
-        {/* 1. Account */}
-        <button
-          type="button"
-          onClick={onOpenProfileModal}
-          data-tip={accountTip}
-          data-tip-pos="right"
-          aria-label={`الحساب: ${accountTip}`}
-          className="relative w-7 h-7 rounded-full bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] flex items-center justify-center text-[12px] font-bold font-alexandria cursor-pointer hover:opacity-90 transition-opacity shrink-0"
-        >
-          {signedIn ? initial : '؟'}
-        </button>
-        {signedIn && userCode && (
-          <span
-            dir="ltr"
-            className="text-[7px] font-mono font-bold tracking-tight text-[#5E584F] dark:text-[#A59D90] leading-none pt-0.5 max-w-full truncate"
-          >
-            {userCode}
-          </span>
-        )}
-
-        {signedIn && (
-          <button
-            type="button"
-            onClick={onOpenNotifications}
-            data-tip={session.unreadCount ? `التنبيهات (${session.unreadCount} جديد)` : 'التنبيهات'}
-            data-tip-pos="right"
-            aria-label="التنبيهات"
-            className={`${BTN} relative mt-0.5`}
-          >
-            <Bell className="w-3 h-3" />
-            {session.unreadCount > 0 && (
-              <span className="absolute -top-1 -left-1 min-w-[13px] h-[13px] px-[3px] rounded-full bg-[#B42318] text-white text-[8px] font-bold leading-[13px] text-center">
-                {session.unreadCount > 9 ? '9+' : session.unreadCount}
-              </span>
-            )}
-          </button>
-        )}
-
         <Divider />
 
         {/* 2. App settings (one button; the choices open beside the rail) */}
@@ -462,62 +373,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
         >
           <Plus className="w-3 h-3 stroke-[2.2]" />
         </button>
-
-        {isMarqumActive && (
-          <div className="flex flex-col items-center gap-0.5 py-0.5 px-0.5 mt-0.5 rounded-md bg-[#EFECE5]/75 dark:bg-[#24211D]/85 border border-[#E5E1D8] dark:border-[#2C2A26]">
-            {marqumSectionItems.map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => onChangeStatsSection(sec.id)}
-                data-tip={sec.label}
-                data-tip-pos="right"
-                aria-label={sec.label}
-                aria-pressed={statsSection === sec.id}
-                className={subBtn(statsSection === sec.id)}
-              >
-                {sec.icon}
-              </button>
-            ))}
-            <span className="w-3.5 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5" />
-            <button
-              type="button"
-              onClick={() => onJumpToPage(state.page || 1)}
-              data-tip={`فتح المصحف (ص ${state.page || 1})`}
-              data-tip-pos="right"
-              aria-label={`فتح المصحف (ص ${state.page || 1})`}
-              className="w-5 h-5 rounded bg-[#1A1917] dark:bg-[#C5A572] text-[#FAF9F6] dark:text-[#141311] flex items-center justify-center cursor-pointer hover:opacity-90"
-            >
-              <BookOpen className="w-3 h-3" />
-            </button>
-          </div>
-        )}
-
-        {signedIn && (
-          <button
-            type="button"
-            onClick={onOpenHalls}
-            data-tip="المجتمع (القاعات والأعلام)"
-            data-tip-pos="right"
-            aria-label="القاعات"
-            className={`${BTN} mt-0.5 text-[#964112] dark:text-[#C5A572]`}
-          >
-            <FlagGlyph className="w-3 h-3" />
-          </button>
-        )}
-
-        {hasBookmark && (
-          <button
-            type="button"
-            onClick={onJumpToBookmark}
-            data-tip={`علامة المصحف (ص ${state.savedBookmark})`}
-            data-tip-pos="right"
-            aria-label={`علامة المصحف (ص ${state.savedBookmark})`}
-            className={`${BTN} mt-0.5 text-[#8B6F47] dark:text-[#C5A572]`}
-          >
-            <Bookmark className="w-3 h-3 fill-current" />
-          </button>
-        )}
 
         <Divider />
       </div>

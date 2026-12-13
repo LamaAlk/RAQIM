@@ -30,28 +30,6 @@ export interface SharedLibrary {
   stickers?: CommunitySticker[];
 }
 
-export function buildSharedLibrary(state: AppState, stickers: CommunitySticker[]): SharedLibrary {
-  const prefs = state.calendarPreferences;
-  let calPrefsWithoutPresets: AppState['calendarPreferences'] = undefined;
-  if (prefs) {
-    const copy = { ...prefs };
-    delete copy.savedAtelierPresets;
-    calPrefsWithoutPresets = copy;
-  }
-  return {
-    version: 1,
-    publishedAt: Date.now(),
-    customLibraryVerses: state.customLibraryVerses || [],
-    customLibraryDhikr: state.customLibraryDhikr || [],
-    customDuas: state.customDuas || [],
-    libraryDhikrTargets: state.libraryDhikrTargets,
-    duaPreferences: state.duaPreferences,
-    calendarPreferences: calPrefsWithoutPresets,
-    notebookStyles: prefs?.savedAtelierPresets || [],
-    stickers,
-  };
-}
-
 export function parseSharedLibrary(json: string | null): SharedLibrary | null {
   if (!json) return null;
   try {

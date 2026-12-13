@@ -1,21 +1,5 @@
-import { FortificationExcerpt, ProjectPlan, ProjectTask } from '../types';
+import { ProjectTask } from '../types';
 import { SURAHS_META, SurahMeta } from './quranData';
-
-export const TAHSIN_1_EXCERPTS: FortificationExcerpt[] = [];
-
-export const TAHSIN_1_PROJECT: ProjectPlan = {
-  id: 'proj_tahsin_1',
-  name: 'التحصين',
-  description: '',
-  projectCategory: 'fortification',
-  recurrence: 'daily',
-  durationDays: 30,
-  isComplete: false,
-  isActivated: false,
-  colorTheme: 'lavender',
-  tasks: [],
-  quranExcerpts: [],
-};
 
 // ── Arabic Normalization & Surah Matcher ──
 export function normalizeArabicName(input: string): string {

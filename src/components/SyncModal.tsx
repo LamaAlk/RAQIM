@@ -23,7 +23,7 @@ import {
   resetToTemplateState,
 } from '../utils/storage';
 import { DeviceFontMenu } from './DeviceFontMenu';
-import { DEDICATION } from './social/WelcomeGate';
+import { DEDICATION } from '../utils/dedication';
 
 interface SyncModalProps {
   isOpen: boolean;

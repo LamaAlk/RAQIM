@@ -9,10 +9,6 @@ export const PRIVACY_CHOICES: Array<{ id: PrivacyLevel; label: string; icon: Rea
   { id: 'public', label: 'العامة', icon: <Globe2 className="w-3 h-3" /> },
 ];
 
-export function privacyLabel(level: PrivacyLevel | undefined): string {
-  return PRIVACY_CHOICES.find((c) => c.id === level)?.label || 'أنا فقط';
-}
-
 interface ModalProps {
   title: string;
   subtitle?: string;
@@ -107,47 +103,6 @@ export const Card: React.FC<{ children: React.ReactNode; className?: string }> =
   </div>
 );
 
-export const SectionTitle: React.FC<{ children: React.ReactNode; hint?: string }> = ({ children, hint }) => (
-  <div>
-    <div className="text-xs font-alexandria font-bold">{children}</div>
-    {hint && <div className="text-[11px] text-[#5E584F] dark:text-[#A59D90] leading-relaxed">{hint}</div>}
-  </div>
-);
-
-export const TextField: React.FC<
-  React.InputHTMLAttributes<HTMLInputElement> & { label?: string; ltr?: boolean }
-> = ({ label, ltr, className = '', ...rest }) => (
-  <label className="block space-y-1">
-    {label && <span className="text-[11px] font-alexandria font-bold text-[#5E584F] dark:text-[#A59D90]">{label}</span>}
-    <input
-      dir={ltr ? 'ltr' : undefined}
-      {...rest}
-      className={`w-full px-3 py-2 rounded-xl bg-[#F6F4EF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] text-xs focus:outline-none focus:border-[#C5A572] ${
-        ltr ? 'font-mono tracking-wider' : ''
-      } ${className}`}
-    />
-  </label>
-);
-
-export const Btn: React.FC<
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'soft' | 'danger' }
-> = ({ tone = 'primary', className = '', children, ...rest }) => {
-  const tones = {
-    primary: 'bg-[#1A1917] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] hover:opacity-90',
-    soft: 'bg-[#EFECE5] dark:bg-[#24211D] text-[#1A1917] dark:text-[#F3EFE6] hover:bg-[#E5E1D8] dark:hover:bg-[#2C2A26]',
-    danger: 'bg-[#F6ECEE] dark:bg-[#3A2226] text-[#8E2F3C] dark:text-[#F2B8C0] hover:opacity-90',
-  };
-  return (
-    <button
-      type="button"
-      {...rest}
-      className={`py-2 px-3 rounded-xl text-xs font-alexandria font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${tones[tone]} ${className}`}
-    >
-      {children}
-    </button>
-  );
-};
-
 export const Notice: React.FC<{ ok?: boolean; children: React.ReactNode }> = ({ ok, children }) => (
   <div
     role="status"
@@ -231,41 +186,3 @@ export const FlagGlyph: React.FC<{ className?: string }> = ({ className = 'w-3 h
     <path d="M5 2.75a.75.75 0 0 1 .75.75v.6c1.7-.83 3.53-.73 5.35.07 1.7.75 3.36.83 5.12-.1a.75.75 0 0 1 1.1.66v9.12a.75.75 0 0 1-.39.66c-2.2 1.2-4.37 1.1-6.43.2-1.6-.7-3.18-.76-4.75.14v6.65a.75.75 0 0 1-1.5 0V3.5A.75.75 0 0 1 5 2.75Z" />
   </svg>
 );
-
-export function formatAgo(ts: number): string {
-  const diff = Math.max(0, Date.now() - ts);
-  const m = Math.floor(diff / 60000);
-  if (m < 1) return 'الآن';
-  if (m < 60) return `قبل ${m} د`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `قبل ${h} س`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `قبل ${d} يوم`;
-  return new Date(ts).toLocaleDateString('ar-SA');
-}
-
-/** A name with the account code under it, in grey. */
-export const NameWithCode: React.FC<{
-  name: string;
-  code?: string;
-  onClick?: () => void;
-  size?: 'sm' | 'md';
-}> = ({ name, code, onClick, size = 'sm' }) => {
-  const inner = (
-    <span className="flex flex-col items-start leading-tight min-w-0">
-      <span className={`${size === 'md' ? 'text-sm' : 'text-xs'} font-bold font-alexandria truncate max-w-full`}>{name}</span>
-      {code && (
-        <span dir="ltr" className="text-[10px] font-mono text-[#8A8378] dark:text-[#8F877B] tracking-wider">
-          {code}
-        </span>
-      )}
-    </span>
-  );
-  return onClick ? (
-    <button type="button" onClick={onClick} className="min-w-0 text-right hover:opacity-80 cursor-pointer">
-      {inner}
-    </button>
-  ) : (
-    inner
-  );
-};

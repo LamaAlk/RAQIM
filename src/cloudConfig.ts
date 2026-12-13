@@ -17,4 +17,3 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_ZBBqDx9nK5frMWxEL4GOBA_hxyz-Os7
  * the shared library.
  */
 export const ADMIN_EMAIL = 'admin@raqim.codes';
-export const ADMIN_LOGIN_NAME = 'admin';

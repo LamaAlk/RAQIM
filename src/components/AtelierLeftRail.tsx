@@ -22,7 +22,7 @@ import {
   readyTextureFile,
   urlToDataUrl,
 } from '../utils/readyTextures';
-import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Trees, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import {
   AlphaOverlayTargetId,
   CalendarStylePreferences,
@@ -1522,21 +1522,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
 
 
-            {onNavigateOutputsTab && (
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigateOutputsTab('community');
-                  setActiveFlyout(null);
-                }}
-                data-tip="الحديقة"
-                data-tip-pos="top"
-                aria-label="الحديقة"
-                className={flyoutItemClass(false)}
-              >
-                <Trees className="w-3.5 h-3.5 text-[#1F4E37] dark:text-[#4EA87E]" />
-              </button>
-            )}
 
             {onOpenArchiveModal && (
               <button

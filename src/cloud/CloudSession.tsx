@@ -99,9 +99,6 @@ export const useCloudSession = () => useContext(CloudSessionContext);
  */
 let nextAccountStartsFresh = false;
 const GUEST_KEY = 'RAQIM_GUEST_MODE_V1';
-export function markNextAccountFresh(): void {
-  nextAccountStartsFresh = true;
-}
 
 function stateForCloud(state: AppState): AppState {
   // Never store a password or PIN in the data blob.

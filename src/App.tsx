@@ -1,32 +1,21 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { UNDO_EVENT, UNDO_STATE_EVENT } from './utils/undo';
-import { ActiveTab, AppState, CommunitySticker, GanttMode, InputsSubTab, OutputsSubTab } from './types';
+import { ActiveTab, AppState, CommunitySticker, GanttMode, OutputsSubTab } from './types';
 import { loadSavedState, saveState } from './utils/storage';
 import { createEmptyTemplateState } from './utils/sampleWeekData';
 import {
   CalendarSticker,
-  STICKERS_REPLACED_EVENT,
   loadLocalStickerLibrary,
-  saveCalendarStickers,
   saveLocalStickerLibrary,
 } from './utils/stickerStorage';
 import { RemoteFriendRecord, RemoteProfileDoc } from './firebase';
 import type { ViewPerspective } from './components/Header';
 import { RaqimNavPill } from './components/RaqimNavPill';
-import { requestLibrarySection } from './utils/libraryRequest';
-import { TarteelMode, TarteelOverlay } from './components/TarteelOverlay';
 import { AppLeftRail } from './components/AppLeftRail';
 import { PageRailSlotProvider } from './components/PageRail';
-import { InputsPage } from './components/InputsPage';
 import { OutputsPage } from './components/OutputsPage';
-import type { StatsViewSection } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
 import { CloudSessionProvider } from './cloud/CloudSession';
-import { AccountModal } from './components/social/AccountModal';
-import { NotificationsModal } from './components/social/NotificationsModal';
-import { HallsModal } from './components/social/HallsModal';
-import { VisitProfile } from './components/social/VisitProfile';
-import { WelcomeGate } from './components/social/WelcomeGate';
 import { ArchiveTableModal } from './components/ArchiveTableModal';
 import { ManualEntryModal } from './components/ManualEntryModal';
 import { OwnerDataSyncModal } from './components/OwnerDataSyncModal';
@@ -75,18 +64,11 @@ export default function App() {
     createEmptyTemplateState()
   );
   // The app always opens on the sahifa.
-  const [activeTab, setActiveTab] = useState<ActiveTab>('outputs');
-  const [inputsSubTab, setInputsSubTab] = useState<InputsSubTab>('duas');
+  const activeTab: ActiveTab = 'outputs';   // صحيفة only
   const [outputsSubTab, setOutputsSubTab] = useState<OutputsSubTab>('calendar');
-  const [statsSection, setStatsSection] = useState<StatsViewSection>('charts');
   const [sahifaMode, setSahifaMode] = useState<GanttMode>('monthly');
-  const [highlightedVerseKey, setHighlightedVerseKey] = useState<string | null>(null);
   const [isImmersive, setIsImmersive] = useState<boolean>(false);
   const [showSyncModal, setShowSyncModal] = useState<boolean>(false);
-  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
-  const [showNotifications, setShowNotifications] = useState<boolean>(false);
-  const [showHalls, setShowHalls] = useState<boolean>(false);
-  const [tarteelMode, setTarteelMode] = useState<TarteelMode | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState<boolean>(false);
   const [showManualModal, setShowManualModal] = useState<boolean>(false);
   const [manualModalDate, setManualModalDate] = useState<string | null>(null);
@@ -383,85 +365,15 @@ export default function App() {
     }));
   }, [handleUpdateState]);
 
-  const handleAddRibbonItem = useCallback(
-    (text: string, group: string) => {
-      const newItem = {
-        id: 'wird_' + Date.now(),
-        text,
-        group: group || 'أذكار',
-        createdAt: new Date().toLocaleDateString('ar-SA'),
-      };
-      handleUpdateState((prev) => ({
-        ...prev,
-        ribbon: [...prev.ribbon, newItem],
-      }));
-    },
-    [handleUpdateState]
-  );
-
   const handleJumpToPage = useCallback(
-    (pageNum: number, verseKey?: string) => {
+    (pageNum: number) => {
       handleUpdateState((prev) => ({
         ...prev,
         page: Math.max(1, Math.min(604, pageNum)),
       }));
-      setHighlightedVerseKey(verseKey || null);
-      setIsImmersive(false);
-      setActiveTab('inputs');
-      setInputsSubTab('quran');
     },
     [handleUpdateState]
   );
-
-  const handleOpenDhikrInMisbaha = useCallback(
-    (title: string, goal = 100) => {
-      const cleanTitle = title.trim() || 'أستغفر الله';
-      handleUpdateState((prev) => {
-        const list = prev.misbahas || [];
-        const existing = list.find(
-          (m) => m.title.trim() === cleanTitle || m.title.includes(cleanTitle)
-        );
-        if (existing) {
-          const nextRecent = [
-            existing.id,
-            ...(prev.recentMisbahaIds || []).filter((id) => id !== existing.id),
-          ].slice(0, 8);
-          return {
-            ...prev,
-            activeMisId: existing.id,
-            recentMisbahaIds: nextRecent,
-          };
-        }
-        const newId = Date.now();
-        const created = {
-          id: newId,
-          title: cleanTitle,
-          count: 0,
-          goal: Math.max(1, goal || 100),
-          period: 'يومي',
-          planRef: 'المحفوظات',
-          dur: 0,
-        };
-        const nextRecent = [newId, ...(prev.recentMisbahaIds || [])].slice(0, 8);
-        return {
-          ...prev,
-          misbahas: [...list, created],
-          activeMisId: newId,
-          recentMisbahaIds: nextRecent,
-        };
-      });
-      setIsImmersive(false);
-      setActiveTab('inputs');
-      setInputsSubTab('misbaha');
-    },
-    [handleUpdateState]
-  );
-
-  const handleJumpToBookmark = useCallback(() => {
-    if (displayedState.savedBookmark) {
-      handleJumpToPage(displayedState.savedBookmark);
-    }
-  }, [displayedState.savedBookmark, handleJumpToPage]);
 
   const openManualEntry = useCallback((dateStr?: string) => {
     setManualModalDate(dateStr || null);
@@ -471,7 +383,6 @@ export default function App() {
   const handleChangeSahifaMode = useCallback((mode: GanttMode) => {
     setSahifaMode(mode);
     setOutputsSubTab(mode === 'plans_tool' ? 'goals' : 'calendar');
-    setActiveTab('outputs');
     setIsImmersive(false);
   }, []);
 
@@ -495,36 +406,6 @@ export default function App() {
     saveLocalStickerLibrary(items);
   }, []);
 
-  useEffect(() => {
-    const open = () => setShowHalls(true);
-    const openQuran = () => {
-      setIsImmersive(false);
-      setActiveTab('inputs');
-      setInputsSubTab('quran');
-    };
-    const go = (e: Event) => {
-      const page = (e as CustomEvent<string>).detail;
-      setIsImmersive(false);
-      if (page === 'library') {
-        setActiveTab('inputs');
-        setInputsSubTab('duas');
-      } else if (page === 'stats') {
-        setActiveTab('outputs');
-        setOutputsSubTab('stats');
-      } else {
-        setActiveTab('outputs');
-        setOutputsSubTab('calendar');
-      }
-    };
-    window.addEventListener('raqim:open-halls', open);
-    window.addEventListener('raqim:open-quran', openQuran);
-    window.addEventListener('raqim:go', go);
-    return () => {
-      window.removeEventListener('raqim:go', go);
-      window.removeEventListener('raqim:open-halls', open);
-      window.removeEventListener('raqim:open-quran', openQuran);
-    };
-  }, []);
 
   const handleAddPublicStickers = useCallback((items: CommunitySticker[]) => {
     setLocalLibraryStickers((prev) => {
@@ -540,20 +421,6 @@ export default function App() {
       if (next !== prev) saveState(next);
       return next;
     });
-  }, []);
-
-  const handleSignedOut = useCallback(() => {
-    // The data stays in the account; this device's copy is cleared for the next person.
-    const fresh = createEmptyTemplateState();
-    undoStack.current = [];
-    announceUndo();
-    setState(fresh);
-    saveState(fresh);
-    setShowProfileModal(false);
-    setSyncedBundle(EMPTY_SYNCED_BUNDLE);
-    void saveCalendarStickers([], { silent: true }).then(() =>
-      window.dispatchEvent(new Event(STICKERS_REPLACED_EVENT))
-    );
   }, []);
 
   return (
@@ -586,37 +453,17 @@ export default function App() {
 
         <PageRailSlotProvider value={pageRailSlot}>
         <main className="flex-1 min-h-0 overflow-hidden relative">
-          {activeTab === 'inputs' ? (
-            <InputsPage
-              state={displayedState}
-              subTab={inputsSubTab}
-              onChangeSubTab={(sub) => {
-                setIsImmersive(false);
-                setInputsSubTab(sub);
-              }}
-              onUpdateState={handleUpdateState}
-              isImmersive={isImmersive}
-              onToggleImmersive={() => setIsImmersive((prev) => !prev)}
-              onAddRibbonItem={handleAddRibbonItem}
-              onJumpToPage={handleJumpToPage}
-              highlightedVerseKey={highlightedVerseKey}
-              onClearHighlightedVerse={() => setHighlightedVerseKey(null)}
-              onOpenDhikrInMisbaha={handleOpenDhikrInMisbaha}
-            />
-          ) : (
             <OutputsPage
               state={displayedState}
               subTab={outputsSubTab}
               onChangeSubTab={setOutputsSubTab}
-              statsSection={statsSection}
-              onChangeStatsSection={setStatsSection}
               sahifaMode={sahifaMode}
               onChangeSahifaMode={handleChangeSahifaMode}
               onUpdateState={handleUpdateState}
               onJumpToPage={handleJumpToPage}
               onOpenArchiveModal={() => setShowArchiveModal(true)}
               onOpenManualEntry={openManualEntry}
-              onOpenProfileModal={() => setShowProfileModal(true)}
+              onOpenProfileModal={() => {}}
               remoteFriends={remoteFriends}
               communityProfiles={communityProfiles}
               libraryStickers={isNewUserPreview ? [] : mergedLibraryStickers}
@@ -624,77 +471,31 @@ export default function App() {
               communityCalendarStickers={isNewUserPreview ? [] : communityCalendarStickers}
               isNewUserPreview={isNewUserPreview}
             />
-          )}
         </main>
         </PageRailSlotProvider>
 
         <AppLeftRail
           state={displayedState}
           activeTab={activeTab}
-          inputsSubTab={inputsSubTab}
           outputsSubTab={outputsSubTab}
-          statsSection={statsSection}
-          onChangeStatsSection={setStatsSection}
-          onJumpToPage={handleJumpToPage}
           hasLamaData={hasLamaData}
           perspective={perspective}
           onChangePerspective={handleChangePerspective}
           onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
           onPrepareForGitHub={() => void handlePrepareForGitHub()}
           onExportAsHtml={() => void handleExportAsHtml()}
-          onJumpToBookmark={handleJumpToBookmark}
           onToggleTheme={handleToggleTheme}
-          onSelectInputs={(sub) => {
-            setIsImmersive(false);
-            setInputsSubTab(sub);
-            setActiveTab('inputs');
-          }}
           onOpenManualEntry={() => openManualEntry()}
-          onOpenProfileModal={() => setShowProfileModal(true)}
           onOpenSettings={() => setShowSyncModal(true)}
           onSlotRef={setPageRailSlot}
-          onOpenNotifications={() => setShowNotifications(true)}
-          onOpenHalls={() => setShowHalls(true)}
           isImmersive={isImmersive}
         />
       </div>
 
       <RaqimNavPill
-        activeTab={activeTab}
-        outputsSubTab={outputsSubTab}
-        inputsSubTab={inputsSubTab}
-        onSelectLibrarySection={(section) => {
-          setIsImmersive(false);
-          setActiveTab('inputs');
-          if (section === 'voice_quran' || section === 'voice_misbaha') {
-            // Beta: مُعِين التَّرْتِيل
-            setTarteelMode(section === 'voice_quran' ? 'quran' : 'dhikr');
-          } else if (section === 'quran' || section === 'misbaha') {
-            setInputsSubTab(section);
-          } else {
-            setInputsSubTab('duas');
-            requestLibrarySection(section);
-          }
-        }}
-        onSelectMarqum={() => {
-          setIsImmersive(false);
-          setOutputsSubTab('stats');
-          setActiveTab('outputs');
-        }}
         onSelectSahifa={() => {
           setIsImmersive(false);
-          if (outputsSubTab === 'stats') {
-            setOutputsSubTab(sahifaMode === 'plans_tool' ? 'goals' : 'calendar');
-          } else if (sahifaMode === 'plans_tool') {
-            setOutputsSubTab('goals');
-          } else {
-            setOutputsSubTab('calendar');
-          }
-          setActiveTab('outputs');
-        }}
-        onSelectLibrary={() => {
-          setIsImmersive(false);
-          setActiveTab('inputs');
+          setOutputsSubTab(sahifaMode === 'plans_tool' ? 'goals' : 'calendar');
         }}
         isImmersive={isImmersive}
       />
@@ -706,28 +507,11 @@ export default function App() {
         onUpdateState={handleUpdateState}
       />
 
-      <AccountModal
-        isOpen={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
-        state={displayedState}
-        onUpdateState={handleUpdateState}
-        onSignedOut={handleSignedOut}
-      />
 
-      <NotificationsModal isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
 
-      <TarteelOverlay mode={tarteelMode} onClose={() => setTarteelMode(null)} />
 
-      <HallsModal
-        isOpen={showHalls}
-        onClose={() => setShowHalls(false)}
-        state={state}
-        libraryStickers={mergedLibraryStickers}
-      />
 
-      <VisitProfile viewerState={displayedState} libraryStickers={mergedLibraryStickers} />
 
-      <WelcomeGate deviceHasData={hasLamaData} />
 
       <ArchiveTableModal
         isOpen={showArchiveModal}
