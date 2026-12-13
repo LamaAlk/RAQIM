@@ -106,6 +106,8 @@ export interface PartLook {
 }
 
 export interface PartsState {
+  /** set once Lama's table wood has replaced the old saved table picture */
+  tableWood2?: boolean;
   studioLighting?: StudioLightingId | 'custom' | WindowSkyId;
   customStudioSky?: { id: string; name: string };
   studioBeams?: Partial<Record<StudioLampId, StudioBeam>>;
@@ -170,6 +172,8 @@ export const readParts = (): PartsState => {
     ...dropOldDefaults(cache.looks),
   };
   if (cache.booksFrame && !cache.frames?.books) cache.frames = { ...cache.frames, books: cache.booksFrame };
+  // Lama's wood (14 Dec) replaces whatever table picture was kept before, once
+  if (!cache.tableWood2) { cache.looks.table = DEFAULT_PART_LOOKS.table; cache.tableWood2 = true; }
   return cache;
 };
 
