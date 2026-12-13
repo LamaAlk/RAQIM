@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEFAULT_PART_LOOKS, readParts, type PartLook } from '../utils/partsStore';
+import { readParts, type PartLook } from '../utils/partsStore';
 
 const woodProjection = /* glsl */ `
 uniform sampler2D woodColorMap;
@@ -24,13 +24,9 @@ vec4 sampleWood(sampler2D tex, mat3 uvTransform, vec3 weights) {
 `;
 
 export function commodeWoodSources(look: PartLook) {
-  const defaults = DEFAULT_PART_LOOKS.table!;
-  const color = !!(look.img || (look.mat && look.mat !== 'none')) && (
-    look.img !== defaults.img || look.scale !== defaults.scale ||
-    JSON.stringify(look.repeatPattern) !== JSON.stringify(defaults.repeatPattern) ||
-    look.brightness !== undefined || look.contrast !== undefined || look.saturation !== undefined
-  );
-  return { color, height: !!look.bump && (color || look.bump !== defaults.bump || look.reliefDepth !== defaults.reliefDepth) };
+  // the table wears its picture (Lama's wood by default) whenever it has one; without one it keeps the commode's own grain
+  const color = !!(look.img || (look.mat && look.mat !== 'none'));
+  return { color, height: !!look.bump };
 }
 
 /** Coordinates are captured in the table's rest pose so its grain travels with each drawer. */
