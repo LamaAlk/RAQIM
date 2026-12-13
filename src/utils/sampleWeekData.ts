@@ -77,11 +77,3 @@ export function createEmptyTemplateState(): AppState {
     theme: 'light',
   };
 }
-
-export function generateSampleWeekData(): AppState {
-  return createEmptyTemplateState();
-}
-
-export function generateSampleRosaryGridState(): Record<string, Record<string, number>> {
-  return {};
-}

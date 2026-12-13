@@ -43,65 +43,6 @@ export interface RubHandle {
   stop: () => void;
 }
 
-/** Start a rubbing sound; call update() while dragging and stop() on release. */
-export const startRub = (enabled: boolean): RubHandle => {
-  const none: RubHandle = { update: () => {}, stop: () => {} };
-  if (!enabled) return none;
-  const ctx = getCtx();
-  if (!ctx) return none;
-  try {
-    const src = ctx.createBufferSource();
-    src.buffer = brownNoise(ctx, 2);
-    src.loop = true;
-
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 520;
-    band.Q.value = 0.8;
-
-    const shelf = ctx.createBiquadFilter();
-    shelf.type = 'highshelf';
-    shelf.frequency.value = 2200;
-    shelf.gain.value = -8;
-
-    const gain = ctx.createGain();
-    gain.gain.value = 0.0001;
-
-    src.connect(band);
-    band.connect(shelf);
-    shelf.connect(gain);
-    gain.connect(ctx.destination);
-    src.start();
-
-    let stopped = false;
-    return {
-      update: (speed) => {
-        if (stopped) return;
-        const s = Math.min(1, Math.max(0, speed / 1.6));
-        const t = ctx.currentTime;
-        gain.gain.setTargetAtTime(0.02 + s * 0.32, t, 0.05);
-        band.frequency.setTargetAtTime(420 + s * 520, t, 0.08);
-      },
-      stop: () => {
-        if (stopped) return;
-        stopped = true;
-        const t = ctx.currentTime;
-        gain.gain.setTargetAtTime(0.0001, t, 0.06);
-        window.setTimeout(() => {
-          try {
-            src.stop();
-            src.disconnect();
-          } catch {
-            /* already stopped */
-          }
-        }, 320);
-      },
-    };
-  } catch {
-    return none;
-  }
-};
-
 /** A soft thud of a book settling on the pile. */
 export const playSettle = (enabled: boolean) => {
   if (!enabled) return;

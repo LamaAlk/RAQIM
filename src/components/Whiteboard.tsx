@@ -16,8 +16,6 @@ import { createPortal } from 'react-dom';
 import { Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { readBoardTable } from '../utils/boardTable';
 import { WhiteboardData } from '../types';
-import { generateProcedural } from '../utils/proceduralMaterials';
-import { readyTextureById } from '../utils/readyTextures';
 import { renderPushpin } from '../utils/pushpinRender';
 import { readParts } from '../utils/partsStore';
 import { useBoardStyle } from '../utils/boardStyle';
@@ -49,18 +47,10 @@ const OLD_PIN_COLORS: Record<string, string> = {
   '#F4F1EA': '#EDECE6',
   '#1A1917': '#48423C',
 };
-/** The felt's three tones; a tap on the empty board turns to the next. */
-const TONES = ['#E9E2D2', '#CFCDC8', '#2B2826'];
 const CARD_COLORS = ['#E2E0DC', '#FBF8F1', '#F6E7A8', '#CFE3F2', '#D8EED3', '#F3D3D0'];
 
 type Sel = { kind: 'pin' | 'thread' | 'card'; id: string } | null;
 const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-
-const mix = (hex: string, k: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
-  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
-};
 
 /**
  * A real push-pin: Lama's half-profile turned around its axis, lit, and seen from above at its
@@ -108,7 +98,6 @@ const leanAt = (x: number, y: number) => {
 
 export const WB_EVENT = 'raqim:whiteboard';
 export type WhiteboardRequest = { action: 'panel' | 'image' | 'card' | 'remove' };
-export const requestWhiteboard = (r: WhiteboardRequest) => window.dispatchEvent(new CustomEvent(WB_EVENT, { detail: r }));
 
 export const Whiteboard: React.FC<{
   data?: WhiteboardData;
@@ -155,12 +144,7 @@ export const Whiteboard: React.FC<{
   }, []);
   const bStyle = useBoardStyle();
   const edgeK = useFx('board').edge / 100;
-  const tone = 1; // her light-grey felt (the black felt is gone; she dresses the board from the dial)
-  // her dark felt (a ready texture), large — not a tiny repeat
-  const felt = React.useMemo(
-    () => readyTextureById('felt-light')?.url || (typeof document !== 'undefined' ? generateProcedural('nap', TONES[tone]) : ''),
-    [tone]
-  );
+  const tone = 1;
   const lightBoard = tone < 2;
   const [pinMenu, setPinMenu] = useState(false);
   const [tableOpen,setTableOpen]=useState(false);

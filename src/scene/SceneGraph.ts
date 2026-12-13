@@ -38,10 +38,3 @@ export function createRoomGraph(manager:SceneManager){
  graph.group('lights','room');
  return graph;
 }
-export function createBookGraph(graph:SceneGraph,id:string,parent='books'){
- graph.group(id,parent);
- for(const part of ['front-cover','rear-cover','binding','left-pages','right-pages','turning-page','ribbon'])graph.group(id+'/'+part,id);
- graph.group(id+'/cover-decoration',id+'/front-cover');
- graph.group(id+'/page-decoration',id+'/turning-page');
- return graph.get(id);
-}

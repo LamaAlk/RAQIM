@@ -7,9 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Save, X } from 'lucide-react';
 import { requestMaterials } from '../utils/readyTextures';
-import { PEN_KINDS, PEN_NAMES, PenKind, drawPenPreview } from '../utils/penKind';
 import type { DialAnchor } from './SahifaDial';
-import { toAr } from './NotebookRibbons';
 
 const useDismiss = (ref: React.RefObject<HTMLElement | null>, onClose: () => void) => {
   useEffect(() => {
@@ -122,60 +120,6 @@ export const LibraryPanel: React.FC<{ anchor: DialAnchor; onClose: () => void; l
           كل الأنماط…
         </button>
       )}
-    </div>,
-    document.body
-  );
-};
-
-const PenPreview: React.FC<{ kind: PenKind }> = ({ kind }) => {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return;
-    ctx.clearRect(0, 0, c.width, c.height);
-    drawPenPreview(ctx, kind, '#F3EFE6', c.width, c.height);
-  }, [kind]);
-  return <canvas ref={ref} width={150} height={34} className="block" aria-hidden="true" />;
-};
-
-/** «!»: every brush by its number and the way it draws — numbers and pictures only. */
-export const PenLegendPanel: React.FC<{
-  anchor: DialAnchor;
-  onClose: () => void;
-  current: PenKind;
-  onPick: (k: PenKind) => void;
-}> = ({ anchor, onClose, current, onPick }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, onClose);
-  const pos = place(anchor, 214, 520);
-  return createPortal(
-    <div
-      ref={ref}
-      dir="rtl"
-      role="dialog"
-      aria-label="دليل الفرش"
-      style={{ left: pos.left, top: pos.top, width: 214 }}
-      className="fixed z-[80] rounded-2xl bg-[#1B1816]/95 backdrop-blur-md text-[#F3EFE6] shadow-[0_24px_48px_-16px_rgba(0,0,0,0.6)] ring-1 ring-white/10 p-2"
-    >
-      {PEN_KINDS.map((k, i) => (
-        <button
-          key={k}
-          type="button"
-          title={PEN_NAMES[k]}
-          aria-label={`${i + 1} — ${PEN_NAMES[k]}`}
-          onClick={() => {
-            onPick(k);
-            onClose();
-          }}
-          className={`w-full flex items-center gap-2.5 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-white/10 ${
-            current === k ? 'bg-white/10 text-[#C5A572]' : ''
-          }`}
-        >
-          <span className="w-5 text-center text-[13px] font-bold tabular-nums">{toAr(i + 1)}</span>
-          <PenPreview kind={k} />
-        </button>
-      ))}
     </div>,
     document.body
   );

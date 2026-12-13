@@ -59,13 +59,6 @@ export interface LayeredShadowPhysics {
   pageCreaseBoost: number;
 }
 
-export const DEFAULT_TACTILE_PBR_SETTINGS: TactilePbrSettings = {
-  grainIntensity: 100,
-  lightAngleDeg: 45,
-  shadowDepth: 100,
-  resolution: 1500,
-};
-
 export const TACTILE_MATERIAL_SPECS: Record<Exclude<TactileSurfaceId, 'timeline'>, TactileMaterialSpec> = {
   workspace: {
     id: 'workspace',
@@ -733,6 +726,3 @@ export function loadCappedLocalTexture(
     }
   });
 }
-
-/** Backwards-compatible alias capped to 1500px / 2K */
-export const loadUncompressed4kTexture = loadCappedLocalTexture;

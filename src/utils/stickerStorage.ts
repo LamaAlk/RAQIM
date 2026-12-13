@@ -9,20 +9,6 @@ export interface StickerCategoryMeta {
   bg: string;
 }
 
-export const STICKER_CATEGORIES: StickerCategoryMeta[] = [
-  { id: 'motivation', label: 'دافع', bg: '#EFE7D8' },
-  { id: 'love', label: 'حب', bg: '#F6ECEE' },
-  { id: 'negative_energy', label: 'معالجة الطاقة السلبية', bg: '#E3ECF7' },
-  { id: 'reminders', label: 'تذكيرات', bg: '#E6E2F0' },
-  { id: 'faith', label: 'إيمان', bg: '#E4EFEA' },
-  { id: 'tranquility', label: 'طمأنينة', bg: '#EFF6F3' },
-  { id: 'self_love', label: 'حب الذات', bg: '#EFE3E6' },
-];
-
-export function getStickerCategoryLabel(cat?: StickerCategory | string): string {
-  return STICKER_CATEGORIES.find((c) => c.id === cat)?.label || 'تذكيرات';
-}
-
 export interface CalendarSticker {
   id: string;
   remoteId?: string;

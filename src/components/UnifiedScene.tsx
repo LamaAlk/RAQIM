@@ -479,7 +479,6 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
   const bloom=sourceBloom*.4;
   scene.effects.setBloom(bloom>.01,bloom,.55,.9);
   const current=contentRef.current;
-  const spread=current?.renderedSpread===true;
   // One body: the ring binder stays on the desk open or closed; only what is laid on its sheet changes.
   boundNotebook.visible=!binder;
   if(binder)binder.root.visible=true;

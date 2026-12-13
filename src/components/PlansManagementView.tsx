@@ -93,13 +93,9 @@ export const PlansManagementView: React.FC<PlansManagementViewProps> = ({
   onChangeControlledSubTab,
   embeddedInNotebook = false,
 }) => {
-  const [internalSubTab, setInternalSubTab] = useState<'tasks_projects' | 'time_city'>(initialSubTab);
+  const [internalSubTab] = useState<'tasks_projects' | 'time_city'>(initialSubTab);
   const subTab = controlledSubTab ?? internalSubTab;
   const [sharingOpenProjId, setSharingOpenProjId] = useState<string | null>(null);
-  const setSubTab = (next: 'tasks_projects' | 'time_city') => {
-    setInternalSubTab(next);
-    onChangeControlledSubTab?.(next);
-  };
   const [goalFilter, setGoalFilter] = useState<'all' | GoalCategory>('all');
 
   const isDarkMode = state.theme === 'dark';

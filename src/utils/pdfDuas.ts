@@ -1,4 +1,4 @@
-import { CustomDuaItem, DuaStylePreferences } from '../types';
+import { DuaStylePreferences } from '../types';
 import { darkenHex } from './palette';
 
 export interface DuaFrameSpec {
@@ -323,6 +323,4 @@ export function resolveDuaCardSurface(
     isDarkBg: ink.isDarkBg,
   };
 }
-
-export const PDF_DUAS: CustomDuaItem[] = [];
 

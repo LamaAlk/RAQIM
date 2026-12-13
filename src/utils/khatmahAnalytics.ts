@@ -95,16 +95,6 @@ export function getPageLetterCount(page: number): number {
   return MUSHAF_PAGE_LETTERS[clamped] || STANDARD_PAGE_LETTERS;
 }
 
-export function getLettersForPageRange(startPage: number, endPage: number): number {
-  const start = Math.max(1, Math.min(TOTAL_MUSHAF_PAGES, Math.min(startPage, endPage)));
-  const end = Math.max(1, Math.min(TOTAL_MUSHAF_PAGES, Math.max(startPage, endPage)));
-  let total = 0;
-  for (let p = start; p <= end; p++) {
-    total += getPageLetterCount(p);
-  }
-  return total;
-}
-
 export function formatDurationArabic(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const mins = Math.floor(s / 60);

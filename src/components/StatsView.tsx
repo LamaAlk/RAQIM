@@ -196,12 +196,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
   onJumpToPage,
 }) => {
   const isDark = state.theme === 'dark';
-  const [internalSection, setInternalSection] = useState<ViewSection>('charts');
+  const [internalSection] = useState<ViewSection>('charts');
   const section = activeSection ?? internalSection;
-  const setSection = (next: ViewSection) => {
-    setInternalSection(next);
-    onChangeSection?.(next);
-  };
   const [expandedChart, setExpandedChart] = useState<ZoomChartId | null>(null);
   const [previewBookPages, setPreviewBookPages] = useState<number | null>(null);
   const [pacePagesPerDay, setPacePagesPerDay] = useState<number | null>(null);

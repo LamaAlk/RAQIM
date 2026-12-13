@@ -40,10 +40,3 @@ export function bendPage(mesh:THREE.Mesh<THREE.PlaneGeometry>,width:number,angle
  for(let i=0;i<p.count;i++){const u=mesh.geometry.attributes.uv.getX(i);const x=u*width;const a=angle+curve*u;const dx=Math.abs(curve)<1e-6?x*Math.cos(angle):width*(Math.sin(a)-Math.sin(angle))/curve;const y=Math.abs(curve)<1e-6?x*Math.sin(angle):width*(Math.cos(angle)-Math.cos(a))/curve;p.setX(i,dx);p.setY(i,y)}
  p.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingSphere();
 }
-
-/** Count actual mesh triangles, including all independent components of a model. */
-export function modelPolygonStats(root:THREE.Object3D){
- let triangles=0,vertices=0,meshes=0;
- root.traverse(o=>{if(o instanceof THREE.Mesh){const copies=o instanceof THREE.InstancedMesh?o.count:1;meshes++;triangles+=triangleCount(o.geometry)*copies;vertices+=o.geometry.attributes.position.count*copies}});
- return {triangles,vertices,meshes};
-}

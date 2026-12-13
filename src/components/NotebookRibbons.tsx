@@ -21,8 +21,6 @@ export const requestRibbonsPanel = (anchor: { left: number; top: number }) =>
 /** A notebook has at most this many pages (two per spread). */
 export const MAX_NOTEBOOK_PAGES = 100;
 export type NotebookRibbonAction = 'page' | 'section' | 'remove';
-export const requestNotebookRibbon = (action: NotebookRibbonAction) =>
-  window.dispatchEvent(new CustomEvent<NotebookRibbonAction>(NOTEBOOK_RIBBON_EVENT, { detail: action }));
 
 /** Leather colours, taken in turn (the strap picture is red; the others are turned from it). */
 export const RIBBON_COLORS = ['#8E2A2A', '#2F5D50', '#B08A3E', '#2E4A7A', '#6B4A8A', '#9A5B2E'];

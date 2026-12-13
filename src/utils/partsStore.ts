@@ -416,8 +416,6 @@ export const applyParts = (s: PartsState = readParts()) => {
   }
   tag.textContent = buildPartsCss(s);
 };
-/** old name */
-export const applyPartColors = applyParts;
 
 export const writeParts = (patch: Partial<PartsState>): boolean => {
   const next = { ...readParts(), ...patch };

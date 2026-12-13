@@ -83,7 +83,7 @@ export const StickerLibraryModal: React.FC<StickerLibraryModalProps> = ({
 
   // Creator Batch Cutout & Upload (Max 10)
   const [showCreatorPanel, setShowCreatorPanel] = useState<boolean>(false);
-  const [uploadCategory, setUploadCategory] = useState<StickerCategory>('motivation');
+  const [uploadCategory] = useState<StickerCategory>('motivation');
   const [batchTitlePrefix, setBatchTitlePrefix] = useState<string>('');
   const [tolerance, setTolerance] = useState<number>(42);
   const [removeInnerBg, setRemoveInnerBg] = useState<boolean>(false);

@@ -47,32 +47,3 @@ export interface AmbientAmt {
   /** distance of the light: 0 = close (small, strong pool) … 100 = far (wide, soft pool) */
   d: number;
 }
-const AMT_KEY = 'RAQIM_AMBIENT_AMT_V1';
-const readAmt = (): Partial<Record<AmbientId, Partial<AmbientAmt>>> => {
-  try {
-    return JSON.parse(localStorage.getItem(AMT_KEY) || '{}');
-  } catch {
-    return {};
-  }
-};
-export const getAmt = (id: AmbientId): AmbientAmt => ({ b: 100, c: 100, s: 18, d: 50, ...(readAmt()[id] || {}) });
-export const setAmt = (id: AmbientId, patch: Partial<AmbientAmt>) => {
-  const all = readAmt();
-  all[id] = { ...getAmt(id), ...patch };
-  try {
-    localStorage.setItem(AMT_KEY, JSON.stringify(all));
-  } catch {
-    /* storage may be blocked */
-  }
-  window.dispatchEvent(new CustomEvent(EVT));
-};
-export const useAmt = (id: AmbientId): AmbientAmt => {
-  const [a, set] = useState<AmbientAmt>(() => getAmt(id));
-  useEffect(() => {
-    set(getAmt(id));
-    const f = () => set(getAmt(id));
-    window.addEventListener(EVT, f);
-    return () => window.removeEventListener(EVT, f);
-  }, [id]);
-  return a;
-};

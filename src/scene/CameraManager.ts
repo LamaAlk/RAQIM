@@ -9,7 +9,6 @@ export class CameraManager {
  private readonly position = { x: 0, y: 4.4, z: .61 };
  private requestedTilt: number = deskCameraAngles.top;
  private focalLength: number | null = null;
- private manual = false;
 
  constructor(private readonly manager: SceneManager) {}
 
@@ -26,7 +25,6 @@ export class CameraManager {
  }
 
  tiltHead(degrees: number, immediate = false) {
-  this.manual=false;
   this.requestedTilt=THREE.MathUtils.clamp(degrees,deskCameraAngles.top,deskCameraAngles.front);
   this.manager.moveCameraTransform({
    position:this.position,rotation:{x:this.requestedTilt,y:0,z:0},
@@ -35,14 +33,12 @@ export class CameraManager {
 
  edit(field: CameraField, axis: CameraAxis, value: number) {
   if(!Number.isFinite(value))return;
-  this.manual=true;
   this.manager.setTransform(field,axis,value);
   this.requestedTilt=this.manager.readTransform().rotation.x;
   this.fitViewport();
  }
 
  recall(transform: CameraTransform) {
-  this.manual=true;
   this.requestedTilt=transform.rotation.x;
   this.manager.moveCameraTransform(transform,this.fieldOfView());
  }
@@ -68,7 +64,6 @@ export class CameraManager {
   look.z=0;
   camera.quaternion.setFromEuler(look);
   camera.updateMatrixWorld(true);
-  this.manual=true;
   this.requestedTilt=this.manager.readTransform().rotation.x;
   this.fitViewport();
  }
@@ -79,6 +74,5 @@ export class CameraManager {
   this.manager.releaseCamera();
   camera.position.addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),amount);
   camera.updateMatrixWorld(true);
-  this.manual=true;
  }
 }

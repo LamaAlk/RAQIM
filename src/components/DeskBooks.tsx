@@ -17,8 +17,6 @@ import { generateProcedural } from '../utils/proceduralMaterials';
 import {
   DESK_BOOK_MATERIAL_EVENT,
   DeskBookMaterialDrop,
-  READY_COVERS,
-  READY_TEXTURES,
   readyCoverById,
   readyTextureById,
 } from '../utils/readyTextures';
@@ -957,86 +955,6 @@ const SpreadNav: React.FC<{ book: DeskBook; visible: boolean; soundOn: boolean; 
       >
         {spread >= lastSpread ? <Plus className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
       </button>
-    </div>
-  );
-};
-
-
-/** Pick this book's own cover material. */
-const MaterialPicker: React.FC<{ book: DeskBook; onChange: (b: DeskBook) => void }> = ({ book, onChange }) => {
-  const m = materialOf(book);
-  const set = (patch: Partial<DeskBook>) =>
-    onChange({ ...book, coverPicture: undefined, coverTexture: undefined, coverImageUrl: undefined, ...patch });
-  const chip = 'w-6 h-6 rounded-md cursor-pointer border shrink-0 bg-cover bg-center';
-  const ring = (on: boolean) => (on ? 'border-[#C5A572] ring-2 ring-[#C5A572]/60' : 'border-white/60');
-  return (
-    <div
-      dir="rtl"
-      role="group"
-      aria-label="خامة غلاف الكتاب"
-      className="flex items-center gap-1 px-2 py-1 rounded-full bg-black/55 backdrop-blur-sm max-w-[95%] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      <label className={`${chip} ${ring(false)} relative overflow-hidden`} title="لون الغلاف" style={{ background: book.color }}>
-        <input
-          type="color"
-          value={book.color}
-          onChange={(e) => onChange({ ...book, color: e.target.value })}
-          className="absolute inset-0 opacity-0 cursor-pointer"
-          aria-label="لون الغلاف"
-        />
-      </label>
-      <span className="w-px h-4 bg-white/25 mx-0.5" />
-      {READY_COVERS.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          onClick={() => set({ coverPicture: c.id })}
-          title={c.label}
-          aria-label={`خلفية: ${c.label}`}
-          aria-pressed={m.coverPicture === c.id}
-          className={`${chip} ${ring(m.coverPicture === c.id)}`}
-          style={{ backgroundImage: `url(${c.url})` }}
-        />
-      ))}
-      <span className="w-px h-4 bg-white/25 mx-0.5" />
-      {READY_TEXTURES.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => set({ coverTexture: t.id })}
-          title={t.label}
-          aria-label={`ملمس: ${t.label}`}
-          aria-pressed={m.coverTexture === t.id}
-          className={`${chip} ${ring(m.coverTexture === t.id)}`}
-          style={{ backgroundImage: `url(${t.shade})`, backgroundColor: book.color, backgroundBlendMode: 'soft-light' }}
-        />
-      ))}
-      <span className="w-px h-4 bg-white/25 mx-0.5" />
-      <label
-        className={`${chip} ${ring(!!m.coverImageUrl)} flex items-center justify-center text-white text-[13px] leading-none`}
-        title="صورة من جهازك"
-        style={m.coverImageUrl ? { backgroundImage: `url(${m.coverImageUrl})` } : undefined}
-      >
-        {!m.coverImageUrl && '+'}
-        <input
-          type="file"
-          accept="image/*"
-          className="hidden"
-          aria-label="صورة غلاف من جهازك"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            const fr = new FileReader();
-            fr.onload = async () => {
-              const raw = String(fr.result || '');
-              const small = raw;
-              set({ coverImageUrl: small });
-            };
-            fr.readAsDataURL(f);
-          }}
-        />
-      </label>
     </div>
   );
 };

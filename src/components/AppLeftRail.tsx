@@ -25,7 +25,7 @@ import {
   Palette,
   Type,
 } from 'lucide-react';
-import { AMBIENT_LIGHTS, setAmbient, setAmt, useAmbient, useAmt } from '../utils/ambientLight';
+import { setAmbient, useAmbient } from '../utils/ambientLight';
 import { ActiveTab, AppState, InputsSubTab, OutputsSubTab } from '../types';
 import type { ViewPerspective } from './Header';
 import type { StatsViewSection } from './StatsView';
@@ -39,78 +39,8 @@ import { MonitorSmartphone } from 'lucide-react';
 import { InstallGuide } from './InstallGuide';
 import { installGuideSeen, installPlatform } from '../utils/installApp';
 
-const BookmarkLibraryIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <path d="M7.5 3.5h9a2 2 0 0 1 2 2v15.1c0 .7-.78 1.12-1.36.73L12 17.85l-5.14 3.48c-.58.39-1.36-.03-1.36-.73V5.5a2 2 0 0 1 2-2Z" />
-  </svg>
-);
-
-const OpenMushafIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <rect x="3.5" y="4.5" width="11.2" height="15" rx="2.1" />
-    <rect x="16.2" y="4.5" width="4.3" height="15" rx="1.6" />
-  </svg>
-);
-
-const MisbahaBeadsNavIcon: React.FC<{ className?: string }> = ({ className = 'w-3 h-3' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <circle cx="12" cy="4.3" r="1.75" />
-    <circle cx="15.8" cy="5.7" r="1.65" />
-    <circle cx="17.8" cy="9.2" r="1.65" />
-    <circle cx="16.6" cy="13.1" r="1.65" />
-    <circle cx="8.2" cy="5.7" r="1.65" />
-    <circle cx="6.2" cy="9.2" r="1.65" />
-    <circle cx="7.4" cy="13.1" r="1.65" />
-    <circle cx="12" cy="15.1" r="2.05" />
-    <path d="M12 16.9 9.5 21.2h5L12 16.9Z" />
-  </svg>
-);
-
 const BTN =
   'w-6 h-6 rounded-md bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572] flex items-center justify-center transition-colors cursor-pointer shrink-0';
-
-/** One of the room lights in the rail's bulb menu, with its brightness and contrast under it (0 = almost transparent). */
-const AmbientRow: React.FC<{ l: (typeof AMBIENT_LIGHTS)[number]; active: boolean; onPick: () => void }> = ({ l, active, onPick }) => {
-  const amt = useAmt(l.id);
-  return (
-    <div className={`rounded-lg ${active ? 'bg-[#EFECE5] dark:bg-[#24211D]' : ''}`}>
-      <button
-        type="button"
-        role="menuitemradio"
-        aria-checked={active}
-        onClick={onPick}
-        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-alexandria text-right cursor-pointer hover:bg-[#EFECE5] dark:hover:bg-[#24211D]"
-      >
-        <span className="w-5 h-5 rounded-full bg-[#1A1917] text-[#F6D58E] text-[10px] font-bold flex items-center justify-center shrink-0">{l.n}</span>
-        <span className="flex flex-col">
-          <span className="font-semibold">{l.label}</span>
-          <span className="text-[10px] text-[#7A7266] dark:text-[#9A9285]">{l.hint}</span>
-        </span>
-      </button>
-      {l.id !== 'none' && (
-        <div className="px-3 pb-2 grid grid-cols-2 gap-x-3 gap-y-1.5" onClick={(e) => e.stopPropagation()}>
-          {([['b', 'السطوع'], ['c', 'التباين'], ['s', 'الحدة'], ['d', 'بُعد الضوء']] as const).map(([k, t]) => (
-            <label key={k} className="text-[10px] text-[#57534E] dark:text-[#B8B2A6] flex flex-col gap-0.5">
-              <span className="flex justify-between">
-                <span>{t}</span>
-                <strong className="tabular-nums">{amt[k]}</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={amt[k]}
-                aria-label={`${t} — ${l.label}`}
-                onChange={(e) => setAmt(l.id, { [k]: +e.target.value })}
-                className="w-full accent-[#964112]"
-              />
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
 
 const MenuItem: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <button
@@ -286,12 +216,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
     : session.configured
     ? 'الحساب — احجز كودك أو ادخل به'
     : 'الحساب';
-
-  const librarySubItems: Array<{ id: InputsSubTab; label: string; icon: React.ReactNode }> = [
-    { id: 'duas', label: 'المحفوظات', icon: <BookmarkLibraryIcon className="w-3 h-3" /> },
-    { id: 'quran', label: 'القرآن', icon: <OpenMushafIcon className="w-3 h-3" /> },
-    { id: 'misbaha', label: 'المسبحة', icon: <MisbahaBeadsNavIcon className="w-3 h-3" /> },
-  ];
 
   const marqumSectionItems: Array<{ id: StatsViewSection; label: string; icon: React.ReactNode }> = [
     { id: 'charts', label: 'الرسوم البيانية', icon: <BarChart3 className="w-3 h-3" /> },

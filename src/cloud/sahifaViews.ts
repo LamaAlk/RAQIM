@@ -15,8 +15,6 @@ import { CalendarSticker } from '../utils/stickerStorage';
 
 export type ViewLevel = 'friends' | 'public';
 
-export const DEFAULT_PLAN_SHARING: PlanSharing = { follow: 'only_me', details: 'only_me', posts: 'only_me' };
-
 export function planSharingOf(p: ProjectPlan): PlanSharing {
   if (p.sharing) return p.sharing;
   // Plans created before sharing existed: keep their old goal visibility for details/posts.

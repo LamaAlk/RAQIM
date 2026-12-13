@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { UNDO_EVENT, UNDO_STATE_EVENT } from './utils/undo';
 import { ActiveTab, AppState, CommunitySticker, GanttMode, InputsSubTab, OutputsSubTab } from './types';
 import { loadSavedState, saveState } from './utils/storage';

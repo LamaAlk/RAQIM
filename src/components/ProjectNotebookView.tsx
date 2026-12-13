@@ -807,7 +807,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
 
   const coverClass = 'cover-flat';
   const paperClass = 'paper-flat';
-  const coverScalePct = notebook.patternScalePct ?? 100;
   const coverInlineTex: React.CSSProperties | undefined = undefined; // one flat definition lives in index.css (.cover-flat)
   const paperCustomBgStyle = null;
   const frameWidth = notebook.frameWidthPx ?? 8;
@@ -817,7 +816,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   const plateStyle = notebook.plateStyle || 'classic_lined';
   const plateOffsetPct = notebook.plateOffsetPct ?? 50;
   const plateCentered = notebook.plateCentered ?? true;
-  const paperTintHex = notebook.paperTintHex || '#FAF7F0';
 
   // Side Notebook Binding / Spine (التجليدة الجانبية للدفتر)
   const spineHidden = Boolean(notebook.spineHidden);
@@ -908,9 +906,7 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   // notebook's own materials (whatever is applied to the notebook shows on it too).
   const bgLook: typeof bgProject = null;
   const bgCover: NotebookCoverType = bgLook?.notebook?.cover || notebook.cover;
-  const bgCoverTint = bgLook ? bgLook.notebook?.coverTintHex : notebook.coverTintHex;
-  const bgCoverScalePct = bgLook?.notebook?.patternScalePct ?? notebook.patternScalePct ?? 100;
-  const resolvedBgPbrUrl = pbrCoverUrl; // the same notebook: its own cover picture
+  const bgCoverTint = bgLook ? bgLook.notebook?.coverTintHex : notebook.coverTintHex; // the same notebook: its own cover picture
   const bgCoverStyle: React.CSSProperties | undefined = undefined;
 
   const renderDeskPageGrips = (side: NotebookPageSide) => {

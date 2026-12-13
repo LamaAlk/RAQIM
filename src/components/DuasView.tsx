@@ -16,7 +16,6 @@ import {
   DUA_FRAME_BACKGROUNDS,
   getDuaInkColors,
   getEffectiveSelectedBackgrounds,
-  hexLuminance,
 } from '../utils/pdfDuas';
 import {
   LIBRARY_DHIKR,
@@ -25,7 +24,6 @@ import {
   LibraryVerseItem,
 } from '../data/libraryData';
 import { TAHSIN_1_EXCERPTS, TAHSIN_1_PROJECT } from '../utils/fortificationData';
-import { darkenHex } from '../utils/palette';
 import {
   SURAHS_META,
   fetchVersePageNumber,
@@ -269,18 +267,9 @@ export const AyahSectionTabIcon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-const QuranBookTabIcon = AyahSectionTabIcon;
-
 const PencilEditIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
     <path d="M16.1 4.5 17.4 3.2a1.5 1.5 0 0 1 2.1 0l1.3 1.3a1.5 1.5 0 0 1 0 2.1l-1.3 1.3-3.4-3.4ZM15.1 5.5 18.5 8.9 9.4 18H6v-3.4l9.1-9.1Z" />
-  </svg>
-);
-
-const CardsStackIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <rect x="8.5" y="3" width="11.5" height="13.8" rx="2.4" />
-    <path d="M7.1 6.8h-.7A2.4 2.4 0 0 0 4 9.2v9.4A2.4 2.4 0 0 0 6.4 21h7.4a2.4 2.4 0 0 0 2.4-2.4v-.4H9.5a2.4 2.4 0 0 1-2.4-2.4V6.8Z" />
   </svg>
 );
 
@@ -1377,12 +1366,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
     : isDark
     ? '#141311'
     : '#F6F4EF';
-  const customCanvasIsDark = hasCustomCanvasBg ? hexLuminance(customCanvasHex) < 0.45 : isDark;
-  const headerTextColor = hasCustomCanvasBg
-    ? customCanvasIsDark
-      ? '#F3EFE7'
-      : darkenHex(customCanvasHex, 0.72)
-    : undefined;
 
   const activeSectionCountLabel =
     librarySection === 'duas'
@@ -1403,17 +1386,6 @@ export const DuasView: React.FC<DuasViewProps> = ({
     },
     { id: 'groups', label: 'مجموعات', icon: <Layers className="w-3 h-3 shrink-0" /> },
   ];
-
-  const verseToCustomDua = (v: LibraryVerseItem): CustomDuaItem => ({
-    id: v.id,
-    title: v.surahRef || v.groupLabel,
-    category: v.groupLabel,
-    text: v.text,
-    addedBy: 'المكتبة',
-    addedAt: '',
-    reciteCount: 0,
-    isFavorite: favoriteIdSet.has(v.id),
-  });
 
   const isDarkTheme = state.theme === 'dark';
   const pbrLightAngleDeg = state.calendarPreferences?.pbrLightAngleDeg ?? 45;

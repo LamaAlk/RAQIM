@@ -1,6 +1,5 @@
 import JSZip from 'jszip';
 import { AppState, CommunitySticker } from '../types';
-import { createEmptyTemplateState } from './sampleWeekData';
 import { RaqimSyncedDatasetBundle } from './raqimIndexedDb';
 import { CalendarSticker, loadCalendarStickers } from './stickerStorage';
 
@@ -129,33 +128,6 @@ function safeAssetFilename(name: string, idx: number, ext: string): string {
     .replace(/^_+|_+$/g, '')
     .slice(0, 36);
   return `${clean || `photo_${idx + 1}`}_${idx + 1}.${ext}`;
-}
-
-export function sanitizeAppStateForExport(state?: AppState): AppState {
-  const base = createEmptyTemplateState();
-  const safeTheme = state?.theme === 'dark' ? 'dark' : 'light';
-  return {
-    ...base,
-    page: state?.page || base.page,
-    savedBookmark: state?.savedBookmark,
-    logs: state?.logs || {},
-    theme: safeTheme,
-    duaPreferences: state?.duaPreferences
-      ? {
-          ...base.duaPreferences,
-          ...state.duaPreferences,
-          selectedBackgrounds: (state.duaPreferences.selectedBackgrounds || []).filter(
-            (token) =>
-              !token.startsWith('image:data:') &&
-              !/[A-Za-z]:\\/.test(token) &&
-              !/\/Users\//i.test(token)
-          ),
-        }
-      : base.duaPreferences,
-    calendarPreferences: state?.calendarPreferences
-      ? { ...state.calendarPreferences }
-      : base.calendarPreferences,
-  };
 }
 
 interface BuildModularParams {

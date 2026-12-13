@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import {useState} from 'react';
 import {DeskBook} from '../types';
 type Identity={paper:string;pattern:string;spacing:number;binding:string;sections:{name:string;from:number;to:number;color:string}[]};
 const defaults:Identity={paper:'#f4eedf',pattern:'أسطر',spacing:24,binding:'جلدي',sections:[]};

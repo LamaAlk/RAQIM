@@ -2,7 +2,6 @@ import { useContentFont, fittedTextHeight } from '../utils/contentTypography';
 import React, { useEffect, useRef, useState } from 'react';
 import { MARGIN_LABELS, type ScreenMargins } from '../utils/screenFrame';
 import { createPortal } from 'react-dom';
-import { rotateImageUrl } from '../utils/rotateImage';
 import { ElementStudio, type StudioAdapter } from './ElementStudio';
 import { getBoardStyle, setBoardStyle } from '../utils/boardStyle';
 import { getFx, setFx } from '../utils/surfaceFx';
@@ -23,7 +22,7 @@ import {
   readyTextureFile,
   urlToDataUrl,
 } from '../utils/readyTextures';
-import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, RotateCw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Trees, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Trees, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import {
   AlphaOverlayTargetId,
   CalendarStylePreferences,
@@ -32,7 +31,6 @@ import {
   NotebookPlateShape,
   OutputsSubTab,
   PbrCoverEngineMode,
-  PlansRibbonShape,
   ProjectNotebookData,
   ProjectPlan,
   SavedAtelierPreset,
@@ -328,8 +326,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   const [presetNameInput, setPresetNameInput] = useState<string>('');
   const [presetAccentHex, setPresetAccentHex] = useState<string>('#964112');
   const [presetJustSaved, setPresetJustSaved] = useState<boolean>(false);
-  const [ribbonShapeBusy, setRibbonShapeBusy] = useState<boolean>(false);
-  const ribbonShapeInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [charmBusy, setCharmBusy] = useState<boolean>(false);
@@ -342,20 +338,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
       onUpdateCalPrefs({ plansRibbonCharm: 'custom', plansRibbonCharmImageUrl: processed.dataUrl });
     } finally {
       setCharmBusy(false);
-    }
-  };
-
-  const handleUploadCustomRibbonShape = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setRibbonShapeBusy(true);
-      const processed = await processCustomRibbonShapeFile(file, 38);
-      onUpdateCalPrefs({
-        plansRibbonShape: 'custom',
-        plansRibbonCustomImageUrl: processed.dataUrl,
-      });
-    } finally {
-      setRibbonShapeBusy(false);
     }
   };
 
@@ -990,267 +972,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         return { patternOverlays: next };
       });
     }
-  };
-
-  const PANEL_FITS = [
-    { id: 'contain', label: 'احتوائي', icon: <Scan className="w-3.5 h-3.5" /> },
-    { id: 'repeat', label: 'متكرر', icon: <Repeat className="w-3.5 h-3.5" /> },
-    { id: 'cover', label: 'تغطية', icon: <Maximize className="w-3.5 h-3.5" /> },
-  ] as const;
-  type PanelFit = 'cover' | 'contain' | 'repeat';
-
-  const panelControls = (
-    fit: PanelFit,
-    scale: number,
-    setFit: (f: PanelFit) => void,
-    setScale: (n: number) => void,
-    off: boolean,
-    onRotate?: (dir: 1 | -1) => void,
-    /** Opacity of the picture (0..100) or strength of the texture (10..150). */
-    strength?: { label: string; value: number; min: number; max: number; set: (n: number) => void }
-  ) => (
-    <div
-      className={`flex-1 min-w-0 rounded-md bg-[#FAF9F6] dark:bg-[#23201C] px-1.5 py-0.5 space-y-0.5 transition-opacity ${
-        off ? 'opacity-45 pointer-events-none' : ''
-      }`}
-      aria-disabled={off}
-    >
-      <div className={`grid gap-1 ${onRotate ? 'grid-cols-5' : 'grid-cols-3'}`}>
-        {onRotate &&
-          ([1, -1] as const).map((dir) => (
-            <button
-              key={`rot${dir}`}
-              type="button"
-              onClick={() => onRotate(dir)}
-              title={dir === 1 ? 'تدوير الصورة لليمين' : 'تدوير الصورة لليسار'}
-              aria-label={dir === 1 ? 'تدوير الصورة لليمين' : 'تدوير الصورة لليسار'}
-              className="h-[18px] rounded-md flex items-center justify-center cursor-pointer bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823] [&>svg]:w-3 [&>svg]:h-3"
-            >
-              {dir === 1 ? <RotateCw /> : <RotateCcw />}
-            </button>
-          ))}
-        {PANEL_FITS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFit(f.id)}
-            title={f.label}
-            aria-label={f.label}
-            aria-pressed={fit === f.id}
-            className={`h-[18px] rounded-md flex items-center justify-center cursor-pointer transition-colors [&>svg]:w-3 [&>svg]:h-3 ${
-              fit === f.id
-                ? 'bg-[#1A1917] text-[#FFFFFF] dark:bg-[#C5A572] dark:text-[#141311]'
-                : 'bg-[#FFFFFF] dark:bg-[#191816] text-[#4A4640] dark:text-[#B8B2A6] hover:bg-[#EFECE5] dark:hover:bg-[#2C2823]'
-            }`}
-          >
-            {f.icon}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <label className="flex-1 min-w-0">
-          <span className="flex items-center justify-between text-[9px] leading-tight">
-            <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">{strength ? 'الحجم' : 'تصغير / تكبير الصورة'}</span>
-            <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{scale}%</span>
-          </span>
-          <input
-            type="range"
-            min={25}
-            max={220}
-            step={5}
-            value={scale}
-            onChange={(e) => setScale(Number(e.target.value))}
-            aria-label="تصغير / تكبير الصورة"
-            className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
-          />
-        </label>
-        {strength && (
-          <label className="flex-1 min-w-0">
-            <span className="flex items-center justify-between text-[9px] leading-tight">
-              <span className="font-alexandria font-bold text-[#1A1917] dark:text-[#EAE5DC]">{strength.label}</span>
-              <span className="font-mono font-bold tabular-nums text-[#57534E] dark:text-[#B8B2A6]">{Math.round(strength.value)}%</span>
-            </span>
-            <input
-              type="range"
-              min={strength.min}
-              max={strength.max}
-              step={5}
-              value={strength.value}
-              onChange={(e) => strength.set(Number(e.target.value))}
-              aria-label={strength.label}
-              className="w-full h-1.5 accent-[#8B6F47] cursor-pointer"
-            />
-          </label>
-        )}
-      </div>
-    </div>
-  );
-
-  /** Ready colours for a surface: creams, greys and blacks, and any colour. */
-  const PANEL_COLORS = ['#FBF8F1', '#F4EFE6', '#ECE3D2', '#E2D5BC', '#D6D4D0', '#B9B5AE', '#8C877F', '#57534E', '#2E2B28', '#1A1917', '#0E0D0C'];
-  const panelColors = (target: MaterialTarget) => {
-    const cur = colorOfTarget(target).toUpperCase();
-    return (
-      <span className="flex items-center gap-[3px]" role="group" aria-label="مكتبة الألوان">
-        {PANEL_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setColorOfTarget(target, c)}
-            aria-label={`لون ${c}`}
-            aria-pressed={cur === c}
-            title={c}
-            className={`w-3 h-3 rounded-full border border-black/15 cursor-pointer ${cur === c ? 'ring-2 ring-[#C5A572] ring-offset-1' : ''}`}
-            style={{ backgroundColor: c }}
-          />
-        ))}
-        <label title="أي لون" className="relative w-3 h-3 rounded-full overflow-hidden cursor-pointer border border-black/15 bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]">
-          <input
-            type="color"
-            value={/^#[0-9a-f]{6}$/i.test(cur) ? cur.toLowerCase() : '#ffffff'}
-            onChange={(e) => setColorOfTarget(target, e.target.value)}
-            aria-label="أي لون"
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
-        </label>
-      </span>
-    );
-  };
-
-  const panelSlot = (
-    label: string,
-    url: string | undefined,
-    busy: boolean,
-    onFile: (f: File) => void,
-    onClear: () => void
-  ) => (
-    <div className="shrink-0 flex items-start gap-1">
-      <span className="w-7 text-[10.5px] font-alexandria font-semibold text-[#1A1917] dark:text-[#EAE5DC] leading-none pt-0.5">{label}</span>
-      <div className="relative group w-11 h-11 rounded-lg overflow-hidden">
-        <label
-          title={url ? `تغيير ال${label}` : `رفع ${label}`}
-          className={`w-full h-full flex items-center justify-center cursor-pointer ${
-            url ? 'bg-[#24211D]' : 'bg-[#D6D4D0] dark:bg-[#2D2A25] hover:opacity-90'
-          }`}
-        >
-          {busy ? (
-            <span className="text-[10px] font-mono font-bold text-[#FFFFFF]">...</span>
-          ) : url ? (
-            <img src={url} alt={label} className="w-full h-full object-cover" />
-          ) : (
-            <Plus className="w-5 h-5 text-[#FFFFFF]" />
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) onFile(f);
-            }}
-          />
-        </label>
-        {url && (
-          <button
-            type="button"
-            onClick={onClear}
-            title={`إزالة ال${label}`}
-            aria-label={`إزالة ال${label}`}
-            className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1A1917]/80 text-[#FFFFFF] flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-2.5 h-2.5" />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-
-  /** One surface (a cover or a paper): a picture row and a texture row. */
-  const panelSurface = (target: SahifaBgTarget, surface4k?: TactileSurfaceId) => {
-    const cfg = getTargetBgConfig(target);
-    const overlay = calPrefs.alphaOverlays?.[target];
-    const active4k = surface4k ? uncompressed4kTextures?.[surface4k] : undefined;
-    const picture = active4k?.url || cfg.imageUrl;
-    const drop4k = () => {
-      if (surface4k && active4k && onClear4kTexture) onClear4kTexture(surface4k);
-    };
-    return (
-      <div className="flex-1 min-w-0 divide-y divide-[#D9D5CD] dark:divide-[#2A2722]">
-        <div className="pb-1 flex items-start gap-2">
-          {panelSlot(
-            'صورة',
-            picture,
-            uploadingBgKey === `bg_${target}`,
-            (f) => {
-              // a 4K picture ignores fit and size, so the panel keeps its own picture
-              drop4k();
-              void handleAddGalleryImageForTarget(target, f);
-            },
-            () => {
-              cfg.setImage(undefined);
-              drop4k();
-            }
-          )}
-          {panelControls(
-            cfg.fit,
-            cfg.scalePct,
-            cfg.setFit,
-            cfg.setScale,
-            !cfg.imageUrl,
-            (dir) => {
-              // turn the picture itself a quarter turn
-              if (cfg.imageUrl) void rotateImageUrl(cfg.imageUrl, dir).then((d) => cfg.setImage(d)).catch(() => undefined);
-            },
-            cfg.setOpacity
-              ? {
-                  label: 'الشفافية',
-                  value: Math.round((cfg.opacity ?? 1) * 100),
-                  min: 5,
-                  max: 100,
-                  set: (n: number) => cfg.setOpacity?.(n / 100),
-                }
-              : undefined
-          )}
-        </div>
-        <div className="pt-1 flex items-start gap-2">
-          {panelSlot(
-            'ملمس',
-            overlay?.imageUrl,
-            uploadingBgKey === `tex_${target}`,
-            (f) => void handleTextureOverlayFileSelect(target, f),
-            () => clearTextureOverlay(target)
-          )}
-          {panelControls(
-            overlay?.fit || 'cover',
-            overlay?.scalePct ?? 100,
-            (fit) => updateTextureOverlayField(target, { fit }),
-            (scalePct) => updateTextureOverlayField(target, { scalePct }),
-            !overlay?.imageUrl,
-            (dir) => {
-              const prevMap = calPrefs.alphaOverlays || {};
-              const cur = prevMap[target];
-              if (!cur?.imageUrl) return;
-              void rotateImageUrl(cur.imageUrl, dir)
-                .then((d) =>
-                  onUpdateCalPrefs((latest) => {
-                    const m = latest.alphaOverlays || {};
-                    return m[target] ? { alphaOverlays: { ...m, [target]: { ...m[target]!, imageUrl: d } } } : {};
-                  })
-                )
-                .catch(() => undefined);
-            },
-            {
-              label: 'القوة',
-              value: overlay?.intensity ?? 95,
-              min: 10,
-              max: 150,
-              set: (n: number) => updateTextureOverlayField(target, { intensity: n }),
-            }
-          )}
-        </div>
-      </div>
-    );
   };
 
   const studioAdapter: StudioAdapter = {
@@ -2684,10 +2405,7 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
 
                   {/* Dedicated Plans Ribbon / Bookmark Tab Customizer (شريط الخطط) inside Notebook Design tab */}
                   {designCategory === 'notebook' && (() => {
-                    // there is one strap now, lying in the middle of the book
-                    const activeRibbonShape: PlansRibbonShape = 'gutter';
                     const ribbonScalePct = calPrefs.plansRibbonScalePct ?? 100;
-                    const ribbonShowLabel = calPrefs.plansRibbonShowLabel ?? true;
                     const ribbonColorHex = calPrefs.plansRibbonColorHex || '#B32020';
                     const activeCharm = calPrefs.plansRibbonCharm ?? 'tag';
 
