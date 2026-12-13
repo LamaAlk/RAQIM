@@ -5,8 +5,8 @@ import type { StudioBeam, StudioLampId } from '../scene/StudioBeam';
 import type { BinderRegionLook } from '../scene/BinderAtlas';
 import type { ScreenMargins } from './screenFrame';
 import { materialById, materialTile, type LibraryMaterial } from './materialLibrary';
-import tableWoodHeight from '../assets/textures/table-warm-oak-height.webp';
-import tableWood from '../assets/textures/table-warm-oak.webp';
+import tableWoodHeight from '../assets/textures/table-wood-height.webp';
+import tableWood from '../assets/textures/table-wood.webp';
 import cork from '../assets/textures/cork.webp';
 import corkShade from '../assets/textures/cork-shade.webp';
 import feltLight from '../assets/textures/felt-light.webp';
@@ -129,7 +129,7 @@ export interface PartsState {
 /** Per-part defaults beyond the flat colour: the wall's vignette and the table's oak picture. */
 export const DEFAULT_PART_LOOKS: Partial<Record<PartKey, PartLook>> = {
   wall: { vignette: 12 },
-  table: { img: tableWood, bump: tableWoodHeight, reliefDepth: 26, scale: 56, repeatPattern: { overlap: 18 } },
+  table: { img: tableWood, bump: tableWoodHeight, reliefDepth: 26, scale: 56, repeatPattern: { overlap: 18, mirror: true } },   // her wood: mirrored repeat, edges faded into each other
 };
 
 /** The photos that were the defaults before the high-resolution library: a saved look still carrying

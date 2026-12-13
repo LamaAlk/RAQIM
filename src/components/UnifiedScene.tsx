@@ -4,7 +4,7 @@ import { WindowDaylight, windowLightDefaults, windowSkyOf } from '../scene/Windo
 import { SkyLightControls } from './SkyLightControls';
 import { DeskCameraFields, DeskLensField } from './DeskCameraFields';
 import { projectDeskSurfaces, type DeskBookContent } from '../scene/DeskSurfaceProjection';
-import topWoodUrl from '../assets/textures/table-warm-oak.webp';
+import topWoodUrl from '../assets/textures/table-wood.webp';
 import { DeskPreviewBook } from './DeskPreviewBook';
 import { DeskBookLoading } from './DeskBookLoading';
 import { applyStudioBeam } from '../scene/StudioBeam';
@@ -458,9 +458,10 @@ export function UnifiedScene({cover,content,onBookOptions}:{cover?:PreviewCover;
  const initialTopWood=new THREE.TextureLoader().loadAsync(topWoodUrl).then(map=>{
   if(!alive){map.dispose();return}
   map.colorSpace=THREE.SRGBColorSpace;
-  const aspect=(map.image.width/map.image.height)/(topWoodWidth/topWoodDepth);
-  map.repeat.y=Math.min(1,aspect);
-  map.offset.y=(1-map.repeat.y)/2;
+  // Lama's wood: one picture spans the table's depth and repeats along its length, each copy mirrored so the
+  // grain flows on across the joins
+  map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;
+  map.repeat.set(topWoodWidth/(topWoodDepth*map.image.width/map.image.height),1);
   map.anisotropy=scene.renderer.capabilities.getMaxAnisotropy();
   topWoodMaterial.map=map;
   topWoodMaterial.needsUpdate=true;
