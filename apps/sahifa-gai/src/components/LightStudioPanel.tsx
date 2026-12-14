@@ -1,6 +1,7 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { X, Plus, Trash2, Save, RotateCcw, Sun, Lightbulb, Square, AppWindow, Flashlight, Eye, EyeOff, Map, Download } from 'lucide-react';
 import type { LightStudio, StudioLightKind, StudioLightState, LightSetup } from '../scene/lightStudio';
+import { kelvinToHex as temperature } from '../scene/lightStudio'; 
 
 interface Props { studio: LightStudio | undefined; onClose: () => void }
 type Kind = Exclude<StudioLightKind, 'hemi'>;
@@ -85,9 +86,9 @@ export function LightStudioPanel({studio,onClose}:Props) {
   return <div dir="rtl" className="fixed inset-0 z-40 pointer-events-none text-[#F3E7D3]">
     <div className="pointer-events-auto absolute top-3 left-1/2 -translate-x-1/2 flex gap-1 rounded-xl bg-[#1E1915] border border-[#504438] p-1 shadow-lg max-w-[calc(100vw-24px)]">
       <button className={btn} onClick={onClose}><X size={14}/>إغلاق</button><button className={btn} onClick={()=>setShowMap(v=>!v)}><Map size={14}/>{showMap?'إخفاء المخطط':'المخطط'}</button>
-      <button className={btn+' xl:hidden'} onClick={()=>setMobile(v=>v==='sources'?'properties':'sources')}>{mobile==='sources'?'الخصائص':'المصادر'}</button>
+      <button className={btn+' xl:hidden'} onClick={()=>{setShowMap(false);setMobile(v=>v==='sources'?'properties':'sources');}}>{mobile==='sources'?'الخصائص':'المصادر'}</button>
     </div>
-    <aside className={panel+' absolute right-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(mobile==='sources'?'flex':'hidden xl:flex')}>
+    <aside className={panel+' absolute right-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(!showMap&&mobile==='sources'?'flex':'hidden xl:flex')}>
       <div className="flex justify-between items-center"><strong>LIGHT LAB</strong><button className={btn} onClick={()=>{if(window.confirm('إرجاع جميع مصادر الضوء إلى الأصل؟'))studio.resetAll();}}><RotateCcw size={13}/>الأصل</button></div>
       <h3 className={heading}>استوديوهات الضوء · 05</h3>
       <div className="grid gap-1">{presets.map(p=><button key={p.name} className={btn+' flex-col !items-start text-right'} onClick={()=>applyPreset(p)}><strong dir="ltr">{p.name}</strong><span className="opacity-70">{p.description}</span></button>)}</div>
@@ -99,7 +100,7 @@ export function LightStudioPanel({studio,onClose}:Props) {
       {studio.setups().map(s=><div key={s.name} className="flex gap-1"><button className={btn+' flex-1'} onClick={()=>studio.load(s)}>{s.name}</button><button className={btn} aria-label="حذف الإعداد" onClick={()=>studio.deleteSetup(s.name)}><X size={12}/></button></div>)}
       <button className={btn} onClick={exportSetup}><Download size={14}/>تصدير JSON</button>
     </aside>
-    {showMap&&<section className="pointer-events-auto absolute top-20 left-1/2 -translate-x-1/2 w-[min(420px,calc(100vw-610px))] min-w-[220px] max-xl:top-auto max-xl:bottom-4 max-xl:left-3 max-xl:translate-x-0 max-xl:w-[min(350px,calc(100vw-310px))] max-sm:w-[calc(100vw-24px)] max-sm:z-10 rounded-2xl border border-[#504438] bg-[#14110E]/95 p-2 shadow-xl">
+    {showMap&&<section className="pointer-events-auto absolute top-20 left-1/2 -translate-x-1/2 w-[min(420px,calc(100vw-610px))] min-w-[220px] max-xl:w-[min(440px,calc(100vw-24px))] max-xl:min-w-0 rounded-2xl border border-[#504438] bg-[#14110E]/95 p-2 shadow-xl">
       <div className="flex justify-between items-center text-xs mb-1"><strong>مخطط الضوء · XZ</strong><div className="flex gap-1"><button className={btn} onClick={()=>setZoom(z=>Math.max(.5,z-.25))}>−</button><button className={btn} onClick={()=>setZoom(z=>Math.min(2,z+.25))}>+</button><button className={btn} onClick={()=>setShowMap(false)}><X size={12}/></button></div></div>
       <svg ref={svg} dir="ltr" viewBox={[-w/2,-h/2,w,h].join(' ')} className="block w-full max-h-[28vh] bg-[#171411] rounded-xl touch-none select-none" onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
         <defs><pattern id="studio-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#ffffff" strokeOpacity=".09" strokeWidth=".035"/></pattern></defs>
@@ -111,7 +112,7 @@ export function LightStudioPanel({studio,onClose}:Props) {
           <circle cx={x} cy={z} r={active ? .39 : .31} fill={l.color} stroke={active?'#E8C480':'#111'} strokeWidth=".13" style={{cursor:'grab'}} onPointerDown={e=>begin(e,l.id,'light')}/><text pointerEvents="none" x={x} y={z-.48} fontSize=".43" fill="#F3E7D3" textAnchor="middle">{l.label}</text></g>})}
       </svg><p className="text-[10px] opacity-75 mt-1">اسحب المصدر أو حلقة الهدف. Shift يثبّت الهدف أثناء التحريك. المخروط تمثيلي.</p>
     </section>}
-    <aside className={panel+' absolute left-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(mobile==='properties'?'flex':'hidden xl:flex')}>
+    <aside className={panel+' absolute left-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(!showMap&&mobile==='properties'?'flex':'hidden xl:flex')}>
       <h3 className={heading}>خصائص المصدر المحدد</h3>
       {sel&&<><div className="flex items-center justify-between"><strong className="text-sm">{sel.label}</strong>{!sel.builtIn&&<button className={btn} onClick={()=>{studio.remove(sel.id);setSelected('key')}} aria-label="حذف المصدر"><Trash2 size={14}/></button>}</div>
       <label className="text-xs flex items-center gap-2">اللون <input type="color" value={sel.color} onChange={e=>set({color:e.target.value})}/></label>
@@ -131,4 +132,3 @@ export function LightStudioPanel({studio,onClose}:Props) {
     </aside>
   </div>;
 }
-import { kelvinToHex as temperature } from '../scene/lightStudio';
