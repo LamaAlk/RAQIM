@@ -10,37 +10,41 @@ import { notebook } from './models/notebook.js';
 import { calendar } from './models/calendar.js';
 import { lamp } from './models/lamp.js';
 import { stationery } from './models/stationery.js';
-import { travelersNotebooks } from './models/travelers.js';
 import { addedBooks } from './added.js';
+import { bookShelf } from './shelf.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // past 2× the eye sees no difference
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1b1510);
+scene.background = new THREE.Color(0x0d0a08);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.22;
+scene.environmentIntensity = 0.1;
 pmrem.dispose();
 
-// window light from the front left: the one soft shadow of the room
-const sun = new THREE.DirectionalLight(0xfff2e0, 2.0);
+// a dark, lamp-lit room: one warm pool of light falls on the desk from above and the rest sinks into shadow
+const key = new THREE.SpotLight(0xffc180, 13, 5, Math.PI / 11, .9, 2);
+key.position.set(-.15, 2.35, .75);
+key.target.position.set(-.2, TOP_Y, -.04);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -.0002; key.shadow.normalBias = .02; key.shadow.radius = 4;
+Object.assign(key.shadow.camera, { near: .8, far: 4 });
+// a faint cool fill from the window, no shadow, so the dark parts keep their shape
+const sun = new THREE.DirectionalLight(0xbcd0ff, .12);
 sun.position.set(-1.4, 2.6, 1.6);
 sun.target.position.set(0, TOP_Y, 0);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: .5, far: 6 });
-sun.shadow.bias = -.0002; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xf3e6d2, 0x2a1d14, 0.14));
+scene.add(key, key.target, sun, sun.target, new THREE.HemisphereLight(0xf3e0c8, 0x120c08, 0.03));
 
-scene.add(room(), table(), notebook(), calendar(), lamp(), travelersNotebooks(), stationery());
+scene.add(room(), table(), notebook(), calendar(), lamp(), stationery());
 
 // camera: a little above and in front of the desk, looking down at it
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 30);
@@ -60,11 +64,11 @@ const VIEWS = {
   3: [new THREE.Vector3(0, 1.4, 1.0), new THREE.Vector3(0, 1.4, -.5)],
 };
 let glide = null;
-addEventListener('keydown', (e) => {
-  const v = VIEWS[e.key]; if (!v) return;
-  glide = { from: [camera.position.clone(), controls.target.clone()], to: v, t: 0 };
+function glideTo(position, target) {
+  glide = { from: [camera.position.clone(), controls.target.clone()], to: [position, target], t: 0 };
   wake();
-});
+}
+addEventListener('keydown', (e) => { const v = VIEWS[e.key]; if (v) glideTo(...v); });
 
 // draw on demand
 let frame = 0;
@@ -82,6 +86,7 @@ function draw(now) {
     if (glide.t >= 1) glide = null; else moving = true;
   }
   if (controls.update(dt)) moving = true;
+  if (shelf.update(dt)) moving = true;
   // never under the desk: the eye stays above its surface
   if (camera.position.y < TOP_Y + .06) { camera.position.y = TOP_Y + .06; camera.lookAt(controls.target); }
   renderer.render(scene, camera);
@@ -97,7 +102,8 @@ function resize() {
   camera.aspect = w / h; camera.updateProjectionMatrix();
   wake();
 }
-addedBooks(scene, wake);   // books sent from «مولّد الأغلفة بالمسارات»
+addedBooks(scene, wake);
+const shelf = bookShelf({ scene, camera, canvas, glideTo, wake });   // books sent from «مولّد الأغلفة بالمسارات»
 new ResizeObserver(resize).observe(canvas);
 resize();
 
@@ -121,4 +127,4 @@ addEventListener('pagehide', () => {
   renderer.dispose();
 });
 
-window.__sahifa = { scene, camera, controls, renderer, wake };
+window.__sahifa = { scene, camera, controls, renderer, wake, shelf };
