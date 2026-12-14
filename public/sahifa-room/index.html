@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>غرفة بليندر · three</title>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0c; overflow: hidden; }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+  #tabs { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 5; font: 600 13px Alexandria, sans-serif; }
+  #tabs a { padding: 7px 14px; border-radius: 999px; background: rgba(20,16,12,.78); color: #e9d7bd; text-decoration: none; border: 1px solid rgba(233,215,189,.18); }
+  #tabs a.on { background: #e9d7bd; color: #1b1510; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #e9d7bd; font: 600 14px Alexandria, sans-serif; background: #0c0c0c; transition: opacity .6s; pointer-events: none; }
+  #loading.done { opacity: 0; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="الغرفة من بليندر: الطاولة والدولاب فوقها والنافذة والإضاءة"></canvas>
+<nav id="tabs"><a href="../sahifa-three/">مشهدنا</a><a href="../sahifa-gai/">مشهد قوقل اي اي</a><a class="on" href="./">غرفة بليندر</a></nav>
+<div id="loading">تجهيز الغرفة…</div>
+<script type="module" src="./room.js"></script>
+</body>
+</html>
