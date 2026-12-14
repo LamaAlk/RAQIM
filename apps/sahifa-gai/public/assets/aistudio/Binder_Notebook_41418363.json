@@ -1,0 +1,88 @@
+{
+ "format": "raqim-scan/1",
+ "source": [
+  "binder_notebook_closed"
+ ],
+ "units": "cm",
+ "measured": {
+  "page_cm": [
+   20.2,
+   22.7
+  ],
+  "open": false,
+  "sheets": 0,
+  "sheetsEstimated": false,
+  "caliper_mm": null,
+  "paperBlock_cm": 2.529,
+  "cover_thickness_cm": null,
+  "corner_radius_cm": 8.656,
+  "overall_cm": [
+   20.2,
+   22.7,
+   2.53
+  ],
+  "rings": 0,
+  "zipper": false,
+  "snaps": false,
+  "elastic": false,
+  "hardware_pieces": 0,
+  "strap_pieces": 0,
+  "stitch_pieces": 0
+ },
+ "parts": {
+  "cover": {
+   "area_cm2": 2232.9,
+   "materials": [
+    "binder_notebook"
+   ]
+  }
+ },
+ "materials": {
+  "binder_notebook": {
+   "name": "binder_notebook",
+   "color": [
+    0.6803,
+    0.6284,
+    0.55
+   ],
+   "roughness": null,
+   "metallic": null,
+   "images": [
+    "binder_notebook_diff_8k",
+    "binder_notebook_metal-binder_notebook_rough",
+    "binder_notebook_nor_gl"
+   ],
+   "kind": "cover"
+  }
+ },
+ "colors": {
+  "cover": [
+   0.6803,
+   0.6284,
+   0.55
+  ],
+  "paper": null
+ },
+ "generator": {
+  "product": "BOOK",
+  "pattern": "leather",
+  "cover_type": "pu",
+  "paper": "SCAN",
+  "scan_w": 20.2,
+  "scan_h": 22.7,
+  "thick": "0.2",
+  "pages": 60,
+  "paper_type": "thin",
+  "ring_holes": 0,
+  "spine_type": "sew",
+  "cover_round": 83,
+  "closure": "none",
+  "flap_kind": "none",
+  "pdyn": "thin",
+  "cover_color": [
+   0.6803,
+   0.6284,
+   0.55
+  ]
+ }
+}

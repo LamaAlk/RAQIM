@@ -1,0 +1,164 @@
+{
+ "format": "raqim-scan/1",
+ "source": [
+  "3251611137518",
+  "3251611137519"
+ ],
+ "units": "cm",
+ "measured": {
+  "page_cm": [
+   17.46,
+   33.33
+  ],
+  "open": true,
+  "sheets": 103,
+  "sheetsEstimated": true,
+  "caliper_mm": 0.1,
+  "paperBlock_cm": 3.635,
+  "cover_thickness_cm": null,
+  "corner_radius_cm": 7.423,
+  "overall_cm": [
+   44.7,
+   37.35,
+   9.24
+  ],
+  "rings": 6,
+  "zipper": false,
+  "snaps": false,
+  "elastic": false,
+  "hardware_pieces": 78,
+  "strap_pieces": 0,
+  "stitch_pieces": 0
+ },
+ "parts": {
+  "cover": {
+   "area_cm2": 4137.5,
+   "materials": [
+    "JianE_Mtl_20243251611036314_1.001",
+    "JianE_Mtl_20243251611036314_2.001",
+    "Material.001"
+   ]
+  },
+  "hardware": {
+   "area_cm2": 63.1,
+   "materials": [
+    "Material.007"
+   ]
+  },
+  "paper": {
+   "area_cm2": 5084.1,
+   "materials": [
+    "JianE_Mtl_20243251611036315.001"
+   ]
+  }
+ },
+ "materials": {
+  "JianE_Mtl_20243251611036314_1.001": {
+   "name": "JianE_Mtl_20243251611036314_1.001",
+   "color": [
+    0.6925,
+    0.591,
+    0.5245
+   ],
+   "roughness": null,
+   "metallic": null,
+   "images": [
+    "JJI54556118392",
+    "JJI54556118392.001"
+   ],
+   "kind": "cover"
+  },
+  "JianE_Mtl_20243251611036314_2.001": {
+   "name": "JianE_Mtl_20243251611036314_2.001",
+   "color": [
+    0.6925,
+    0.591,
+    0.5245
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0,
+   "images": [
+    "JJI54556118392"
+   ],
+   "kind": "cover"
+  },
+  "Material.001": {
+   "name": "Material.001",
+   "color": [
+    0.6247,
+    0.6247,
+    0.6247
+   ],
+   "roughness": 0.829,
+   "metallic": 0.0,
+   "images": [],
+   "kind": "cover"
+  },
+  "Material.007": {
+   "name": "Material.007",
+   "color": [
+    0.6829,
+    0.6829,
+    0.6829
+   ],
+   "roughness": 0.34,
+   "metallic": 1.0,
+   "images": [],
+   "kind": "hardware"
+  },
+  "JianE_Mtl_20243251611036315.001": {
+   "name": "JianE_Mtl_20243251611036315.001",
+   "color": [
+    0.9813,
+    0.9768,
+    0.973
+   ],
+   "roughness": 0.813,
+   "metallic": 0.0,
+   "images": [
+    "justeasy.cn_map_20240325160106289",
+    "JJI54551405117"
+   ],
+   "kind": "paper"
+  }
+ },
+ "colors": {
+  "cover": [
+   0.6918,
+   0.5913,
+   0.5255
+  ],
+  "paper": [
+   0.9813,
+   0.9768,
+   0.973
+  ]
+ },
+ "generator": {
+  "product": "BOOK",
+  "pattern": "rings",
+  "cover_type": "pu",
+  "paper": "SCAN",
+  "scan_w": 17.46,
+  "scan_h": 33.33,
+  "thick": "0.2",
+  "pages": 103,
+  "paper_type": "thin",
+  "ring_holes": 6,
+  "spine_type": "sew",
+  "cover_round": 82,
+  "closure": "none",
+  "flap_kind": "none",
+  "pdyn": "ring",
+  "cover_color": [
+   0.6918,
+   0.5913,
+   0.5255
+  ],
+  "paper_color": [
+   0.9813,
+   0.9768,
+   0.973
+  ]
+ }
+}

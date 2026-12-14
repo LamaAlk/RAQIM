@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مراجعنا</title>
+<meta name="claude:search" content="لوحة مراجع مشتركة مقسّمة بتبويبات: مراجع المشاهد (ثنائي وثلاثي الأبعاد)، مراجع العمليات التشغيلية (أفكار الأدوات، أكواد، تأثيرات حركية)، قواعد برمجية، مراجع توضيحية، دليل المستخدم ومراجع الأصول. تلصق صورة أو نصاً ثم تختار القسم الذي ينزل فيه، وكل مرجع بطاقة تُظهر الصورة والعنوان وخمسة أسطر. وClaude يستنتج اسم التقنية أو اللعبة أو النظام لكل مرجع. تشبه لوحة ملاحظات أو مودبورد.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--card:light-dark(#ffffff,#1c2024);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#5b6670,#9aa5ae);--line:light-dark(#c3cad0,#343a40);--red:#e8251a;--black:light-dark(#0b0c0d,#eef1f3);--onblack:light-dark(#ffffff,#0b0c0d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.top{max-width:1240px;margin:0 auto;padding:18px 16px 0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
+h1{margin:0;font-size:36px;line-height:1.05;font-weight:700}
+.sub{margin:4px 0 0;color:var(--mute);font-size:14px}
+.count{margin-inline-start:auto;display:flex;gap:18px;align-items:flex-end}
+.count b{display:block;font:700 30px/1 "Inter Tight",sans-serif}
+.count span{font-size:13px;color:var(--mute)}
+.top{padding-bottom:16px}
+</style>
+<header>
+  <div class="top">
+    <div>
+      <h1>مراجعنا: وين نبغى نوصل</h1>
+      <p class="sub">مساحة بيني وبين Claude نجمع فيها المراجع ونصنّفها.</p>
+    </div>
+    <div class="count" id="count"></div>
+  </div>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:14px 16px 32px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.subs{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:500}
+.chip[aria-pressed=true]{background:var(--black);color:var(--onblack);border-color:var(--black)}
+.dropbox{border:2px dashed var(--red);background:light-dark(#fff5f4,#2a1a19);border-radius:16px;padding:12px;margin-bottom:12px}
+.idle{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.paste{flex:1 1 300px;min-height:96px;border:0;background:transparent;font-size:17px;resize:none;line-height:1.5;padding:6px}
+.pickf{flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 16px;min-height:44px;cursor:pointer;font-weight:700;font-size:14px}
+.pickf input{display:none}
+.pend{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}
+@media(max-width:700px){.pend{grid-template-columns:1fr}}
+.pend .pv{max-height:260px;overflow:auto}
+.pend .f{display:flex;flex-direction:column;gap:8px}
+.pend input,.pend textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;font-size:16px}
+.pend textarea{min-height:64px;resize:vertical}
+.hint{font-weight:700;color:var(--red)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.th{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:4px}
+.th img,.th video{width:100%;height:90px;object-fit:cover;border-radius:7px;display:block}
+.tai{font-size:12px;line-height:1.35;min-height:16px}.tai .wait{color:var(--mute)}
+.tai .k{font:600 11px "Inter Tight",sans-serif;background:var(--panel);border-radius:5px;padding:0 5px}
+.th .x{position:absolute;top:6px;inset-inline-start:6px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;cursor:pointer;font-size:16px;line-height:1}
+.ai{border-inline-start:3px solid var(--red);background:var(--card);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.5}
+.ai b{font-size:16px}
+.ai .k{font:600 12px "Inter Tight",sans-serif;background:var(--panel);border-radius:6px;padding:1px 7px;margin-inline-start:6px}
+.ai.wait{color:var(--mute)}
+.card .ai{padding:5px 8px;font-size:13px}
+.card .ai b{font-size:14px}
+body.pending .tag.sug{background:var(--red);color:#fff;border-style:solid}
+.aibtn{min-height:40px;border:1px solid var(--red);color:var(--red);background:var(--card);border-radius:10px;padding:6px 14px;cursor:pointer;font-weight:700}
+.cancel{align-self:flex-start;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 14px;cursor:pointer}
+.tags{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:14px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-inline-end:14px;border-inline-end:1px solid var(--line)}
+.grp:last-child{border:0}
+.tag{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;min-height:42px;cursor:pointer;font-weight:500;font-size:15px}
+.tag.main{font-weight:700;background:var(--panel)}
+.tag b{font:600 12px "Inter Tight",sans-serif;color:var(--mute);margin-inline-start:6px}
+.tag.on{background:var(--black);color:var(--onblack);border-color:var(--black)}
+.tag.on b{color:inherit;opacity:.7}
+body.pending .tag{border-color:var(--red);border-style:dashed;background:var(--card);color:var(--ink)}
+body.pending .tag:hover{background:var(--red);color:#fff;border-style:solid}
+.paste::placeholder{color:var(--ink);opacity:.75}
+.search{width:min(280px,100%);border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;font-size:16px}
+.exp{border:1px solid var(--black);background:var(--card);border-radius:10px;padding:10px 16px;font-weight:700;min-height:44px;cursor:pointer}
+.add{border:0;background:var(--red);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;min-height:44px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:start;transition:border-color .15s}
+.card:hover{border-color:var(--ink)}
+.card h3{margin:0;font-size:17px;line-height:1.3}
+.card img,.view img,.pv img{display:block;width:100%;border-radius:10px;background:var(--panel);object-fit:contain}
+.card img{max-height:190px;object-fit:cover}
+.card video,.view video,.pv video{display:block;width:100%;max-height:220px;border-radius:10px;background:#000}
+.view video{max-height:60vh}
+pre.code{margin:0;direction:ltr;text-align:left;background:#0b0c0d;color:#e9edf0;border-radius:10px;padding:10px 12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:auto;white-space:pre}
+.card pre.code{max-height:calc(1.5em * 5 + 20px);overflow:hidden}
+.view pre.code{max-height:55vh}
+.card .ex{-webkit-line-clamp:2}
+.kind{font:600 12px "Inter Tight",sans-serif;color:var(--red)}
+.kinds{display:flex;gap:6px;flex-wrap:wrap}
+.kinds button{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700}
+.kinds button[aria-pressed=true]{background:var(--black);color:var(--onblack);border-color:var(--black)}
+.dlg textarea.codein{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left;min-height:180px;tab-size:2}
+.hide{display:none!important}
+.view img{max-height:60vh}
+.pv img{max-height:260px}
+.drop{outline:3px dashed var(--red);outline-offset:-10px}
+.dest{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px}
+.dest button{min-height:52px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;cursor:pointer;text-align:start;font-weight:700}
+.dest button small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.dest button[aria-pressed=true]{background:var(--black);color:var(--onblack);border-color:var(--black)}
+.dest button[aria-pressed=true] small{color:inherit;opacity:.7}
+.pv p{margin:0;white-space:pre-wrap;max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.card p{margin:0;font-size:15px;color:var(--ink);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:auto;padding-top:4px}
+.meta .tag{background:var(--panel);border-radius:6px;padding:1px 8px;color:var(--ink)}
+.meta .who{margin-inline-start:auto}
+.meta .claude{color:var(--red);font-weight:700}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:36px 20px;text-align:center;color:var(--mute)}
+.status{font-size:13px;color:var(--mute);margin:-6px 0 10px}
+</style>
+<main>
+  <section class="dropbox" id="drop">
+    <div id="dropIdle" class="idle">
+      <textarea class="paste" id="paste" rows="3" placeholder="اسحبي أو الصقي هنا: كود، رابط، نص، صورة أو فيديو (Ctrl+V أو ضغطة مطوّلة ← لصق)" aria-label="منطقة السحب واللصق"></textarea>
+      <label class="pickf">أو اختاري ملفاً<input type="file" id="fileIn" accept="image/*,video/*"></label>
+    </div>
+    <div id="dropPend" class="pend hide"></div>
+  </section>
+  <nav class="tags" id="tags" aria-label="الهاشتاقات"></nav>
+  <div class="bar">
+    <input class="search" id="q" type="search" placeholder="ابحث في المراجع…" aria-label="بحث">
+    <button class="add" id="addBtn" type="button">+ مرجع جديد</button>
+    <button class="exp hide" id="htmlBtn" type="button" title="صفحة HTML واحدة فيها كل المراجع والصور والفيديو مضمّنة — تفتح في أي متصفح وترفعينها لأي ذكاء اصطناعي">تنزيل HTML</button>
+    <button class="exp hide" id="expBtn" type="button" title="ملف مضغوط فيه كل المراجع بالصور والفيديو والنصوص، تقدرين ترفعينه لـ Google AI أو أي محادثة">تصدير الكل</button>
+  </div>
+  <p class="status" id="status">يتم التحميل…</p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,94vw);background:var(--card);color:var(--ink);box-shadow:0 30px 80px #0006}
+dialog::backdrop{background:#0008}
+.dlg{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.dlg h2{margin:0;font-size:22px}
+.dlg label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.dlg input,.dlg textarea,.dlg select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
+.dlg textarea{min-height:200px;resize:vertical;line-height:1.6}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 180px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;padding-top:4px}
+.acts button{min-height:44px;border-radius:10px;padding:8px 18px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:var(--card)}
+.acts .primary{background:var(--black);color:var(--onblack);border-color:var(--black)}
+.acts .danger{color:var(--red);border-color:var(--red);margin-inline-start:auto}
+.view p{white-space:pre-wrap;margin:0;font-size:16px}
+.view a{color:var(--red);word-break:break-all}
+</style>
+<dialog id="dlg"><form class="dlg" id="form" method="dialog"></form></dialog>
+
+<script>
+{
+const TABS=[
+ {id:'scenes',name:'مراجع المشاهد',subs:[{id:'scene2d',name:'المشهد ثنائي الأبعاد'},{id:'scene3d',name:'المشهد ثلاثي الأبعاد'}]},
+ {id:'ops',name:'مراجع العمليات التشغيلية',subs:[{id:'tools',name:'أفكار الأدوات'},{id:'code',name:'أكواد'},{id:'motion',name:'التأثيرات الحركية'}]},
+ {id:'rules',name:'قواعد برمجية',subs:[{id:'rules',name:'قواعد برمجية'}]},
+ {id:'explain',name:'مراجع توضيحية',subs:[{id:'explain',name:'مراجع توضيحية'}]},
+ {id:'guide',name:'مراجع دليل المستخدم',subs:[{id:'guide',name:'مراجع دليل المستخدم'}]},
+ {id:'assetsref',name:'مراجع أصول',subs:[{id:'assetsref',name:'مراجع أصول'}]}
+];
+// لكل تبويب رئيسي فيه أقسام فرعية: قسم «عام» باسمه (للمراجع غير المحسومة: ثنائي أو ثلاثي؟)
+const ALLSUB=TABS.flatMap(t=>[...(t.subs.length>1?[{id:t.id,name:t.name+' (عام)',tab:t.id,general:true}]:[]),...t.subs.map(s=>({...s,tab:t.id}))]);
+const tabOfSec=id=>ALLSUB.find(x=>x.id===id)?.tab;
+const KINDS=[{id:'note',name:'ملاحظة'},{id:'code',name:'كود'},{id:'link',name:'رابط'},{id:'image',name:'صورة'},{id:'video',name:'فيديو'}];
+const kindOf=i=>i.kind||(i.videoId?'video':i.imageId?'image':i.code?'code':i.link&&!i.body?'link':'note');
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
+const looksCode=t=>/[{};]|=>|<\/?[a-z][\s\S]*>|^\s*(import|export|const|let|var|function|class|def|#include|SELECT|@media)\b/m.test(t)&&t.split('\n').length>=2;
+const media=(i,cls)=>i.videoId?`<video ${cls||''} controls playsinline preload="metadata" src="/_blob/${encodeURIComponent(i.videoId)}"></video>`:i.imageId?`<img loading="lazy" alt="" src="/_blob/${encodeURIComponent(i.imageId)}">`:'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tab='scenes',sub='scene2d',items=[],db=null,q='';
+try{const h=location.hash.slice(1);const s=ALLSUB.find(x=>x.id===h);if(s){tab=s.tab;sub=s.id}}catch(e){}
+const $=id=>document.getElementById(id);
+
+const tagName=n=>'#'+n.replace(/\s+/g,'_');
+function renderTabs(){
+  $('tags').innerHTML=TABS.map(t=>{const n=items.filter(i=>tabOfSec(i.section)===t.id).length;
+    const mainId=t.subs.length>1?t.id:t.subs[0].id;
+    const main=`<button class="tag main ${sub===mainId&&!pending?'on':''} ${pending&&pending.sug===mainId?'sug':''}" data-t="${t.id}">${tagName(t.name)}<b>${n}</b></button>`;
+    const subs=t.subs.length>1?t.subs.map(x=>`<button class="tag ${x.id===sub?'on':''} ${pending&&pending.sug===x.id?'sug':''}" data-s="${x.id}">${tagName(x.name)}<b>${items.filter(i=>i.section===x.id).length}</b></button>`).join(''):'';
+    return `<div class="grp">${main}${subs}</div>`}).join('');
+  $('count').innerHTML=[['المراجع',items.length],['من لمى',items.filter(i=>i.by!=='claude').length],['من Claude',items.filter(i=>i.by==='claude').length]].map(([l,n])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+}
+function renderGrid(){
+  const gen=ALLSUB.find(x=>x.id===sub)?.general;
+  const list=items.filter(i=>(gen?tabOfSec(i.section)===sub:i.section===sub)&&(!q||(i.title+' '+i.body+' '+(i.tag||'')+' '+(i.code||'')+' '+(i.link||'')+' '+(i.ai?.name||'')+' '+(i.ai?.kind||'')).toLowerCase().includes(q)))
+    .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const sname=ALLSUB.find(s=>s.id===sub).name;
+  $('grid').innerHTML=list.length?list.map(i=>`<article class="card" tabindex="0" data-id="${esc(i.id)}">
+     ${media(i)}
+     <h3>${esc(i.title)}</h3>${aiHtml(i.ai)}${i.body?`<p class="${i.code?'ex':''}">${esc(i.body)}</p>`:''}
+     ${i.code?`<pre class="code">${esc(i.code)}</pre>`:''}
+     ${i.link?`<span class="kind" dir="ltr">↗ ${esc(host(i.link))}</span>`:''}
+     <div class="meta">${i.tag?`<span class="tag">${esc(i.tag)}</span>`:''}<span>${KINDS.find(k=>k.id===kindOf(i)).name}</span><span class="who ${i.by==='claude'?'claude':''}">${i.by==='claude'?'Claude':'لمى'}</span></div></article>`).join('')
+    :`<div class="empty">${q?'لا نتائج لبحثك هنا.':`لا مراجع بعد في «${esc(sname)}». اضغط «+ مرجع جديد» وأضف أول مرجع.`}</div>`;
+}
+function render(){renderTabs();renderGrid();try{history.replaceState(null,'','#'+sub)}catch(e){}}
+
+function openForm(item){
+  const it=item||{section:sub,title:'',body:'',link:'',tag:''};
+  const opts=TABS.map(t=>`<optgroup label="${t.name}">${ALLSUB.filter(x=>x.tab===t.id).map(s=>`<option value="${s.id}" ${s.id===it.section?'selected':''}>${s.name}</option>`).join('')}</optgroup>`).join('');
+  let kind=kindOf(it);
+  $('form').innerHTML=`<h2>${item?'تعديل المرجع':'مرجع جديد'}</h2>
+   <div class="kinds" id="kinds">${KINDS.map(k=>`<button type="button" data-k="${k.id}" aria-pressed="${k.id===kind}">${k.name}</button>`).join('')}</div>
+   <div class="row"><label>القسم<select name="section">${opts}</select></label><label>وسم (اختياري)<input name="tag" value="${esc(it.tag)}" placeholder="مثلاً: آيباد، فيكتور"></label></div>
+   <label>العنوان<input name="title" required value="${esc(it.title)}"></label>
+   <label>الشرح<textarea name="body" style="min-height:90px">${esc(it.body)}</textarea></label>
+   <label data-f="code">الكود<textarea class="codein" name="code" spellcheck="false">${esc(it.code)}</textarea></label>
+   <label data-f="link">الرابط<input name="link" type="url" dir="ltr" value="${esc(it.link)}" placeholder="https://"></label>
+   <label data-f="image">الصورة${it.imageId?' — توجد صورة، اختاري أخرى لاستبدالها':''}<input name="img" type="file" accept="image/*"></label>
+   <label data-f="video">الفيديو${it.videoId?' — يوجد فيديو، اختاري آخر لاستبداله':''}<input name="vid" type="file" accept="video/mp4,video/webm,video/*"></label>
+   <div class="acts"><button class="primary" value="save">حفظ</button><button value="cancel" formnovalidate>إلغاء</button>${item?'<button class="danger" value="del" formnovalidate>حذف</button>':''}</div>`;
+  const showKind=()=>{$('form').querySelectorAll('[data-f]').forEach(el=>el.classList.toggle('hide',!(el.dataset.f===kind||(el.dataset.f==='link'&&kind!=='note'&&kind!=='link'&&it.link))));$('kinds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind))};
+  $('kinds').onclick=e=>{const b=e.target.closest('[data-k]');if(b){kind=b.dataset.k;showKind()}};
+  showKind();
+  $('form').onsubmit=async e=>{
+    e.preventDefault();const v=e.submitter?.value;const d=$('dlg');
+    if(v==='cancel'){d.close();return}
+    if(v==='del'){if(!$('form').dataset.sure){$('form').dataset.sure=1;e.submitter.textContent='اضغط مرة ثانية للتأكيد';return}
+      d.close();await remove(it.id);return}
+    const f=new FormData($('form'));const doc={kind,section:f.get('section'),title:String(f.get('title')||'').trim(),body:String(f.get('body')||''),tag:String(f.get('tag')||'').trim(),link:String(f.get('link')||'').trim(),code:kind==='code'?String(f.get('code')||''):(it.code||''),imageId:it.imageId||'',videoId:it.videoId||''};
+    if(!doc.title)return;d.close();
+    const file=f.get('img');
+    if(kind==='image'&&file&&file.size){const id=await uploadImage(file);if(id)doc.imageId=id}
+    const vf=f.get('vid');
+    if(kind==='video'&&vf&&vf.size){const id=await uploadImage(vf);if(id)doc.videoId=id}
+    await save(it.id,doc,it);
+  };
+  $('dlg').showModal();
+}
+function openView(it){
+  const safeLink=/^https:\/\//.test(it.link||'')?`<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>`:esc(it.link||'');
+  $('form').innerHTML=`<div class="view dlg" style="padding:0"><h2>${esc(it.title)}</h2>
+   <div class="meta" style="margin:0">${it.tag?`<span class="tag">${esc(it.tag)}</span>`:''}<span>${esc(ALLSUB.find(s=>s.id===it.section)?.name)}</span><span class="who ${it.by==='claude'?'claude':''}">${it.by==='claude'?'Claude':'لمى'}</span></div>
+   ${media(it)}
+   <div id="vAi">${aiHtml(it.ai)}</div>
+   ${it.body?`<p>${esc(it.body)}</p>`:''}
+   ${it.code?`<pre class="code">${esc(it.code)}</pre>`:''}
+   ${it.link?`<p>${safeLink}</p>`:''}
+   <div class="acts"><button class="primary" value="edit">تعديل</button><button value="close">إغلاق</button><button value="copy">نسخ</button>${sampler?`<button class="aibtn" value="ai">${it.ai?'أعد الاستنتاج':'ما اسم هذا؟'}</button>`:''}</div></div>`;
+  $('form').onsubmit=async e=>{e.preventDefault();const v=e.submitter?.value;
+    if(v==='edit'){openForm(it);return}
+    if(v==='ai'){e.submitter.disabled=true;$('vAi').innerHTML='<div class="ai wait">Claude يستنتج…</div>';
+      let img=null,isVid=false;
+      try{const mid=it.videoId||it.imageId;if(mid){const r=await fetch('/_blob/'+encodeURIComponent(mid));img=await r.blob();isVid=!!it.videoId}}catch(_){}
+      const a=await inferName({title:it.title,body:it.body,code:it.code||'',link:it.link||'',img,isVid});
+      $('vAi').innerHTML=aiHtml(a);e.submitter.disabled=false;
+      if(a&&!a.error&&db){try{await db.doc('refs/'+it.id).update({ai:{name:a.name,kind:a.kind,explain:a.explain}});it.ai=a}catch(_){}}
+      return}
+    if(v==='copy'){try{await navigator.clipboard.writeText(it.code||[it.title,it.body,it.link].filter(Boolean).join('\n'));e.submitter.textContent='تم النسخ'}catch(_){e.submitter.textContent='تعذّر النسخ'}return}
+    $('dlg').close()};
+  $('dlg').showModal();
+}
+
+async function save(id,doc,old){
+  const now=Date.now();
+  const data={...doc,by:old?.by||'lama',createdAt:old?.createdAt||now,updatedAt:now};
+  if(!db){$('status').textContent='الحفظ غير متاح الآن (سجّلي الدخول ثم أعيدي فتح الصفحة).';return}
+  const docId=id||('r'+now.toString(36)+Math.random().toString(36).slice(2,6));
+  try{await db.doc('refs/'+docId).set(data);if(doc.section!==sub){const s=ALLSUB.find(x=>x.id===doc.section);tab=s.tab;sub=s.id}}
+  catch(e){$('status').textContent='تعذّر الحفظ: ليست لديك صلاحية الكتابة.'}
+}
+async function remove(id){try{await db.doc('refs/'+id).delete()}catch(e){$('status').textContent='تعذّر الحذف.'}}
+
+$('tags').onclick=e=>{const b=e.target.closest('[data-t],[data-s]');if(!b)return;
+  const T=b.dataset.t?TABS.find(t=>t.id===b.dataset.t):null;
+  const dest=b.dataset.s||(T.subs.length>1?T.id:T.subs[0].id);
+  if(pending){placePending(dest);return}
+  if(b.dataset.s){sub=b.dataset.s;tab=ALLSUB.find(x=>x.id===sub).tab}else{tab=b.dataset.t;sub=dest}
+  render()};
+$('grid').onclick=e=>{const c=e.target.closest('.card');if(c)openView(items.find(i=>i.id===c.dataset.id))};
+$('grid').onkeydown=e=>{if(e.key==='Enter'){const c=e.target.closest('.card');if(c)openView(items.find(i=>i.id===c.dataset.id))}};
+$('q').oninput=e=>{q=e.target.value.trim().toLowerCase();renderGrid()};
+$('addBtn').onclick=()=>openForm(null);
+addEventListener('hashchange',()=>{const s=ALLSUB.find(x=>x.id===location.hash.slice(1));if(s&&s.id!==sub){tab=s.tab;sub=s.id;render()}});
+let assets=null;
+async function uploadImage(blob){
+  if(!assets){$('status').style.display='';$('status').textContent='رفع الصور والفيديو متاح لصاحبة الصفحة والمحررين فقط.';return ''}
+  try{$('status').style.display='';$('status').textContent='جارٍ الرفع بالجودة الأصلية…';
+    const r=await assets.upload(blob);$('status').textContent='';$('status').style.display='none';return r.id}
+  catch(e){$('status').style.display='';$('status').textContent='تعذّر الرفع: '+(e&&e.message||'');return ''}
+}
+// ===== Claude يستنتج: ما اسم هذه التقنية / اللعبة / النظام؟ =====
+let sampler=null;
+const SECTION_LIST=()=>ALLSUB.map(x=>`${x.id} = ${x.name}`).join('\n');
+async function videoFrame(file){
+  return new Promise(res=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+    const u=URL.createObjectURL(file);v.src=u;
+    const done=b=>{URL.revokeObjectURL(u);res(b)};
+    v.onloadeddata=()=>{try{v.currentTime=Math.min(1,(v.duration||2)/3)}catch(e){done(null)}};
+    v.onseeked=()=>{try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>done(b),'image/png')}catch(e){done(null)}};
+    v.onerror=()=>done(null);setTimeout(()=>done(null),8000)});
+}
+async function inferName({text='',code='',link='',img=null,isVid=false,title='',body=''}){
+  if(!sampler)return null;
+  const images=[];
+  try{if(img&&(await sampler.limits()).images){const b=isVid?await videoFrame(img):img;if(b)images.push(b)}}catch(e){}
+  const prompt=`أنت تساعد مصممة ومبرمجة تجمع مراجع لتطبيقات تصميم ورسم. انظر إلى المرجع التالي واستنتج ما اسمه المعروف: هل هو تقنية، أو لعبة، أو نظام، أو أداة، أو تأثير حركي، أو أسلوب تصميم؟ أعطِ الاسم الشائع (بالعربية مع الاسم الإنجليزي بين قوسين إن وُجد).
+${title?'العنوان: '+title+'\n':''}${body?'الشرح: '+body+'\n':''}${link?'الرابط: '+link+'\n':''}${text?'النص: '+text.slice(0,4000)+'\n':''}${code?'الكود:\n'+code.slice(0,6000)+'\n':''}${images.length?(isVid?'مرفق إطار من فيديو.':'مرفقة صورة.'):''}
+الأقسام المتاحة:
+${SECTION_LIST()}
+أجب بـ JSON فقط بهذا الشكل: {"name":"الاسم","kind":"تقنية|لعبة|نظام|أداة|تأثير حركي|أسلوب|أخرى","explain":"جملة أو جملتان بالعربية: ما هو وكيف يعمل","title":"عنوان قصير مقترح","section":"معرّف القسم الأنسب من القائمة"}`;
+  try{const v=await sampler.json(prompt,{images,modelTier:'default'});
+    if(!v||typeof v!=='object')return null;
+    return {name:String(v.name||'').slice(0,160),kind:String(v.kind||'').slice(0,30),explain:String(v.explain||'').slice(0,600),title:String(v.title||'').slice(0,100),section:ALLSUB.some(x=>x.id===v.section)?v.section:''};
+  }catch(e){return {error:e&&e.code==='rate_limited'?'الطلبات كثيرة، جرّبي بعد قليل':'تعذّر الاستنتاج'}}
+}
+const aiHtml=a=>!a?'':a.error?`<div class="ai wait">${esc(a.error)}</div>`:`<div class="ai"><b>${esc(a.name)}</b>${a.kind?`<span class="k">${esc(a.kind)}</span>`:''}${a.explain?`<div>${esc(a.explain)}</div>`:''}</div>`;
+
+// لصق أولاً ثم اختيار المكان: صورة أو نص
+let pending=null;
+// لصق أو سحب في المربع العلوي ← معاينة ← الهاشتاق يوزّعه
+function openPlace({files=[],text=''}){
+  // لصق صور/فيديو فوق صور معلّقة = إضافة لنفس الدفعة
+  if(pending&&pending.media.length&&files.length&&!text.trim()){addMedia(files);return}
+  clearPending();
+  const t=(text||'').trim();
+  const kind=files.length?'media':/^https?:\/\/\S+$/.test(t)?'link':looksCode(text)?'code':'note';
+  const firstLine=t.split('\n')[0].slice(0,80);
+  pending={media:[],text,t,kind};
+  $('dropIdle').classList.add('hide');
+  const P=$('dropPend');P.classList.remove('hide');
+  if(kind==='media'){
+    P.innerHTML=`<div class="pv"><div class="thumbs" id="pThumbs"></div></div>
+     <div class="f"><span class="kind" id="pCount"></span>
+      <textarea id="pBody" placeholder="شرح مشترك (اختياري) — كل صورة تُحفظ مرجعاً مستقلاً"></textarea>
+      <span class="hint">↓ اضغطي الهاشتاق تحت لتوزيعها كلها (محتارة؟ #مراجع_المشاهد عام)</span>
+      <span style="font-size:13px;color:var(--mute)">تقدرين تلصقين صوراً أكثر وتنضاف هنا.</span>
+      <button class="cancel" type="button" id="pCancel">إلغاء</button></div>`;
+    $('pCancel').onclick=clearPending;
+    document.body.classList.add('pending');renderTabs();
+    addMedia(files);
+    return;
+  }
+  P.innerHTML=`<div class="pv">${kind==='code'?`<pre class="code">${esc(text)}</pre>`:`<p>${esc(text)}</p>`}</div>
+   <div class="f"><span class="kind">${KINDS.find(k=>k.id===kind).name}</span>
+    <input id="pTitle" placeholder="العنوان" value="${esc(kind==='code'||kind==='link'?'':firstLine)}">
+    ${kind==='note'?'':'<textarea id="pBody" placeholder="الشرح (اختياري)"></textarea>'}
+    <div id="pAi">${sampler?'<div class="ai wait">Claude يستنتج اسم التقنية / اللعبة / النظام…</div>':''}</div>
+    <span class="hint">↓ اضغطي الهاشتاق تحت لتوزيعه في مكانه</span>
+    <button class="cancel" type="button" id="pCancel">إلغاء</button></div>`;
+  $('pCancel').onclick=clearPending;
+  document.body.classList.add('pending');renderTabs();
+  setTimeout(()=>{const ti=$('pTitle');if(ti&&!ti.value)ti.focus()},50);
+  const me=pending;
+  if(sampler)inferName({text:kind==='note'?text:'',code:kind==='code'?text:'',link:kind==='link'?t:''}).then(a=>{
+    if(pending!==me||!a)return;
+    me.ai=a.error?null:a;
+    $('pAi').innerHTML=aiHtml(a);
+    const ti=$('pTitle');if(ti&&!ti.value&&a.title)ti.value=a.title;
+    if(a.section){me.sug=a.section;renderTabs()}
+  });
+}
+function addMedia(files){
+  const me=pending;if(!me)return;
+  for(const f of files){
+    const m={file:f,isVid:f.type.startsWith('video/'),url:URL.createObjectURL(f),ai:null,n:me.media.length+1};
+    me.media.push(m);
+    const box=document.createElement('div');box.className='th';
+    box.innerHTML=(m.isVid?`<video muted playsinline src="${m.url}"></video>`:`<img alt="" src="${m.url}">`)+`<div class="tai">${sampler?'<span class="wait">يستنتج…</span>':''}</div><button type="button" class="x" aria-label="إزالة">×</button>`;
+    box.querySelector('.x').onclick=()=>{URL.revokeObjectURL(m.url);me.media=me.media.filter(x=>x!==m);box.remove();upd();if(!me.media.length)clearPending()};
+    $('pThumbs').appendChild(box);
+    if(sampler)inferName({img:f,isVid:m.isVid}).then(a=>{if(!a)return;
+      m.ai=a.error?null:a;
+      const el=box.querySelector('.tai');
+      el.innerHTML=a.error?`<span class="wait">${esc(a.error)}</span>`:`<b>${esc(a.name)}</b>${a.kind?` <span class="k">${esc(a.kind)}</span>`:''}`;
+      if(a.explain)el.title=a.explain;
+      // اقتراح القسم: إذا اتفقت كل الصور على قسم واحد
+      const secs=[...new Set(me.media.filter(x=>x.ai&&x.ai.section).map(x=>x.ai.section))];
+      me.sug=secs.length===1?secs[0]:(secs.length>1&&secs.every(x=>tabOfSec(x)===tabOfSec(secs[0]))?tabOfSec(secs[0]):'');
+      if(TABS.find(t=>t.id===me.sug)?.subs.length===1)me.sug=TABS.find(t=>t.id===me.sug).subs[0].id;
+      renderTabs();
+    });
+  }
+  const upd=()=>{const c=$('pCount');if(c)c.textContent=`${me.media.length} ${me.media.some(x=>x.isVid)?'ملف':'صورة'}`};
+  upd();
+}
+function clearPending(){
+  if(pending)for(const m of pending.media||[])URL.revokeObjectURL(m.url);
+  pending=null;document.body.classList.remove('pending');
+  $('dropPend').classList.add('hide');$('dropPend').innerHTML='';$('dropIdle').classList.remove('hide');
+  renderTabs();
+}
+async function placePending(dest){
+  const p=pending;if(!p)return;
+  pending=null;
+  const shared=$('pBody')?.value||'';
+  const titleIn=($('pTitle')?.value||'').trim();
+  document.body.classList.remove('pending');$('dropPend').classList.add('hide');$('dropPend').innerHTML='';$('dropIdle').classList.remove('hide');
+  sub=dest;tab=tabOfSec(dest);render();
+  const aiOf=a=>a?{name:a.name,kind:a.kind,explain:a.explain}:null;
+  if(p.kind==='media'){
+    for(const m of p.media){
+      const doc={kind:m.isVid?'video':'image',section:dest,title:(m.ai&&(m.ai.title||m.ai.name))||(m.isVid?'فيديو مرجعي ':'صورة مرجعية ')+m.n,body:shared,tag:'',link:'',code:'',imageId:'',videoId:'',ai:aiOf(m.ai)};
+      const id=await uploadImage(m.file);if(id){if(m.isVid)doc.videoId=id;else doc.imageId=id}
+      URL.revokeObjectURL(m.url);
+      await save(null,doc,null);
+      await new Promise(r=>setTimeout(r,60));
+    }
+  }else{
+    const title=titleIn||(p.kind==='code'?'كود':p.kind==='link'?(host(p.t)||'رابط'):'مرجع');
+    const body=p.kind==='note'?p.text:shared;
+    await save(null,{kind:p.kind,section:dest,title,body,tag:'',link:p.kind==='link'?p.t:'',code:p.kind==='code'?p.text:'',imageId:'',videoId:'',ai:aiOf(p.ai)},null);
+  }
+  render();
+}
+function fromClipboard(dt){
+  const ok=f=>f.type.startsWith('image/')||f.type.startsWith('video/');
+  const files=[...(dt?.files||[])].filter(ok);
+  if(!files.length)for(const it of dt?.items||[])if(it.kind==='file'&&(it.type.startsWith('image/')||it.type.startsWith('video/'))){const f=it.getAsFile();if(f)files.push(f)}
+  const text=dt?.getData?.('text/plain')||'';
+  return {files,text};
+}
+document.addEventListener('paste',e=>{
+  if($('dlg').open)return;
+  const t=e.target;
+  if(t!==$('paste')&&t.closest&&t.closest('input,textarea'))return;
+  if(pending&&t!==$('paste')&&!(pending.media&&pending.media.length))return;
+  const c=fromClipboard(e.clipboardData);
+  if(!c.files.length&&!c.text.trim())return;
+  e.preventDefault();$('paste').value='';$('paste').blur();openPlace(c);
+});
+$('fileIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openPlace({files:[f],text:''})};
+$('paste').oninput=()=>{const v=$('paste').value;if(v.trim()){$('paste').value='';openPlace({files:[],text:v})}};
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');const c=fromClipboard(e.dataTransfer);if(c.files.length||c.text.trim())openPlace(c)});
+
+// ===== تصدير الكل: ملف مضغوط (نصوص + صور + فيديو) لأي ذكاء اصطناعي آخر =====
+let downloads=null;
+const loadJSZip=()=>window.JSZip?Promise.resolve(window.JSZip):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res(window.JSZip);sc.onerror=rej;document.head.appendChild(sc)});
+const extOf=t=>({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'}[t]||'bin');
+async function exportAll(){
+  const btn=$('expBtn');if(!downloads)return;
+  btn.disabled=true;const old=btn.textContent;
+  try{
+    btn.textContent='يجهّز…';
+    const JSZip=await loadJSZip();const zip=new JSZip();
+    const secName=id=>ALLSUB.find(x=>x.id===id)?.name||id;
+    const order=ALLSUB.map(x=>x.id);
+    const list=[...items].sort((a,b)=>(order.indexOf(a.section)-order.indexOf(b.section))||((a.createdAt||0)-(b.createdAt||0)));
+    let md=`# مراجعنا — وين نبغى نوصل\n\nتصدير ${new Date().toLocaleString('ar')} · ${list.length} مرجعاً.\n\nهذا الملف يجمع مراجع مشروعي مصنّفة بالأقسام. كل مرجع فيه: العنوان، نوعه، اسم التقنية/اللعبة/النظام المستنتج، الشرح، والكود أو الرابط، والصورة أو الفيديو في مجلد media. القواعد البرمجية في قسم «قواعد برمجية» يجب الالتزام بها.\n`;
+    let cur='',n=0;const json=[];
+    for(const i of list){
+      if(i.section!==cur){cur=i.section;md+=`\n## ${secName(cur)}\n`}
+      n++;const num=String(n).padStart(3,'0');let mediaPath='';
+      const mid=i.videoId||i.imageId;
+      if(mid){btn.textContent=`يجهّز ${n}/${list.length}…`;
+        try{const r=await fetch('/_blob/'+encodeURIComponent(mid));const b=await r.blob();
+          mediaPath=`media/${num}-${cur}.${extOf(b.type)}`;zip.file(mediaPath,b)}catch(e){}}
+      md+=`\n### ${num}. ${i.title}\n`;
+      md+=`- النوع: ${KINDS.find(k=>k.id===kindOf(i))?.name||''}${i.tag?` · وسم: ${i.tag}`:''}\n`;
+      if(i.ai&&i.ai.name)md+=`- الاسم المستنتج: **${i.ai.name}**${i.ai.kind?` (${i.ai.kind})`:''}\n${i.ai.explain?`- عنه: ${i.ai.explain}\n`:''}`;
+      if(mediaPath)md+=`- ${i.videoId?'الفيديو':'الصورة'}: ${mediaPath}\n${i.imageId?`\n![](${mediaPath})\n`:''}`;
+      if(i.link)md+=`- الرابط: ${i.link}\n`;
+      if(i.body)md+=`\n${i.body}\n`;
+      if(i.code)md+=`\n\`\`\`\n${i.code}\n\`\`\`\n`;
+      json.push({n:num,section:cur,sectionName:secName(cur),title:i.title,kind:kindOf(i),tag:i.tag||'',ai:i.ai||null,body:i.body||'',code:i.code||'',link:i.link||'',media:mediaPath||'',by:i.by});
+    }
+    zip.file('references.md',md);
+    zip.file('references.json',JSON.stringify(json,null,2));
+    btn.textContent='يضغط الملف…';
+    const blob=await zip.generateAsync({type:'blob'});
+    btn.textContent='بانتظار موافقتك…';
+    await downloads.save({filename:'maraji3na-references.zip',data:blob});
+    btn.textContent='تم التصدير';setTimeout(()=>{btn.textContent=old},2500);
+  }catch(e){btn.textContent=e&&e.code==='declined'?old:'تعذّر التصدير';setTimeout(()=>{btn.textContent=old},2500)}
+  finally{btn.disabled=false}
+}
+$('expBtn').onclick=exportAll;
+
+// ===== تنزيل HTML: ملف واحد كل شيء مضمّن فيه =====
+const toDataUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function exportHtml(){
+  const btn=$('htmlBtn');if(!downloads)return;
+  btn.disabled=true;const old=btn.textContent;
+  try{
+    const secName=id=>ALLSUB.find(x=>x.id===id)?.name||id;
+    const order=ALLSUB.map(x=>x.id);
+    const list=[...items].sort((a,b)=>(order.indexOf(a.section)-order.indexOf(b.section))||((a.createdAt||0)-(b.createdAt||0)));
+    let body='',cur='',n=0;const toc=[];
+    for(const i of list){
+      if(i.section!==cur){if(cur)body+='</div>';cur=i.section;toc.push(cur);body+=`<h2 id="${esc(cur)}">${esc(secName(cur))}</h2><div class="g">`}
+      n++;
+      let media='';const mid=i.videoId||i.imageId;
+      if(mid){btn.textContent=`يجهّز ${n}/${list.length}…`;
+        try{const r=await fetch('/_blob/'+encodeURIComponent(mid));const b=await r.blob();const u=await toDataUrl(b);
+          media=i.videoId?`<video controls playsinline preload="metadata" src="${u}"></video>`:`<img alt="${esc(i.title)}" src="${u}">`}catch(e){}}
+      const k=KINDS.find(x=>x.id===kindOf(i))?.name||'';
+      body+=`<article><div class="n">${n} · ${esc(k)}${i.tag?' · '+esc(i.tag):''}</div>${media}<h3>${esc(i.title)}</h3>`
+        +(i.ai&&i.ai.name?`<div class="ai"><b>${esc(i.ai.name)}</b>${i.ai.kind?` <span>${esc(i.ai.kind)}</span>`:''}${i.ai.explain?`<p>${esc(i.ai.explain)}</p>`:''}</div>`:'')
+        +(i.body?`<p>${esc(i.body)}</p>`:'')
+        +(i.code?`<pre>${esc(i.code)}</pre>`:'')
+        +(/^https:\/\//.test(i.link||'')?`<p><a href="${esc(i.link)}">${esc(i.link)}</a></p>`:i.link?`<p>${esc(i.link)}</p>`:'')
+        +`</article>`;
+    }
+    if(cur)body+='</div>';
+    const nav=toc.map(id=>`<a href="#${esc(id)}">${esc(secName(id))}</a>`).join('');
+    const html=`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مراجعنا — وين نبغى نوصل</title>
+<style>body{margin:0;background:#fff;color:#0b0c0d;font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif}header{background:#d5dbe0;padding:20px 16px}h1{margin:0;font-size:32px}header p{margin:6px 0 0;color:#444}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}nav a{background:#fff;border-radius:999px;padding:4px 12px;color:#0b0c0d;text-decoration:none;font-weight:600}main{max-width:1240px;margin:0 auto;padding:8px 16px 40px}h2{border-bottom:3px solid #e8251a;padding-bottom:4px;margin-top:32px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}article{border:1px solid #c3cad0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}article img,article video{width:100%;border-radius:10px;display:block;background:#eee}h3{margin:0;font-size:17px}.n{font-size:12px;color:#e8251a;font-weight:700}.ai{border-inline-start:3px solid #e8251a;background:#f5f6f7;border-radius:8px;padding:6px 10px;font-size:14px}.ai span{font-size:12px;background:#d5dbe0;border-radius:5px;padding:0 6px}.ai p{margin:4px 0 0}article>p{margin:0;white-space:pre-wrap}pre{direction:ltr;text-align:left;background:#0b0c0d;color:#e9edf0;border-radius:10px;padding:10px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}a{color:#e8251a;word-break:break-all}</style></head>
+<body><header><h1>مراجعنا — وين نبغى نوصل</h1><p>مراجع مشروعي مصنّفة بالأقسام (${list.length} مرجعاً). لكل مرجع: الصورة أو الفيديو، العنوان، الاسم المستنتج للتقنية/اللعبة/النظام، الشرح، والكود أو الرابط. القواعد في قسم «قواعد برمجية» يجب الالتزام بها.</p><nav>${nav}</nav></header><main>${body}</main></body></html>`;
+    btn.textContent='بانتظار موافقتك…';
+    await downloads.save({filename:'maraji3na-references.html',data:new Blob([html],{type:'text/html'})});
+    btn.textContent='تم التنزيل';setTimeout(()=>{btn.textContent=old},2500);
+  }catch(e){btn.textContent=e&&e.code==='declined'?old:'تعذّر التنزيل';setTimeout(()=>{btn.textContent=old},2500)}
+  finally{btn.disabled=false}
+}
+$('htmlBtn').onclick=exportHtml;
+
+render();
+
+const timer=setTimeout(()=>{$('status').textContent='التحميل يتأخر… تأكدي من تسجيل الدخول.'},10000);
+(async()=>{
+  const api=window.claude?await window.claude.use('db'):null;
+  if(!api){clearTimeout(timer);$('status').textContent='التخزين المشترك غير متاح في هذا العرض.';return}
+  db=api;
+  window.claude.use('assets').then(a=>{assets=a}).catch(()=>{});
+  window.claude.use('sample').then(sm=>{sampler=sm;renderGrid()}).catch(()=>{});
+  window.claude.use('downloads').then(d=>{downloads=d;if(d){$('expBtn').classList.remove('hide');$('htmlBtn').classList.remove('hide')}}).catch(()=>{});
+  db.collection('refs').onSnapshot(snap=>{
+    clearTimeout(timer);
+    items=snap.docs.map(d=>({id:d.id,...d.data()}));
+    $('status').textContent=items.length?'':'';
+    $('status').style.display=items.length?'none':'';
+    if(!items.length)$('status').textContent='لا مراجع محفوظة بعد.';
+    render();
+  },err=>{clearTimeout(timer);$('status').textContent='تعذّر تحميل المراجع.'});
+})();
+}
+</script>
+</body>
+</html>

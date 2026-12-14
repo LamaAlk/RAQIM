@@ -28,15 +28,15 @@ import ribbedFolioUrl from '../assets/images/ribbed_folio_cloth_tex_179720159628
 import cottonPaperUrl from '../assets/images/paper_cotton_ash_tex_1797201596292.jpg';
 
 // User-supplied real baked leather binder UV texture atlas & artisan leather/paper maps (/public/assets/aistudio/)
-const USER_LEATHER_ATLAS_URL = import.meta.env.BASE_URL + 'assets/aistudio/Gemini_Generated_Image_9fyd6o9fyd6o9fyd_1c95c169.jfif';
-const USER_COTTON_FLECK_PAPER_URL = import.meta.env.BASE_URL + 'assets/aistudio/image_bef0f9a4.png';
-const USER_SPECKLED_KRAFT_PAPER_URL = import.meta.env.BASE_URL + 'assets/aistudio/image_99a4b8e6.png';
-const USER_WRINKLED_LEATHER_HEIGHT_URL = import.meta.env.BASE_URL + 'assets/aistudio/60e6f202c1f5af6c4a1dafc919aedfdd_29039268.jpg';
-const USER_CROC_LEATHER_HEIGHT_URL = import.meta.env.BASE_URL + 'assets/aistudio/6b7efafb67bd3493177493ded90b7dab_f5686f27.jpg';
-const USER_HORNBACK_HEIGHT_URL = import.meta.env.BASE_URL + 'assets/aistudio/9d7d9c56947224f09b5fd43f16552111_e3a1c9b0.jpg';
-const USER_PONY_COWHIDE_URL = import.meta.env.BASE_URL + 'assets/aistudio/_______3__d55ed39a.png';
-const USER_PONY_ZEBRA_URL = import.meta.env.BASE_URL + 'assets/aistudio/bf3f6d0d540be52aca7711f5dc145357_23edf695.jpg';
-const USER_PONY_DALMATIAN_URL = import.meta.env.BASE_URL + 'assets/aistudio/3ddad0c5bb352f899f2a3de52fff457a_5bc9cb8a.jpg';
+const USER_LEATHER_ATLAS_URL = '/assets/aistudio/Gemini_Generated_Image_9fyd6o9fyd6o9fyd_1c95c169.jfif';
+const USER_COTTON_FLECK_PAPER_URL = '/assets/aistudio/image_bef0f9a4.png';
+const USER_SPECKLED_KRAFT_PAPER_URL = '/assets/aistudio/image_99a4b8e6.png';
+const USER_WRINKLED_LEATHER_HEIGHT_URL = '/assets/aistudio/60e6f202c1f5af6c4a1dafc919aedfdd_29039268.jpg';
+const USER_CROC_LEATHER_HEIGHT_URL = '/assets/aistudio/6b7efafb67bd3493177493ded90b7dab_f5686f27.jpg';
+const USER_HORNBACK_HEIGHT_URL = '/assets/aistudio/9d7d9c56947224f09b5fd43f16552111_e3a1c9b0.jpg';
+const USER_PONY_COWHIDE_URL = '/assets/aistudio/_______3__d55ed39a.png';
+const USER_PONY_ZEBRA_URL = '/assets/aistudio/bf3f6d0d540be52aca7711f5dc145357_23edf695.jpg';
+const USER_PONY_DALMATIAN_URL = '/assets/aistudio/3ddad0c5bb352f899f2a3de52fff457a_5bc9cb8a.jpg';
 
 export interface PhotoPBRMaterialBinding {
   dispose: () => void;
