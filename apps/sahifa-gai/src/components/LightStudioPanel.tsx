@@ -20,7 +20,7 @@ const references = [
   { name: 'القمر', kelvin: 4100, value: 0.32, unit: 'lx' },
 ] as const;
 const presets: { name: string; description: string; lights: {kind: Kind; position: V3; target: V3; intensity: number; kelvin: number; width?: number; height?: number; angle?: number }[] }[] = [
-  {name:'01 · Cove', description:'شريط واسع غير مباشر تمثيلي', lights:[{kind:'softbox',position:[0,3.7,-2.5],target:[0,0,0.1],intensity:3,kelvin:3000,width:7,height:.35}]},
+  {name:'01 · Cove', description:'محاكاة شريط مخفي بمصدر مساحي مباشر', lights:[{kind:'softbox',position:[0,3.7,-2.5],target:[0,0,0.1],intensity:3,kelvin:3000,width:7,height:.35}]},
   {name:'02 · Spot', description:'ثلاثة كشّافات موجهة', lights:[{kind:'spot',position:[-3,4,1],target:[-2,0,.1],intensity:35,kelvin:3500,angle:28},{kind:'spot',position:[0,4,1],target:[0,0,.1],intensity:35,kelvin:3500,angle:28},{kind:'spot',position:[3,4,1],target:[2,0,.1],intensity:35,kelvin:3500,angle:28}]},
   {name:'03 · Daylight', description:'نافذة جانبية وشمس',lights:[{kind:'window',position:[-5,3,0],target:[0,0,.1],intensity:4,kelvin:6500,width:3,height:3},{kind:'sun',position:[-6,9,4],target:[0,0,.1],intensity:1.2,kelvin:5778}]},
   {name:'04 · Softbox', description:'مصدر رئيسي وتعبئة ناعمة', lights:[{kind:'softbox',position:[-3,4,3],target:[0,0,.1],intensity:5,kelvin:5600,width:2,height:2},{kind:'softbox',position:[4,3,1],target:[0,0,.1],intensity:1.5,kelvin:5600,width:2,height:2}]},
@@ -34,7 +34,7 @@ function NumberField({ label,value,onChange,min,max,step=0.1,unit }: { label:str
   const change = (raw:string) => { if(raw.trim()==='') return; const v=Number(raw); if(Number.isFinite(v)) onChange(Math.min(max,Math.max(min,v))); };
   return <label className="flex flex-col gap-1 text-xs text-[#D8CBB8]"><span>{label} {unit && <span className="opacity-60">({unit})</span>}</span><div className="flex gap-2 items-center"><input aria-label={label} type="range" min={min} max={max} step={step} value={Math.max(min,Math.min(max,value))} onChange={e=>change(e.target.value)} className="min-w-0 flex-1 accent-[#C9A356]"/><input aria-label={label+' رقم'} dir="ltr" type="number" min={min} max={max} step={step} value={+value.toFixed(3)} onChange={e=>change(e.target.value)} className={input+' w-[82px]'}/></div></label>;
 }
-const VIEW={x0:-12,z0:-10,w:24,h:20};
+const VIEW={w:24,h:20};
 const project=(p:V3)=>[p[0],p[2]] as const;
 
 export function LightStudioPanel({studio,onClose}:Props) {
