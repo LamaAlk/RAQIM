@@ -6598,6 +6598,7 @@ function mvHybridPose(v, q) {
 const BN = { SEG: 30, IN: 0.18, OUT: 0.05, TURN: 0.09 };
 function mvPageTex(kind, num, o) {
   const W = 512, H = Math.round(512 * o.h / o.w), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  if (o.mirror) { g.translate(W, 0); g.scale(-1, 1); }   // the mirrored (Arabic) book shows its pictures the right way round
   if (kind === 'cover' || kind === 'backcover') { g.fillStyle = o.cover; g.fillRect(0, 0, W, H);
     const gr = g.createRadialGradient(W * 0.3, H * 0.2, 10, W * 0.3, H * 0.2, W); gr.addColorStop(0, '#ffffff26'); gr.addColorStop(1, '#00000030'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#f3e3c466'; g.lineWidth = 4; g.strokeRect(W * 0.07, H * 0.07, W * 0.86, H * 0.86);
@@ -6610,7 +6611,7 @@ function mvPageTex(kind, num, o) {
 }
 function mvBones() {
   mvBonesOff(); const p = mvParams(), [Wp, Hp] = BD.PAPER[p.paper] || [17.6, 25], sheets = Math.min(40, Math.max(1, Math.round(p.pages))), N = sheets + 2, D = Math.max(0.02, (BD.buildState(p).c || 0.015) * 1.2);
-  const o = Object.assign(mvFbOpts(), { w: Wp, h: Hp, k: 1 }); o.lines = o.lines ? BD.linesSpec(p).spacing_cm : 0; o.top = p.line_top || 0; o.bot = p.line_bottom || 0;
+  const o = Object.assign(mvFbOpts(), { w: Wp, h: Hp, k: 1 }); o.lines = o.lines ? BD.linesSpec(p).spacing_cm : 0; o.mirror = p.direction !== 'ltr'; o.top = p.line_top || 0; o.bot = p.line_bottom || 0;
   const SW = Wp / BN.SEG, geo = new THREE.BoxGeometry(Wp, Hp, D, BN.SEG, 2); geo.translate(Wp / 2, 0, 0);
   const P = geo.attributes.position, si = [], sw = [];
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), b = Math.max(0, Math.min(BN.SEG - 1, Math.floor(x / SW))), w = Math.min(1, (x - b * SW) / SW); si.push(b, b + 1, 0, 0); sw.push(1 - w, w, 0, 0); }
