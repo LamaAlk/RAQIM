@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { texture, canvasTexture, FONT } from '../materials.js';
 
-const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8b26a, metalness: 1, roughness: .26 });
+export const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8b26a, metalness: 1, roughness: .26 });
 const SILVER = new THREE.MeshStandardMaterial({ color: 0xd9d9dc, metalness: 1, roughness: .2 });
 GOLD.userData.shared = SILVER.userData.shared = true;
 
@@ -296,7 +296,7 @@ function bandLoop({ xs, x1, z, e, steps, ring, xr }) {
 }
 
 /** A pink stitched-leather heart on a tab, hung by a clasp from the spine ring at `at`; it lies on the desk beside the spine. */
-function heartCharm(at, metal) {
+export function heartCharm(at, metal) {
   const g = new THREE.Group();
   const heart = (s) => {
     const sh = new THREE.Shape();

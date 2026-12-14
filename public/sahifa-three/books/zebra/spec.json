@@ -1,0 +1,31 @@
+{
+  "type": "soft_leather_journal",
+  "id": "book_zebra",
+  "name": "دفتر الزيبرا",
+  "subtitle": "A6 · ١٠٠ ورقة قطنية",
+  "skin": "pony_zebra",
+  "layout": "band_wrap",
+  "size": "A6",
+  "totalSheets": 100,
+  "dimensions": {
+    "width": 0.78,
+    "depth": 1.06,
+    "height": 0.152
+  },
+  "pbr": {
+    "clearcoat": 0,
+    "clearcoatRoughness": 0.85,
+    "sheen": 0.12,
+    "sheenHex": "#ffffff",
+    "normalScale": 0.2,
+    "isFur": true
+  },
+  "textures": {
+    "coverAlbedo": "textures/cover-albedo.png",
+    "coverNormal": "textures/cover-normal.png",
+    "coverRoughness": "textures/cover-roughness.png",
+    "pageFront": "textures/page-front.png",
+    "pageBack": "textures/page-back.png",
+    "pageEdges": "textures/page-edges.png"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "soft_leather_journal",
+  "id": "book_tahsin",
+  "name": "دفتر التحصين والأوراد",
+  "subtitle": "أذكار الصباح والمساء والاستغفار",
+  "skin": "espresso_supple",
+  "layout": "band_wrap",
+  "size": "A6",
+  "totalSheets": 100,
+  "dimensions": {
+    "width": 0.78,
+    "depth": 1.06,
+    "height": 0.152
+  },
+  "pbr": {
+    "clearcoat": 0.14,
+    "clearcoatRoughness": 0.46,
+    "sheen": 0.4,
+    "sheenHex": "#52372b",
+    "normalScale": 0.32,
+    "isFur": false
+  },
+  "textures": {
+    "coverAlbedo": "textures/cover-albedo.png",
+    "coverNormal": "textures/cover-normal.png",
+    "coverRoughness": "textures/cover-roughness.png",
+    "pageFront": "textures/page-front.png",
+    "pageBack": "textures/page-back.png",
+    "pageEdges": "textures/page-edges.png"
+  }
+}

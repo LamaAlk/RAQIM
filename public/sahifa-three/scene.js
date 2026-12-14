@@ -17,8 +17,8 @@ const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // past 2× the eye sees no difference
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMapping = THREE.AgXToneMapping;   // the same film response as her book viewers
+renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
@@ -27,7 +27,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d0a08);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.16;
+scene.environmentIntensity = 0.4;   // enough reflected room light for leather, metal and paper to read as materials
 pmrem.dispose();
 
 // a dim room: the light comes from the ceiling far off to the right, so the shadows run long across the desk and stay faint
@@ -103,7 +103,8 @@ function resize() {
   wake();
 }
 addedBooks(scene, wake);
-const shelf = bookShelf({ scene, camera, canvas, glideTo, wake });   // books sent from «مولّد الأغلفة بالمسارات»
+let shelf = { update: () => false };
+bookShelf({ scene, camera, canvas, glideTo, wake, anisotropy: renderer.capabilities.getMaxAnisotropy() }).then((sh) => { shelf = sh; window.__sahifa.shelf = sh; wake(); });   // books sent from «مولّد الأغلفة بالمسارات»
 new ResizeObserver(resize).observe(canvas);
 resize();
 

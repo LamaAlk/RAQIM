@@ -1,0 +1,20 @@
+{
+  "type": "brown_ring_binder",
+  "id": "brown_leather_binder",
+  "name": "الدفتر البني الجلدي ذو ٦ حلقات",
+  "totalSheets": 100,
+  "dimensions": {
+    "wingWidth": 0.94,
+    "depth": 1.48,
+    "spineWidth": 0.162,
+    "flapWidth": 0.34
+  },
+  "textures": {
+    "coverAlbedo": "textures/cover-albedo.png",
+    "coverNormal": "textures/cover-normal.png",
+    "coverRoughness": "textures/cover-roughness.png",
+    "pageFront": "textures/page-front.png",
+    "pageBack": "textures/page-back.png",
+    "pageEdges": "textures/page-edges.png"
+  }
+}
