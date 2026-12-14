@@ -269,7 +269,7 @@ export default function App() {
     [focusedFlipTarget]
   );
 
-  // Keyboard shortcut: H to hide/show bottom studio dock
+  // Keyboard shortcut: H to hide/show side studio tools
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -993,21 +993,21 @@ export default function App() {
       )}
 
       {/* COLLAPSIBLE 3D STUDIO BAR (CAMERA · RIG · إضافة · LIGHTING · MATERIALS) */}
-      <div className="pointer-events-none fixed bottom-3 sm:bottom-4 inset-x-0 z-20 flex flex-col items-center px-3">
+      <div className={`pointer-events-none fixed inset-0 z-20 ${lightPanelOpen ? 'hidden' : 'block'}`}>
         <button
           type="button"
           onClick={() => setDockOpen((v) => !v)}
-          className={`pointer-events-auto mb-1.5 px-3.5 py-1 rounded-full border text-[11px] font-display font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors ${surfaceClass}`}
+          className={`pointer-events-auto absolute left-3 top-3 px-3.5 py-1 rounded-full border text-[11px] font-display font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors ${surfaceClass}`}
         >
           {dockOpen ? (
             <>
               <ChevronDown className="w-3.5 h-3.5" />
-              <span>إخفاء شريط الكاميرا والخامات</span>
+              <span>إخفاء الأدوات الجانبية</span>
             </>
           ) : (
             <>
               <ChevronUp className="w-3.5 h-3.5" />
-              <span>الكاميرا والخامات</span>
+              <span>الأدوات الجانبية</span>
             </>
           )}
         </button>
@@ -1015,15 +1015,16 @@ export default function App() {
         <AnimatePresence initial={false}>
           {dockOpen && (
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className={`pointer-events-auto w-full max-w-5xl rounded-2xl border shadow-lg px-3 py-2.5 flex flex-col gap-2 ${surfaceClass}`}
+              className="absolute inset-0 pointer-events-none"
             >
               {/* Row 1: Camera Presets + Focal Length Lens Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 overflow-x-auto">
+              <div className={`pointer-events-auto absolute left-3 top-16 max-h-[calc(100dvh-84px)] w-[min(220px,43vw)] overflow-y-auto rounded-2xl border shadow-lg p-2 flex flex-col gap-2 ${surfaceClass}`}>
+                <div className="text-xs font-bold text-[#E5BD7E]">الكاميرا</div>
+                <div className="flex flex-col gap-1">
                   {CAMERA_NAV.map((cam) => {
                     const Icon = cam.icon;
                     const active = cameraPreset === cam.id;
@@ -1068,12 +1069,11 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="h-px w-full bg-current opacity-10" />
-
               {/* Row 2: 3D Book Mechanics + «إضافة» Popup Trigger + Lighting & Desk Wood Materials */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className={`pointer-events-auto absolute right-3 top-20 max-h-[calc(100dvh-100px)] w-[min(240px,43vw)] overflow-y-auto rounded-2xl border shadow-lg p-2 flex flex-col gap-2 ${surfaceClass}`}>
+                <div className="text-xs font-bold text-[#E5BD7E]">الأدوات والمشهد</div>
                 {/* Physical 3D Book Rig Actions */}
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-stretch gap-1.5 flex-col">
                   <button
                     ref={addButtonRef}
                     type="button"
@@ -1137,9 +1137,10 @@ export default function App() {
                 </div>
 
                 {/* Lighting Mood & Desk Wood Tone */}
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-col gap-2">
+                  <div className="text-xs font-bold text-[#E5BD7E]">الخامات</div>
                   {/* Wood Material Swatches */}
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {(Object.keys(DESK_WOOD_PALETTE) as DeskWoodTone[]).map((tone) => {
                       const p = DESK_WOOD_PALETTE[tone];
                       const active = sahifa.state.preferences.deskWoodTone === tone;
@@ -1164,10 +1165,10 @@ export default function App() {
                     })}
                   </div>
 
-                  <span className="h-4 w-px bg-current opacity-15 hidden sm:inline-block" />
+                  <div className="h-px bg-current opacity-15" /><div className="text-xs font-bold text-[#E5BD7E]">الإضاءة</div>
 
                   {/* Room Light & Shadow Moods */}
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {LIGHTING_OPTIONS.map((l) => {
                       const Icon = l.icon;
                       const active = sahifa.state.preferences.lightingPreset === l.id;
