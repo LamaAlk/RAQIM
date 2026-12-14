@@ -28,10 +28,16 @@ export function travelerNotebook(o) {
   const metal = o.metal === 'silver' ? SILVER : GOLD;
   const lt = .0024, over = .004, H = h + over * 2, rc = .009;   // leather thickness, overhang, height of the leather, corner radius
 
-  const relief = texture(o.relief, { color: false, repeat: [1 / o.tile, 1 / o.tile] });
+  // the leather after her recipe: pores as a normal map, creases darkened by an ambient-occlusion map, and a
+  // roughness map worn glossy on the high points — all three made from her height pictures
+  const rep = [1 / o.tile, 1 / o.tile], base = o.relief.replace('-height.jpg', '');
+  const orm = texture(`${base}-orm.webp`, { color: false, repeat: rep });
   const leather = new THREE.MeshPhysicalMaterial({
-    color: o.color, roughness: o.roughness, bumpMap: relief, bumpScale: o.bump,
-    clearcoat: o.gloss, clearcoatRoughness: .35, sheen: .3, sheenColor: new THREE.Color(o.color).offsetHSL(0, -.1, .22) });
+    color: o.color, roughness: Math.max(.45, o.roughness + .2),
+    normalMap: texture(`${base}-normal.webp`, { color: false, repeat: rep }), normalScale: new THREE.Vector2(o.bump * .38, o.bump * .38),
+    aoMap: orm, aoMapIntensity: 1, roughnessMap: orm,
+    clearcoat: o.gloss * .6, clearcoatRoughness: .4,
+    sheen: .4, sheenRoughness: .7, sheenColor: new THREE.Color(o.color).offsetHSL(0, -.1, .22) });
   if (o.map) {   // a hair-on hide: its picture, a soft sheen, no gloss
     leather.map = texture(o.map, { repeat: [1 / .2, 1 / .356] });
     leather.sheen = 1; leather.sheenRoughness = .45; leather.sheenColor.set(0xfff4e6);
