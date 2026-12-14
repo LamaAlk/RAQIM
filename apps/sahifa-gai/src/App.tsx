@@ -49,7 +49,7 @@ import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
 import { LiteBookGenerator } from './components/LiteBookGenerator';
 import { FahesPanel } from './components/FahesPanel';
 import { AddCategoryBody, ADD_CATEGORIES, type AddCategory } from './components/AddCategoryBody';
-import { NOTE_ASSETS, noteUrl, loadDeskNotes, saveDeskNotes, placeNewNote, type DeskNote } from './data/deskNotes';
+import { NOTE_ASSETS, noteUrl, slotsUrl, assetCategory, loadDeskNotes, saveDeskNotes, placeNewNote, loadSlotPhoto, storeSlotPhoto, dropSlotPhoto, type DeskNote } from './data/deskNotes';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -201,6 +201,7 @@ export default function App() {
   const [addPopupTab, setAddPopupTab] = useState<'shelf' | 'craft'>('shelf');
   const [addCategory, setAddCategory] = useState<AddCategory>('book');
   const [deskNotes, setDeskNotes] = useState<DeskNote[]>(loadDeskNotes);
+  const [selectedDeskItem, setSelectedDeskItem] = useState<string | null>(null);
   const [newBookName, setNewBookName] = useState('');
   const [newBookLayout, setNewBookLayout] = useState<JournalLayoutType>('trifold_wrap');
   const [newBookSize, setNewBookSize] = useState<JournalSizeCode>('A6');
@@ -216,7 +217,11 @@ export default function App() {
     canvasBridgeRef.current?.setDeskNotes?.(
       deskNotes.flatMap((n) => {
         const a = assets.get(n.asset);
-        return a ? [{ ...n, url: noteUrl(a), width: a.width }] : [];
+        if (!a) return [];
+        return [{
+          ...n, url: noteUrl(a), width: a.width,
+          ...(a.slots ? { slotsUrl: slotsUrl(a), slots: a.slots, photos: a.slots.map((_, i) => { const k = n.photos?.[i]; return k ? loadSlotPhoto(k) : null; }) } : {}),
+        }];
       })
     );
   }, [deskNotes]);
@@ -553,6 +558,18 @@ export default function App() {
             onSheetStatusChange={handleSheetStatusChange}
             onDeskBookDragChange={setDeskBookDrag}
             onDeskBookDropReturnCheck={handleDeskBookDropReturnCheck}
+            onDeskItemMoved={(id, x, z) => setDeskNotes((list) => {
+              const top = list.reduce((m, d) => Math.max(m, d.layer), -1);
+              return list.map((n) => (n.id === id ? { ...n, x, z, layer: n.layer === top ? n.layer : top + 1 } : n));
+            })}
+            onDeskItemSelect={(id) => {
+              const n = deskNotes.find((d) => d.id === id);
+              const a = n && NOTE_ASSETS.find((x) => x.id === n.asset);
+              if (!a) return;
+              setAddCategory(assetCategory(a));
+              setSelectedDeskItem(id);
+              setAddPopupOpen(true);
+            }}
           />
         )}
       </div>
@@ -730,8 +747,35 @@ export default function App() {
                 <AddCategoryBody
                   category={addCategory}
                   deskNotes={deskNotes}
-                  onAdd={(assetId) => setDeskNotes((list) => [...list, placeNewNote(assetId, list)])}
-                  onRemove={(id) => setDeskNotes((list) => list.filter((n) => n.id !== id))}
+                  selectedId={selectedDeskItem}
+                  onSelect={setSelectedDeskItem}
+                  onAdd={(assetId) => {
+                    const placed = placeNewNote(assetId, deskNotes);
+                    setDeskNotes((list) => [...list, placed]);
+                    if (placed.photos) setSelectedDeskItem(placed.id);
+                  }}
+                  onRemove={(id) => {
+                    deskNotes.find((n) => n.id === id)?.photos?.forEach((k) => k && dropSlotPhoto(k));
+                    setDeskNotes((list) => list.filter((n) => n.id !== id));
+                  }}
+                  onSetPhoto={async (id, slot, file) => {
+                    let key: string;
+                    try { key = await storeSlotPhoto(file); } catch { window.alert('مساحة التخزين في المتصفح ممتلئة'); return; }
+                    setDeskNotes((list) => list.map((n) => {
+                      if (n.id !== id) return n;
+                      const photos = [...(n.photos ?? [])];
+                      if (photos[slot]) dropSlotPhoto(photos[slot]!);
+                      photos[slot] = key;
+                      return { ...n, photos };
+                    }));
+                  }}
+                  onClearPhoto={(id, slot) => setDeskNotes((list) => list.map((n) => {
+                    if (n.id !== id || !n.photos?.[slot]) return n;
+                    dropSlotPhoto(n.photos[slot]!);
+                    const photos = [...n.photos];
+                    photos[slot] = null;
+                    return { ...n, photos };
+                  }))}
                 />
               ) : addPopupTab === 'shelf' ? (
                 <>

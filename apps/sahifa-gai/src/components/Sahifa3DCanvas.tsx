@@ -80,13 +80,22 @@ export interface DeskBookDragState {
   clientY: number;
 }
 
+/** A paper, note, sticker or photo frame lying on the desk. Frames: slots are the windows of the picture,
+ *  slotsUrl the mask that says which pixels belong to each, photos the picture put in each (data URL) or null. */
+export interface DeskItemInput {
+  id: string; url: string; width: number; x: number; z: number; rot: number; layer: number;
+  slotsUrl?: string;
+  slots?: { cx: number; cy: number; w: number; h: number; angle: number; fill: string }[];
+  photos?: (string | null)[];
+}
+
 export interface SahifaCanvasBridge {
   projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
   /** «محرر الإضاءة»: shows or hides Lama's light studio panel; returns whether it is now shown */
   toggleLightEditor?: () => boolean;
   /** «إضافة» › ملاحظات: lays exactly this list of paper notes on the desk (adds the new ones, removes the missing ones) */
-  setDeskNotes?: (notes: { id: string; url: string; width: number; x: number; z: number; rot: number; layer: number }[]) => void;
+  setDeskNotes?: (notes: DeskItemInput[]) => void;
 }
 
 interface Sahifa3DCanvasProps {
@@ -109,6 +118,10 @@ interface Sahifa3DCanvasProps {
   onSheetStatusChange?: (status: SheetStatusEvent) => void;
   onDeskBookDragChange?: (drag: DeskBookDragState) => void;
   onDeskBookDropReturnCheck?: (bookId: string, clientX: number, clientY: number) => boolean;
+  /** a desk item was dragged to a new place */
+  onDeskItemMoved?: (id: string, x: number, z: number) => void;
+  /** a desk item was clicked (not dragged) */
+  onDeskItemSelect?: (id: string) => void;
 }
 
 const CAMERA_PRESETS: Record<
@@ -245,6 +258,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   onSheetStatusChange,
   onDeskBookDragChange,
   onDeskBookDropReturnCheck,
+  onDeskItemMoved,
+  onDeskItemSelect,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
@@ -260,6 +275,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   onSheetStatusRef.current = onSheetStatusChange;
   onDeskBookDragRef.current = onDeskBookDragChange;
   onDeskBookDropReturnRef.current = onDeskBookDropReturnCheck;
+  const onDeskItemMovedRef = useRef(onDeskItemMoved);
+  const onDeskItemSelectRef = useRef(onDeskItemSelect);
+  onDeskItemMovedRef.current = onDeskItemMoved;
+  onDeskItemSelectRef.current = onDeskItemSelect;
 
   const latestDeskBooksRef = useRef<SahifaBook[]>([]);
   latestDeskBooksRef.current = (state.deskBookIds || [])
@@ -673,39 +692,261 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
       return p;
     };
-    const noteMeshes = new Map<string, THREE.Mesh>();
+    // One mesh per desk item: a 14×14 plane, so its paper can bend at the edge while it is carried
+    type DeskItemMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> & {
+      userData: { deskItem: true; id: string; sig: string; layer: number; bend: number; bendDir: THREE.Vector2; baseZ: Float32Array };
+    };
+    const noteMeshes = new Map<string, DeskItemMesh>();
+    const loadImg = (src: string) =>
+      new Promise<HTMLImageElement>((res, rej) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = src;
+      });
+    const slotMaskCache = new Map<string, Promise<HTMLCanvasElement[]>>();
+    // the mask of each slot as its own canvas: white where the slot's pixels are, clear elsewhere
+    const loadSlotMasks = (url: string, count: number) => {
+      let p = slotMaskCache.get(url);
+      if (!p) {
+        p = loadImg(url).then((im) => {
+          const src = document.createElement('canvas');
+          src.width = im.width; src.height = im.height;
+          const sctx = src.getContext('2d', { willReadFrequently: true })!;
+          sctx.drawImage(im, 0, 0);
+          const data = sctx.getImageData(0, 0, im.width, im.height).data;
+          return Array.from({ length: count }, (_, i) => {
+            const c = document.createElement('canvas');
+            c.width = im.width; c.height = im.height;
+            const ctx = c.getContext('2d')!;
+            const out = ctx.createImageData(im.width, im.height);
+            for (let k = 0; k < data.length; k += 4) {
+              if (data[k] === i + 1) { out.data[k] = out.data[k + 1] = out.data[k + 2] = 255; out.data[k + 3] = 255; }
+            }
+            ctx.putImageData(out, 0, 0);
+            return c;
+          });
+        });
+        slotMaskCache.set(url, p);
+      }
+      return p;
+    };
+    // a frame's picture with its windows filled: each slot gets its photo (cropped to cover the slot, turned
+    // with it) or its own colour when empty, cut to the slot's pixels; the frame is drawn over it, so its tape stays on top
+    const composeFrame = async (n: DeskItemInput) => {
+      const frame = await loadImg(n.url);
+      const masks = await loadSlotMasks(n.slotsUrl!, n.slots!.length);
+      const c = document.createElement('canvas');
+      c.width = frame.width; c.height = frame.height;
+      const ctx = c.getContext('2d')!;
+      for (let i = 0; i < n.slots!.length; i++) {
+        const s = n.slots![i];
+        const layer = document.createElement('canvas');
+        layer.width = c.width; layer.height = c.height;
+        const lctx = layer.getContext('2d')!;
+        const photo = n.photos?.[i];
+        if (photo) {
+          const im = await loadImg(photo);
+          const k = Math.max(s.w / im.width, s.h / im.height) * 1.02;
+          lctx.translate(s.cx, s.cy);
+          lctx.rotate((s.angle * Math.PI) / 180);
+          lctx.drawImage(im, (-im.width * k) / 2, (-im.height * k) / 2, im.width * k, im.height * k);
+          lctx.setTransform(1, 0, 0, 1, 0, 0);
+        } else {
+          lctx.fillStyle = s.fill;
+          lctx.fillRect(0, 0, layer.width, layer.height);
+        }
+        lctx.globalCompositeOperation = 'destination-in';
+        lctx.drawImage(masks[i], 0, 0);
+        ctx.drawImage(layer, 0, 0);
+      }
+      ctx.drawImage(frame, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.userData.own = true;   // made for this item alone (the plain pictures share one cached texture)
+      return tex;
+    };
+    const placeMesh = (mesh: DeskItemMesh, n: DeskItemInput) => {
+      mesh.rotation.set(-Math.PI / 2, 0, n.rot, 'YXZ');
+      mesh.position.set(n.x, 0.003 + n.layer * 0.0012, n.z);
+      mesh.userData.layer = n.layer;
+    };
     const setDeskNotes: NonNullable<SahifaCanvasBridge['setDeskNotes']> = (notes) => {
       const keep = new Set(notes.map((n) => n.id));
       for (const [id, mesh] of noteMeshes) {
         if (keep.has(id)) continue;
         deskNotesGroup.remove(mesh);
         mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+        if (mesh.material.map?.userData.own) mesh.material.map.dispose();
+        mesh.material.dispose();
         noteMeshes.delete(id);
       }
       for (const n of notes) {
-        if (noteMeshes.has(n.id)) continue;
-        const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-        mesh.rotation.set(-Math.PI / 2, 0, n.rot, 'YXZ');
-        mesh.position.set(n.x, 0.003 + n.layer * 0.0012, n.z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.visible = false;
-        noteMeshes.set(n.id, mesh);
-        deskNotesGroup.add(mesh);
-        loadNoteTex(n.url).then((tex) => {
-          if (noteMeshes.get(n.id) !== mesh) return;
+        const sig = `${n.url}|${(n.photos ?? []).map((p) => (p ? p.length + p.slice(-24) : '-')).join(',')}`;
+        let mesh = noteMeshes.get(n.id);
+        if (mesh && dragItem?.mesh === mesh) continue;   // being carried: its place comes from the pointer
+        if (mesh) placeMesh(mesh, n);
+        if (mesh && mesh.userData.sig === sig) continue;
+        if (!mesh) {
+          const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
+          const geo = new THREE.PlaneGeometry(1, 1, 14, 14);
+          mesh = new THREE.Mesh(geo, mat) as DeskItemMesh;
+          mesh.userData = { deskItem: true, id: n.id, sig: '', layer: n.layer, bend: 0, bendDir: new THREE.Vector2(), baseZ: new Float32Array(geo.attributes.position.count) };
+          placeMesh(mesh, n);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.visible = false;
+          noteMeshes.set(n.id, mesh);
+          deskNotesGroup.add(mesh);
+        }
+        mesh.userData.sig = sig;
+        const target = mesh;
+        const texPromise = n.slots?.length && n.slotsUrl ? composeFrame(n) : loadNoteTex(n.url);
+        texPromise.then((tex) => {
+          if (noteMeshes.get(n.id) !== target || target.userData.sig !== sig) { if (n.slots?.length) tex.dispose(); return; }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
           const img = tex.image as { width: number; height: number };
-          mesh.scale.set(n.width, (n.width * img.height) / img.width, 1);
-          mat.map = tex;
-          mat.needsUpdate = true;
-          mesh.visible = true;
+          target.scale.set(n.width, (n.width * img.height) / img.width, 1);
+          const old = target.material.map;
+          target.material.map = tex;
+          target.material.needsUpdate = true;
+          if (old && old.userData.own && old !== tex) old.dispose();
+          target.visible = true;
           requestRender();
         });
       }
       requestRender();
     };
+
+    // ---- carrying a desk item: it lifts a little off the desk, its trailing edge bends up with the speed of the
+    // hand like a sheet of paper, and it settles back flat where it is dropped
+    const _deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const _deskHit = new THREE.Vector3();
+    let dragItem: { mesh: DeskItemMesh; offX: number; offZ: number; lastX: number; lastZ: number; downX: number; downY: number; moved: boolean } | null = null;
+    let bendRaf = 0;
+    const pickDeskItem = (clientX: number, clientY: number): DeskItemMesh | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      const hits = _raycaster.intersectObjects(deskNotesGroup.children.filter((m) => m.visible), false);
+      for (const h of hits) {
+        const m = h.object as DeskItemMesh;
+        const uv = h.uv;
+        const map = m.material.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+        if (!uv || !map) return m;
+        if (alphaAt(map, uv.x, uv.y) > 0.5) return m;   // a click on a clear part of the picture falls through
+      }
+      return null;
+    };
+    const alphaProbe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    alphaProbe.canvas.width = alphaProbe.canvas.height = 1;
+    const alphaAt = (img: CanvasImageSource & { width: number; height: number }, u: number, v: number) => {
+      alphaProbe.clearRect(0, 0, 1, 1);
+      alphaProbe.drawImage(img, Math.floor(u * img.width), Math.floor((1 - v) * img.height), 1, 1, 0, 0, 1, 1);
+      return alphaProbe.getImageData(0, 0, 1, 1).data[3] / 255;
+    };
+    const deskPoint = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      return _raycaster.ray.intersectPlane(_deskPlane, _deskHit);
+    };
+    // bends the plane: vertices behind the direction of travel rise with the square of their distance from the middle
+    const applyBend = (mesh: DeskItemMesh) => {
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const { bend, bendDir } = mesh.userData;
+      const sx = mesh.scale.x, sy = mesh.scale.y;
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i) * sx, ly = pos.getY(i) * sy;
+        const back = Math.max(0, -(lx * bendDir.x + ly * bendDir.y));
+        pos.setZ(i, (bend * back * back) / Math.max(sx, sy));
+      }
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+    };
+    const settleBend = () => {
+      cancelAnimationFrame(bendRaf);
+      const step = () => {
+        let busy = false;
+        for (const m of noteMeshes.values()) {
+          if (m.userData.bend === 0 || dragItem?.mesh === m) continue;
+          m.userData.bend *= 0.82;
+          if (Math.abs(m.userData.bend) < 0.002) m.userData.bend = 0; else busy = true;
+          applyBend(m);
+          const restY = 0.003 + m.userData.layer * 0.0012;
+          m.position.y = restY + (m.position.y - restY) * 0.75;
+          if (m.position.y - restY > 0.0005) busy = true; else m.position.y = restY;
+        }
+        requestRender();
+        if (busy) bendRaf = requestAnimationFrame(step);
+      };
+      bendRaf = requestAnimationFrame(step);
+    };
+    const onItemPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const mesh = pickDeskItem(e.clientX, e.clientY);
+      if (!mesh) return;
+      const pt = deskPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      controls.enabled = false;
+      dragItem = { mesh, offX: mesh.position.x - pt.x, offZ: mesh.position.z - pt.z, lastX: pt.x, lastZ: pt.z, downX: e.clientX, downY: e.clientY, moved: false };
+      window.addEventListener('pointermove', onItemPointerMove);
+      window.addEventListener('pointerup', onItemPointerUp);
+      window.addEventListener('pointercancel', onItemPointerUp);
+    };
+    const onItemPointerMove = (e: PointerEvent) => {
+      if (!dragItem) return;
+      if (!dragItem.moved && Math.hypot(e.clientX - dragItem.downX, e.clientY - dragItem.downY) < 6) return;
+      const pt = deskPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      const m = dragItem.mesh;
+      if (!dragItem.moved) {
+        dragItem.moved = true;
+        renderer.domElement.style.cursor = 'grabbing';
+        m.position.y = 0.06 + m.userData.layer * 0.0012;   // lifted while carried
+      }
+      const nx = THREE.MathUtils.clamp(pt.x + dragItem.offX, -4.1, 4.1);
+      const nz = THREE.MathUtils.clamp(pt.z + dragItem.offZ, -1.35, 1.75);
+      const dx = nx - m.position.x, dz = nz - m.position.z;
+      m.position.x = nx; m.position.z = nz;
+      // direction of travel in the item's own plane (local x along the picture, local y up the picture)
+      const c = Math.cos(m.rotation.z), sn = Math.sin(m.rotation.z);
+      const lx = dx * c - dz * sn, ly = -(dx * sn + dz * c);
+      const speed = Math.hypot(lx, ly);
+      if (speed > 1e-5) m.userData.bendDir.set(lx / speed, ly / speed);
+      m.userData.bend = THREE.MathUtils.lerp(m.userData.bend, Math.min(0.5, speed * 9), 0.35);
+      applyBend(m);
+      requestRender();
+    };
+    const onItemPointerUp = () => {
+      window.removeEventListener('pointermove', onItemPointerMove);
+      window.removeEventListener('pointerup', onItemPointerUp);
+      window.removeEventListener('pointercancel', onItemPointerUp);
+      controls.enabled = true;
+      renderer.domElement.style.cursor = 'grab';
+      const d = dragItem;
+      dragItem = null;
+      if (!d) return;
+      if (d.moved) {
+        onDeskItemMovedRef.current?.(d.mesh.userData.id, d.mesh.position.x, d.mesh.position.z);
+        settleBend();
+      } else {
+        onDeskItemSelectRef.current?.(d.mesh.userData.id);
+      }
+    };
+    // a release over the canvas while carrying ends the carry here, so the scene's own click handling never sees it
+    const onItemPointerUpCapture = (e: PointerEvent) => {
+      if (!dragItem) return;
+      e.stopImmediatePropagation();
+      onItemPointerUp();
+    };
+    renderer.domElement.addEventListener('pointerdown', onItemPointerDown, { capture: true });
+    renderer.domElement.addEventListener('pointerup', onItemPointerUpCapture, { capture: true });
 
     let downX = 0;
     let downY = 0;
@@ -1048,7 +1289,12 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         canvasBridgeRef.current = null;
       }
       lightStudio.dispose();
-      for (const mesh of noteMeshes.values()) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+      renderer.domElement.removeEventListener('pointerdown', onItemPointerDown, { capture: true });
+      renderer.domElement.removeEventListener('pointerup', onItemPointerUpCapture, { capture: true });
+      window.removeEventListener('pointermove', onItemPointerMove);
+      window.removeEventListener('pointerup', onItemPointerUp);
+      cancelAnimationFrame(bendRaf);
+      for (const mesh of noteMeshes.values()) { mesh.geometry.dispose(); if (mesh.material.map?.userData.own) mesh.material.map.dispose(); mesh.material.dispose(); }
       noteTexCache.forEach((p) => p.then((t) => t.dispose()));
       composer?.dispose();
       studio.dispose();
