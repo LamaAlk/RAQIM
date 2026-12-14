@@ -6413,7 +6413,7 @@ const MV_CSS = `
 #mvTop{display:flex;align-items:center;gap:6px;font-size:11px}#mvTop b{font-size:12px}#mvTop .k{background:#24414e;border:1px solid #7fc4e0;border-radius:12px;padding:1px 8px;font-size:9.5px}
 #mvStage{flex:1 1 0;min-height:0;position:relative;border-radius:10px;overflow:hidden;background:#ece6dc}
 #mvGL,#mvCSS{position:absolute;inset:0}#mvCSS[hidden],#mvGL[hidden]{display:none}
-#mvGL .c3d{position:absolute;inset:0;pointer-events:none}
+#mvGL .c3d{position:absolute;inset:0;pointer-events:none;direction:ltr}
 #mvHint{position:absolute;inset:auto 10px 8px auto;font-size:9.5px;color:#6b5f52;pointer-events:none}
 #mvBar{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;gap:5px;align-items:center}
 #mvBar .b{min-height:24px;padding:2px 9px}
@@ -6464,7 +6464,7 @@ function mvShow(on) {
 
 // ── building the stage for the kind of motion ──
 function mvEnsure() {
-  if (!MV.view) { MV.view = new BD.BookView($('#mvGL')); MV.view.onFrame = mvFrame; MV.view.onResize = (w, h) => MV.css3d?.setSize(w, h); MV.view.afterRender = () => { if (MV.css3d && mvKind() === 'hybrid') MV.css3d.render(MV.cssScene, MV.view.camera); }; }
+  if (!MV.view) { MV.view = new BD.BookView($('#mvGL')); MV.view.onFrame = mvFrame; MV.view.onResize = (w, h) => MV.css3d?.setSize(w, h); MV.view.afterRender = () => { if (MV.css3d && mvKind() === 'hybrid') MV.css3d.render(MV.cssScene, MV.view.camera); }; mvLight(); }
   mvBuild();
 }
 function mvBuild(force) {
@@ -6576,7 +6576,7 @@ async function mvHybrid() {
   oa.rotation.x = -Math.PI / 2; ob.rotation.x = Math.PI / 2;
   pivot.add(oa, ob); MV.cssScene.add(pivot); MV.hy = { pivot, oa, ob, A, B, st };
 }
-function mvHybridOff(keep) { if (MV.hy) { MV.cssScene.remove(MV.hy.pivot); MV.hy = null; } if (!keep && MV.css3d) MV.css3d.domElement.style.display = 'none'; else if (MV.css3d) MV.css3d.domElement.style.display = ''; }
+function mvHybridOff(keep) { if (MV.hy) { MV.hy.pivot.remove(MV.hy.oa, MV.hy.ob); MV.cssScene.remove(MV.hy.pivot); MV.hy.A.remove(); MV.hy.B.remove(); MV.hy = null; } if (!keep && MV.css3d) MV.css3d.domElement.style.display = 'none'; else if (MV.css3d) MV.css3d.domElement.style.display = ''; }
 function mvHybridPose(v, q) {
   const H = MV.hy, b = MV.view.built; if (!H || !b) return; const n = MV.n, k = Math.floor(v.page + 1e-6), f = v.page - k, turning = f > 1e-3 && v.open > 0.97 && k < n;
   const act = b.sheets[b.sheets.length - 1].mesh; act.visible = !turning; H.pivot.visible = turning; H.oa.visible = H.ob.visible = turning;
@@ -6647,6 +6647,16 @@ function mvBonesPose(c) {
     pg.m.position.z = -n * B.D + c * B.D; });
 }
 
+// ── better light for the stage: image-based light from a soft room, filmic tone, soft shadows (the three.js lighting tips) ──
+function mvLight() {
+  const v = MV.view, R = v.renderer, on = mvState.light !== false;
+  if (!MV.env) { const pm = new THREE.PMREMGenerator(R); MV.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
+  v.scene.environment = on ? MV.env : null;
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = on ? 0.85 : 1; R.shadowMap.type = on ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; R.shadowMap.needsUpdate = true;
+  v.scene.traverse(o => { if (o.isHemisphereLight) o.intensity = on ? 0.25 : 0.65; if (o.isDirectionalLight && o.castShadow) { o.intensity = on ? 1.9 : 1.65; o.shadow.radius = on ? 5 : 1; o.shadow.mapSize.set(on ? 4096 : 2048, on ? 4096 : 2048); o.shadow.map?.dispose(); o.shadow.map = null; }
+    if (o.isMesh && o.material?.isShadowMaterial) o.material.opacity = on ? 0.28 : 0.18; });
+}
+
 // ── the player ──
 function mvHead() {
   const T = mvTotal(); $('#mvTime').textContent = `${MV.t.toFixed(1)} / ${T.toFixed(1)} ث`;
@@ -6715,9 +6725,11 @@ function mvBookPanel() {
   <div class="mvr"><span>لون الغلاف</span><input type="color" data-bc="cover_color" value="${hex(p.cover_color)}"><span style="flex:0"></span><span>لون الورق</span><input type="color" data-bc="paper_color" value="${hex(p.paper_color)}"></div>
   <div class="mvh">الورق</div><div class="mvr"><span>عدد الأوراق</span><input type="number" data-bn="pages" min="1" max="400" step="1" value="${p.pages}"></div>
   ${sel('paper_type', 'السماكة', [['thin', 'رقيق 80 جم'], ['thick', 'سميك 120 جم'], ['xthick', 'سميك جداً 250 جم']])}${sel('line_style', 'الخطوط', [['blank', 'سادة'], ['lined', 'مسطّر'], ['grid', 'مربعات'], ['dots', 'نقاط'], ['cornell', 'كورنيل']])}
+  <div class="mvr"><span>الإضاءة</span><button class="b chip${mvState.light !== false ? ' on' : ''}" id="mvLightB" title="إضاءة من بيئة غرفة ناعمة + ظلال ناعمة + نغمة سينمائية">إضاءة محسّنة</button></div>
   <div class="mvh">فيزياء الحركة</div>${sel('pdyn', 'ديناميكية الورق', [['thin', 'رقيق مرن'], ['thick', 'سميك ناعم'], ['xthick', 'سميك جداً ثقيل'], ['card', 'كرتوني شبه صلب'], ['ring', 'حلقات']])}
   ${rng('f_spine', 'مرونة الكعب')}${rng('f_mid', 'مرونة الوسط')}${rng('f_corner', 'مرونة الطرف')}
   <p class="mvn">هذا نفس محرك «تصميم الكتب» في تطبيقك: الكعب صلب، الوسط متوسط، الطرف مرن، والأوراق تنتفخ عند الفتح. الكتاب البني هو الأساس؛ بعدين نركّب عليه غلافك من البنية.</p>`;
+  $('#mvLightB').onclick = () => { mvState.light = mvState.light === false; mvSave(); mvLight(); mvBookPanel(); };
   let T = 0; const re = () => { clearTimeout(T); T = setTimeout(() => { mvSave(); mvBuild(); }, 200); };
   $$('#mvBook [data-bp]').forEach(el => el.oninput = () => { const k = el.dataset.bp; let q = mvState.p;
     if (k === 'pattern') q = BD.autoSpine(BD.applyPattern(q, el.value)); else if (k === 'cover_type') q = BD.autoSpine(BD.applyCover(q, el.value)); else q = Object.assign({}, q, { [k]: el.type === 'range' ? +el.value : el.value });
