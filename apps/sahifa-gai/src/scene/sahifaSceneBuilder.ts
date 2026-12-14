@@ -864,43 +864,7 @@ export function buildSahifaStudioScene(
   walnutLedge.receiveShadow = true;
   wallBoardGroup.add(walnutLedge);
 
-  // Architectural Prussian Blueprint Sheet taped to the center-left of the corkboard
-  const tapeMat = new THREE.MeshStandardMaterial({
-    map: maskingTapeTex,
-    transparent: true,
-    opacity: 0.94,
-    roughness: 0.82,
-    depthWrite: false,
-  });
-  const blueprintGroup = new THREE.Group();
-  blueprintGroup.position.set(-0.62, 0.12, 0.05);
-  blueprintGroup.rotation.z = 0.018;
-  wallBoardGroup.add(blueprintGroup);
-
-  const bpShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.52, 1.14),
-    new THREE.MeshBasicMaterial({ map: rectShadowTex, transparent: true, opacity: 0.4, depthWrite: false })
-  );
-  bpShadow.position.set(-0.02, -0.02, -0.003);
-  blueprintGroup.add(bpShadow);
-
-  const bpSheet = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.38, 1.02),
-    new THREE.MeshStandardMaterial({ map: blueprintTex, roughness: 0.88 })
-  );
-  bpSheet.receiveShadow = true;
-  blueprintGroup.add(bpSheet);
-
-  for (const [tx, ty, trot] of [
-    [-0.58, 0.48, 0.42],
-    [0.58, 0.48, -0.36],
-  ]) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.085), tapeMat);
-    strip.position.set(tx, ty, 0.006);
-    strip.rotation.z = trot;
-    blueprintGroup.add(strip);
-  }
-
+  // The board is bare cork: Lama asked to clear what was on it and leave only the pins
   const boardItemsGroup = new THREE.Group();
   wallBoardGroup.add(boardItemsGroup);
 
@@ -920,59 +884,11 @@ export function buildSahifaStudioScene(
     cards.forEach((card, idx) => {
       const cx = THREE.MathUtils.clamp(card.x, -1, 1) * (usableW / 2);
       const cy = THREE.MathUtils.clamp(card.y, -1, 1) * (usableH / 2);
-      const cz = 0.062 + idx * 0.005;
+      const cz = 0.045; // the cork's face: only the pin is left, its needle pushed into the cork
 
       const cardGroup = new THREE.Group();
       cardGroup.position.set(cx, cy, cz);
       cardGroup.rotation.z = card.rotation;
-
-      const dropShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(cardW + 0.18, cardH + 0.18),
-        new THREE.MeshBasicMaterial({
-          map: rectShadowTex,
-          transparent: true,
-          opacity: 0.48,
-          depthWrite: false,
-        })
-      );
-      dropShadow.position.set(-0.028, -0.024, -0.006);
-      cardGroup.add(dropShadow);
-
-      // Subtle forward curl on bottom corners of each pinned note card
-      const cardTex = createWallCardTexture(card, anisotropy);
-      const cardGeo = new THREE.PlaneGeometry(cardW, cardH, 8, 6);
-      const cPos = cardGeo.attributes.position as THREE.BufferAttribute;
-      for (let vi = 0; vi < cPos.count; vi++) {
-        const vx = cPos.getX(vi);
-        const vy = cPos.getY(vi);
-        const bottomFactor = Math.max(0, (cardH * 0.5 - vy) / cardH);
-        const edgeFactor = Math.abs(vx) / (cardW * 0.5);
-        cPos.setZ(vi, Math.pow(bottomFactor, 2.2) * (0.012 + edgeFactor * 0.014));
-      }
-      cardGeo.computeVertexNormals();
-
-      const cardMesh = new THREE.Mesh(
-        cardGeo,
-        new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.86, side: THREE.DoubleSide })
-      );
-      cardMesh.castShadow = true;
-      cardGroup.add(cardMesh);
-
-      // Crinkled masking tape strip holding alternating card corners (matching detective board reference!)
-      const cornerTape = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.24, 0.072),
-        new THREE.MeshStandardMaterial({
-          map: maskingTapeTex,
-          transparent: true,
-          opacity: 0.92,
-          roughness: 0.82,
-          depthWrite: false,
-        })
-      );
-      const tapeSide = idx % 2 === 0 ? 1 : -1;
-      cornerTape.position.set(tapeSide * (cardW * 0.4), cardH * 0.46, 0.007);
-      cornerTape.rotation.z = -tapeSide * 0.48;
-      cardGroup.add(cornerTape);
 
       const pinHex = PIN_COLORS[card.pinColor] || PIN_COLORS.brass;
       const pinMat = new THREE.MeshStandardMaterial({
@@ -981,7 +897,7 @@ export function buildSahifaStudioScene(
         roughness: card.pinColor === 'brass' ? 0.22 : 0.34,
       });
       const pinGroup = new THREE.Group();
-      pinGroup.position.set(0, cardH / 2 - 0.055, 0.012);
+      pinGroup.position.set(0, cardH / 2 - 0.055, 0.004);
 
       const needle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.006, 0.006, 0.032, 8),
@@ -1009,25 +925,7 @@ export function buildSahifaStudioScene(
       pinWorldPos.set(card.id, pinLocal);
     });
 
-    threads.forEach((thr) => {
-      const p1 = pinWorldPos.get(thr.fromCardId);
-      const p2 = pinWorldPos.get(thr.toCardId);
-      if (!p1 || !p2) return;
-      const dist = p1.distanceTo(p2);
-      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-      mid.y -= Math.min(0.22, dist * 0.14);
-      mid.z += 0.03;
-
-      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
-      const threadMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 24, 0.0075, 6, false),
-        new THREE.MeshStandardMaterial({
-          color: new THREE.Color(thr.color || '#9F3A32'),
-          roughness: 0.7,
-        })
-      );
-      boardItemsGroup.add(threadMesh);
-    });
+    void threads; // no threads on the bare board
 
     tagInteractive(wallBoardGroup, {
       type: 'board',
