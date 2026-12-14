@@ -170,14 +170,20 @@ export function travelerNotebook(o) {
   const yb = lt + .0008 + card, yt = lt + .0008 + inner - card, ym = T / 2;   // page block bottom, top, and where it parts
   const pageBox = (y0, y1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, y1 - y0, h - .004, 48, 1, 1), paper); m.position.set(bx, (y0 + y1) / 2, 0); return m; };
   const lowerPages = pageBox(yb, ym - .0002), upperPages = pageBox(ym + .0002, yt);
-  const lined = canvasTexture(512, 800, (ctx, cw, ch) => {
+  // a ruled page whose light changes across it: deep shade where it dives into the gutter, full light in the middle,
+  // a soft fall-off again at the outer edge where the sheets curl away
+  const lined = (gutterLeft) => canvasTexture(512, 800, (ctx, cw, ch) => {
     ctx.fillStyle = '#f4efe9'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = 'rgba(160,150,138,.6)';
     for (let y = 70; y < ch - 40; y += 27) ctx.fillRect(34, y, cw - 68, 1.4);
+    const g = ctx.createLinearGradient(gutterLeft ? 0 : cw, 0, gutterLeft ? cw : 0, 0);
+    g.addColorStop(0, 'rgba(70,52,40,.5)'); g.addColorStop(.05, 'rgba(70,52,40,.3)'); g.addColorStop(.18, 'rgba(70,52,40,.08)');
+    g.addColorStop(.32, 'rgba(255,250,240,.06)'); g.addColorStop(.6, 'rgba(255,250,240,0)');
+    g.addColorStop(.9, 'rgba(70,52,40,.04)'); g.addColorStop(1, 'rgba(70,52,40,.16)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
   });
-  const ruled = new THREE.MeshStandardMaterial({ map: lined, roughness: .9 });
   const pageFace = (y, up) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(bw - .002, h - .008, 48, 1), ruled);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(bw - .002, h - .008, 48, 1), new THREE.MeshStandardMaterial({ map: lined(up), roughness: .9 }));
     m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; if (!up) m.rotation.z = Math.PI;
     m.position.set(bx, y, 0); return m;
   };
