@@ -85,6 +85,8 @@ export interface SahifaCanvasBridge {
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
   /** «محرر الإضاءة»: shows or hides Lama's light studio panel; returns whether it is now shown */
   toggleLightEditor?: () => boolean;
+  /** «إضافة» › ملاحظات: lays exactly this list of paper notes on the desk (adds the new ones, removes the missing ones) */
+  setDeskNotes?: (notes: { id: string; url: string; width: number; x: number; z: number; rot: number; layer: number }[]) => void;
 }
 
 interface Sahifa3DCanvasProps {
@@ -652,6 +654,59 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     for (const ev of ['input', 'change', 'click']) lightStudio.panel.addEventListener(ev, () => requestAnimationFrame(requestRender));
     lightStudio.panel.style.display = 'none';   // opened by «محرر الإضاءة»
 
+    // Paper notes laid on the desk from «إضافة» › ملاحظات: a flat plane per note, its picture's own alpha cut out,
+    // lying just above the desk top and casting its shadow like the desk's own stickies
+    const deskNotesGroup = new THREE.Group();
+    deskNotesGroup.name = 'deskNotes';
+    studio.root.add(deskNotesGroup);
+    const noteTexLoader = new THREE.TextureLoader();
+    const noteTexCache = new Map<string, Promise<THREE.Texture>>();
+    const loadNoteTex = (url: string) => {
+      let p = noteTexCache.get(url);
+      if (!p) {
+        p = noteTexLoader.loadAsync(url).then((t) => {
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+          return t;
+        });
+        noteTexCache.set(url, p);
+      }
+      return p;
+    };
+    const noteMeshes = new Map<string, THREE.Mesh>();
+    const setDeskNotes: NonNullable<SahifaCanvasBridge['setDeskNotes']> = (notes) => {
+      const keep = new Set(notes.map((n) => n.id));
+      for (const [id, mesh] of noteMeshes) {
+        if (keep.has(id)) continue;
+        deskNotesGroup.remove(mesh);
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+        noteMeshes.delete(id);
+      }
+      for (const n of notes) {
+        if (noteMeshes.has(n.id)) continue;
+        const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+        mesh.rotation.set(-Math.PI / 2, 0, n.rot, 'YXZ');
+        mesh.position.set(n.x, 0.003 + n.layer * 0.0012, n.z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.visible = false;
+        noteMeshes.set(n.id, mesh);
+        deskNotesGroup.add(mesh);
+        loadNoteTex(n.url).then((tex) => {
+          if (noteMeshes.get(n.id) !== mesh) return;
+          const img = tex.image as { width: number; height: number };
+          mesh.scale.set(n.width, (n.width * img.height) / img.width, 1);
+          mat.map = tex;
+          mat.needsUpdate = true;
+          mesh.visible = true;
+          requestRender();
+        });
+      }
+      requestRender();
+    };
+
     let downX = 0;
     let downY = 0;
     let lastHoverCheck = 0;
@@ -700,6 +755,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
           lightStudio.panel.style.display = show ? '' : 'none';
           return show;
         },
+        setDeskNotes,
       };
     }
 
@@ -992,6 +1048,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         canvasBridgeRef.current = null;
       }
       lightStudio.dispose();
+      for (const mesh of noteMeshes.values()) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+      noteTexCache.forEach((p) => p.then((t) => t.dispose()));
       composer?.dispose();
       studio.dispose();
       envRT.dispose();

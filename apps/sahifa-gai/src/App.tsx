@@ -48,6 +48,8 @@ import {
 import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
 import { LiteBookGenerator } from './components/LiteBookGenerator';
 import { FahesPanel } from './components/FahesPanel';
+import { AddCategoryBody, ADD_CATEGORIES, type AddCategory } from './components/AddCategoryBody';
+import { NOTE_ASSETS, noteUrl, loadDeskNotes, saveDeskNotes, placeNewNote, type DeskNote } from './data/deskNotes';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -197,6 +199,8 @@ export default function App() {
   // «إضافة» Popup State (Library Drag-and-Drop + Craft New Book + Standalone Book Export)
   const [addPopupOpen, setAddPopupOpen] = useState(false);
   const [addPopupTab, setAddPopupTab] = useState<'shelf' | 'craft'>('shelf');
+  const [addCategory, setAddCategory] = useState<AddCategory>('book');
+  const [deskNotes, setDeskNotes] = useState<DeskNote[]>(loadDeskNotes);
   const [newBookName, setNewBookName] = useState('');
   const [newBookLayout, setNewBookLayout] = useState<JournalLayoutType>('trifold_wrap');
   const [newBookSize, setNewBookSize] = useState<JournalSizeCode>('A6');
@@ -205,6 +209,17 @@ export default function App() {
 
   // Bidirectional Drag-and-Drop Refs & Live Drag Overlays
   const canvasBridgeRef = useRef<SahifaCanvasBridge | null>(null);
+  // the paper notes on the desk: kept in this browser and handed to the scene whenever they change
+  useEffect(() => {
+    saveDeskNotes(deskNotes);
+    const assets = new Map(NOTE_ASSETS.map((a) => [a.id, a]));
+    canvasBridgeRef.current?.setDeskNotes?.(
+      deskNotes.flatMap((n) => {
+        const a = assets.get(n.asset);
+        return a ? [{ ...n, url: noteUrl(a), width: a.width }] : [];
+      })
+    );
+  }, [deskNotes]);
   const addPopupRef = useRef<HTMLDivElement | null>(null);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const returnDropZoneRef = useRef<HTMLDivElement | null>(null);
@@ -658,7 +673,24 @@ export default function App() {
               </div>
             )}
 
+            {/* Categories: دفتر / ورق / ملاحظات / ستكر / صور */}
+            <div className="px-3 pt-2.5 flex items-center gap-1 shrink-0">
+              {ADD_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setAddCategory(c.id)}
+                  className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
+                    addCategory === c.id ? 'bg-[#C9A356] text-[#1C160C]' : 'bg-white/[0.05] text-[#E8DCCB] hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
             {/* Tabs */}
+            {addCategory === 'book' && (
             <div className="px-3 pt-2.5 pb-2 flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -690,10 +722,18 @@ export default function App() {
                 توليد الكتب
               </button>
             </div>
+            )}
 
             {/* Scrollable Body */}
-            <div className="px-3 pb-3 overflow-y-auto flex-1 flex flex-col gap-3">
-              {addPopupTab === 'shelf' ? (
+            <div className={`px-3 pb-3 overflow-y-auto flex-1 flex flex-col gap-3 ${addCategory === 'book' ? '' : 'pt-3'}`}>
+              {addCategory !== 'book' ? (
+                <AddCategoryBody
+                  category={addCategory}
+                  deskNotes={deskNotes}
+                  onAdd={(assetId) => setDeskNotes((list) => [...list, placeNewNote(assetId, list)])}
+                  onRemove={(id) => setDeskNotes((list) => list.filter((n) => n.id !== id))}
+                />
+              ) : addPopupTab === 'shelf' ? (
                 <>
                   {/* Brief Bidirectional Drag Hint */}
                   <p className="text-[11px] leading-relaxed text-[#C9BBA9] px-1">
