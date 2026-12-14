@@ -775,7 +775,7 @@ export interface AppState {
 export type ActiveTab = 'inputs' | 'outputs';
 export type InputsSubTab = 'quran' | 'misbaha' | 'duas';
 export type OutputsSubTab = 'goals' | 'stats' | 'calendar' | 'community';
-export type GanttMode = 'monthly' | 'weekly' | 'daily' | 'plan' | 'yearly' | 'plans_tool';
+export type GanttMode = 'monthly' | 'daily' | 'yearly';
 
 /** A free book on the far side of the sahifa desk. */
 export type DeskBookShape = 'square' | 'portrait' | 'landscape';

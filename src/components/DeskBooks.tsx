@@ -126,7 +126,6 @@ export const DeskBooks: React.FC<{
   books: DeskBook[] | undefined;
   onChange: (books: DeskBook[]) => void;
   onBookOptions?: (id: string) => void;
-  isDark: boolean;
   /** Paper and leather sounds (follows the notebook's sound setting). */
   soundOn?: boolean;
   /** The books put away on the shelf at the bottom, small, leaving the board free. */
@@ -134,7 +133,7 @@ export const DeskBooks: React.FC<{
   onUnshelve?: () => void;
   /** Dragged to the left: the books move aside. */
   onShelve?: () => void;
-}> = ({ shelfMode=false, books: booksProp, onChange, onBookOptions, isDark, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
+}> = ({ shelfMode=false, books: booksProp, onChange, onBookOptions, soundOn = true, shelved = false, onUnshelve, onShelve }) => {
   const books = booksProp && booksProp.length ? booksProp : DEFAULT_DESK_BOOKS;
   useEffect(() => {
     if (!booksProp?.length || booksProp.every((b) => b.clothV === 1)) return;

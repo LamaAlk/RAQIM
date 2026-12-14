@@ -80,8 +80,6 @@ interface ProjectNotebookViewProps {
   notebookLowered?: boolean;
   pbrPhysics?: LayeredShadowPhysics;
   uncompressed4kTextures?: Partial<Record<TactileSurfaceId, { url: string; name: string }>>;
-  pbrCoverUrl?: string;
-  bgPbrCoverUrl?: string;
   coverPbrPairActive?: boolean;
   pbrTextureResolution?: 1500 | 2048;
   alphaOverlays?: CalendarStylePreferences['alphaOverlays'];
@@ -263,8 +261,6 @@ export const ProjectNotebookView: React.FC<ProjectNotebookViewProps> = ({
   notebookLowered = false,
   pbrPhysics,
   uncompressed4kTextures,
-  pbrCoverUrl,
-  bgPbrCoverUrl,
   coverPbrPairActive = false,
   pbrTextureResolution = 1500,
   alphaOverlays,

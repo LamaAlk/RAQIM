@@ -8,7 +8,6 @@ import './fonts-offline.css';
 import './index.css';
 import {installUiFeedback} from './utils/uiFeedback';
 import {installAppFeel} from './utils/appFeel';
-import {installFullscreenLock} from './utils/fullscreenLock';
 import {installAppInstall} from './utils/installApp';
 
 // soft button clicks + full screen on the first tap
@@ -16,7 +15,6 @@ installUiFeedback();
 // the page holds still: no selection handles, drag ghosts, pinch-zoom or page pull
 installAppFeel();
 // «تقييد ملء الشاشة»
-installFullscreenLock();
 // home-screen install: the browser's prompt, and <html data-app-mode="installed|browser">
 installAppInstall();
 

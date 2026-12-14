@@ -16,29 +16,12 @@ import { PageRailSlotProvider } from './components/PageRail';
 import { OutputsPage } from './components/OutputsPage';
 import { SyncModal } from './components/SyncModal';
 import { CloudSessionProvider } from './cloud/CloudSession';
-import { ArchiveTableModal } from './components/ArchiveTableModal';
-import { ManualEntryModal } from './components/ManualEntryModal';
-import { OwnerDataSyncModal } from './components/OwnerDataSyncModal';
 import { SvgFilterDefs } from './components/SvgEffects';
 import { loadSavedUploadedFonts } from './utils/deviceFonts';
 import {
   loadRaqimSyncedData,
   RaqimSyncedDatasetBundle,
 } from './utils/raqimIndexedDb';
-import {
-  exportEditableMainHtml,
-  MinimalDirectoryHandle,
-  prepareForGitHubZip,
-} from './utils/exportTools';
-
-const EMPTY_SYNCED_BUNDLE: RaqimSyncedDatasetBundle = {
-  duas: [],
-  dhikr: [],
-  verses: [],
-  projects: [],
-  photos: [],
-  customState: null,
-};
 
 function mergeUniqueById<T extends { id: string }>(existing: T[] | undefined, incoming: T[]): T[] {
   const map = new Map<string, T>();
@@ -69,14 +52,8 @@ export default function App() {
   const [sahifaMode, setSahifaMode] = useState<GanttMode>('monthly');
   const [isImmersive, setIsImmersive] = useState<boolean>(false);
   const [showSyncModal, setShowSyncModal] = useState<boolean>(false);
-  const [showArchiveModal, setShowArchiveModal] = useState<boolean>(false);
-  const [showManualModal, setShowManualModal] = useState<boolean>(false);
-  const [manualModalDate, setManualModalDate] = useState<string | null>(null);
-  const [showOwnerSyncModal, setShowOwnerSyncModal] = useState<boolean>(false);
-  const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
-  const [syncedBundle, setSyncedBundle] = useState<RaqimSyncedDatasetBundle>(EMPTY_SYNCED_BUNDLE);
+  const [ownerNotice] = useState<string | null>(null);
   const [pageRailSlot, setPageRailSlot] = useState<HTMLDivElement | null>(null);
-  const [connectedRaqimDir, setConnectedRaqimDir] = useState<MinimalDirectoryHandle | null>(null);
 
   const [localLibraryStickers, setLocalLibraryStickers] = useState<CommunitySticker[]>(() =>
     loadLocalStickerLibrary()
@@ -91,40 +68,6 @@ export default function App() {
 
   const displayedState = isNewUserPreview ? newUserPreviewState : state;
   const isDarkMode = displayedState.theme === 'dark';
-
-  const hasLamaData = useMemo(
-    () =>
-      (state.customDuas?.length || 0) > 0 ||
-      (state.customLibraryDhikr?.length || 0) > 0 ||
-      (state.customLibraryVerses?.length || 0) > 0 ||
-      (state.projects?.length || 0) > 0 ||
-      syncedBundle.photos.length > 0 ||
-      localLibraryStickers.length > 0,
-    [state, syncedBundle.photos.length, localLibraryStickers.length]
-  );
-
-  const handleChangePerspective = useCallback((next: ViewPerspective) => {
-    setPerspective(next);
-    try {
-      localStorage.setItem(PERSPECTIVE_STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
-    }
-    if (next === 'new_user') {
-      setNewUserPreviewState(createEmptyTemplateState());
-      setOwnerNotice('وضع المعاينة: منظور المستخدم الجديد (ملف لمى محفوظ بأمان)');
-      setTimeout(() => {
-        setOwnerNotice((cur) =>
-          cur === 'وضع المعاينة: منظور المستخدم الجديد (ملف لمى محفوظ بأمان)' ? null : cur
-        );
-      }, 3000);
-    } else {
-      setOwnerNotice('تم الرجوع إلى ملف لمى');
-      setTimeout(() => {
-        setOwnerNotice((cur) => (cur === 'تم الرجوع إلى ملف لمى' ? null : cur));
-      }, 2500);
-    }
-  }, []);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -146,7 +89,6 @@ export default function App() {
 
   const applySyncedBundleToApp = useCallback(
     (bundle: RaqimSyncedDatasetBundle, newStickers?: CommunitySticker[], opts: { applyCustomState?: boolean } = {}) => {
-      setSyncedBundle(bundle);
       // The imported state snapshot is applied once, when it is imported. At startup it must not be laid
       // again over the live state, or every launch brings back the old looks and notebooks.
       const customState = opts.applyCustomState === false ? null : bundle.customState;
@@ -252,46 +194,6 @@ export default function App() {
     };
   }, [applySyncedBundleToApp]);
 
-  const showNotice = useCallback((msg: string) => {
-    setOwnerNotice(msg);
-    setTimeout(() => {
-      setOwnerNotice((cur) => (cur === msg ? null : cur));
-    }, 3500);
-  }, []);
-
-  const handlePrepareForGitHub = async () => {
-    try {
-      const { fileCount, mediaCount } = await prepareForGitHubZip(
-        state,
-        syncedBundle,
-        localLibraryStickers
-      );
-      showNotice(
-        `تم تجهيز حزمة GitHub النظيفة (${fileCount} ملف نشط و ${mediaCount} صورة مستخدمة)`
-      );
-    } catch {
-      showNotice('تعذر تجهيز حزمة GitHub');
-    }
-  };
-
-  const handleExportAsHtml = async () => {
-    try {
-      const { wroteToDirectory } = await exportEditableMainHtml(
-        state,
-        syncedBundle,
-        localLibraryStickers,
-        connectedRaqimDir
-      );
-      showNotice(
-        wroteToDirectory
-          ? 'تم تحديث ملف index.html النظيف وملفات الأقسام المنفصلة في مجلد RAQIM'
-          : 'تم تصدير ملف index.html النظيف (الصحيفة والقرآن مع ربط ملفات الأقسام المنفصلة)'
-      );
-    } catch {
-      showNotice('تعذر تصدير ملف HTML');
-    }
-  };
-
   const mergedLibraryStickers = useMemo(
     () => [...localLibraryStickers].sort((a, b) => b.createdAt - a.createdAt),
     [localLibraryStickers]
@@ -358,13 +260,6 @@ export default function App() {
     };
   }, []);
 
-  const handleToggleTheme = useCallback(() => {
-    handleUpdateState((prev) => ({
-      ...prev,
-      theme: prev.theme === 'dark' ? 'light' : 'dark',
-    }));
-  }, [handleUpdateState]);
-
   const handleJumpToPage = useCallback(
     (pageNum: number) => {
       handleUpdateState((prev) => ({
@@ -375,14 +270,8 @@ export default function App() {
     [handleUpdateState]
   );
 
-  const openManualEntry = useCallback((dateStr?: string) => {
-    setManualModalDate(dateStr || null);
-    setShowManualModal(true);
-  }, []);
-
   const handleChangeSahifaMode = useCallback((mode: GanttMode) => {
     setSahifaMode(mode);
-    setOutputsSubTab(mode === 'plans_tool' ? 'goals' : 'calendar');
     setIsImmersive(false);
   }, []);
 
@@ -455,14 +344,11 @@ export default function App() {
         <main className="flex-1 min-h-0 overflow-hidden relative">
             <OutputsPage
               state={displayedState}
-              subTab={outputsSubTab}
               onChangeSubTab={setOutputsSubTab}
               sahifaMode={sahifaMode}
               onChangeSahifaMode={handleChangeSahifaMode}
               onUpdateState={handleUpdateState}
               onJumpToPage={handleJumpToPage}
-              onOpenArchiveModal={() => setShowArchiveModal(true)}
-              onOpenManualEntry={openManualEntry}
               onOpenProfileModal={() => {}}
               remoteFriends={remoteFriends}
               communityProfiles={communityProfiles}
@@ -475,17 +361,8 @@ export default function App() {
         </PageRailSlotProvider>
 
         <AppLeftRail
-          state={displayedState}
           activeTab={activeTab}
           outputsSubTab={outputsSubTab}
-          hasLamaData={hasLamaData}
-          perspective={perspective}
-          onChangePerspective={handleChangePerspective}
-          onOpenOwnerSync={() => setShowOwnerSyncModal(true)}
-          onPrepareForGitHub={() => void handlePrepareForGitHub()}
-          onExportAsHtml={() => void handleExportAsHtml()}
-          onToggleTheme={handleToggleTheme}
-          onOpenManualEntry={() => openManualEntry()}
           onOpenSettings={() => setShowSyncModal(true)}
           onSlotRef={setPageRailSlot}
           isImmersive={isImmersive}
@@ -495,7 +372,6 @@ export default function App() {
       <RaqimNavPill
         onSelectSahifa={() => {
           setIsImmersive(false);
-          setOutputsSubTab(sahifaMode === 'plans_tool' ? 'goals' : 'calendar');
         }}
         isImmersive={isImmersive}
       />
@@ -513,32 +389,8 @@ export default function App() {
 
 
 
-      <ArchiveTableModal
-        isOpen={showArchiveModal}
-        onClose={() => setShowArchiveModal(false)}
-        state={displayedState}
-        onUpdateState={handleUpdateState}
-        onJumpToPage={handleJumpToPage}
-      />
 
-      <ManualEntryModal
-        isOpen={showManualModal}
-        onClose={() => setShowManualModal(false)}
-        initialDateStr={manualModalDate || undefined}
-        state={displayedState}
-        onUpdateState={handleUpdateState}
-      />
 
-      <OwnerDataSyncModal
-        isOpen={showOwnerSyncModal}
-        onClose={() => setShowOwnerSyncModal(false)}
-        state={state}
-        localLibraryStickers={localLibraryStickers}
-        syncedBundle={syncedBundle}
-        onBundleSynced={applySyncedBundleToApp}
-        connectedDir={connectedRaqimDir}
-        onDirectoryConnected={setConnectedRaqimDir}
-      />
     </div>
     </CloudSessionProvider>
   );

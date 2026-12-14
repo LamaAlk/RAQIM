@@ -116,37 +116,6 @@ export const Notice: React.FC<{ ok?: boolean; children: React.ReactNode }> = ({ 
   </div>
 );
 
-interface PrivacyPickerProps {
-  value: PrivacyLevel;
-  onChange: (v: PrivacyLevel) => void;
-  disabled?: boolean;
-  compact?: boolean;
-}
-
-export const PrivacyPicker: React.FC<PrivacyPickerProps> = ({ value, onChange, disabled, compact }) => (
-  <div className="grid grid-cols-3 gap-1">
-    {PRIVACY_CHOICES.map((c) => {
-      const active = c.id === value;
-      return (
-        <button
-          key={c.id}
-          type="button"
-          disabled={disabled}
-          onClick={() => onChange(c.id)}
-          aria-pressed={active}
-          className={`${compact ? 'py-1 text-[10px]' : 'py-1.5 text-xs'} rounded-lg font-alexandria flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-50 ${
-            active
-              ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311] font-bold'
-              : 'bg-[#F6F4EF] dark:bg-[#191816] text-[#5E584F] dark:text-[#A59D90] hover:text-[#1A1917] dark:hover:text-[#F3EFE7]'
-          }`}
-        >
-          {c.icon}
-          <span>{c.label}</span>
-        </button>
-      );
-    })}
-  </div>
-);
 
 /** A flag (hashtag) chip: the "#" is replaced by a small flag. */
 export const FlagChip: React.FC<{ label: string; closed?: boolean; onRemove?: () => void; onClick?: () => void }> = ({

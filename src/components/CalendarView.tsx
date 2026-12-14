@@ -85,11 +85,9 @@ import {
 } from './ProjectNotebookView';
 import { StickerStudioModal } from './StickerStudioModal';
 import { PlaceLibraryStickerPayload, StickerLibraryModal } from './StickerLibraryModal';
-import { PlansManagementView } from './PlansManagementView';
 
 interface CalendarViewProps {
   state: AppState;
-  onOpenArchiveModal?: () => void;
   onJumpToPage?: (page: number) => void;
   onUpdateState?: (updater: (prev: AppState) => AppState) => void;
   onNavigateOutputsTab?: (tab: OutputsSubTab) => void;
@@ -109,22 +107,6 @@ interface CalendarViewProps {
   visitStickers?: CalendarSticker[];
 }
 
-interface GanttBar {
-  id: string;
-  startPct: number;
-  widthPct: number;
-  fillPct?: number;
-  label?: string;
-  tone: 'lavender' | 'mint' | 'blue';
-  page?: number;
-}
-
-interface GanttTrack {
-  id: string;
-  title: string;
-  meta: string;
-  bars: GanttBar[];
-}
 
 interface DraftPlanTask {
   tempId: string;
@@ -178,7 +160,6 @@ function addDaysToIso(isoStr: string, daysToAdd: number): string {
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
   state,
-  onOpenArchiveModal,
   onJumpToPage,
   onUpdateState,
   onNavigateOutputsTab,
@@ -363,7 +344,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
   // the studio's store is the one definition of each element's space; the older saved values are the fallback
   const parts = useParts();
-  const [calFrame, calFrameRef] = useScreenFrame(parts.frames?.calendar ?? CALENDAR_FRAME_DEFAULT, isSm && ganttMode !== 'plan');
+  const [calFrame, calFrameRef] = useScreenFrame(parts.frames?.calendar ?? CALENDAR_FRAME_DEFAULT, isSm);
   const [tlFrame, tlFrameRef] = useScreenFrame(parts.frames?.timeline ?? TIMELINE_FRAME_DEFAULT, isSm);
   const calDarkness = Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7));
   const calScale = Math.max(0.75, Math.min(1.65, (calPrefs.fontSize || 12) / 12));
@@ -446,11 +427,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const ganttTabLabelMap: Record<GanttMode, string> = {
     monthly: 'الصحيفة الشهرية',
-    weekly: 'الصحيفة الأسبوعية',
     daily: 'الصحيفة اليومية',
     yearly: 'الصحيفة السنوية',
-    plan: 'عرض حسب الخطة',
-    plans_tool: 'أداة إدارة الخطط',
   };
 
   const visibleStickers = useMemo(() => {
@@ -625,7 +603,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const currentDecimalHour = now.getHours() + now.getMinutes() / 60;
-  const nowPct = (currentDecimalHour / 24) * 100;
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, SessionRecord[]>();
@@ -696,7 +673,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches
   );
   const phoneWorkspace=usePhoneWorkspace();
-  const camOn = isWideScreen && ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers;
+  const camOn = isWideScreen && !visitStickers;
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 640px)');
     const on = () => setIsWideScreen(mq.matches);
@@ -713,10 +690,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Studio Desk Interactive Positioning (تحريك التقويم، سحب التقويم يساراً، إنزال الدفتر)
   // a temporary nudge of the calendar (reset by «استعادة الموضع»), in % of the screen so it keeps proportion
   const [calendarOffset, setCalendarOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [calendarShiftLeft, setCalendarShiftLeft] = useState<boolean>(false);
-  const [notebookLowered, setNotebookLowered] = useState<boolean>(false);
-  const [dailyDrawerOpen, setDailyDrawerOpen] = useState<boolean>(false);
-  const [dailyOffMin, setDailyOffMin] = useState<number>(0);
+  const [calendarShiftLeft] = useState<boolean>(false);
+  const [notebookLowered] = useState<boolean>(false);
+  const [dailyDrawerOpen] = useState<boolean>(false);
+  const [dailyOffMin] = useState<number>(0);
   const [plansToolSubTab, setPlansToolSubTab] = useState<'tasks_projects' | 'time_city'>(
     'tasks_projects'
   );
@@ -1725,240 +1702,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     });
   }, [selectedDateStr]);
 
-  const weeklyData = useMemo(() => {
-    const weekDays = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      return {
-        dateStr: toIsoDate(d),
-        label: d.toLocaleDateString('ar-SA', { weekday: 'short' }),
-        dayNum: d.getDate(),
-      };
-    });
-
-    const tracks: GanttTrack[] = [];
-    activeProjects.forEach((p) => {
-      const bars: GanttBar[] = [];
-      let activeDays = 0;
-      weekDays.forEach((wd, idx) => {
-        const daySessions = sessions.filter((s) => s.date === wd.dateStr && s.planRefId === p.id);
-        if (daySessions.length > 0) activeDays += 1;
-        bars.push({
-          id: `${p.id}_${wd.dateStr}`,
-          startPct: (idx / 7) * 100 + 1.2,
-          widthPct: 100 / 7 - 2.4,
-          fillPct: daySessions.length > 0 ? 100 : 25,
-          label: daySessions.length > 0 ? `${daySessions.length}` : undefined,
-          tone: 'mint',
-          page: daySessions[0]?.page,
-        });
-      });
-
-      tracks.push({
-        id: `wk_${p.id}`,
-        title: p.name,
-        meta: `${activeDays}/7 ي`,
-        bars,
-      });
-    });
-
-    const categories: { id: string; title: string; types: string[]; tone: GanttBar['tone'] }[] = [
-      { id: 'cat_quran', title: 'تلاوة القرآن', types: ['quran'], tone: 'mint' },
-      { id: 'cat_wird', title: 'الأوراد والأذكار', types: ['wird'], tone: 'lavender' },
-      { id: 'cat_dhikr', title: 'المسبحة والذكر', types: ['misbaha', 'dhikr'], tone: 'blue' },
-    ];
-
-    categories.forEach((cat) => {
-      const bars: GanttBar[] = [];
-      let totalMins = 0;
-      weekDays.forEach((wd, idx) => {
-        const matched = sessions.filter(
-          (s) => s.date === wd.dateStr && cat.types.includes(s.type)
-        );
-        const mins = Math.round(
-          matched.reduce((sum, s) => sum + (s.durationSeconds || 0), 0) / 60
-        );
-        totalMins += mins;
-        if (mins > 0) {
-          bars.push({
-            id: `${cat.id}_${wd.dateStr}`,
-            startPct: (idx / 7) * 100 + 1.2,
-            widthPct: 100 / 7 - 2.4,
-            fillPct: Math.min(100, Math.max(30, Math.round((mins / 30) * 100))),
-            label: `${mins}د`,
-            tone: cat.tone,
-            page: matched[0]?.page,
-          });
-        }
-      });
-
-      tracks.push({
-        id: cat.id,
-        title: cat.title,
-        meta: `${totalMins} د`,
-        bars,
-      });
-    });
-
-    return { weekDays, tracks };
-  }, [activeProjects, sessions]);
-
-  const planData = useMemo(() => {
-    if (!selectedProject) return { days: [], tracks: [] };
-    const n = Math.max(1, selectedProject.durationDays);
-    const startDt = new Date(selectedProject.startDate || todayStr);
-    const days = Array.from({ length: n }, (_, i) => {
-      const d = new Date(startDt);
-      d.setDate(startDt.getDate() + i);
-      const ds = toIsoDate(d);
-      return {
-        index: i + 1,
-        dateStr: ds,
-        isToday: ds === todayStr,
-      };
-    });
-
-    const tracks: GanttTrack[] = selectedProject.tasks.map((task) => {
-      const totalTarget = Math.max(1, task.totalProjectTarget || task.dailyTarget * n);
-      const achievedRatio = Math.min(1, task.completedCount / totalTarget);
-      const achievedDays = Math.round(achievedRatio * n);
-      const pct = Math.round(achievedRatio * 100);
-
-      return {
-        id: task.id,
-        title: task.title,
-        meta: `${pct}%`,
-        bars: [
-          {
-            id: `${task.id}_span`,
-            startPct: 0,
-            widthPct: 100,
-            fillPct: Math.max(0, (achievedDays / n) * 100),
-            label: `${task.completedCount} / ${totalTarget}`,
-            tone: 'lavender',
-          },
-        ],
-      };
-    });
-
-    return { days, tracks };
-  }, [selectedProject, todayStr]);
-
-  const getBarColors = (tone: GanttBar['tone']) => {
-    if (tone === 'lavender') {
-      return { track: '#EFE8DC', fill: '#D6C9B8', text: dk('#D6C9B8') };
-    }
-    if (tone === 'mint') {
-      return { track: '#EAEFE4', fill: '#CBD7BE', text: dk('#CBD7BE') };
-    }
-    return { track: '#E8ECEE', fill: '#C9D2D8', text: dk('#C9D2D8') };
-  };
-
-  const renderGanttGrid = (
-    columns: { key: string; label: string; highlight?: boolean }[],
-    tracks: GanttTrack[],
-    showNowLine = false
-  ) => {
-    const minColsWidthPx = columns.length > 12 ? columns.length * 28 : 0;
-    return (
-    <div dir="rtl" className="bg-transparent rounded-xl py-1 overflow-x-auto w-full">
-      <div className="w-full" style={minColsWidthPx ? { minWidth: `${minColsWidthPx + 130}px` } : undefined}>
-        <div className="w-full min-w-0">
-          <div className="flex bg-[#EFE8D8]/70 dark:bg-[#302821]/75 rounded-xl mb-1.5 min-w-0">
-            <div
-              style={{ color: dk('#EFE8D8') }}
-              className="w-28 sm:w-36 shrink-0 px-2 py-1.5 text-[11px] font-alexandria font-semibold dark:text-[#C9BDAD] truncate"
-            >
-              المسار
-            </div>
-            <div className="flex-1 min-w-0 flex">
-              {columns.map((col) => (
-                <div
-                  key={col.key}
-                  style={
-                    col.highlight
-                      ? { backgroundColor: '#EADEC9', color: dk('#EADEC9') }
-                      : { color: dk('#EFE8D8') }
-                  }
-                  className={`flex-1 min-w-0 py-1.5 text-center text-[10px] sm:text-xs font-mono tabular-nums rounded-lg truncate ${
-                    col.highlight ? 'font-bold' : 'dark:text-[#C9BDAD]'
-                  }`}
-                >
-                  {col.label}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1.5 relative">
-            {tracks.length === 0 ? (
-              <div className="py-8 text-center text-xs opacity-70">لا توجد بيانات</div>
-            ) : (
-              tracks.map((track) => (
-                <div
-                  key={track.id}
-                  style={!isDark ? { backgroundColor: '#F3EEE4', color: dk('#F3EEE4') } : undefined}
-                  className="flex items-center min-h-[38px] rounded-xl dark:bg-[#2A231D] px-1 min-w-0"
-                >
-                  <div className="w-28 sm:w-36 shrink-0 px-1.5 py-1 flex items-center justify-between gap-1 min-w-0">
-                    <span className="text-[11px] font-medium truncate">{track.title}</span>
-                    <span className="text-[9.5px] font-mono tabular-nums opacity-80 shrink-0">
-                      {track.meta}
-                    </span>
-                  </div>
-
-                  <div className="flex-1 relative h-7 flex items-center">
-                    {showNowLine && (
-                      <div
-                        style={{ right: `${nowPct}%`, backgroundColor: '#872818' }}
-                        className="absolute top-0 bottom-0 w-0.5 z-20 pointer-events-none"
-                      />
-                    )}
-
-                    {track.bars.map((bar) => {
-                      const c = getBarColors(bar.tone);
-                      return (
-                        <div
-                          key={bar.id}
-                          onClick={() => {
-                            if (bar.page && onJumpToPage) onJumpToPage(bar.page);
-                          }}
-                          style={{
-                            right: `${Math.max(0, Math.min(99, bar.startPct))}%`,
-                            width: `${Math.max(1.5, Math.min(100 - bar.startPct, bar.widthPct))}%`,
-                            backgroundColor: c.track,
-                          }}
-                          title={bar.label}
-                          className={`absolute h-5 rounded-md overflow-hidden flex items-center z-10 ${
-                            bar.page ? 'cursor-pointer hover:opacity-85' : ''
-                          }`}
-                        >
-                          <div
-                            style={{ width: `${bar.fillPct ?? 100}%`, backgroundColor: c.fill }}
-                            className="h-full transition-all"
-                          />
-                          {bar.label && (
-                            <span
-                              style={{ color: c.text }}
-                              className="absolute inset-0 px-1.5 flex items-center justify-center text-[10px] font-alexandria font-bold truncate"
-                            >
-                              {bar.label}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-    );
-  };
-
   // Every event square uses warm Atelier tones + adjustable text darkness relative to background
   const getSessionEventColors = (s: SessionRecord, idx: number): { bg: string; color: string } => {
     if (s.type === 'quran') return { bg: '#DFE7D6', color: dk('#DFE7D6') };
@@ -2122,7 +1865,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className={`w-full rounded-xl p-2.5 min-h-[540px] sm:min-h-0 relative ${
               camOn ? 'sm:fixed sm:inset-0 sm:z-0 sm:h-screen sm:rounded-none sm:p-0' : 'sm:rounded-xl sm:p-4 sm:h-[calc(100vh-40px)]'
             } ${
-              ganttMode === 'plans_tool' ? 'overflow-y-auto sm:overflow-hidden' : 'overflow-hidden'
+              'overflow-hidden'
             } ${
               isDark
                 ? 'bg-[#141311] border border-[#2C2A26] sm:border-l-0'
@@ -2145,7 +1888,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               if (open) {
                 setBinderSection('plans');
                 setPreviewTimelineFolded(true);
-                if (ganttMode === 'plan' || ganttMode === 'plans_tool') setGanttMode('monthly');
               }
             }}
             previewContent={{
@@ -2192,7 +1934,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onBookOptions={onUpdateState ? setSelectedDeskBook : undefined}
                   shelfMode={phoneWorkspace}
                   books={state.deskBooks}
-                  isDark={isDark}
                   soundOn={notebookSoundOn}
                   shelved={!!state.deskBooksShelved}
                   onUnshelve={() => onUpdateState?.((prev) => ({ ...prev, deskBooksShelved: false }))}
@@ -2203,12 +1944,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             }
           >
 
-          {ganttMode !== 'plans_tool' && (
-            <>
+          <>
               {/* Layer 1 — Fixed Calendar Card (Daily / Weekly / Monthly / Yearly / Plan all share this exact spot & unified cardstock background) */}
               {/* اللباد: a big felt pad under the calendar, the size of a hand's reach, protecting the table */}
-              {ganttMode !== 'plan' && (
-                <div data-part="calendar-leather"
+              <div data-part="calendar-leather"
                   aria-hidden="true"
                   data-material-surface="desk_pad"
                   className="desk-calendar-stage z-[9] pointer-events-none hidden sm:block rounded-[14px]"
@@ -2228,7 +1967,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     } as React.CSSProperties
                   }
                 />
-              )}
               <div
                 ref={(n) => {
                   (deskStageRef as React.MutableRefObject<HTMLDivElement | null>).current = n;
@@ -2236,7 +1974,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 }}
                 data-desk-projected="calendar"
                 data-desk-dark-paper={isDark ? 'true' : undefined}
-                data-desk-project-plan={ganttMode === 'plan' ? 'true' : undefined}
                 data-material-surface="calendar_paper"
                 dir="ltr"
                 onMouseEnter={() => { if (!previewOpen) setCalendarHovered(true); }}
@@ -2250,9 +1987,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   } as React.CSSProperties
                 }
                 className={`${
-                  ganttMode === 'plan'
-                    ? 'sm:absolute sm:top-3 sm:bottom-3 sm:right-3 sm:left-12 sm:z-20'
-                    : 'desk-calendar-stage z-10'
+                  'desk-calendar-stage z-10'
                 } calendar-backdrop-panel rounded-[4px] p-2.5 sm:p-3.5 relative flex flex-col overflow-hidden transition-transform duration-200`}
               >
                 {/* Monthly Stickers Anchored Inside Calendar Stage (Strictly Behind Open Book z-20) */}
@@ -2476,10 +2211,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         >
                           {ganttMode === 'yearly'
                             ? 'التقويم السنوي'
-                            : ganttMode === 'weekly'
-                            ? 'التقويم الأسبوعي'
-                            : ganttMode === 'plan'
-                            ? selectedProject?.name || 'عرض الخطة'
                             : monthOnlyLabel}
                         </h2>
                         <span
@@ -2841,7 +2572,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         isDarkTheme={isDark}
                         externalDrawerOpen={dailyDrawerOpen}
                         externalOffMin={dailyOffMin}
-                        onChangeExternalOffMin={setDailyOffMin}
                         onJumpToPage={onJumpToPage}
                         onOpenManualEntry={onOpenManualEntry}
                         onOpenCitySettings={
@@ -2856,79 +2586,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   )}
 
                   {/* Weekly Mode inside the exact same fixed calendar stage */}
-                  {ganttMode === 'weekly' && (
-                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto">
-                      {renderGanttGrid(
-                        weeklyData.weekDays.map((wd) => ({
-                          key: wd.dateStr,
-                          label: `${wd.label} ${wd.dayNum}`,
-                          highlight: wd.dateStr === todayStr,
-                        })),
-                        weeklyData.tracks
-                      )}
-                    </div>
-                  )}
+                  
 
                   {/* Plan Mode — displays the entire Plan card cleanly without overlap */}
-                  {ganttMode === 'plan' && (
-                    <div dir="rtl" className="flex-1 min-h-0 overflow-y-auto space-y-3">
-                      {projects.length > 1 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-[#C7B9A8]/45 dark:border-[#3E332A]/70">
-                          {projects.map((p) => {
-                            const isAct = p.id === selectedProject?.id;
-                            return (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onClick={() => setSelectedProjectId(p.id)}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-alexandria transition-colors cursor-pointer border ${
-                                  isAct
-                                    ? 'bg-[#1A1917] text-[#FAF9F6] border-[#1A1917] dark:bg-[#C5A572] dark:text-[#141311] dark:border-[#C5A572] font-bold'
-                                    : 'bg-transparent border-[#C7B9A8]/65 dark:border-[#3E332A] hover:border-[#7C5832]'
-                                }`}
-                              >
-                                {p.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {selectedProject ? (
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
-                            <div className="flex flex-wrap items-center gap-2 opacity-80 font-alexandria">
-                              <span>{selectedProject.recurrence === 'daily' ? 'يومي' : 'أسبوعي'}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">{selectedProject.durationDays} يوم</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">{selectedProject.tasks.length} مهام</span>
-                              {selectedProject.startDate && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums">
-                                    {selectedProject.startDate}
-                                    {selectedProject.endDate ? ` ← ${selectedProject.endDate}` : ''}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          {renderGanttGrid(
-                            planData.days.map((d) => ({
-                              key: d.dateStr,
-                              label: `${d.index}`,
-                              highlight: d.isToday,
-                            })),
-                            planData.tracks
-                          )}
-                        </div>
-                      ) : (
-                        <div className="rounded-xl p-6 text-center text-xs opacity-70">
-                          لا توجد خطط
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  
 
                   {/* Yearly Mode: Sharp-Edged Square Grid (0px border-radius) Containing Individual Square Day Cells */}
                   {ganttMode === 'yearly' && (
@@ -3017,8 +2678,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
 
               {/* Open Book & Back Cover mounted across Daily / Weekly / Monthly / Yearly (hidden in full Plan card view so nothing overlaps) */}
-              {ganttMode !== 'plan' && (
-                <ProjectNotebookView
+              <ProjectNotebookView
                   projectedBook={previewOpen}
                   deskPagination={previewOpen ? {
                     page: deskPage, count: deskPageCount, side: deskPageHalf === 0 ? 'right' : 'left',
@@ -3041,8 +2701,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   notebookLowered={notebookLowered}
                   pbrPhysics={pbrPhysics}
                   uncompressed4kTextures={uncompressed4kTextures}
-                  pbrCoverUrl={pbrCoverUrls.active}
-                  bgPbrCoverUrl={pbrCoverUrls.bg}
                   coverPbrPairActive={Boolean(pbrCoverUrls.customPairActive)}
                   pbrTextureResolution={pbrTextureResolution}
                   alphaOverlays={calPrefs.alphaOverlays}
@@ -3066,9 +2724,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   calPrefs={calPrefs}
                   onUpdateCalPrefs={updateCalPrefs}
                 />
-              )}
             </>
-          )}
           {previewOpen && binderSection !== 'pages' && (
             <DeskBinderPage
               section={binderSection}
@@ -3087,7 +2743,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </DeskPan>
           {/* The sahifa's round dials — they stay put while the desk slides, and shrink to small
               round buttons in the corner while the far part of the desk (the books) is shown */}
-          {ganttMode !== 'plans_tool' && ganttMode !== 'plan' && !visitStickers && (
+          {!visitStickers && (
             <>
             {materialsFolderAt && (
               <MaterialsFolder
@@ -3150,16 +2806,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </>
           )}
 
-          {ganttMode === 'plans_tool' && (
-            <div dir="rtl" className="relative z-10 h-full w-full rounded-2xl overflow-hidden flex flex-col">
-              <PlansManagementView
-                state={state}
-                onUpdateState={onUpdateState || (() => {})}
-                controlledSubTab={plansToolSubTab}
-                onChangeControlledSubTab={setPlansToolSubTab}
-              />
-            </div>
-          )}
+          
           </div>
 
           {/* 3. FAR-LEFT SAHIFAH EDITING TOOLBAR (exact viewport height minus 20px top & 20px bottom margins) */}
@@ -3176,16 +2823,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           calPrefs={calPrefs}
           selectedDateFormatted={selectedDateFormatted}
           monthLabel={monthLabel}
-          ganttMode={ganttMode}
           isDark={isDark}
-          activeTool={notebookActiveTool}
           activeSide={notebookActiveSide}
-          isClosedCover={notebookIsClosed}
-          notebookLowered={notebookLowered}
-          calendarShiftLeft={calendarShiftLeft}
-          isEditingStickers={isEditingStickers}
-          calendarStickersCount={stickers.length}
-          cityLabel={timeConfig.city}
           soundOn={notebookSoundOn}
           textDir={notebookTextDir}
           isBookmarked={Boolean(
@@ -3201,7 +2840,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           )}
           libraryStickers={libraryStickers}
           builtinStamps={BUILTIN_ATELIER_STAMPS}
-          onChangeGanttMode={setGanttMode}
           onPrevMonth={() =>
             ganttMode === 'yearly' ? setViewYear((y) => y - 1) : handlePrevMonth()
           }
@@ -3214,19 +2852,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             setViewMonth(d.getMonth());
             setSelectedDateStr(todayStr);
           }}
-          dailyDrawerOpen={dailyDrawerOpen}
-          onToggleDailyDrawer={() => setDailyDrawerOpen((v) => !v)}
-          dailyOffMin={dailyOffMin}
-          onChangeDailyOffMin={setDailyOffMin}
-          plansToolSubTab={plansToolSubTab}
-          onChangePlansToolSubTab={setPlansToolSubTab}
-          onToggleNotebookLowered={() => setNotebookLowered((v) => !v)}
-          onToggleCalendarShiftLeft={() => setCalendarShiftLeft((v) => !v)}
-          onResetDeskPositions={() => {
-            setCalendarOffset({ x: 0, y: 0 });
-            setCalendarShiftLeft(false);
-            setNotebookLowered(false);
-          }}
           onSelectSide={setNotebookActiveSide}
           onSwitchSpread={handleSwitchSpreadInNotebook}
           onAddNewSpread={handleAddNewSpreadInNotebook}
@@ -3237,47 +2862,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           onApplyCoverToAllBooks={handleApplyCoverToAllBooks}
           onApplyAtelierPreset={handleApplyAtelierPreset}
           onUpdateCalPrefs={updateCalPrefs}
-          onResetCalPrefs={() =>
-            updateCalPrefs({
-              ...DEFAULT_CAL_PREFS,
-              savedAtelierPresets: calPrefs.savedAtelierPresets,
-            })
-          }
-          onChangeTool={setNotebookActiveTool}
-          onToggleClosedCover={() => {
-            playPaperRustleSound(notebookSoundOn);
-            setNotebookIsClosed((v) => !v);
-          }}
           onToggleSound={() => setNotebookSoundOn((v) => !v)}
           onToggleTextDir={() =>
             setNotebookTextDir((d) => (d === 'rtl' ? 'ltr' : 'rtl'))
           }
-          onTriggerAddPhoto={() => nbPhotoInputRef.current?.click()}
           onAddSticker={handleAddStickerToNotebook}
           onTriggerStickerUpload={() => nbStickerInputRef.current?.click()}
-          onAddStickyNote={handleAddStickyNoteToNotebook}
           onToggleBookmark={handleToggleBookmarkInNotebook}
-          onOpenNewBookModal={() => setShowNewPlanModal(true)}
-          onOpenFreeStickerModal={() => {
-            setEditingSticker(null);
-            setShowStickerModal(true);
-          }}
-          onOpenCalendarStickerLibrary={() => {
-            setStickerTargetRecipientUid(undefined);
-            setShowStickerLibraryModal(true);
-          }}
-          onToggleEditCalendarStickers={() => {
-            setIsEditingStickers((v) => !v);
-            setActiveStickerId(null);
-          }}
-          onOpenArchiveModal={onOpenArchiveModal}
-          onOpenManualEntry={
-            onOpenManualEntry ? () => onOpenManualEntry(selectedDateStr) : undefined
-          }
-          onOpenCitySettings={
-            onNavigateOutputsTab ? () => onNavigateOutputsTab('goals') : undefined
-          }
-          onNavigateOutputsTab={onNavigateOutputsTab}
           pbrPhysics={pbrPhysics}
           uncompressed4kTextures={uncompressed4kTextures}
           onLoad4kTexture={handleLoad4kTexture}

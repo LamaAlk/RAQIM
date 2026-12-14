@@ -22,14 +22,12 @@ import {
   readyTextureFile,
   urlToDataUrl,
 } from '../utils/readyTextures';
-import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Book, Bookmark, BookOpen, CalendarCheck, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Compass, Eye, EyeOff, FileText, Hash, Layers, ListChecks, MapPin, Maximize, MoveHorizontal, Palette, PanelLeft, PanelRight, PenLine, Plus, Printer, RefreshCw, Repeat, RotateCcw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeftRight, Bookmark, BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, Hash, Maximize, Palette, PanelLeft, PanelRight, PenLine, Plus, RefreshCw, Repeat, RotateCcw, Save, Scan, SlidersHorizontal, Sticker, Trash2, Type, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import {
   AlphaOverlayTargetId,
   CalendarStylePreferences,
   CommunitySticker,
-  GanttMode,
   NotebookPlateShape,
-  OutputsSubTab,
   PbrCoverEngineMode,
   ProjectNotebookData,
   ProjectPlan,
@@ -54,7 +52,7 @@ export interface Loaded4kTextureInfo {
 }
 
 export type AtelierDrawerTab = 'pages' | 'font' | 'design' | 'pbr' | 'stickers' | 'desk' | null;
-export type RailFlyoutGroup = 'modes' | 'tools' | 'books' | null;
+export type RailFlyoutGroup = 'tools' | 'books' | null;
 export type NotebookActiveTool = 'type' | 'draw' | 'eraser';
 type SahifaBgTarget = AlphaOverlayTargetId;
 type DesignCategoryTab = 'notebook' | 'calendar' | 'timeline' | 'other';
@@ -122,28 +120,16 @@ interface AtelierLeftRailProps {
   calPrefs: CalendarStylePreferences;
   selectedDateFormatted: string;
   monthLabel: string;
-  ganttMode: GanttMode;
   isDark: boolean;
-  activeTool: NotebookActiveTool;
   activeSide: 'right' | 'left';
-  isClosedCover: boolean;
-  notebookLowered: boolean;
-  calendarShiftLeft: boolean;
-  isEditingStickers: boolean;
-  calendarStickersCount: number;
-  cityLabel: string;
   soundOn: boolean;
   textDir: 'rtl' | 'ltr';
   isBookmarked: boolean;
   libraryStickers: CommunitySticker[];
   builtinStamps: { id: string; title: string; dataUrl: string }[];
-  onChangeGanttMode: (mode: GanttMode) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onJumpToday: () => void;
-  onToggleNotebookLowered: () => void;
-  onToggleCalendarShiftLeft: () => void;
-  onResetDeskPositions: () => void;
   onSelectSide: (side: 'right' | 'left') => void;
   onSwitchSpread: (index: number) => void;
   onAddNewSpread: () => void;
@@ -157,30 +143,11 @@ interface AtelierLeftRailProps {
   onUpdateCalPrefs: (
     patch: Partial<CalendarStylePreferences> | ((prev: CalendarStylePreferences) => Partial<CalendarStylePreferences>)
   ) => void;
-  onResetCalPrefs: () => void;
-  onChangeTool: (tool: NotebookActiveTool) => void;
-  onToggleClosedCover: () => void;
   onToggleSound: () => void;
   onToggleTextDir: () => void;
-  onTriggerAddPhoto: () => void;
   onAddSticker: (imageDataUrl: string, title?: string) => void;
   onTriggerStickerUpload: () => void;
-  onAddStickyNote: () => void;
   onToggleBookmark: () => void;
-  onOpenNewBookModal: () => void;
-  onOpenFreeStickerModal: () => void;
-  onOpenCalendarStickerLibrary: () => void;
-  onToggleEditCalendarStickers: () => void;
-  onOpenArchiveModal?: () => void;
-  onOpenManualEntry?: () => void;
-  onOpenCitySettings?: () => void;
-  onNavigateOutputsTab?: (tab: OutputsSubTab) => void;
-  dailyDrawerOpen?: boolean;
-  onToggleDailyDrawer?: () => void;
-  dailyOffMin?: number;
-  onChangeDailyOffMin?: (min: number) => void;
-  plansToolSubTab?: 'tasks_projects' | 'time_city';
-  onChangePlansToolSubTab?: (tab: 'tasks_projects' | 'time_city') => void;
   pbrPhysics?: LayeredShadowPhysics;
   uncompressed4kTextures?: Partial<Record<TactileSurfaceId, Loaded4kTextureInfo>>;
   onLoad4kTexture?: (surface: TactileSurfaceId, file: File) => void;
@@ -251,28 +218,16 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   calPrefs,
   selectedDateFormatted,
   monthLabel,
-  ganttMode,
   isDark,
-  activeTool,
   activeSide,
-  isClosedCover,
-  notebookLowered,
-  calendarShiftLeft,
-  isEditingStickers,
-  calendarStickersCount,
-  cityLabel,
   soundOn,
   textDir,
   isBookmarked,
   libraryStickers,
   builtinStamps,
-  onChangeGanttMode,
   onPrevMonth,
   onNextMonth,
   onJumpToday,
-  onToggleNotebookLowered,
-  onToggleCalendarShiftLeft,
-  onResetDeskPositions,
   onSelectSide,
   onSwitchSpread,
   onAddNewSpread,
@@ -283,30 +238,11 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
   onApplyCoverToAllBooks,
   onApplyAtelierPreset,
   onUpdateCalPrefs,
-  onResetCalPrefs,
-  onChangeTool,
-  onToggleClosedCover,
   onToggleSound,
   onToggleTextDir,
-  onTriggerAddPhoto,
   onAddSticker,
   onTriggerStickerUpload,
-  onAddStickyNote,
   onToggleBookmark,
-  onOpenNewBookModal,
-  onOpenFreeStickerModal,
-  onOpenCalendarStickerLibrary,
-  onToggleEditCalendarStickers,
-  onOpenArchiveModal,
-  onOpenManualEntry,
-  onOpenCitySettings,
-  onNavigateOutputsTab,
-  dailyDrawerOpen = false,
-  onToggleDailyDrawer,
-  dailyOffMin = 0,
-  onChangeDailyOffMin,
-  plansToolSubTab = 'tasks_projects',
-  onChangePlansToolSubTab,
   pbrPhysics,
   uncompressed4kTextures,
   onLoad4kTexture,
@@ -673,9 +609,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
     Math.min(Math.max(0, spreads.length - 1), notebook?.activeSpreadIndex ?? 0)
   );
   const currentSpread = spreads[activeSpreadIdx];
-  const calDarknessPct = Math.round(
-    Math.max(0.15, Math.min(0.95, calPrefs.textDarkness ?? 0.7)) * 100
-  );
 
   const commitCoverChange = (patch: Partial<ProjectNotebookData>) => {
     if (applyToAllFlag) {
@@ -1056,20 +989,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         : 'bg-[#FAF9F6] dark:bg-[#24211D] text-[#1A1917] dark:text-[#F3EFE6] border-[#E5E1D8] dark:border-[#2C2A26] hover:bg-[#EFECE5] dark:hover:bg-[#2C2A26]'
     }`;
 
-  const operationModes: { id: GanttMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'monthly', label: 'الشهر', icon: <CalendarDays className="w-3.5 h-3.5" /> },
-    { id: 'weekly', label: 'الأسبوع', icon: <CalendarRange className="w-3.5 h-3.5" /> },
-    { id: 'plan', label: 'عرض الخطة', icon: <Layers className="w-3.5 h-3.5" /> },
-    { id: 'plans_tool', label: 'أداة الخطط', icon: <ListChecks className="w-3.5 h-3.5" /> },
-  ];
-
-  const handleCycleProject = () => {
-    if (projects.length <= 1) return;
-    const curIdx = projects.findIndex((p) => p.id === selectedProject?.id);
-    const nextIdx = (curIdx + 1) % projects.length;
-    onSelectProject(projects[nextIdx].id);
-  };
-
   // The sahifa dial can open the notebook stickers drawer.
   useEffect(() => {
     const onOpen = () => openEditorDrawer('stickers');
@@ -1092,16 +1011,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
         style={pbrPhysics ? { boxShadow: pbrPhysics.sideRailShadow } : undefined}
         className="w-[32px] min-w-[32px] max-w-[32px] flex-1 min-h-0 px-0 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-sm flex flex-col items-center justify-center gap-1.5"
       >
-        <button
-          type="button"
-          onClick={() => toggleFlyout('modes')}
-          data-tip="قروب العرض والزمن"
-          data-tip-pos="right"
-          aria-label="قروب العرض والزمن"
-          className={groupBtnClass(activeFlyout === 'modes')}
-        >
-          <CalendarDays className="w-3.5 h-3.5" />
-        </button>
 
         <button
           type="button"
@@ -1136,184 +1045,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
           <BookOpen className="w-3.5 h-3.5" />
         </button>
       </nav>
-
-      {/* FLYOUT GROUP 1: قروب العرض والزمن */}
-      {activeFlyout === 'modes' && (
-        <div
-          dir="rtl"
-          className="raqim-popup-glass fixed left-[46px] top-[20px] z-50 w-[250px] max-h-[calc(100vh-40px)] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#191816] border border-[#E5E1D8] dark:border-[#2C2A26] shadow-2xl p-3 space-y-2.5 text-[#1A1917] dark:text-[#F3EFE6]"
-        >
-          <div className="flex items-center justify-between pb-1.5 border-b border-[#E5E1D8] dark:border-[#2C2A26]">
-            <span className="text-xs font-bold font-alexandria">{monthLabel}</span>
-            <button
-              type="button"
-              onClick={() => setActiveFlyout(null)}
-              data-tip="إغلاق"
-              data-tip-pos="top"
-              aria-label="إغلاق"
-              className="w-6 h-6 rounded-md hover:bg-[#EFECE5] dark:hover:bg-[#24211D] flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5">
-            {operationModes.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => {
-                  onChangeGanttMode(mode.id);
-                  setActiveFlyout(null);
-                }}
-                data-tip={mode.label}
-                data-tip-pos="top"
-                aria-label={mode.label}
-                className={flyoutItemClass(ganttMode === mode.id)}
-              >
-                {mode.icon}
-              </button>
-            ))}
-          </div>
-
-          <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] flex items-center justify-between gap-1.5">
-            <button
-              type="button"
-              onClick={onPrevMonth}
-              data-tip="الشهر السابق"
-              data-tip-pos="top"
-              aria-label="الشهر السابق"
-              className={`${flyoutItemClass(false)} flex-1`}
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onJumpToday();
-                setActiveFlyout(null);
-              }}
-              data-tip="الانتقال لليوم"
-              data-tip-pos="top"
-              aria-label="الانتقال لليوم"
-              className={`${flyoutItemClass(false)} flex-1`}
-            >
-              <CalendarCheck className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onNextMonth}
-              data-tip="الشهر التالي"
-              data-tip-pos="top"
-              aria-label="الشهر التالي"
-              className={`${flyoutItemClass(false)} flex-1`}
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            {onOpenManualEntry && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenManualEntry();
-                  setActiveFlyout(null);
-                }}
-                data-tip="قراءة يدوية"
-                data-tip-pos="top"
-                aria-label="قراءة يدوية"
-                className={`${flyoutItemClass(false)} flex-1`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onOpenCitySettings && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenCitySettings();
-                  setActiveFlyout(null);
-                }}
-                data-tip={`المدينة: ${cityLabel}`}
-                data-tip-pos="top"
-                aria-label={`المدينة: ${cityLabel}`}
-                className={`${flyoutItemClass(false)} flex-1`}
-              >
-                <MapPin className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {ganttMode === 'daily' && (
-            <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-2">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[10.5px] font-alexandria font-bold opacity-80">
-                  إعدادات القرص اليومي
-                </span>
-                <div className="flex items-center gap-1">
-                  {onChangeDailyOffMin && (
-                    <button
-                      type="button"
-                      onClick={() => onChangeDailyOffMin(0)}
-                      className="h-6 px-2 rounded-md bg-[#EFECE5] dark:bg-[#24211D] text-[10px] font-alexandria font-bold cursor-pointer"
-                    >
-                      الآن
-                    </button>
-                  )}
-                  {onToggleDailyDrawer && (
-                    <button
-                      type="button"
-                      onClick={onToggleDailyDrawer}
-                      className={`h-6 px-2 rounded-md text-[10px] font-alexandria font-bold cursor-pointer ${
-                        dailyDrawerOpen
-                          ? 'bg-[#964112] text-[#FAF9F6] dark:bg-[#C5A572] dark:text-[#141311]'
-                          : 'bg-[#EFECE5] dark:bg-[#24211D]'
-                      }`}
-                    >
-                      تعديل
-                    </button>
-                  )}
-                </div>
-              </div>
-              {onChangeDailyOffMin && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] opacity-75">
-                    <span>تدوير القرص</span>
-                    <span className="font-mono tabular-nums">{dailyOffMin} د</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-240}
-                    max={240}
-                    value={Math.max(-240, Math.min(240, dailyOffMin))}
-                    onChange={(e) => onChangeDailyOffMin(Number(e.target.value))}
-                    className="w-full accent-[#964112] cursor-pointer"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {ganttMode === 'plans_tool' && onChangePlansToolSubTab && (
-            <div className="pt-2 border-t border-[#E5E1D8] dark:border-[#2C2A26] grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onChangePlansToolSubTab('tasks_projects')}
-                className={flyoutItemClass(plansToolSubTab === 'tasks_projects')}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>المشاريع</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangePlansToolSubTab('time_city')}
-                className={flyoutItemClass(plansToolSubTab === 'time_city')}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>الأوقات</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* FLYOUT GROUP 2: قروب الكتابة والصفحات */}
       {activeFlyout === 'tools' && (
@@ -1379,43 +1110,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-1">
-              <button
-                type="button"
-                disabled={activeSpreadIdx <= 0}
-                onClick={() => onSwitchSpread(activeSpreadIdx - 1)}
-                data-tip="الصفحة السابقة"
-                data-tip-pos="top"
-                aria-label="الصفحة السابقة"
-                className={`${flyoutItemClass(false)} disabled:opacity-35`}
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[11px] font-bold tabular-nums px-1">
-                {toArNum(activeSpreadIdx + 1)} / {toArNum(spreads.length)}
-              </span>
-              <button
-                type="button"
-                disabled={activeSpreadIdx >= spreads.length - 1}
-                onClick={() => onSwitchSpread(activeSpreadIdx + 1)}
-                data-tip="الصفحة التالية"
-                data-tip-pos="top"
-                aria-label="الصفحة التالية"
-                className={`${flyoutItemClass(false)} disabled:opacity-35`}
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onAddNewSpread}
-                data-tip="صفحة جديدة"
-                data-tip-pos="top"
-                aria-label="صفحة جديدة"
-                className={flyoutItemClass(false)}
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -1453,91 +1147,15 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   </option>
                 ))}
               </select>
-              {projects.length > 1 && (
-                <button
-                  type="button"
-                  onClick={handleCycleProject}
-                  data-tip="تبديل للخطة التالية"
-                  data-tip-pos="top"
-                  aria-label="تبديل للخطة التالية"
-                  className={flyoutItemClass(false)}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                </button>
-              )}
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onToggleClosedCover();
-                setActiveFlyout(null);
-              }}
-              data-tip={isClosedCover ? 'فتح الدفتر' : 'إغلاق الغلاف'}
-              data-tip-pos="top"
-              aria-label={isClosedCover ? 'فتح الدفتر' : 'إغلاق الغلاف'}
-              className={flyoutItemClass(isClosedCover)}
-            >
-              {isClosedCover ? <BookOpen className="w-3.5 h-3.5" /> : <Book className="w-3.5 h-3.5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onToggleNotebookLowered();
-                setActiveFlyout(null);
-              }}
-              data-tip={notebookLowered ? 'رفع الدفتر' : 'إنزال الدفتر'}
-              data-tip-pos="top"
-              aria-label={notebookLowered ? 'رفع الدفتر' : 'إنزال الدفتر'}
-              className={flyoutItemClass(notebookLowered)}
-            >
-              {notebookLowered ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleCalendarShiftLeft}
-              data-tip="إزاحة التقويم"
-              data-tip-pos="top"
-              aria-label="إزاحة التقويم"
-              className={flyoutItemClass(calendarShiftLeft)}
-            >
-              <MoveHorizontal className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onResetDeskPositions}
-              data-tip="استعادة الموضع"
-              data-tip-pos="top"
-              aria-label="استعادة الموضع"
-              className={flyoutItemClass(false)}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
 
 
 
 
 
-            {onOpenArchiveModal && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenArchiveModal();
-                  setActiveFlyout(null);
-                }}
-                data-tip="السجل"
-                data-tip-pos="top"
-                aria-label="السجل"
-                className={flyoutItemClass(false)}
-              >
-                <Archive className="w-3.5 h-3.5" />
-              </button>
-            )}
 
             <button
               type="button"
@@ -1550,16 +1168,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
               {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             </button>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              data-tip="طباعة"
-              data-tip-pos="top"
-              aria-label="طباعة"
-              className={flyoutItemClass(false)}
-            >
-              <Printer className="w-3.5 h-3.5" />
-            </button>
 
           </div>
 
@@ -3038,22 +2646,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   </div>
 
                   <PartsMarginControls frame="timeline" />
-
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[9.5px]">
-                      <span className="font-semibold">موضع X</span>
-                      <span className="font-mono font-bold">{calPrefs.timelineOffsetX ?? 0}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={-220}
-                      max={220}
-                      step={4}
-                      value={calPrefs.timelineOffsetX ?? 0}
-                      onChange={(e) => onUpdateCalPrefs({ timelineOffsetX: Number(e.target.value) })}
-                      className="w-full accent-[#8B6F47] cursor-pointer"
-                    />
-                  </div>
                 </div>
 
                 {/* Calendar Sheet Dimensions */}
@@ -3063,28 +2655,6 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                   </div>
 
                   <PartsMarginControls frame="calendar" />
-                </div>
-
-                {/* Wall gap */}
-                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
-                  <div className="text-[11px] font-bold text-[#8B6F47] dark:text-[#C5A572]">
-                    الجدار: فجوة الظل عن الطاولة
-                  </div>
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[9.5px]">
-                      <span className="font-semibold">من أسفل الجدار</span>
-                      <span className="font-mono font-bold">{calPrefs.wallGapVh ?? 2.5}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={12}
-                      step={0.5}
-                      value={calPrefs.wallGapVh ?? 2.5}
-                      onChange={(e) => onUpdateCalPrefs({ wallGapVh: Number(e.target.value) })}
-                      className="w-full accent-[#8B6F47] cursor-pointer"
-                    />
-                  </div>
                 </div>
 
                 {/* Day Squares Group */}
@@ -3169,165 +2739,8 @@ export const AtelierLeftRail: React.FC<AtelierLeftRailProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26] space-y-1.5">
-                    <div className="text-[10px] font-bold">هوامش المجموعة</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[9px]">
-                          <span>أعلى</span>
-                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginTopPx ?? 4}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-16}
-                          max={120}
-                          step={2}
-                          value={calPrefs.dayGroupMarginTopPx ?? 4}
-                          onChange={(e) =>
-                            onUpdateCalPrefs({ dayGroupMarginTopPx: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#8B6F47] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[9px]">
-                          <span>أسفل</span>
-                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginBottomPx ?? 4}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={120}
-                          step={2}
-                          value={calPrefs.dayGroupMarginBottomPx ?? 4}
-                          onChange={(e) =>
-                            onUpdateCalPrefs({ dayGroupMarginBottomPx: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#8B6F47] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[9px]">
-                          <span>يمين</span>
-                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginRightPx ?? 0}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={160}
-                          step={2}
-                          value={calPrefs.dayGroupMarginRightPx ?? 0}
-                          onChange={(e) =>
-                            onUpdateCalPrefs({ dayGroupMarginRightPx: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#8B6F47] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[9px]">
-                          <span>يسار</span>
-                          <span className="font-mono font-bold">{calPrefs.dayGroupMarginLeftPx ?? 0}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={160}
-                          step={2}
-                          value={calPrefs.dayGroupMarginLeftPx ?? 0}
-                          onChange={(e) =>
-                            onUpdateCalPrefs({ dayGroupMarginLeftPx: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#8B6F47] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
-                {/* Numbers Style & Darkness */}
-                <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] p-2.5 space-y-2">
-                  <div className="text-[10.5px] font-bold">أرقام داخل التقويم</div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(
-                      [
-                        { id: 'radial', label: 'النمط الإشعاعي', icon: <Compass className="w-3.5 h-3.5" /> },
-                        { id: 'daily', label: 'النمط اليومي', icon: <CalendarCheck className="w-3.5 h-3.5" /> },
-                        { id: 'standard', label: 'النمط العادي', icon: <Hash className="w-3.5 h-3.5" /> },
-                      ] as const
-                    ).map((st) => {
-                      const active = (calPrefs.calendarNumberStyle || 'radial') === st.id;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => onUpdateCalPrefs({ calendarNumberStyle: st.id })}
-                          data-tip={st.label}
-                          data-tip-pos="top"
-                          aria-label={st.label}
-                          className={`h-7 rounded-md flex items-center justify-center cursor-pointer ${
-                            active
-                              ? 'bg-[#1A1917] text-[#F6F4EF] dark:bg-[#C5A572] dark:text-[#141311]'
-                              : 'bg-[#FFFFFF] dark:bg-[#191816] opacity-80'
-                          }`}
-                        >
-                          {st.icon}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <label className="flex items-center justify-between text-[10px] font-semibold cursor-pointer">
-                    <span>صفر بادئ للأرقام (٠١، ٠٢)</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(calPrefs.calendarNumberPadded)}
-                      onChange={(e) => onUpdateCalPrefs({ calendarNumberPadded: e.target.checked })}
-                      className="accent-[#8B6F47] w-3.5 h-3.5"
-                    />
-                  </label>
-
-                  <div className="space-y-0.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2C2A26]">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-bold">عتامة خط الصحيفة</span>
-                      <span className="font-mono font-bold">{calDarknessPct}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={15}
-                      max={95}
-                      step={5}
-                      value={calDarknessPct}
-                      onChange={(e) => onUpdateCalPrefs({ textDarkness: Number(e.target.value) / 100 })}
-                      className="w-full accent-[#8B6F47] cursor-pointer"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onResetDeskPositions}
-                    data-tip="استعادة الموضع"
-                    data-tip-pos="top"
-                    aria-label="استعادة الموضع"
-                    className="h-8 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onResetCalPrefs}
-                    data-tip="استعادة الأبعاد"
-                    data-tip-pos="top"
-                    aria-label="استعادة الأبعاد"
-                    className="h-8 rounded-lg bg-[#EFECE5] dark:bg-[#24211D] flex items-center justify-center cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
             );
           })()}

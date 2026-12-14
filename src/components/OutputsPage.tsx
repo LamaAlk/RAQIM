@@ -6,13 +6,11 @@ import { CalendarView } from './CalendarView';
 
 interface OutputsPageProps {
   state: AppState;
-  subTab: OutputsSubTab;
   onChangeSubTab: (sub: OutputsSubTab) => void;
   sahifaMode?: GanttMode;
   onChangeSahifaMode?: (mode: GanttMode) => void;
   onUpdateState: (updater: (prev: AppState) => AppState) => void;
   onJumpToPage: (pageNum: number) => void;
-  onOpenArchiveModal: () => void;
   onOpenManualEntry?: (dateStr?: string) => void;
   onOpenProfileModal?: () => void;
   remoteFriends?: RemoteFriendRecord[];
@@ -26,13 +24,11 @@ interface OutputsPageProps {
 
 export const OutputsPage: React.FC<OutputsPageProps> = ({
   state,
-  subTab,
   onChangeSubTab,
   sahifaMode,
   onChangeSahifaMode,
   onUpdateState,
   onJumpToPage,
-  onOpenArchiveModal,
   onOpenManualEntry,
   onOpenProfileModal,
   remoteFriends = [],
@@ -50,7 +46,6 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
             state={state}
             onUpdateState={onUpdateState}
             onJumpToPage={onJumpToPage}
-            onOpenArchiveModal={onOpenArchiveModal}
             onNavigateOutputsTab={onChangeSubTab}
             onOpenManualEntry={onOpenManualEntry}
             onOpenProfileModal={onOpenProfileModal}
@@ -61,7 +56,6 @@ export const OutputsPage: React.FC<OutputsPageProps> = ({
             communityCalendarStickers={communityCalendarStickers}
             onRefreshCommunityStickers={onRefreshCommunityStickers}
             isNewUserPreview={isNewUserPreview}
-            initialGanttMode={subTab === 'goals' ? 'plans_tool' : undefined}
             ganttMode={sahifaMode}
             onChangeGanttMode={onChangeSahifaMode}
           />

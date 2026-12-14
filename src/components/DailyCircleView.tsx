@@ -37,7 +37,6 @@ interface DailyCircleViewProps {
   isDarkTheme: boolean;
   externalDrawerOpen?: boolean;
   externalOffMin?: number;
-  onChangeExternalOffMin?: (min: number) => void;
   onJumpToPage?: (page: number) => void;
   onOpenManualEntry?: (dateStr: string) => void;
   onOpenCitySettings?: () => void;
@@ -242,7 +241,6 @@ export const DailyCircleView: React.FC<DailyCircleViewProps> = ({
   isDarkTheme,
   externalDrawerOpen,
   externalOffMin,
-  onChangeExternalOffMin,
   onJumpToPage,
   onHeaderPointerDown,
   onHeaderPointerMove,

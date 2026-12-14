@@ -6,30 +6,16 @@ import {
   Volume2,
   VolumeX,
   Minimize2,
-  Database,
-  Eye,
-  FileCode2,
-  FolderGit2,
   Lightbulb,
-  Moon,
-  Plus,
-  Shield,
   SlidersHorizontal,
-  Sun,
-  Palette,
   Type,
 } from 'lucide-react';
 import { setAmbient, useAmbient } from '../utils/ambientLight';
-import { ActiveTab, AppState, OutputsSubTab } from '../types';
-import type { ViewPerspective } from './Header';
-import { useCloudSession } from '../cloud/CloudSession';
+import { ActiveTab, OutputsSubTab } from '../types';
 import { canFullscreen, isFullscreen, isInstalledApp, toggleFullscreen } from '../utils/fullscreen';
 import { isAutoFullscreenOn, isClickSoundOn, playTick, setAutoFullscreenOn, setClickSoundOn } from '../utils/uiFeedback';
 import { DEDICATION } from '../utils/dedication';
 import { DeskCornerButtons } from './DeskCornerButtons';
-import { MonitorSmartphone } from 'lucide-react';
-import { InstallGuide } from './InstallGuide';
-import { installGuideSeen, installPlatform } from '../utils/installApp';
 
 const BTN =
   'w-6 h-6 rounded-md bg-[#FFFFFF] dark:bg-[#24211D] border border-[#E5E1D8] dark:border-[#2C2A26] text-[#1A1917] dark:text-[#F3EFE7] hover:border-[#C5A572] flex items-center justify-center transition-colors cursor-pointer shrink-0';
@@ -86,17 +72,8 @@ const RailTooltips: React.FC<{ container: HTMLElement | null }> = ({ container }
 const Divider = () => <span className="w-4 h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-0.5 shrink-0" />;
 
 interface AppLeftRailProps {
-  state: AppState;
   activeTab: ActiveTab;
   outputsSubTab: OutputsSubTab;
-  hasLamaData?: boolean;
-  perspective: ViewPerspective;
-  onChangePerspective: (next: ViewPerspective) => void;
-  onOpenOwnerSync: () => void;
-  onPrepareForGitHub: () => void;
-  onExportAsHtml: () => void;
-  onToggleTheme: () => void;
-  onOpenManualEntry: () => void;
   onOpenSettings: () => void;
   /** Called with the DOM node where the active page renders its own tools. */
   onSlotRef: (el: HTMLDivElement | null) => void;
@@ -112,22 +89,12 @@ interface AppLeftRailProps {
  *   4. The active page's own tools (rendered into the slot by <PageRail>)
  */
 export const AppLeftRail: React.FC<AppLeftRailProps> = ({
-  state,
   activeTab,
   outputsSubTab,
-  hasLamaData = false,
-  perspective,
-  onChangePerspective,
-  onOpenOwnerSync,
-  onPrepareForGitHub,
-  onExportAsHtml,
-  onToggleTheme,
-  onOpenManualEntry,
   onOpenSettings,
   onSlotRef,
   isImmersive,
 }) => {
-  const session = useCloudSession();
   // the studio is the admin's; on the edit copy (dev) «#studio» also opens it, so it can be inspected
   const [studioOpen, setStudioOpen] = useState(
     () => typeof window !== 'undefined' && window.location.pathname.includes('/dev/') && window.location.hash === '#studio',
@@ -146,14 +113,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   const [fullscreenOn, setFullscreenOn] = useState<boolean>(() => isFullscreen());
   const [clickSound, setClickSound] = useState<boolean>(() => isClickSoundOn());
   const [autoFs, setAutoFs] = useState<boolean>(() => isAutoFullscreenOn());
-  const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
-  // on a tablet or phone that hasn't installed RAQIM yet, the guide comes once by itself
-  useEffect(() => {
-    if (isInstalledApp() || installGuideSeen()) return;
-    if (!['ipad', 'iphone', 'android'].includes(installPlatform())) return;
-    const t = window.setTimeout(() => setShowInstallHint(true), 2500);
-    return () => window.clearTimeout(t);
-  }, []);
   useEffect(() => {
     const onChange = () => setFullscreenOn(isFullscreen());
     document.addEventListener('fullscreenchange', onChange);
@@ -172,8 +131,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
   );
 
   if (isImmersive) return null;
-
-  const isDarkMode = state.theme === 'dark';
   const isLibraryActive = activeTab === 'inputs';
   const isMarqumActive = activeTab === 'outputs' && outputsSubTab === 'stats';
   const activePageName = isLibraryActive ? 'مكتبة' : isMarqumActive ? 'مرقوم' : 'صحيفة';
@@ -185,7 +142,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
       className="relative flex flex-col items-center w-[40px] min-w-[40px] max-w-[40px] shrink-0 py-2 px-0.5 frost-dark m-2 mr-0 rounded-[22px] z-40 select-none overflow-visible"
     >
       <SceneStudio open={studioOpen} lightingRequest={studioLightingRequest} onClose={() => setStudioOpen(false)} />
-      <InstallGuide open={showInstallHint} onClose={() => setShowInstallHint(false)} />
       
       <div className="relative z-10 flex flex-col items-center gap-0.5 w-full shrink-0">
         <Divider />
@@ -221,18 +177,13 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     setShowSettingsMenu(false);
                   }}
                 />
-                {!isInstalledApp() && (
+                {!isInstalledApp() && canFullscreen() && (
                   <MenuItem
                     icon={fullscreenOn ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                     label={fullscreenOn ? 'الخروج من ملء الشاشة' : 'ملء الشاشة (إخفاء شرائط المتصفح)'}
                     onClick={() => {
-                      if (canFullscreen()) {
-                        void toggleFullscreen();
-                        setShowSettingsMenu(false);
-                      } else {
-                        setShowInstallHint(true);
-                        setShowSettingsMenu(false);
-                      }
+                      void toggleFullscreen();
+                      setShowSettingsMenu(false);
                     }}
                   />
                 )}
@@ -255,65 +206,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
                     if (!clickSound) playTick();
                   }}
                 />
-                {!isInstalledApp() && (
-                  <MenuItem
-                    icon={<MonitorSmartphone className="w-3.5 h-3.5" />}
-                    label="تثبيت رقيم على الشاشة الرئيسية"
-                    onClick={() => {
-                      setShowInstallHint(true);
-                      setShowSettingsMenu(false);
-                    }}
-                  />
-                )}
-                <MenuItem
-                  icon={isDarkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                  label={isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}
-                  onClick={onToggleTheme}
-                />
-                {hasLamaData && (
-                  <MenuItem
-                    icon={perspective === 'lama' ? <Shield className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    label={perspective === 'lama' ? 'معاينة كمستخدم جديد' : 'الرجوع لملف لمى'}
-                    onClick={() => onChangePerspective(perspective === 'lama' ? 'new_user' : 'lama')}
-                  />
-                )}
-                {session.isAdmin && (
-                  <>
-                <div className="h-px bg-[#E5E1D8] dark:bg-[#2C2A26] my-1" />
-                <MenuItem
-                  icon={<Palette className="w-3.5 h-3.5" />}
-                  label="ستديو"
-                  onClick={() => {
-                    setStudioOpen(true);
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                <MenuItem
-                  icon={<Database className="w-3.5 h-3.5" />}
-                  label="ملف لمى والمزامنة المحلية"
-                  onClick={() => {
-                    onOpenOwnerSync();
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                <MenuItem
-                  icon={<FolderGit2 className="w-3.5 h-3.5" />}
-                  label="تجهيز حزمة GitHub"
-                  onClick={() => {
-                    onPrepareForGitHub();
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                <MenuItem
-                  icon={<FileCode2 className="w-3.5 h-3.5" />}
-                  label="تصدير HTML"
-                  onClick={() => {
-                    onExportAsHtml();
-                    setShowSettingsMenu(false);
-                  }}
-                />
-                  </>
-                )}
                 <div className="px-2 pt-1.5 pb-0.5 text-center text-[11px] leading-relaxed text-[#7A7266] dark:text-[#9A9285]">
                   <p style={{ textAlign: 'justify' }}>{DEDICATION}</p>
                                     <p>أختكم لمى الكلبي · <span dir="ltr">lama.alkalbi@outlook.sa</span></p>
@@ -323,7 +215,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
           )}
         </div>
 
-        {session.isAdmin && <button type="button" className={BTN} title="الاستديو" aria-label="الاستديو" onClick={()=>setStudioOpen(true)}><Palette className="w-4 h-4"/></button>}
         <button type="button" className={BTN} title="خط المحتوى" aria-label="خط المحتوى" onClick={()=>{if(activePageName==='صحيفة')window.dispatchEvent(new Event('raqim:content-font'));else onOpenSettings()}}><Type className="w-4 h-4"/></button>
         {/* room light: five choices (four moods and none) */}
         <div className="relative mt-0.5">
@@ -363,16 +254,6 @@ export const AppLeftRail: React.FC<AppLeftRailProps> = ({
           <DeskCornerButtons variant="rail" />
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenManualEntry}
-          data-tip="إدخال قراءة يدوية"
-          data-tip-pos="right"
-          aria-label="تسجيل قراءة يدوية"
-          className={BTN}
-        >
-          <Plus className="w-3 h-3 stroke-[2.2]" />
-        </button>
 
         <Divider />
       </div>

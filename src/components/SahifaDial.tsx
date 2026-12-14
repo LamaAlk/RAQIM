@@ -8,7 +8,7 @@
  * legend the hub is a «!» that opens the legend instead.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutGrid, SquarePen } from 'lucide-react';
+import { SquarePen } from 'lucide-react';
 import { DIAL_TONES, DialId, useDialHidden } from '../utils/dialVisibility';
 
 export interface SahifaDialItem {
@@ -168,8 +168,6 @@ export const SahifaDial: React.FC<{
   items,
   legend,
   name = 'أدوات الصحيفة',
-  idleLabel = 'أدوات',
-  FoldedIcon = LayoutGrid,
   storageKey = OPEN_KEY,
   dialId: dialIdProp = 'format',
   className = '',
