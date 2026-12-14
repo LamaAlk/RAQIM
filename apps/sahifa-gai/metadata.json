@@ -1,0 +1,6 @@
+{
+  "name": "صحيفة رقيم",
+  "description": "صحيفة رقيم: مساحة تخطيط وتوثيق يومي سلسة ومرنة تضم التقويم الشهري والأسبوعي واليومي والسنوي، الدفاتر والمشاريع بأغلفتها وأوراقها المخصصة، ومكتبة الستيكرات التفاعلية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

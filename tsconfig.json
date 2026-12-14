@@ -25,6 +25,7 @@
   },
   "exclude": [
     "dist",
+    "apps",
     "node_modules"
   ]
 }

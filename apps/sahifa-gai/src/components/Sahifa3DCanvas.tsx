@@ -1,0 +1,1084 @@
+import React, { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type {
+  CameraPresetId,
+  SahifaBook,
+  SahifaState,
+  StudioLightingPreset,
+} from '../types/sahifa';
+import {
+  buildSahifaStudioScene,
+  type BookEdgeActionResult,
+  type ClickZone,
+  type InteractiveMeta,
+  type SahifaStudioHandles,
+} from '../scene/sahifaSceneBuilder';
+import { createStudioHDRIEnvironment } from '../scene/sahifaBaker';
+import { MAX_DESK_BOOKS } from '../data/sahifaData';
+
+// Gentle Subtle Vignette (zero harsh darkening, preserves natural room atmosphere)
+const StudioVignetteShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    offset: { value: 0.14 },
+    darkness: { value: 0.16 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float offset;
+    uniform float darkness;
+    varying vec2 vUv;
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec2 uv = (vUv - vec2(0.5)) * vec2(1.0 + offset);
+      float vig = clamp(1.0 - dot(uv, uv) * darkness, 0.0, 1.0);
+      gl_FragColor = vec4(texel.rgb * vig, texel.a);
+    }
+  `,
+};
+
+function detectIPadOrMobile(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPad|iPhone|iPod|Android|Mobile/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+export interface PageFlipRequest {
+  nonce: number;
+  direction: 1 | -1;
+  target: 'binder' | string;
+}
+
+export interface SheetStatusEvent {
+  target: 'binder' | string;
+  sheet: number;
+  total: number;
+  action: BookEdgeActionResult['action'];
+}
+
+export interface DeskBookDragState {
+  active: boolean;
+  bookId: string | null;
+  clientX: number;
+  clientY: number;
+}
+
+export interface SahifaCanvasBridge {
+  projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
+  setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
+}
+
+interface Sahifa3DCanvasProps {
+  state: SahifaState;
+  activeBook: SahifaBook;
+  viewYear: number;
+  viewMonth: number;
+  selectedDate: string;
+  cameraPreset: CameraPresetId;
+  cameraRequestNonce: number;
+  folioOpen: boolean;
+  binderFolded: boolean;
+  stationBookId: string | null;
+  pageFlipRequest: PageFlipRequest;
+  lensFov: number;
+  canvasBridgeRef?: React.MutableRefObject<SahifaCanvasBridge | null>;
+  onInteract: (meta: InteractiveMeta, zone: ClickZone) => void;
+  onHoverChange: (meta: InteractiveMeta | null) => void;
+  onStationBookChange?: (bookId: string | null) => void;
+  onSheetStatusChange?: (status: SheetStatusEvent) => void;
+  onDeskBookDragChange?: (drag: DeskBookDragState) => void;
+  onDeskBookDropReturnCheck?: (bookId: string, clientX: number, clientY: number) => boolean;
+}
+
+const CAMERA_PRESETS: Record<
+  CameraPresetId,
+  { pos: [number, number, number]; target: [number, number, number] }
+> = {
+  // Immersive studio flat-angled perspective filling the viewport edge-to-edge with the knotty wood desk, corkboard ledge & props
+  overview: { pos: [0.02, 4.18, 1.92], target: [0.02, 0.06, 0.08] },
+  // Crisp overhead flat-lay perspective matching the studio workstation layout
+  topdown: { pos: [0.02, 4.86, 0.72], target: [0.02, 0.0, 0.1] },
+  // Focused view on the Matte Ribbed Calendar Portfolio
+  calendar: { pos: [1.46, 2.15, 1.48], target: [1.48, 0.05, 0.08] },
+  // Intimate close-up on the Open Full-Grain Leather Ring-Binder & Curved Pages
+  notebook: { pos: [-0.52, 1.72, 1.32], target: [-0.56, 0.06, 0.22] },
+  // Architectural eye-level view of the Natural Cork Pinboard, Blueprint & Walnut Ledge
+  board: { pos: [-0.04, 1.42, 1.62], target: [-0.04, 1.38, -1.52] },
+  // Macro close-up of the Left Dishonored-Style Books with Loose Sheets, Brass Corners & Buckles
+  bookshelf: { pos: [-2.18, 1.68, 1.44], target: [-2.68, 0.08, 0.06] },
+  // Cinematic macro view of the Spun Satin-Gold Dome Lamp, Ribbed Folio & Morning Sunbeam
+  lamp: { pos: [2.15, 1.48, 1.56], target: [2.95, 0.44, 0.04] },
+};
+
+const LIGHTING_PRESETS: Record<
+  StudioLightingPreset,
+  {
+    bg: number;
+    fogNear: number;
+    fogFar: number;
+    hemiSky: number;
+    hemiGround: number;
+    hemiIntensity: number;
+    keyColor: number;
+    keyIntensity: number;
+    keyPos: [number, number, number];
+    windowWashColor: number;
+    windowWashIntensity: number;
+    rimColor: number;
+    rimIntensity: number;
+    exposure: number;
+  }
+> = {
+  // Natural Soft Bedroom Morning Light: gentle translucent shadows with warm wood bounce (NEVER crushed black!)
+  morning: {
+    bg: 0xf4f4f2,
+    fogNear: 14,
+    fogFar: 28,
+    hemiSky: 0xe6ecf4,
+    hemiGround: 0x9e8c78,
+    hemiIntensity: 0.72,
+    keyColor: 0xfff2dc,
+    keyIntensity: 2.35,
+    keyPos: [6.0, 4.15, 2.05],
+    windowWashColor: 0xffefd4,
+    windowWashIntensity: 2.2,
+    rimColor: 0xb8cae0,
+    rimIntensity: 0.46,
+    exposure: 1.0,
+  },
+  // Warm golden afternoon sunlight with translucent amber shadows
+  golden: {
+    bg: 0xa6927c,
+    fogNear: 10.5,
+    fogFar: 23,
+    hemiSky: 0xe5ceb0,
+    hemiGround: 0x877058,
+    hemiIntensity: 0.54,
+    keyColor: 0xffc682,
+    keyIntensity: 2.65,
+    keyPos: [6.5, 2.95, 2.35],
+    windowWashColor: 0xffc882,
+    windowWashIntensity: 2.5,
+    rimColor: 0xb2bdd6,
+    rimIntensity: 0.36,
+    exposure: 1.01,
+  },
+  // Cozy nocturnal study: warm glowing brass dome lamp pool with soft velvety ambient shadow
+  evening: {
+    bg: 0x12100e,
+    fogNear: 8.5,
+    fogFar: 19,
+    hemiSky: 0x4b5873,
+    hemiGround: 0x332a22,
+    hemiIntensity: 0.24,
+    keyColor: 0x9ab0d4,
+    keyIntensity: 0.45,
+    keyPos: [4.6, 4.4, 2.8],
+    windowWashColor: 0xffb968,
+    windowWashIntensity: 0.65,
+    rimColor: 0x7d92ba,
+    rimIntensity: 0.24,
+    exposure: 1.01,
+  },
+};
+
+const _ndc = new THREE.Vector2();
+const _raycaster = new THREE.Raycaster();
+const _goalPos = new THREE.Vector3();
+const _goalTarget = new THREE.Vector3();
+const _dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.22);
+const _dragHit = new THREE.Vector3();
+
+function detectSoftwareGl(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererStr = ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '')
+      : String(gl.getParameter(gl.RENDERER) || '');
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
+  } catch {
+    return false;
+  }
+}
+
+export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
+  state,
+  activeBook,
+  viewYear,
+  viewMonth,
+  selectedDate,
+  cameraPreset,
+  cameraRequestNonce,
+  folioOpen,
+  binderFolded,
+  stationBookId,
+  pageFlipRequest,
+  lensFov,
+  canvasBridgeRef,
+  onInteract,
+  onHoverChange,
+  onStationBookChange,
+  onSheetStatusChange,
+  onDeskBookDragChange,
+  onDeskBookDropReturnCheck,
+}) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+
+  const onInteractRef = useRef(onInteract);
+  const onHoverRef = useRef(onHoverChange);
+  const onStationChangeRef = useRef(onStationBookChange);
+  const onSheetStatusRef = useRef(onSheetStatusChange);
+  const onDeskBookDragRef = useRef(onDeskBookDragChange);
+  const onDeskBookDropReturnRef = useRef(onDeskBookDropReturnCheck);
+  onInteractRef.current = onInteract;
+  onHoverRef.current = onHoverChange;
+  onStationChangeRef.current = onStationBookChange;
+  onSheetStatusRef.current = onSheetStatusChange;
+  onDeskBookDragRef.current = onDeskBookDragChange;
+  onDeskBookDropReturnRef.current = onDeskBookDropReturnCheck;
+
+  const latestDeskBooksRef = useRef<SahifaBook[]>([]);
+  latestDeskBooksRef.current = (state.deskBookIds || [])
+    .map((id) => state.books.find((b) => b.id === id))
+    .filter((b): b is SahifaBook => Boolean(b))
+    .slice(0, MAX_DESK_BOOKS);
+
+  const studioRef = useRef<SahifaStudioHandles | null>(null);
+  const requestRenderRef = useRef<() => void>(() => {});
+  const cameraGoalRef = useRef<{
+    active: boolean;
+    pos: [number, number, number];
+    target: [number, number, number];
+  }>({
+    active: false,
+    pos: CAMERA_PRESETS.overview.pos,
+    target: CAMERA_PRESETS.overview.target,
+  });
+  const targetFovRef = useRef<number>(lensFov);
+  const folioTargetAngleRef = useRef<number>(folioOpen ? -Math.PI * 0.54 : 0);
+  const pageFlipRef = useRef<{
+    active: boolean;
+    progress: number;
+    direction: 1 | -1;
+    target: 'binder' | string;
+  }>({
+    active: false,
+    progress: 0,
+    direction: 1,
+    target: 'binder',
+  });
+  const lightingApiRef = useRef<((preset: StudioLightingPreset, lampOn: boolean) => void) | null>(null);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareGl();
+    const isIPadOrMobile = detectIPadOrMobile();
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    let viewportW = width;
+    let viewportH = height;
+
+    // AgX Tone Mapping + sRGB Output + Hardware SMAA (antialias: false when EffectComposer runs!)
+    const usePostFX = !isSoftwareGl;
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !usePostFX,
+      stencil: false,
+      depth: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const initLightCfg = LIGHTING_PRESETS[state.preferences.lightingPreset];
+    scene.background = new THREE.Color(initLightCfg.bg);
+    scene.fog = new THREE.Fog(initLightCfg.bg, initLightCfg.fogNear, initLightCfg.fogFar);
+
+    // Custom High-Contrast Studio Softbox HDRI Environment (frames=1 baked PMREM!)
+    let activeEnvPreset: StudioLightingPreset = state.preferences.lightingPreset;
+    let envRT = createStudioHDRIEnvironment(renderer, activeEnvPreset);
+    scene.environment = envRT.texture;
+
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 50);
+    camera.position.set(...CAMERA_PRESETS.overview.pos);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(...CAMERA_PRESETS.overview.target);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.075;
+    controls.minDistance = 0.55;
+    controls.maxDistance = 8.2;
+    controls.minPolarAngle = 0.08;
+    controls.maxPolarAngle = Math.PI / 2.12;
+    controls.minAzimuthAngle = -Math.PI * 0.44;
+    controls.maxAzimuthAngle = Math.PI * 0.44;
+    controls.panSpeed = 0.72;
+    controls.rotateSpeed = 0.72;
+    controls.update();
+
+    // Multi-Light Bedroom Chiaroscuro Rig (STRICTLY 1 live castShadow light!)
+    const hemiLight = new THREE.HemisphereLight(
+      initLightCfg.hemiSky,
+      initLightCfg.hemiGround,
+      initLightCfg.hemiIntensity
+    );
+    scene.add(hemiLight);
+
+    // Primary Warm Window/Lamp SpotLight (#ffdfb0, penumbra=0.9, 2048px Desktop / 1024px iPad)
+    const keySpot = new THREE.SpotLight(
+      initLightCfg.keyColor,
+      initLightCfg.keyIntensity * 26,
+      19,
+      0.86,
+      0.9,
+      1.35
+    );
+    keySpot.position.set(...initLightCfg.keyPos);
+    keySpot.target.position.set(-0.25, 0.0, 0.12);
+    keySpot.castShadow = !isSoftwareGl;
+    const shadowRes = isIPadOrMobile ? 1024 : 2048;
+    keySpot.shadow.mapSize.set(shadowRes, shadowRes);
+    keySpot.shadow.camera.near = 0.8;
+    keySpot.shadow.camera.far = 16;
+    keySpot.shadow.bias = -0.0002;
+    keySpot.shadow.normalBias = 0.022;
+    keySpot.shadow.radius = 4.2;
+    scene.add(keySpot);
+    scene.add(keySpot.target);
+
+    // Warm sunlit window rim PointLight (castShadow = false — outlines paper stack thickness & chrome rings!)
+    const windowWashLight = new THREE.PointLight(
+      initLightCfg.windowWashColor,
+      initLightCfg.windowWashIntensity,
+      8.5,
+      1.6
+    );
+    windowWashLight.position.set(2.85, 1.45, 0.75);
+    windowWashLight.castShadow = false;
+    scene.add(windowWashLight);
+
+    // Cool bedroom shadow fill DirectionalLight (#a8c5e5, castShadow = false — breaks pure black shadows!)
+    const rimLight = new THREE.DirectionalLight(initLightCfg.rimColor, initLightCfg.rimIntensity);
+    rimLight.position.set(-4.8, 3.8, 2.2);
+    rimLight.castShadow = false;
+    scene.add(rimLight);
+
+    // Post-Processing Composer: SMAA (crisp zero-blur anti-aliasing) + Photographic Vignette + AgX OutputPass
+    let composer: EffectComposer | null = null;
+    let vignettePass: ShaderPass | null = null;
+    if (usePostFX) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(new SMAAPass());
+      vignettePass = new ShaderPass(StudioVignetteShader);
+      composer.addPass(vignettePass);
+      composer.addPass(new OutputPass());
+    }
+
+    let triggerRender = () => {};
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const studio = buildSahifaStudioScene(
+      state,
+      activeBook,
+      viewYear,
+      viewMonth,
+      selectedDate,
+      maxAniso,
+      isIPadOrMobile,
+      () => triggerRender()
+    );
+    scene.add(studio.root);
+    studioRef.current = studio;
+
+    studio.folioPivot.rotation.x = folioTargetAngleRef.current;
+
+    let activeLampOn: boolean = state.preferences.lampOn;
+    let hasInitializedLighting = false;
+
+    const applyLighting = (preset: StudioLightingPreset, lampOn: boolean) => {
+      const cfg = LIGHTING_PRESETS[preset];
+      scene.background = new THREE.Color(cfg.bg);
+      scene.fog = new THREE.Fog(cfg.bg, cfg.fogNear, cfg.fogFar);
+      hemiLight.color.setHex(cfg.hemiSky);
+      hemiLight.groundColor.setHex(cfg.hemiGround);
+      hemiLight.intensity = cfg.hemiIntensity;
+      keySpot.color.setHex(cfg.keyColor);
+      keySpot.intensity = cfg.keyIntensity * 26;
+      keySpot.position.set(...cfg.keyPos);
+      windowWashLight.color.setHex(cfg.windowWashColor);
+      windowWashLight.intensity = cfg.windowWashIntensity;
+      rimLight.color.setHex(cfg.rimColor);
+      rimLight.intensity = cfg.rimIntensity;
+      renderer.toneMappingExposure = cfg.exposure;
+      if (vignettePass) {
+        vignettePass.uniforms.darkness.value = preset === 'evening' ? 0.3 : 0.16;
+      }
+
+      const effectiveLamp = lampOn || preset === 'evening';
+      studio.lampLight.intensity = effectiveLamp ? (preset === 'evening' ? 8.6 : 4.2) : 0.45;
+      studio.lampBulbMat.emissiveIntensity = effectiveLamp ? 3.1 : 0.28;
+
+      const presetChanged = preset !== activeEnvPreset;
+      const lampChanged = lampOn !== activeLampOn;
+
+      if (presetChanged) {
+        const nextEnv = createStudioHDRIEnvironment(renderer, preset);
+        scene.environment = nextEnv.texture;
+        envRT.dispose();
+        envRT = nextEnv;
+        activeEnvPreset = preset;
+      }
+
+      if (hasInitializedLighting && (presetChanged || lampChanged)) {
+        studio.updateBakedAtmosphere(preset, lampOn);
+      }
+      activeLampOn = lampOn;
+      hasInitializedLighting = true;
+    };
+    lightingApiRef.current = applyLighting;
+    applyLighting(state.preferences.lightingPreset, state.preferences.lampOn);
+
+    // Coalesced On-Demand Rendering Loop + Software-GL Fence Guard
+    let rafId = 0;
+    let renderNeeded = true;
+    let lastTime = performance.now();
+    let lastTexelCheck = 0;
+    let destroyed = false;
+    let contextLost = false;
+
+    const afterDraw = (): Promise<void> => {
+      if (!isSoftwareGl) return Promise.resolve();
+      return new Promise((resolve) => {
+        const gl = renderer.getContext() as WebGL2RenderingContext;
+        if (gl && typeof gl.fenceSync === 'function') {
+          const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          if (sync) {
+            setTimeout(() => {
+              try {
+                gl.deleteSync(sync);
+              } catch {
+                // ignore
+              }
+              resolve();
+            }, 80);
+            return;
+          }
+        }
+        setTimeout(resolve, 80);
+      });
+    };
+
+    const tick = () => {
+      rafId = 0;
+      if (destroyed || contextLost) return;
+
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      let keepAnimating = false;
+
+      if (cameraGoalRef.current.active) {
+        _goalPos.set(...cameraGoalRef.current.pos);
+        _goalTarget.set(...cameraGoalRef.current.target);
+
+        if (isSoftwareGl) {
+          camera.position.copy(_goalPos);
+          controls.target.copy(_goalTarget);
+          cameraGoalRef.current.active = false;
+        } else {
+          const lambda = 7.5;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _goalPos.x, lambda, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _goalPos.y, lambda, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _goalPos.z, lambda, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, _goalTarget.x, lambda, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, _goalTarget.y, lambda, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, _goalTarget.z, lambda, dt);
+
+          const posDist = camera.position.distanceTo(_goalPos);
+          const tgtDist = controls.target.distanceTo(_goalTarget);
+          if (posDist < 0.015 && tgtDist < 0.015) {
+            camera.position.copy(_goalPos);
+            controls.target.copy(_goalTarget);
+            cameraGoalRef.current.active = false;
+          } else {
+            keepAnimating = true;
+          }
+        }
+      }
+
+      // Smooth Lens Focal-Length (FOV) Transitions
+      if (Math.abs(camera.fov - targetFovRef.current) > 0.05) {
+        if (isSoftwareGl) {
+          camera.fov = targetFovRef.current;
+        } else {
+          camera.fov = THREE.MathUtils.damp(camera.fov, targetFovRef.current, 7.5, dt);
+          keepAnimating = true;
+        }
+        camera.updateProjectionMatrix();
+      }
+
+      // Smooth Hinged Ribbed Calendar Portfolio Cover Open/Close
+      const targetAngle = folioTargetAngleRef.current;
+      const curAngle = studio.folioPivot.rotation.x;
+      if (Math.abs(curAngle - targetAngle) > 0.004) {
+        if (isSoftwareGl) {
+          studio.folioPivot.rotation.x = targetAngle;
+        } else {
+          studio.folioPivot.rotation.x = THREE.MathUtils.damp(curAngle, targetAngle, 8.5, dt);
+          keepAnimating = true;
+        }
+      } else if (curAngle !== targetAngle) {
+        studio.folioPivot.rotation.x = targetAngle;
+      }
+
+      // Smooth Maya/masarat-style Curved 3D Page-Turning Rig on ANY active book (flipDuration = 0.5s!)
+      if (pageFlipRef.current.active) {
+        const flipTarget = pageFlipRef.current.target;
+        if (isSoftwareGl) {
+          pageFlipRef.current.active = false;
+          studio.setTargetBookPageTurn(flipTarget, 0, 0, false);
+        } else {
+          pageFlipRef.current.progress = Math.min(1, pageFlipRef.current.progress + dt * 2.0);
+          const p = pageFlipRef.current.progress;
+          const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          const theta = pageFlipRef.current.direction === 1 ? ease * Math.PI : (1 - ease) * Math.PI;
+          const bend = Math.sin(p * Math.PI) * 0.58 * pageFlipRef.current.direction;
+          if (p >= 1) {
+            pageFlipRef.current.active = false;
+            studio.setTargetBookPageTurn(flipTarget, 0, 0, false);
+          } else {
+            studio.setTargetBookPageTurn(flipTarget, theta, bend, true);
+            keepAnimating = true;
+          }
+        }
+      }
+
+      // Smoothly animate articulated brown binder 2-stage fold, soft-wrap journal covers, and open-desk glides
+      const studioMoving = studio.stepAnimations(dt, isSoftwareGl);
+      if (studioMoving) {
+        keepAnimating = true;
+      }
+
+      const controlsMoved = controls.update();
+      if (controlsMoved && !isSoftwareGl) {
+        keepAnimating = true;
+      }
+
+      // Update Geometry LODs & 2x Texel Density Projection Matching (throttled cleanly to 4Hz on zoom/orbit!)
+      studio.updateLODs(camera);
+      if (now - lastTexelCheck > 240) {
+        lastTexelCheck = now;
+        const upgraded = studio.syncTexelDensity(camera, viewportW, viewportH, isIPadOrMobile);
+        if (upgraded) renderNeeded = true;
+      }
+
+      // Subtle floating dust motes drift inside warm sunbeam (active during motion/camera frames)
+      studio.updateDust(now * 0.001);
+
+      if (renderNeeded || keepAnimating) {
+        renderNeeded = false;
+        if (composer) {
+          composer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
+        afterDraw().then(() => {
+          if (!destroyed && !contextLost && (keepAnimating || renderNeeded) && !rafId) {
+            rafId = requestAnimationFrame(tick);
+          }
+        });
+      }
+    };
+
+    const requestRender = () => {
+      if (destroyed || contextLost) return;
+      renderNeeded = true;
+      if (!rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    triggerRender = requestRender;
+    requestRenderRef.current = requestRender;
+
+    const handleControlsStart = () => {
+      cameraGoalRef.current.active = false;
+      requestRender();
+    };
+    const handleControlsChange = () => {
+      requestRender();
+    };
+    controls.addEventListener('start', handleControlsStart);
+    controls.addEventListener('change', handleControlsChange);
+
+    let downX = 0;
+    let downY = 0;
+    let lastHoverCheck = 0;
+    let lastHoveredKey = '';
+    let pendingDragTarget: 'binder' | string | null = null;
+    let isDraggingBook = false;
+    let dragHoveringBinder = false;
+
+    const pickInteractiveHit = (
+      clientX: number,
+      clientY: number
+    ): { meta: InteractiveMeta; point: THREE.Vector3 } | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      const hits = _raycaster.intersectObjects(studio.interactables, true);
+      for (const hit of hits) {
+        const meta = hit.object.userData?.interactive as InteractiveMeta | undefined;
+        if (meta) return { meta, point: hit.point };
+      }
+      return null;
+    };
+
+    const projectPointerToDesk = (clientX: number, clientY: number): THREE.Vector3 | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      return _raycaster.ray.intersectPlane(_dragPlane, _dragHit);
+    };
+
+    if (canvasBridgeRef) {
+      canvasBridgeRef.current = {
+        projectClientToDesk: (clientX: number, clientY: number) => {
+          const hit = projectPointerToDesk(clientX, clientY);
+          return hit ? { x: hit.x, z: hit.z } : null;
+        },
+        setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => {
+          studio.setPendingBookDropPos(bookId, worldX, worldZ);
+        },
+      };
+    }
+
+    const onWindowDragMove = (e: PointerEvent) => {
+      if (!isDraggingBook) return;
+      const pt = projectPointerToDesk(e.clientX, e.clientY);
+      if (pt) {
+        dragHoveringBinder = studio.updateDragPosition(pt.x, pt.z);
+        requestRender();
+      }
+      if (pendingDragTarget && pendingDragTarget !== 'binder') {
+        onDeskBookDragRef.current?.({
+          active: true,
+          bookId: pendingDragTarget,
+          clientX: e.clientX,
+          clientY: e.clientY,
+        });
+      }
+    };
+
+    const finishDrag = (clientX?: number, clientY?: number) => {
+      window.removeEventListener('pointermove', onWindowDragMove);
+      window.removeEventListener('pointerup', onWindowDragUp);
+      window.removeEventListener('pointercancel', onWindowDragCancel);
+
+      if (!isDraggingBook) {
+        pendingDragTarget = null;
+        return false;
+      }
+
+      const draggedId = pendingDragTarget;
+      let returnedToLibrary = false;
+      if (
+        draggedId &&
+        draggedId !== 'binder' &&
+        typeof clientX === 'number' &&
+        typeof clientY === 'number' &&
+        onDeskBookDropReturnRef.current
+      ) {
+        returnedToLibrary = onDeskBookDropReturnRef.current(draggedId, clientX, clientY);
+      }
+
+      const res = studio.endDragBook(dragHoveringBinder, returnedToLibrary);
+      isDraggingBook = false;
+      pendingDragTarget = null;
+      dragHoveringBinder = false;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = 'grab';
+      onDeskBookDragRef.current?.({ active: false, bookId: null, clientX: 0, clientY: 0 });
+      onStationChangeRef.current?.(res.stationBookId);
+      requestRender();
+      return true;
+    };
+
+    const onWindowDragUp = (e: PointerEvent) => {
+      finishDrag(e.clientX, e.clientY);
+    };
+
+    const onWindowDragCancel = () => {
+      finishDrag();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+      pendingDragTarget = null;
+      isDraggingBook = false;
+      dragHoveringBinder = false;
+
+      if (e.button !== 0) return;
+      const hit = pickInteractiveHit(e.clientX, e.clientY);
+      if (hit) {
+        if (hit.meta.type === 'book' && hit.meta.bookId) {
+          pendingDragTarget = hit.meta.bookId;
+        } else if (hit.meta.type === 'notebook') {
+          pendingDragTarget = 'binder';
+        }
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      // Active or pending 3D book drag across the open desk (and seamlessly over DOM overlays!)
+      if (pendingDragTarget && (e.buttons & 1) !== 0) {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (!isDraggingBook && moved > 8) {
+          isDraggingBook = true;
+          controls.enabled = false;
+          studio.beginDragBook(pendingDragTarget);
+          renderer.domElement.style.cursor = 'grabbing';
+          window.addEventListener('pointermove', onWindowDragMove);
+          window.addEventListener('pointerup', onWindowDragUp);
+          window.addEventListener('pointercancel', onWindowDragCancel);
+          if (pendingDragTarget !== 'binder') {
+            onDeskBookDragRef.current?.({
+              active: true,
+              bookId: pendingDragTarget,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            });
+          }
+        }
+        if (isDraggingBook) {
+          return;
+        }
+      }
+
+      const now = performance.now();
+      if (now - lastHoverCheck < 55) return;
+      lastHoverCheck = now;
+      if (e.buttons !== 0) return;
+
+      const hit = pickInteractiveHit(e.clientX, e.clientY);
+      const zone = hit ? studio.classifyClickZone(hit.meta, hit.point) : 'center';
+      const key = hit ? `${hit.meta.type}:${hit.meta.bookId || ''}:${zone}` : '';
+      if (key !== lastHoveredKey) {
+        lastHoveredKey = key;
+        renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+        if (hit && (hit.meta.type === 'book' || hit.meta.type === 'notebook')) {
+          const hint =
+            zone === 'center'
+              ? 'الوسط: تقريب الكاميرا · اسحب لنقل الدفتر أو إرجاعه إلى «إضافة»'
+              : zone === 'right_edge'
+                ? 'الطرف الأيمن: فتح الدفتر / تقليب الورقة التالية'
+                : 'الطرف الأيسر: الورقة السابقة / إغلاق الدفتر';
+          onHoverRef.current({ ...hit.meta, label: hint });
+        } else {
+          onHoverRef.current(hit ? hit.meta : null);
+        }
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (isDraggingBook) {
+        finishDrag(e.clientX, e.clientY);
+        return;
+      }
+      pendingDragTarget = null;
+
+      const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (dist > 6) return;
+      const hit = pickInteractiveHit(e.clientX, e.clientY);
+      if (!hit) return;
+
+      const zone = studio.classifyClickZone(hit.meta, hit.point);
+
+      // Center click on ANY element -> smooth camera zoom straight onto its live world position!
+      if (zone === 'center') {
+        const focus = studio.getElementCameraFocus(hit.meta);
+        if (focus) {
+          cameraGoalRef.current = { active: true, pos: focus.pos, target: focus.target };
+          requestRender();
+        }
+        onInteractRef.current(hit.meta, 'center');
+        return;
+      }
+
+      // Edge click on ANY book (soft-wrap leather journal OR brown binder) -> Open / Flip sequentially until book finishes!
+      if (hit.meta.type === 'book' && hit.meta.bookId) {
+        const res = studio.handleBookEdgeAction(hit.meta.bookId, zone);
+        if (res) {
+          if (res.action === 'flipped') {
+            pageFlipRef.current = {
+              active: true,
+              progress: 0,
+              direction: res.direction,
+              target: hit.meta.bookId,
+            };
+          }
+          onSheetStatusRef.current?.({
+            target: hit.meta.bookId,
+            sheet: res.sheet,
+            total: res.total,
+            action: res.action,
+          });
+          requestRender();
+        }
+        onInteractRef.current(hit.meta, zone);
+        return;
+      }
+
+      if (hit.meta.type === 'notebook') {
+        const res = studio.handleBookEdgeAction('binder', zone);
+        if (res) {
+          if (res.action === 'flipped') {
+            pageFlipRef.current = {
+              active: true,
+              progress: 0,
+              direction: res.direction,
+              target: 'binder',
+            };
+          }
+          onSheetStatusRef.current?.({
+            target: 'binder',
+            sheet: res.sheet,
+            total: res.total,
+            action: res.action,
+          });
+          requestRender();
+        }
+        onInteractRef.current(hit.meta, zone);
+        return;
+      }
+
+      onInteractRef.current(hit.meta, zone);
+    };
+
+    const onPointerLeave = () => {
+      // Do NOT cancel active 3D drag on pointerleave so user can drag books straight onto the «إضافة» popup!
+      if (!isDraggingBook) {
+        pendingDragTarget = null;
+      }
+      if (lastHoveredKey !== '') {
+        lastHoveredKey = '';
+        renderer.domElement.style.cursor = isDraggingBook ? 'grabbing' : 'grab';
+        onHoverRef.current(null);
+      }
+    };
+
+    renderer.domElement.style.cursor = 'grab';
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.max(1, Math.floor(entry.contentRect.width));
+      const h = Math.max(1, Math.floor(entry.contentRect.height));
+      viewportW = w;
+      viewportH = h;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer?.setSize(w, h);
+      lastTexelCheck = 0;
+      requestRender();
+    });
+    resizeObserver.observe(container);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      requestRender();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
+    requestRender();
+
+    let fontsCancelled = false;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (fontsCancelled || destroyed) return;
+        studio.updateCalendar(state, viewYear, viewMonth, selectedDate);
+        studio.updateHeroNotebook(activeBook, selectedDate);
+        studio.updateBooksStack(latestDeskBooksRef.current, activeBook.id);
+        studio.updateWallBoard(state.wallCards, state.wallThreads);
+        requestRender();
+      });
+    }
+
+    return () => {
+      fontsCancelled = true;
+      destroyed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      controls.removeEventListener('start', handleControlsStart);
+      controls.removeEventListener('change', handleControlsChange);
+      controls.dispose();
+
+      window.removeEventListener('pointermove', onWindowDragMove);
+      window.removeEventListener('pointerup', onWindowDragUp);
+      window.removeEventListener('pointercancel', onWindowDragCancel);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+
+      if (canvasBridgeRef) {
+        canvasBridgeRef.current = null;
+      }
+      composer?.dispose();
+      studio.dispose();
+      envRT.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+      studioRef.current = null;
+      lightingApiRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const preset = CAMERA_PRESETS[cameraPreset];
+    if (!preset) return;
+    cameraGoalRef.current = { active: true, pos: preset.pos, target: preset.target };
+    requestRenderRef.current();
+  }, [cameraPreset, cameraRequestNonce]);
+
+  useEffect(() => {
+    folioTargetAngleRef.current = folioOpen ? -Math.PI * 0.54 : 0;
+    requestRenderRef.current();
+  }, [folioOpen]);
+
+  useEffect(() => {
+    targetFovRef.current = lensFov;
+    requestRenderRef.current();
+  }, [lensFov]);
+
+  useEffect(() => {
+    studioRef.current?.setBinderFoldTarget(binderFolded);
+    requestRenderRef.current();
+  }, [binderFolded]);
+
+  useEffect(() => {
+    if (!studioRef.current) return;
+    if (studioRef.current.getStationBookId() !== stationBookId) {
+      studioRef.current.placeBookInStation(stationBookId);
+      requestRenderRef.current();
+    }
+  }, [stationBookId]);
+
+  useEffect(() => {
+    if (pageFlipRequest.nonce === 0 || !studioRef.current) return;
+    const edge = pageFlipRequest.direction === 1 ? 'right_edge' : 'left_edge';
+    const res = studioRef.current.handleBookEdgeAction(pageFlipRequest.target, edge);
+    if (res) {
+      if (res.action === 'flipped') {
+        pageFlipRef.current = {
+          active: true,
+          progress: 0,
+          direction: res.direction,
+          target: pageFlipRequest.target,
+        };
+      }
+      onSheetStatusRef.current?.({
+        target: pageFlipRequest.target,
+        sheet: res.sheet,
+        total: res.total,
+        action: res.action,
+      });
+    }
+    requestRenderRef.current();
+  }, [pageFlipRequest]);
+
+  useEffect(() => {
+    lightingApiRef.current?.(state.preferences.lightingPreset, state.preferences.lampOn);
+    requestRenderRef.current();
+  }, [state.preferences.lightingPreset, state.preferences.lampOn]);
+
+  useEffect(() => {
+    studioRef.current?.updateWoodTone(state.preferences.deskWoodTone);
+    requestRenderRef.current();
+  }, [state.preferences.deskWoodTone]);
+
+  useEffect(() => {
+    studioRef.current?.updateCalendar(state, viewYear, viewMonth, selectedDate);
+    requestRenderRef.current();
+  }, [state, viewYear, viewMonth, selectedDate]);
+
+  useEffect(() => {
+    studioRef.current?.updateHeroNotebook(activeBook, selectedDate);
+    requestRenderRef.current();
+  }, [activeBook, selectedDate]);
+
+  const activeBookIdRef = useRef(activeBook.id);
+  activeBookIdRef.current = activeBook.id;
+
+  useEffect(() => {
+    const deskBooks = (state.deskBookIds || [])
+      .map((id) => state.books.find((b) => b.id === id))
+      .filter((b): b is SahifaBook => Boolean(b))
+      .slice(0, MAX_DESK_BOOKS);
+    studioRef.current?.updateBooksStack(deskBooks, activeBookIdRef.current);
+    requestRenderRef.current();
+  }, [state.books, state.deskBookIds]);
+
+  useEffect(() => {
+    studioRef.current?.updateWallBoard(state.wallCards, state.wallThreads);
+    requestRenderRef.current();
+  }, [state.wallCards, state.wallThreads]);
+
+  return <div ref={mountRef} className="w-full h-full select-none touch-none" />;
+};

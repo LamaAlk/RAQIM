@@ -41,6 +41,11 @@ jobs:
         run: node scripts/scene-browser-test.mjs
       - name: Build
         run: bun run build
+      - name: Build «مشهد قوقل اي اي» (Lama's AI Studio app) into /sahifa-gai/
+        run: |
+          cd apps/sahifa-gai
+          bun install
+          npx vite build --base=/RAQIM/sahifa-gai/ --outDir ../../dist/sahifa-gai --emptyOutDir
       - name: Tag this publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
