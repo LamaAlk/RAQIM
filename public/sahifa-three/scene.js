@@ -27,22 +27,23 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d0a08);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.4;   // enough reflected room light for leather, metal and paper to read as materials
+scene.environmentIntensity = 0.22;   // enough reflected room light for leather, metal and paper to read as materials
 pmrem.dispose();
 
-// a dim room: the light comes from the ceiling far off to the right, so the shadows run long across the desk and stay faint
-const key = new THREE.SpotLight(0xfff1e2, 24, 8, Math.PI / 7, .8, 2);
+// daylight from outside the right window: the wall around it shadows the room and the window's shape falls on the
+// desk; it comes in low, so the shadows run long and stay faint
+const key = new THREE.SpotLight(0xfff1e2, 45, 8, Math.PI / 7, .8, 2);
 key.position.set(3.2, 2.05, -.3);
 key.target.position.set(-.15, TOP_Y, -.05);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.bias = -.0004; key.shadow.normalBias = .003; key.shadow.radius = 6;
-Object.assign(key.shadow.camera, { near: 1.5, far: 6 });
+Object.assign(key.shadow.camera, { near: .3, far: 6 });   // near enough that the right wall itself casts (only the window lets light in)
 // a faint cool fill from the window, no shadow, so the dark parts keep their shape
 const sun = new THREE.DirectionalLight(0xdfe6f2, .14);
 sun.position.set(-1.4, 2.6, 1.6);
 sun.target.position.set(0, TOP_Y, 0);
-scene.add(key, key.target, sun, sun.target, new THREE.HemisphereLight(0xeee8e0, 0x1a1510, 0.12));
+scene.add(key, key.target, sun, sun.target, new THREE.HemisphereLight(0xeee8e0, 0x1a1510, 0.06));
 
 scene.add(room(), table(), notebook(), calendar(), lamp(), stationery());
 

@@ -1,4 +1,5 @@
-// The room: a warm plaster wall behind the desk, a dark floor, and the framed cork board on the wall.
+// The room: plaster walls all round with a window in each side wall, a ceiling with a light at its far right,
+// a dark floor, and the framed cork board on the wall behind the desk.
 import * as THREE from 'three';
 import { texture, noiseTexture, canvasTexture, FONT } from '../materials.js';
 
@@ -22,6 +23,49 @@ export function room() {
   floor.position.set(0, 0, 1.5);
   floor.receiveShadow = true;
   floor.name = 'floor';
+
+  // the room closes round the desk: side walls with windows (daylight comes in through the right one and casts
+  // the window's shape), a ceiling and a wall behind the viewer
+  const wallMat = wall.material;
+  const H = 2.7, X = 2.3, Z1 = 3.0, T = .12;
+  const sideWall = (side, win) => {   // side +1 right, −1 left; win = [zCentre, yCentre, width, height]
+    const s = new THREE.Shape();
+    s.moveTo(WALL_Z, 0); s.lineTo(Z1, 0); s.lineTo(Z1, H); s.lineTo(WALL_Z, H); s.closePath();
+    const [wz, wy, ww, wh] = win, hole = new THREE.Path();
+    hole.moveTo(wz - ww / 2, wy - wh / 2); hole.lineTo(wz + ww / 2, wy - wh / 2); hole.lineTo(wz + ww / 2, wy + wh / 2); hole.lineTo(wz - ww / 2, wy + wh / 2); hole.closePath();
+    s.holes.push(hole);
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false }), wallMat);
+    m.rotation.y = -Math.PI / 2;
+    m.position.x = side > 0 ? X + T : -X;
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+    // a wooden window: frame in the reveal, a cross bar, faint glass, and bright daylight beyond
+    const wood = new THREE.MeshStandardMaterial({ color: 0xe9e2d6, roughness: .6 });
+    const xIn = side > 0 ? X : -X, xMid = xIn + side * T / 2;
+    const bar = (sy, sz, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(T * .5, sy, sz), wood); b.position.set(xMid, y, z); b.castShadow = true; group.add(b); };
+    const f = .05;
+    bar(f, ww, wy - wh / 2 + f / 2, wz); bar(f, ww, wy + wh / 2 - f / 2, wz);
+    bar(wh, f, wy, wz - ww / 2 + f / 2); bar(wh, f, wy, wz + ww / 2 - f / 2);
+    bar(.03, ww, wy + wh * .1, wz); bar(wh, .03, wy, wz);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(T + .06, .03, ww + .1), wood);
+    sill.position.set(xIn - side * .03 + side * T / 2, wy - wh / 2 - .015, wz); sill.castShadow = sill.receiveShadow = true; group.add(sill);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, transparent: true, opacity: .1, metalness: 0 }));
+    glass.rotation.y = -side * Math.PI / 2; glass.position.set(xMid, wy, wz); group.add(glass);
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(ww * 3, wh * 3), new THREE.MeshBasicMaterial({ color: side > 0 ? 0xfffaf0 : 0xeef3f8, toneMapped: false }));
+    sky.rotation.y = -side * Math.PI / 2; sky.position.set(xIn + side * 1.4, wy, wz); group.add(sky);
+  };
+  sideWall(1, [.2, 1.6, 1.2, 1.2]);
+  sideWall(-1, [.5, 1.55, 1.0, 1.1]);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + .4, Z1 - WALL_Z + .4), new THREE.MeshStandardMaterial({ color: 0xeee8de, roughness: .95, bumpMap: plaster, bumpScale: .6 }));
+  ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, H, (Z1 + WALL_Z) / 2); ceiling.receiveShadow = true;
+  const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + .4, H), wallMat);
+  frontWall.rotation.y = Math.PI; frontWall.position.set(0, H / 2, Z1); frontWall.receiveShadow = true;
+  // a flush ceiling light far to the right
+  const fixture = new THREE.Mesh(new THREE.CylinderGeometry(.16, .18, .04, 40), new THREE.MeshStandardMaterial({ color: 0xfff6e8, emissive: 0xfff1dc, emissiveIntensity: 1.4 }));
+  fixture.position.set(1.75, H - .02, .45);
+  const ceilingLight = new THREE.PointLight(0xfff0dc, 1.1, 0, 2);
+  ceilingLight.position.set(1.75, H - .12, .45);
+  group.add(ceiling, frontWall, fixture, ceilingLight);
 
   group.add(wall, floor, board());
   return group;
