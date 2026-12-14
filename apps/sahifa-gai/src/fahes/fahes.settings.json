@@ -1,0 +1,201 @@
+{
+ "tx.mult": 2,
+ "tx.project": true,
+ "tx.bitmap": true,
+ "tx.resizeQuality": "high",
+ "tx.canvas": true,
+ "tx.format": "RGBA8 / sRGB",
+ "tx.aspect": true,
+ "tx.mipmaps": true,
+ "tx.minFilter": "LinearMipmapLinearFilter",
+ "tx.aniso": "max",
+ "tx.idb": true,
+ "tx.store": "WebP Lossless / PNG",
+ "tx.worker": true,
+ "tx.dispose": true,
+ "ban.basis": true,
+ "ban.pica": true,
+ "ban.adaptive": true,
+ "ban.fxaa": true,
+ "geo.meshopt": true,
+ "geo.lod": true,
+ "geo.lodDist": "",
+ "geo.bevel": "2–3",
+ "geo.weighted": true,
+ "geo.nmDepth": "8-bit / JPG",
+ "geo.nmSpace": "NoColorSpace",
+ "geo.separate": true,
+ "geo.instances": true,
+ "geo.instList": "حلقات السلك الحلزوني، الدبابيس، الأقلام",
+ "ban.merge": true,
+ "ban.decimate": true,
+ "ban.draco": true,
+ "fb.flipDuration": 0.5,
+ "fb.yBetween": 0.001,
+ "fb.subdiv": 20,
+ "fb.scaleX": "",
+ "fb.active": true,
+ "fb.texel": true,
+ "fb.far": true,
+ "ban.allPages": true,
+ "ban.physics": true,
+ "dev.tier": 3,
+ "dev.apple": true,
+ "r.bg": "#0e0d0c",
+ "r.dpr": [
+  "1",
+  "2"
+ ],
+ "r.shadows": "soft",
+ "r.power": "high-performance",
+ "r.antialias": false,
+ "r.stencil": false,
+ "r.depth": true,
+ "r.tm": "AgXToneMapping",
+ "r.exposure": 1.05,
+ "r.ocs": "SRGBColorSpace",
+ "cam.pos": [
+  "0",
+  "1.4",
+  "1.1"
+ ],
+ "cam.fov": 38,
+ "cam.near": 0.05,
+ "cam.far": 50,
+ "cc.smooth": 0.6,
+ "cc.min": 0.35,
+ "cc.max": 2.8,
+ "cc.polar": "Math.PI / 2.15",
+ "env.res": 512,
+ "env.frames": {
+  "pc": "Infinity",
+  "ipad": "1"
+ },
+ "lf1.form": "rect",
+ "lf1.int": 0.8,
+ "lf1.col": "#fff4e0",
+ "lf1.scale": [
+  "4",
+  "4",
+  "1"
+ ],
+ "lf1.pos": [
+  "0",
+  "3",
+  "0"
+ ],
+ "lf1.rot": [
+  "Math.PI / 2",
+  "0",
+  "0"
+ ],
+ "lf2.form": "rect",
+ "lf2.int": 0.5,
+ "lf2.col": "#c4d9f2",
+ "lf2.scale": [
+  "3",
+  "2",
+  "1"
+ ],
+ "lf2.pos": [
+  "-2.5",
+  "1.5",
+  "1"
+ ],
+ "lf2.rot": [
+  "0",
+  "Math.PI / 2",
+  "0"
+ ],
+ "sp.pos": [
+  "-0.9",
+  "1.6",
+  "0.5"
+ ],
+ "sp.target": [
+  "0",
+  "0",
+  "0"
+ ],
+ "sp.angle": 0.5,
+ "sp.pen": 0.9,
+ "sp.int": 3.5,
+ "sp.dist": 4,
+ "sp.att": 2.5,
+ "sp.ap": 5,
+ "sp.op": {
+  "pc": 0.14,
+  "ipad": 0.08
+ },
+ "sp.col": "#ffdfb0",
+ "sp.cast": true,
+ "sp.map": {
+  "pc": 2048,
+  "ipad": 1024
+ },
+ "sp.bias": -0.0001,
+ "sp.nbias": 0.015,
+ "sk.on": true,
+ "sk.pos": [
+  "-0.4",
+  "0.85",
+  "0.2"
+ ],
+ "sk.scale": [
+  "1.1",
+  "1.2",
+  "1.1"
+ ],
+ "sk.count": {
+  "pc": 65,
+  "ipad": 35
+ },
+ "sk.size": 1.2,
+ "sk.speed": 0.15,
+ "sk.op": 0.45,
+ "sk.col": "#ffe8c2",
+ "sk.noise": 0.5,
+ "fl.pos": [
+  "1.5",
+  "1.2",
+  "1.0"
+ ],
+ "fl.int": 0.45,
+ "fl.col": "#a8c5e5",
+ "fl.cast": false,
+ "rm.pos": [
+  "0.2",
+  "0.8",
+  "-1.2"
+ ],
+ "rm.int": 0.9,
+ "rm.col": "#ffe8c2",
+ "rm.cast": false,
+ "pp.ms": 0,
+ "ao.on": {
+  "pc": true,
+  "ipad": false
+ },
+ "ao.radius": 0.4,
+ "ao.int": 1.2,
+ "ao.fall": 0.8,
+ "dof.target": [
+  "0",
+  "0",
+  "0"
+ ],
+ "dof.fl": 0.035,
+ "dof.bokeh": {
+  "pc": 2.5,
+  "ipad": 1.5
+ },
+ "dof.h": 480,
+ "smaa.on": true,
+ "vg.eskil": false,
+ "vg.off": 0.2,
+ "vg.dark": 0.4,
+ "ban.casters": 2,
+ "ban.volFog": true,
+ "ban.line": true,
+ "thr.alt": "Line2"
+}

@@ -15,6 +15,7 @@ import {
   FoldHorizontal,
   GripVertical,
   LampDesk,
+  ScanSearch,
   LayoutGrid,
   Loader2,
   Moon,
@@ -46,6 +47,7 @@ import {
 } from './components/Sahifa3DCanvas';
 import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
 import { LiteBookGenerator } from './components/LiteBookGenerator';
+import { FahesPanel } from './components/FahesPanel';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -169,6 +171,7 @@ export default function App() {
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
   const [lightEditorOpen, setLightEditorOpen] = useState(false);
   const [liteGenOpen, setLiteGenOpen] = useState(false);   // مولد الكتب للزوار
+  const [fahesOpen, setFahesOpen] = useState(false);   // الفاحص
   const [cameraRequestNonce, setCameraRequestNonce] = useState(0);
   const [lensFov, setLensFov] = useState<number>(38);
   const [activeBookId, setActiveBookId] = useState<string>(
@@ -538,6 +541,8 @@ export default function App() {
           />
         )}
       </div>
+
+      {fahesOpen && <FahesPanel onClose={() => setFahesOpen(false)} />}
 
       {liteGenOpen && (
         <LiteBookGenerator
@@ -1195,6 +1200,16 @@ export default function App() {
                   >
                     <Sun className="w-3.5 h-3.5" />
                     <span>محرر الإضاءة</span>
+                  </button>
+
+                  {/* فاحص: Lama's inspector over the app's rendering code */}
+                  <button
+                    type="button"
+                    onClick={() => setFahesOpen(true)}
+                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border ${subtleBtnClass}`}
+                  >
+                    <ScanSearch className="w-3.5 h-3.5" />
+                    <span>فاحص</span>
                   </button>
                 </div>
               </div>
