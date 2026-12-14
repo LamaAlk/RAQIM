@@ -96,6 +96,9 @@ const CSS = `
 .ls-dlg[hidden]{display:none}
 .ls-dlg textarea{flex:1;width:100%;font:11.5px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;color:inherit;background:light-dark(#f6f6f7,#0e0f11);border:1px solid var(--l);border-radius:8px;padding:8px;resize:none}
 .ls-dlg div{display:flex;gap:6px;flex-wrap:wrap}.ls-msg{color:var(--a);font-size:12px;align-self:center}
+.ls-save{display:flex;gap:4px;padding:0 12px 8px}.ls-save[hidden]{display:none}
+.ls-save input{flex:1;font:inherit;color:inherit;background:transparent;border:1px solid var(--l);border-radius:7px;padding:4px 8px;min-height:28px}
+.ls-pre button.named{border-style:dashed}
 @media (prefers-reduced-motion:reduce){.ls *{transition:none!important}}
 `;
 
@@ -274,8 +277,9 @@ export function createLightStudio(opts) {
       ${t.tip ? `<p class="ls-tip">${t.tip} <span class="ls-en">${t.en}</span></p>` : ''}${t.f.map(f => field(t.id, f)).join('')}</section>`).join('')}</div>
     <div class="ls-foot">
       <button data-a="undo" aria-label="تراجع">↶ تراجع</button><button data-a="redo" aria-label="إعادة">↷ إعادة</button>
-      <button data-a="reset">افتراضي</button><button data-a="json">JSON</button><button data-a="code" class="pri">الكود</button>
+      <button data-a="reset">افتراضي</button><button data-a="json">JSON</button><button data-a="saveas">حفظ الإعدادات باسم</button><button data-a="code" class="pri">الكود</button>
     </div>
+    <div class="ls-save" hidden><input placeholder="اسم الإعدادات" aria-label="اسم الإعدادات"><button data-a="dosave" class="pri">حفظ</button><button data-a="nosave">إلغاء</button></div>
     <div class="ls-dlg" hidden><b class="ls-dt"></b><textarea spellcheck="false"></textarea>
       <div><button data-a="copy" class="pri">نسخ</button><button data-a="load" hidden>تطبيق الإعدادات الملصقة</button><button data-a="close">إغلاق</button><span class="ls-msg"></span></div></div>`;
   (opts.mount || document.body).appendChild(root);
@@ -292,6 +296,16 @@ export function createLightStudio(opts) {
   }
   function updateDots() { root.querySelectorAll('[data-dot]').forEach(el => el.classList.toggle('on', !!S[el.dataset.dot].on)); }
   function save() { if (KEY) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  // الإعدادات المحفوظة بأسماء: تظهر بجانب القوالب، والنقر عليها يطبّقها
+  const NAMED = (KEY || 'lama-light-studio-v1') + ':named';
+  function named() { try { return JSON.parse(localStorage.getItem(NAMED) || '{}'); } catch (e) { return {}; } }
+  function renderNamed() {
+    const pre = $('.ls-pre');
+    pre.querySelectorAll('.named').forEach(b => b.remove());
+    for (const n of Object.keys(named())) {
+      const b = document.createElement('button'); b.className = 'named'; b.dataset.named = n; b.textContent = n; pre.appendChild(b);
+    }
+  }
   function push() {
     const j = JSON.stringify(S); if (j === hist[hi]) return;
     hist = hist.slice(0, hi + 1); hist.push(j); if (hist.length > 80) hist.shift(); hi = hist.length - 1;
@@ -320,6 +334,7 @@ export function createLightStudio(opts) {
       $$('[data-sec]').forEach(s => { s.hidden = s.dataset.sec !== b.dataset.tab; });
       return;
     }
+    if (b.dataset.named) { const v = named()[b.dataset.named]; if (v) setAll(clone(v)); return; }
     if (b.dataset.pre) {
       const base = clone(DEFAULTS); LIGHTS.forEach(l => { base[l].on = false; });
       setAll(merge(base, clone(PRESETS[b.dataset.pre]))); return;
@@ -332,6 +347,15 @@ export function createLightStudio(opts) {
     if (a === 'code') openDlg('كود الإضاءة — الصقيه في مشهد موقعك', toCode(), false);
     if (a === 'json') openDlg('إعدادات JSON — انسخيها للحفظ، أو الصقي إعدادات سابقة ثم «تطبيق»', JSON.stringify(S, null, 1), true);
     if (a === 'close') dlg.hidden = true;
+    if (a === 'saveas') { const f = $('.ls-save'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); }
+    if (a === 'nosave') { $('.ls-save').hidden = true; }
+    if (a === 'dosave') {
+      const inp = $('.ls-save input'), n = inp.value.trim();
+      if (!n) { inp.focus(); return; }
+      const all = named(); all[n] = clone(S);
+      try { localStorage.setItem(NAMED, JSON.stringify(all)); } catch (e) {}
+      inp.value = ''; $('.ls-save').hidden = true; renderNamed();
+    }
     if (a === 'copy') {
       ta.select();
       (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject())
@@ -343,7 +367,8 @@ export function createLightStudio(opts) {
     }
   });
 
-  apply(); sync();
+  apply(); sync(); renderNamed();
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.ls-save')) $('[data-a="dosave"]').click(); });
 
   return {
     lights: L, helpers: H, group, apply, toCode, panel: root,
