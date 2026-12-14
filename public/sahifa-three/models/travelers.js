@@ -12,11 +12,11 @@ const SILVER = new THREE.MeshStandardMaterial({ color: 0xd9d9dc, metalness: 1, r
 GOLD.userData.shared = SILVER.userData.shared = true;
 
 // one model for every notebook (the burgundy croc is the prototype): only the hide changes
-const PROTO = { w: .12, h: .19, t: .036, band: 'elastic', charms: ['star'], padlock: true, wrap: 'under', groove: .0026, edge: 0xddd0b9 };
+const PROTO = { w: .144, h: .19, t: .036, band: 'elastic', charms: ['star'], padlock: true, wrap: 'under', groove: .0026, edge: 0xddd0b9 };
 export const BOOKS = [
-  { ...PROTO, id: 'croc', color: 0x4f0f17, inner: 0xb48a80, relief: 'croc-height.jpg', tile: .3, bump: 2.4, roughness: .26, gloss: .6, bandColor: 0x5a1019, edgeTint: 0xd9a9a6 },
-  { ...PROTO, id: 'brown', color: 0x2e1a14, inner: 0x8b6a50, relief: 'leather-height.jpg', tile: .18, bump: 1.1, roughness: .48, gloss: .15, bandColor: 0x3b2117 },
-  { ...PROTO, id: 'cowhide', color: 0xffffff, inner: 0xa88466, relief: 'leather-height.jpg', tile: .12, bump: .4, roughness: .9, gloss: 0, bandColor: 0x3b2117, map: 'cowhide.webp' },
+  { ...PROTO, id: 'croc', color: 0x4f0f17, inner: 0xffffff, relief: 'croc-height.jpg', tile: .3, bump: 2.4, roughness: .26, gloss: .6, bandColor: 0x5a1019, edgeTint: 0xd9a9a6 },
+  { ...PROTO, id: 'brown', color: 0x2e1a14, inner: 0xc9a88e, relief: 'leather-height.jpg', tile: .18, bump: 1.1, roughness: .48, gloss: .15, bandColor: 0x3b2117 },
+  { ...PROTO, id: 'cowhide', color: 0xffffff, inner: 0xe2c6ae, relief: 'leather-height.jpg', tile: .12, bump: .4, roughness: .9, gloss: 0, bandColor: 0x3b2117, map: 'cowhide.webp' },
 ];
 
 /** One notebook lying on its back: x across the cover (spine at −x, fore-edge at +x), y up, z along its height (head at −z).
@@ -37,7 +37,7 @@ export function travelerNotebook(o) {
     leather.sheen = 1; leather.sheenRoughness = .45; leather.sheenColor.set(0xfff4e6);
   }
   // the inside of the hide is a different, suede-like colour; the cut edges are painted darker
-  const suede = new THREE.MeshStandardMaterial({ color: o.inner, roughness: .95 });
+  const suede = new THREE.MeshStandardMaterial({ map: texture('suede.webp', { repeat: [1 / .12, 1 / .12] }), color: o.inner, roughness: .95 });   // her inner-hide picture, tinted per book
   const edgeMat = new THREE.MeshStandardMaterial({ color: o.map ? 0x3a2418 : new THREE.Color(o.color).multiplyScalar(.55), roughness: .55 });
   const hide = o.flapHide && new THREE.MeshPhysicalMaterial({
     map: texture(o.flapHide, { repeat: [1 / .2, 1 / .356] }), roughness: .92, sheen: 1, sheenRoughness: .45, sheenColor: new THREE.Color(0xfff4e6) });
@@ -223,15 +223,15 @@ export function travelerNotebook(o) {
   // ── eyelets near both ends of the spine, each with a split ring; the head end carries the heart
   const eyeletZ = [];
   for (const end of [-1, 1]) for (let i = 0; i < 3; i++) eyeletZ.push(end * (H / 2 - .011 - i * .01));
-  const spineBits = new THREE.Group(); book.add(spineBits);   // rings and what hangs on them sink with the spine as it opens
+  const spineBits = new THREE.Group(); book.add(spineBits);   // the metal is only trim on the back cover: it stays with it
   eyeletZ.forEach((z) => {
     const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(.0048, .00075, 8, 28), metal);
-    ringMesh.position.set(-w / 2 + .002, T / 2, z); ringMesh.rotation.y = Math.PI / 2;
+    ringMesh.position.set(x0 + .001, .0049, z);   // a ring through an eyelet at the back cover's spine edge
     spineBits.add(ringMesh);
   });
-  if (o.ringCharm) { const s = star(.007, metal); s.rotation.set(0, -Math.PI / 2, 0); s.position.set(-w / 2 - .004, T / 2 - .008, eyeletZ[1]); spineBits.add(s); }
-  if (o.padlock) spineBits.add(padlock(-w / 2 - .003, T / 2 - .007, eyeletZ[4]));
-  book.add(heartCharm(new THREE.Vector3(-w / 2 - .004, T / 2 - .004, eyeletZ[0]), metal));
+  if (o.ringCharm) { const s = star(.007, metal); s.rotation.set(0, -Math.PI / 2, 0); s.position.set(x0 - .007, .0012, eyeletZ[1]); s.rotation.set(0, 0, 0); spineBits.add(s); }
+  if (o.padlock) spineBits.add(padlock(x0 - .006, .003, eyeletZ[4]));
+  book.add(heartCharm(new THREE.Vector3(x0 - .0035, .0049, eyeletZ[0]), metal));
 
   if (o.cord) book.add(cord(t, h));
   if (o.cards) onFront.add(cardsAndClip(w, T, h));
@@ -258,7 +258,7 @@ export function travelerNotebook(o) {
       if (wrapStrip && flapK !== lastFlap) { wrapStrip.bend(flapK); lastFlap = flapK; }
       pivot.rotation.z = Math.PI * frontK;
       // the soft spine flattens onto the desk as the book lies open
-      spine.scale.set(1 - .97 * frontK, 1 - .94 * frontK, 1); spine.position.y = T / 2 * (1 - .94 * frontK); spineBits.position.y = -T / 2 * .8 * frontK;
+      spine.scale.set(1 - .97 * frontK, 1 - .94 * frontK, 1); spine.position.y = T / 2 * (1 - .94 * frontK);
       if (frontK !== lastFront) { sinkPages(frontK); lastFront = frontK; }
       strap.visible = p < .02;
     },

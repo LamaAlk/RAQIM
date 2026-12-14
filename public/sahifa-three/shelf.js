@@ -10,7 +10,7 @@ import { texture } from './materials.js';
 import { TOP_Y } from './models/table.js';
 import { BOOKS, travelerNotebook } from './models/travelers.js';
 
-const CUBBY = { x: -.66, z: -.3, ry: .25, w: .2, d: .17, h: .25, wall: .012 };
+const CUBBY = { x: -.66, z: -.29, ry: .25, w: .2, d: .2, h: .25, wall: .012 };
 const SPOTS = [{ x: -.58, z: -.03, ry: -.3 }, { x: -.36, z: -.27, ry: .12 }];
 const MAX_ON_DESK = 2;
 
