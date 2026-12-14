@@ -2,15 +2,12 @@
 // it, the window and the lights kept, and its Cycles lighting translated to three.js.
 //
 // What the Blender scene lights with, and what each became here (Blender Z-up → three Y-up: x, z, −y):
-//  · World: a flat grey 0.051, strength 1          → background and a uniform ambient of the same radiance
-//  · Ten round ceiling downlights, emission 1000   → ten downward SpotLights; intensity = radiance × disc area
-//    (white, on a ~10 cm disc)                       (a Lambertian disc throws light like a wide cone with soft edge);
-//                                                    the two over the desk cast shadows
-//  · A cove LED strip all round the tray ceiling,  → four RectAreaLights the strip's length and height, turned up
-//    emission 700 (white, 3.5 cm tall)               into the cove, so the ceiling takes the glow as in Cycles
-//  · Cycles paths: 12 bounces, diffuse 4           → a one-bounce light probe: the lit room is captured from its
-//                                                    middle into a cube map, twice, and used as the environment
-//  · View transform ACES 2.0, exposure 0           → ACES filmic tone mapping, exposure 1
+//  · World: a flat grey 0.051, strength 1          → background and environment of that same grey
+//  · Ten ceiling downlights, emission 1000 on a    → ten downward SpotLights, intensity 1000 × 0.00576 = 5.76,
+//    0.00576 m² disc facing straight down            all casting shadows
+//  · A cove LED strip all round the tray ceiling,  → four RectAreaLights of the strip's length × 0.035 m, intensity
+//    emission 700, facing into the room              700, facing the same way as the strip
+//  · View transform ACES 2.0, exposure 0           → ACES filmic tone mapping (three's only ACES), exposure 1
 //  · Camera: 20 mm lens on a 36 mm sensor          → 84° across the wider side of the window
 // The materials are the scene's own (oak, painted wall, floor tiles, curtains, glass) exported as glTF; the normal
 // maps Blender fed through bump nodes are added back by hand.
@@ -32,29 +29,32 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const WORLD = .05088;   // Blender world colour (linear)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(WORLD, WORLD, WORLD, THREE.LinearSRGBColorSpace);
-const ambient = new THREE.AmbientLight(new THREE.Color().setRGB(1, 1, 1), WORLD * Math.PI);
-scene.add(ambient);
+// the world: a uniform grey all round, lighting the room as Blender's world does
+{
+  const worldScene = new THREE.Scene();
+  worldScene.background = scene.background.clone();
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(worldScene).texture;
+  pm.dispose();
+}
 
 const B = (x, y, z) => new THREE.Vector3(x, z, -y);   // a Blender point in three's frame
 
-// ten downlights: disc of emission 1000 at the ceiling (z 4.0), radius ≈ 5 cm
-const DISC_AREA = Math.PI * .05 * .05;
+// ten downlights: each a 0.00576 m² disc of emission 1000 at z 3.989, facing down
+const DISC_AREA = .00576;
 [[-3.34, 3.74], [-3.34, 1.72], [-3.34, -.29], [-3.34, -2.3], [1.85, 3.74], [.92, 4.58], [-2.15, 4.58], [1.85, 1.73], [1.85, -.28], [1.85, -2.29]]
   .forEach(([x, y], i) => {
-    const s = new THREE.SpotLight(0xffffff, 1000 * DISC_AREA, 0, Math.PI / 2.15, 1, 2);
+    const s = new THREE.SpotLight(0xffffff, 1000 * DISC_AREA, 0, 1.5, 1, 2);
     s.position.copy(B(x, y, 3.985));
     s.target.position.copy(B(x, y, 0));
-    if (i === 4 || i === 7) {   // the two over the desk
-      s.castShadow = true;
-      s.shadow.mapSize.set(1024, 1024);
-      s.shadow.bias = -.0004; s.shadow.normalBias = .02; s.shadow.radius = 5;
-      s.shadow.camera.near = .2; s.shadow.camera.far = 6;
-    }
+    s.castShadow = true;
+    s.shadow.mapSize.set(1024, 1024);
+    s.shadow.bias = -.0004; s.shadow.normalBias = .02; s.shadow.radius = 4;
+    s.shadow.camera.near = .05; s.shadow.camera.far = 12;
     scene.add(s, s.target);
   });
 
-// the cove strip: four sides of the tray ceiling at z 4.13, 3.5 cm tall, emission 700, facing into the room;
-// here each one leans up into the cove so its light lands on the ceiling first
+// the cove strip: four sides of the tray ceiling at z 4.13, 3.5 cm tall, emission 700, facing into the room
 const cove = [
   { at: B(-.71, 4.63, 4.13), len: 5.36, face: B(0, -1, 0) },
   { at: B(-.71, -3.32, 4.13), len: 5.36, face: B(0, 1, 0) },
@@ -62,9 +62,9 @@ const cove = [
   { at: B(-3.39, .66, 4.13), len: 7.95, face: B(1, 0, 0) },
 ];
 for (const c of cove) {
-  const l = new THREE.RectAreaLight(0xffffff, 700 * .35, c.len, .035);
+  const l = new THREE.RectAreaLight(0xffffff, 700, c.len, .035);
   l.position.copy(c.at);
-  l.lookAt(c.at.clone().add(c.face.clone().multiplyScalar(1)).add(new THREE.Vector3(0, .9, 0)));
+  l.lookAt(c.at.clone().add(c.face));
   scene.add(l);
 }
 
@@ -111,27 +111,8 @@ new GLTFLoader().load('./room_interior.glb', (gltf) => {
     }
   });
   scene.add(gltf.scene);
-  bounceLight();
   document.getElementById('loading').classList.add('done');
 });
-
-// one-bounce light: capture the lit room from its middle and light the room with it (twice, so the second capture
-// already holds the first bounce)
-function bounceLight() {
-  const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-  const cube = new THREE.CubeCamera(.05, 30, target);
-  cube.position.copy(B(-.65, .5, 2.0));
-  scene.add(cube);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  let env = null;
-  for (let pass = 0; pass < 2; pass++) {
-    cube.update(renderer, scene);
-    const next = pmrem.fromCubemap(target.texture);
-    scene.environment = next.texture;
-    env?.dispose(); env = next;
-  }
-  pmrem.dispose(); target.dispose(); scene.remove(cube);
-}
 
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 window.__room = { scene, camera, controls, renderer };
