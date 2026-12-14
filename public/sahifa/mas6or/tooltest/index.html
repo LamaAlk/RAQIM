@@ -6373,12 +6373,13 @@ var MV = { on: false, view: null, css3d: null, fb: null, t: 0, play: false, last
 const MV_KEY = 'kitab-motion-v1';
 const MV_ACTS = { open: 'فتح الغلاف', close: 'إغلاق الغلاف', flip: 'تقليب للأمام', back: 'تقليب للخلف', flap: 'فتح اللسان', unflap: 'إغلاق اللسان', zip: 'فتح السستة', unzip: 'إغلاق السستة', wait: 'وقفة' };
 const MV_EASE = { smooth: 'ناعم', linear: 'ثابت', in: 'يبدأ بطيء', out: 'ينتهي بطيء' };
-const MV_KIND = { '3d': 'ثلاثي كامل', css: 'ثنائي CSS', hybrid: 'غلاف ثلاثي + ورق ثنائي' };
+const MV_KIND = { '3d': 'ثلاثي كامل', css: 'ثنائي CSS', hybrid: 'غلاف ثلاثي + ورق ثنائي', bones: 'صفحات بالعظام' };
 const S = (act, d, n, ease) => ({ act, d, n: n || 0, ease: ease || (act === 'flip' || act === 'back' ? 'linear' : 'smooth') });
 const MV_LIB = [
   { id: 'brown', kind: '3d', name: 'فتح الكتاب البني وتقليب أوراقه', desc: 'الكتاب الجاهز كامل ثلاثي: الغلاف ينفتح بمرونته، والأوراق تنحني وتنتفخ وهي تتقلّب.', p: {}, steps: [S('open', 1.6), S('wait', 0.4), S('flip', 4, 8), S('wait', 0.6), S('back', 3, 8), S('close', 1.4)] },
   { id: 'flipcss', kind: 'css', name: 'فليب بوك CSS', desc: 'تقليب ثنائي بالـCSS فقط (preserve-3d ومتغيّري الصفحة الحالية ورقم الصفحة): خفيف جداً ويشتغل في أي صفحة ويب. تقدرين تنزّلين كوده.', p: {}, steps: [S('open', 1.0), S('flip', 5, 6), S('wait', 0.6), S('back', 3, 6), S('close', 1.0)] },
   { id: 'hybrid', kind: 'hybrid', name: 'غلاف ثلاثي + تقليب ثنائي', desc: 'الغلاف والكتلة مجسمات ثلاثية، والورقة اللي تتقلّب صفحة مسطحة (عنصر HTML) داخل نفس المشهد: محتواها نص وصور حقيقية.', p: {}, steps: [S('open', 1.6), S('wait', 0.3), S('flip', 5, 6), S('wait', 0.6), S('back', 3.5, 6), S('close', 1.4)] },
+  { id: 'bones', kind: 'bones', name: 'صفحات بالعظام (منحنى التقليب)', desc: 'كل ورقة مجسم بسلسلة ٣٠ عظمة: منحنى داخلي قرب الكعب، تموّج خارجي، وانحناء وقت التقليب. نفس طريقة كتاب three.js في الفيديو والمستودع.', p: {}, steps: [S('open', 1.2), S('flip', 5, 6, 'smooth'), S('wait', 0.6), S('back', 3.5, 6, 'smooth'), S('close', 1.2)] },
   { id: 'zip', kind: '3d', name: 'السستة ثم الفتح ثم التقليب', desc: 'كتاب الملف بسستة: تنفتح السستة، يرتفع الغلاف، تتقلّب الأوراق.', p: { pattern: 'file2' }, steps: [S('zip', 1.6), S('open', 1.4), S('flip', 3, 5), S('wait', 0.5), S('back', 2.5, 5), S('close', 1.2), S('unzip', 1.4)] },
   { id: 'tab', kind: '3d', name: 'اللسان ثم الفتح', desc: 'أجندة بلسان خارجي: اللسان ينفك أولاً، بعدين الغلاف والأوراق.', p: { pattern: 'rings' }, steps: [S('flap', 1.2), S('open', 1.5), S('flip', 3, 5), S('wait', 0.5), S('back', 2.5, 5), S('close', 1.3), S('unflap', 1)] },
 ];
@@ -6471,7 +6472,9 @@ function mvBuild(force) {
   $('#mvGL').hidden = kind === 'css'; $('#mvCSS').hidden = kind !== 'css';
   if (!force && key === MV.built) return; const firstKind = !MV.built || JSON.parse(MV.built)[1] !== kind; MV.built = key;
   try { const st = BD.buildState(p); MV.n = st.n; } catch (e) { MV.n = Math.round(p.pages); }
+  if (kind !== 'bones') mvBonesOff();
   if (kind === 'css') { mvBuildCSS(); }
+  else if (kind === 'bones') { mvHybridOff(); try { MV.view.build(p, false); } catch (e) {} mvBones(firstKind); }
   else { try { MV.view.build(p, firstKind); } catch (e) { $('#mvInfo').textContent = 'تعذّر البناء: ' + e.message; return; } if (kind === 'hybrid') mvHybrid(); else mvHybridOff(); }
   mvApply(true);
 }
@@ -6481,6 +6484,7 @@ function mvApply(force) {
   const v = mvAt(MV.t), kind = mvKind(), p = mvParams();
   if (!force && MV.lastV && JSON.stringify(v) === MV.lastV) return; MV.lastV = JSON.stringify(v);
   if (kind === 'css') { MV.fb?.set(v.open + v.page); }
+  else if (kind === 'bones') mvBonesPose(v.open + v.page);
   else { const n = MV.n, q = Object.assign({}, p, { open: v.open, flap_open: v.flap, zip_open: v.zip, page_pos: kind === 'hybrid' ? Math.floor(v.page + 1e-6) / n : v.page / n }); MV.view.pose(q); if (kind === 'hybrid') mvHybridPose(v, q); }
   mvHead();
 }
@@ -6587,6 +6591,60 @@ function mvHybridPose(v, q) {
   H.oa.position.set(L / 2, 0.02, 0); H.ob.position.set(L / 2, -0.02, 0);
   const sh = Math.sin(Math.PI * ez) * 0.8; H.A.querySelector('.sh').style.opacity = sh; H.B.querySelector('.sh').style.opacity = sh;
   H.A.querySelector('.pn').textContent = 2 * k + 1; H.B.querySelector('.pn').textContent = 2 * k + 2;
+}
+
+// ── «صفحات بالعظام»: every sheet a skinned box with a chain of bones; three curves shape it — inside (near the spine),
+//    outside (a soft ripple toward the edge) and turning (a bulge while it moves), the method of the three.js book slider ──
+const BN = { SEG: 30, IN: 0.18, OUT: 0.05, TURN: 0.09 };
+function mvPageTex(kind, num, o) {
+  const W = 512, H = Math.round(512 * o.h / o.w), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  if (kind === 'cover' || kind === 'backcover') { g.fillStyle = o.cover; g.fillRect(0, 0, W, H);
+    const gr = g.createRadialGradient(W * 0.3, H * 0.2, 10, W * 0.3, H * 0.2, W); gr.addColorStop(0, '#ffffff26'); gr.addColorStop(1, '#00000030'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#f3e3c466'; g.lineWidth = 4; g.strokeRect(W * 0.07, H * 0.07, W * 0.86, H * 0.86);
+    if (kind === 'cover') { g.fillStyle = '#f3e3c4'; g.font = `700 ${W * 0.13}px Amiri, serif`; g.textAlign = 'center'; g.fillText(o.title, W / 2, H * 0.32); } }
+  else if (kind === 'lining') { g.fillStyle = o.lining; g.fillRect(0, 0, W, H); }
+  else { g.fillStyle = o.paper; g.fillRect(0, 0, W, H); const k = W / o.w;
+    if (o.lines) { g.fillStyle = o.ink + '88'; for (let y = o.top * k / (o.k || 1) + o.lines * k / (o.k || 1); y < H - o.bot * k / (o.k || 1); y += o.lines * k / (o.k || 1)) g.fillRect(0, Math.round(y), W, 2); }
+    g.fillStyle = '#8b7e6c'; g.font = `${W * 0.04}px Amiri, serif`; g.textAlign = 'center'; g.fillText(String(num), W / 2, H - W * 0.03); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function mvBones() {
+  mvBonesOff(); const p = mvParams(), [Wp, Hp] = BD.PAPER[p.paper] || [17.6, 25], sheets = Math.min(40, Math.max(1, Math.round(p.pages))), N = sheets + 2, D = Math.max(0.02, (BD.buildState(p).c || 0.015) * 1.2);
+  const o = Object.assign(mvFbOpts(), { w: Wp, h: Hp, k: 1 }); o.lines = o.lines ? BD.linesSpec(p).spacing_cm : 0; o.top = p.line_top || 0; o.bot = p.line_bottom || 0;
+  const SW = Wp / BN.SEG, geo = new THREE.BoxGeometry(Wp, Hp, D, BN.SEG, 2); geo.translate(Wp / 2, 0, 0);
+  const P = geo.attributes.position, si = [], sw = [];
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), b = Math.max(0, Math.min(BN.SEG - 1, Math.floor(x / SW))), w = Math.min(1, (x - b * SW) / SW); si.push(b, b + 1, 0, 0); sw.push(1 - w, w, 0, 0); }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const lay = new THREE.Group(), book = new THREE.Group(); lay.rotation.x = -Math.PI / 2; book.rotation.y = -Math.PI / 2; lay.add(book);
+  if (p.direction !== 'ltr') lay.scale.x = -1;   // an Arabic book: the spine on the right, pages turn to the right
+  const edge = new THREE.MeshStandardMaterial({ color: o.paper, roughness: 0.9, side: THREE.DoubleSide }), coverEdge = new THREE.MeshStandardMaterial({ color: o.cover, roughness: 0.7, side: THREE.DoubleSide });
+  const pages = [];
+  for (let n = 0; n < N; n++) {
+    const fk = n === 0 ? 'cover' : n === N - 1 ? 'lining' : 'page', bk = n === 0 ? 'lining' : n === N - 1 ? 'backcover' : 'page', isC = n === 0 || n === N - 1;
+    const mf = new THREE.MeshStandardMaterial({ map: mvPageTex(fk, 2 * n - 1, o), roughness: isC ? 0.55 : 0.92, side: THREE.DoubleSide }), mb = new THREE.MeshStandardMaterial({ map: mvPageTex(bk, 2 * n, o), roughness: isC ? 0.55 : 0.92, side: THREE.DoubleSide });
+    const e = isC ? coverEdge : edge, bones = [];
+    for (let i = 0; i <= BN.SEG; i++) { const b = new THREE.Bone(); b.position.x = i ? SW : 0; if (i) bones[i - 1].add(b); bones.push(b); }
+    const m = new THREE.SkinnedMesh(geo, [e, e, e, e, mf, mb]); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.add(bones[0]); m.bind(new THREE.Skeleton(bones));
+    const g = new THREE.Group(); g.add(m); book.add(g); pages.push({ g, m, bones, mats: [mf, mb] });
+  }
+  MV.view.scene.add(lay); MV.bn = { lay, book, pages, N, D, W: Wp, H: Hp, geo, mats: [edge, coverEdge], rtl: p.direction !== 'ltr' };
+  if (MV.view.built) MV.view.built.group.visible = false; MV.n = N;
+  const cam = MV.view.camera, ctl = MV.view.controls, dist = Math.max(Wp, Hp) * 2.6; ctl.target.set(0, 0, 0); cam.position.set(-dist * 0.35, dist * 0.8, dist * 0.75);
+}
+function mvBonesOff() { const B = MV.bn; if (!B) return; MV.view.scene.remove(B.lay); B.geo.dispose(); for (const p of B.pages) p.mats.forEach(m => { m.map?.dispose(); m.dispose(); }); B.mats.forEach(m => m.dispose()); MV.bn = null; if (MV.view?.built) MV.view.built.group.visible = true; }
+function mvBonesPose(c) {
+  const B = MV.bn; if (!B) return; const N = B.N; c = Math.max(0, Math.min(N, c)); const ez = f => f * f * (3 - 2 * f);
+  const a = ez(Math.min(1, c)), z = ez(Math.max(0, c - (N - 1))), closed = Math.max(1 - a, z);   // how closed the book is (the curves fade in as it opens)
+  B.lay.position.set((B.rtl ? 1 : -1) * (B.W / 2) * ((1 - a) - z), 0.05 + B.D * N, 0);   // closed, the book sits in the middle
+  const bones = BN.SEG + 1;
+  B.pages.forEach((pg, n) => {
+    const f = ez(Math.max(0, Math.min(1, c - n))), T = Math.PI / 2 - Math.PI * f + (closed < 1 ? (n * 0.8 * Math.PI / 180) * (1 - closed) : 0), turn = Math.sin(Math.PI * f);
+    for (let i = 0; i < bones; i++) { const tg = i === 0 ? pg.g : pg.bones[i];
+      const inI = i < 8 ? Math.sin(i * 0.2 + 0.25) : 0, outI = i >= 8 ? Math.cos(i * 0.3 + 0.09) : 0, trI = Math.sin(i * Math.PI / bones) * turn;
+      let r = BN.IN * inI * T - BN.OUT * outI * T + BN.TURN * trI * T, fold = (Math.sign(T) * 2 * Math.PI / 180) * (i > 8 ? Math.sin(i * Math.PI / bones - 0.5) * turn : 0);
+      const rc = i === 0 ? T : 0; r = r + (rc - r) * closed; fold *= 1 - closed;
+      tg.rotation.y = r; tg.rotation.x = fold; }
+    pg.m.position.z = -n * B.D + c * B.D; });
 }
 
 // ── the player ──
