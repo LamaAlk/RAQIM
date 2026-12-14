@@ -17,7 +17,7 @@ export function travelersNotebooks() {
 
   const brown = travelerNotebook({
     w: .125, h: .2, t: .052, color: 0x2e1a14, relief: 'leather-height.jpg', tile: .18, bump: 1.1, roughness: .48, gloss: .15,
-    band: 'chain', charms: ['fish', 'shell'], cord: true, cards: true, initial: 'ل', ringCharm: 'star', edge: 0xdccfb8, groove: .0009 });
+    inner: 0x8b6a50, band: 'chain', charms: ['fish', 'shell'], cord: true, cards: true, initial: 'ل', ringCharm: 'star', edge: 0xdccfb8, groove: .0009 });
   // standing on its foot, front cover to the room
   brown.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ');
   brown.position.set(-.6, TOP_Y + .104, -.3);
@@ -25,7 +25,7 @@ export function travelersNotebooks() {
 
   const croc = travelerNotebook({
     w: .12, h: .19, t: .036, color: 0x4f0f17, relief: 'croc-height.jpg', tile: .3, bump: 2.4, roughness: .26, gloss: .6,
-    band: 'elastic', bandColor: 0x5a1019, charms: ['star'], padlock: true, edge: 0xddd0b9, edgeTint: 0xd9a9a6, wrap: true, groove: .0026 });
+    inner: 0xb48a80, band: 'elastic', bandColor: 0x5a1019, charms: ['star'], padlock: true, edge: 0xddd0b9, edgeTint: 0xd9a9a6, wrap: true, groove: .0026 });
   croc.position.set(-.58, TOP_Y, -.1);
   croc.rotation.y = -.35;
   group.add(brown, croc);
@@ -47,33 +47,62 @@ function travelerNotebook(o) {
   // the leather gives where the band pulls on it: a soft groove across the front cover, deepest at the fore-edge
   const groove = (x, z) => A * Math.exp(-(((z - bandZ) / .008) ** 2)) * (.45 + .55 * THREE.MathUtils.smoothstep(x, -w / 2, w / 2 + over));
   const x0 = -w / 2 + t / 2, x1 = w / 2 + over;
-  // a cover panel as a fine grid (so it can bend), rounded at the fore-edge corners when asked, UVs in metres
-  const panel = (xa, xb, round, dent) => {
-    const g = new THREE.BoxGeometry(xb - xa, lt, H, 32, 1, 90);
+  // the inside of the hide is a different, suede-like colour; the cut edges are painted darker
+  const suede = new THREE.MeshStandardMaterial({ color: o.inner, roughness: .95 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.color).multiplyScalar(.55), roughness: .55 });
+  // a cover panel as a fine grid (so it can bend), rounded at the fore-edge corners when asked, UVs in metres.
+  // Its outer face is domed and falls away to a rounded edge, so the thickness is never a straight slab.
+  const panel = (xa, xb, round, dent, outerUp, joinL = true, joinR = false) => {   // joined sides stay full thickness
+    const g = new THREE.BoxGeometry(xb - xa, lt, H, 40, 1, 110);
     g.translate((xa + xb) / 2, -lt / 2, 0);
-    const p = g.attributes.position, uv = g.attributes.uv;
+    const p = g.attributes.position, uv = g.attributes.uv, mid = (xa + xb) / 2, hw = (xb - xa) / 2;
     for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i), z = p.getZ(i);
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      let d = Math.min(joinL ? 1 : x - xa, joinR ? 1 : xb - x, H / 2 - Math.abs(z));
       if (round) {
         const cx = xb - rc, cz = Math.sign(z) * (H / 2 - rc);
-        if (x > cx && Math.abs(z) > H / 2 - rc) { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz); if (l > rc) { x = cx + dx / l * rc; z = cz + dz / l * rc; } }
+        if (x > cx && Math.abs(z) > H / 2 - rc) { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz); if (l > rc) { x = cx + dx / l * rc; z = cz + dz / l * rc; } d = rc - Math.min(l, rc); }
       }
-      p.setXYZ(i, x, p.getY(i) - (dent ? groove(x, z) : 0), z);
+      const isOuter = outerUp ? y > -lt / 2 : y < -lt / 2;
+      if (isOuter) {
+        const f = THREE.MathUtils.smoothstep(d, 0, .007);
+        const dome = .0011 * Math.max(0, 1 - ((x - mid) / hw) ** 2) * Math.max(0, 1 - (z / (H / 2)) ** 2);
+        const lift = -lt * .6 * (1 - f) + dome;
+        y += outerUp ? lift : -lift;
+      }
+      p.setXYZ(i, x, y - (dent ? groove(x, z) : 0), z);
       uv.setXY(i, x, z);
     }
     g.computeVertexNormals();
-    return g;
+    // faces: ±x, ±y (top, bottom), ±z — the outer face gets the grain, the inner one suede, the rest the painted edge
+    return new THREE.Mesh(g, outerUp ? [edgeMat, edgeMat, leather, suede, edgeMat, edgeMat] : [edgeMat, edgeMat, suede, leather, edgeMat, edgeMat]);
   };
-  // the wrap-round books: the back cover runs on round the fore-edge and closes as a full flap under the front cover
+  // the wrap-round books: the back cover runs on round the fore-edge and closes as a full flap under the front cover,
+  // and the front cover stops short so the flap's tongue shows before it curls round
   const T = o.wrap ? t + lt + .0005 : t;    // top of the front cover
-  const back = new THREE.Mesh(panel(x0, o.wrap ? w / 2 + .001 : x1, !o.wrap, false), leather); back.position.y = lt;
-  const front = new THREE.Mesh(panel(x0, x1, true, true), leather); front.position.y = T;
-  const halfRing = (r, side) => {   // side −1: the spine (left), +1: the fore-edge (right)
-    const s = new THREE.Shape(), a0 = side < 0 ? Math.PI / 2 : -Math.PI / 2, a1 = a0 + Math.PI;
-    s.absarc(0, 0, r, a0, a1, false); s.absarc(0, 0, r - lt, a1, a0, true); s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false, curveSegments: 28 });
-    g.translate(0, 0, -H / 2);
-    return new THREE.Mesh(g, leather);
+  const back = panel(x0, o.wrap ? w / 2 + .001 : x1, !o.wrap, false, false, true, !!o.wrap); back.position.y = lt;
+  const front = panel(x0, o.wrap ? w / 2 - .014 : x1, true, true, true); front.position.y = T;
+  const halfRing = (r, side) => {   // side −1: the spine (left), +1: the fore-edge (right): grain outside, suede inside, edge on the ends
+    const g = new THREE.Group(), a0 = side < 0 ? Math.PI / 2 : -Math.PI / 2, a1 = a0 + Math.PI;
+    const strip = (rr, mat) => {
+      const pos = [], uv = [], idx = [], n = 40;
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + (a1 - a0) * i / n;
+        for (const z of [-H / 2, H / 2]) { pos.push(Math.cos(a) * rr, Math.sin(a) * rr, z); uv.push(a * rr, z); }
+        if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat); m.material = mat.clone(); m.material.side = THREE.DoubleSide; return m;
+    };
+    g.add(strip(r, leather), strip(r - lt, suede));
+    for (const z of [-H / 2, H / 2]) {
+      const cap = new THREE.Mesh(new THREE.RingGeometry(r - lt, r, 32, 1, a0, Math.PI), edgeMat.clone());
+      cap.material.side = THREE.DoubleSide; cap.position.z = z; g.add(cap);
+    }
+    g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+    return g;
   };
   // the spine: a half ring of leather joining them
   const r = T / 2, spine = halfRing(r, -1); spine.position.set(x0, r, 0);
@@ -81,10 +110,10 @@ function travelerNotebook(o) {
   const r2 = (t + .0005) / 2, xr = w / 2 + .001;
   if (o.wrap) {
     const fore = halfRing(r2, 1); fore.position.set(xr, r2, 0);
-    const flap = new THREE.Mesh(panel(x0 + .004, xr, false, true), leather); flap.position.y = t + .0005;
+    const flap = panel(x0 + .004, xr, false, true, true, false, true); flap.position.y = t + .0005;
     parts.push(fore, flap);
   }
-  for (const m of parts) { m.castShadow = m.receiveShadow = true; book.add(m); }
+  for (const m of parts) { m.traverse((c) => { if (c.isMesh) c.castShadow = c.receiveShadow = true; }); book.add(m); }
 
   // the pages between two burgundy insert covers; the edges show fine sheets
   const edges = canvasTexture(256, 64, (ctx, cw, ch) => {
@@ -106,7 +135,7 @@ function travelerNotebook(o) {
 
   // the band round the middle, over the spine and both covers
   const bandMat = o.band === 'chain' ? GOLD : new THREE.MeshStandardMaterial({ color: o.bandColor, roughness: .7 });
-  const band = new THREE.Mesh(new THREE.TubeGeometry(bandLoop({ xs: x0, x1, top: T - A, z: bandZ, wrap: o.wrap ? { xr, r: r2 } : null }), 160, o.band === 'chain' ? .0014 : .0011, 10, true), bandMat);
+  const band = new THREE.Mesh(new THREE.TubeGeometry(bandLoop({ xs: x0, x1, top: T - A, z: bandZ, wrap: o.wrap ? { xr, r: r2, xf: w / 2 - .014, dip: A * .8 } : null }), 160, o.band === 'chain' ? .0014 : .0011, 10, true), bandMat);
   band.castShadow = true;
   book.add(band);
   (o.charms || []).forEach((kind, i) => {
@@ -150,7 +179,7 @@ function bandLoop({ xs, x1, top, z, wrap }) {
   const e = .0016, pts = [], arc = (cx, cy, r, a0, a1, n) => { for (let i = 1; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z)); } };
   pts.push(new THREE.Vector3(xs, top + e, z));
   if (wrap) {
-    pts.push(new THREE.Vector3(wrap.xr, top + e, z));
+    pts.push(new THREE.Vector3(wrap.xf - .002, top + e, z), new THREE.Vector3(wrap.xf + .003, wrap.r * 2 - wrap.dip + e, z), new THREE.Vector3(wrap.xr, wrap.r * 2 - wrap.dip + e, z));
     arc(wrap.xr, wrap.r, wrap.r + e, Math.PI / 2, -Math.PI / 2, 12);
     pts.push(new THREE.Vector3(wrap.xr, -e + .0004, z));
   } else {
