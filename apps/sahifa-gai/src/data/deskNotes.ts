@@ -33,8 +33,8 @@ export function saveDeskNotes(list: DeskNote[]) {
 /** A free place on the front strip of the desk, in front of the binder, books and calendar: slots left to right;
  *  after the row is full, the next note lies a little over an earlier one, one paper layer higher. */
 export function placeNewNote(asset: string, existing: DeskNote[]): DeskNote {
-  const n = existing.length, slot = n % 10, row = Math.floor(n / 10);
-  const x = -3.55 + slot * 0.66 + row * 0.18, z = 1.5 + (slot % 2 ? 0.05 : -0.03) - row * 0.04;
+  const n = existing.length, slot = n % 7, row = Math.floor(n / 7);
+  const x = -1.85 + slot * 0.66 + row * 0.2, z = 1.16 + (slot % 2 ? 0.05 : -0.03) - row * 0.05;
   const layer = existing.reduce((m, d) => Math.max(m, d.layer), -1) + 1;
-  return { id: `note-${Date.now().toString(36)}`, asset, x, z, rot: (Math.random() - 0.5) * 0.5, layer };
+  return { id: `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, asset, x, z, rot: (Math.random() - 0.5) * 0.5, layer };
 }
