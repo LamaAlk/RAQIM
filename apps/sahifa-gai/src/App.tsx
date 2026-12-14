@@ -166,6 +166,7 @@ export default function App() {
 
   // Studio Camera, Open-Desk Rig & Material State
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
+  const [lightEditorOpen, setLightEditorOpen] = useState(false);
   const [cameraRequestNonce, setCameraRequestNonce] = useState(0);
   const [lensFov, setLensFov] = useState<number>(38);
   const [activeBookId, setActiveBookId] = useState<string>(
@@ -1161,43 +1162,17 @@ export default function App() {
 
                   <span className="h-4 w-px bg-current opacity-15 hidden sm:inline-block" />
 
-                  {/* Room Light & Shadow Moods */}
-                  <div className="flex items-center gap-1">
-                    {LIGHTING_OPTIONS.map((l) => {
-                      const Icon = l.icon;
-                      const active = sahifa.state.preferences.lightingPreset === l.id;
-                      return (
-                        <button
-                          key={l.id}
-                          type="button"
-                          onClick={() => handleSelectLighting(l.id)}
-                          className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#9A6B2F] text-white'
-                              : `border ${subtleBtnClass}`
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{l.label}</span>
-                        </button>
-                      );
-                    })}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        sahifa.updatePreferences({ lampOn: !sahifa.state.preferences.lampOn })
-                      }
-                      title="تشغيل / إطفاء مصباح النحاس"
-                      className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                        sahifa.state.preferences.lampOn || isEvening
-                          ? 'bg-[#C9A356] text-[#1D160B]'
-                          : `border ${subtleBtnClass}`
-                      }`}
-                    >
-                      <LampDesk className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {/* محرر الإضاءة: opens Lama's light studio (it replaces the moods and the lamp switch) */}
+                  <button
+                    type="button"
+                    onClick={() => setLightEditorOpen(canvasBridgeRef.current?.toggleLightEditor?.() ?? false)}
+                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                      lightEditorOpen ? 'bg-[#C9A356] text-[#1D160B]' : `border ${subtleBtnClass}`
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" />
+                    <span>محرر الإضاءة</span>
+                  </button>
                 </div>
               </div>
             </motion.div>

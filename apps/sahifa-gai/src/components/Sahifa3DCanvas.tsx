@@ -83,6 +83,8 @@ export interface DeskBookDragState {
 export interface SahifaCanvasBridge {
   projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
+  /** «محرر الإضاءة»: shows or hides Lama's light studio panel; returns whether it is now shown */
+  toggleLightEditor?: () => boolean;
 }
 
 interface Sahifa3DCanvasProps {
@@ -648,6 +650,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     // panel asks for a new frame
     const lightStudio = createLightStudio({ scene, renderer });
     for (const ev of ['input', 'change', 'click']) lightStudio.panel.addEventListener(ev, () => requestAnimationFrame(requestRender));
+    lightStudio.panel.style.display = 'none';   // opened by «محرر الإضاءة»
 
     let downX = 0;
     let downY = 0;
@@ -691,6 +694,11 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         },
         setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => {
           studio.setPendingBookDropPos(bookId, worldX, worldZ);
+        },
+        toggleLightEditor: () => {
+          const show = lightStudio.panel.style.display === 'none';
+          lightStudio.panel.style.display = show ? '' : 'none';
+          return show;
         },
       };
     }
