@@ -1,224 +1,134 @@
-/**
- * لوحة إدارة الضوء — a set.a.light-style lighting panel over the scene: the room's lights and a library to add more
- * (right), a top view to move and aim them (middle), the selected light's inspector, the room's exposure and a light
- * meter (left). Everything sits on one screen, without scrolling.
- */
-import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { X, Plus, Trash2, Save, RotateCcw, Sun, Lightbulb, Square, AppWindow, Flashlight, Gauge, Eye, EyeOff } from 'lucide-react';
-import type { LightStudio, StudioLightKind, StudioLightState } from '../scene/lightStudio';
+import React, { useEffect, useReducer, useRef, useState } from 'react';
+import { X, Plus, Trash2, Save, RotateCcw, Sun, Lightbulb, Square, AppWindow, Flashlight, Eye, EyeOff, Map, Download } from 'lucide-react';
+import type { LightStudio, StudioLightKind, StudioLightState, LightSetup } from '../scene/lightStudio';
+import { kelvinToHex as temperature } from '../scene/lightStudio'; 
 
-interface Props {
-  studio: LightStudio | undefined;
-  onClose: () => void;
+interface Props { studio: LightStudio | undefined; onClose: () => void }
+type Kind = Exclude<StudioLightKind, 'hemi'>;
+type V3 = [number, number, number];
+const kinds: Kind[] = ['spot', 'softbox', 'bulb', 'sun', 'window'];
+const labels: Record<StudioLightKind, string> = { spot: 'كشّاف', softbox: 'صندوق ناعم', bulb: 'لمبة', sun: 'شمس', window: 'نافذة', hemi: 'سماء وأرض' };
+const icons = { spot: Flashlight, softbox: Square, bulb: Lightbulb, sun: Sun, window: AppWindow, hemi: Sun };
+const references = [
+  { name: 'مصباح منزلي', kelvin: 2700, value: 800, unit: 'lm' },
+  { name: 'فلورسنت', kelvin: 2700, value: 3000, unit: 'lm' },
+  { name: 'شمعة', kelvin: 1850, value: 13, unit: 'lm' },
+  { name: 'Aputure P60c', kelvin: 5600, value: 3000, unit: 'lm' },
+  { name: 'Aputure 300c', kelvin: 5600, value: 26155, unit: 'lm' },
+  { name: 'الشمس', kelvin: 5778, value: 128000, unit: 'lx' },
+  { name: 'السماء', kelvin: 10000, value: 6000, unit: 'lx' },
+  { name: 'القمر', kelvin: 4100, value: 0.32, unit: 'lx' },
+] as const;
+const presets: { name: string; description: string; lights: {kind: Kind; position: V3; target: V3; intensity: number; kelvin: number; width?: number; height?: number; angle?: number }[] }[] = [
+  {name:'01 · Cove', description:'محاكاة شريط مخفي بمصدر مساحي مباشر', lights:[{kind:'softbox',position:[0,3.7,-2.5],target:[0,0,0.1],intensity:3,kelvin:3000,width:7,height:.35}]},
+  {name:'02 · Spot', description:'ثلاثة كشّافات موجهة', lights:[{kind:'spot',position:[-3,4,1],target:[-2,0,.1],intensity:35,kelvin:3500,angle:28},{kind:'spot',position:[0,4,1],target:[0,0,.1],intensity:35,kelvin:3500,angle:28},{kind:'spot',position:[3,4,1],target:[2,0,.1],intensity:35,kelvin:3500,angle:28}]},
+  {name:'03 · Daylight', description:'نافذة جانبية وشمس',lights:[{kind:'window',position:[-5,3,0],target:[0,0,.1],intensity:4,kelvin:6500,width:3,height:3},{kind:'sun',position:[-6,9,4],target:[0,0,.1],intensity:1.2,kelvin:5778}]},
+  {name:'04 · Softbox', description:'مصدر رئيسي وتعبئة ناعمة', lights:[{kind:'softbox',position:[-3,4,3],target:[0,0,.1],intensity:5,kelvin:5600,width:2,height:2},{kind:'softbox',position:[4,3,1],target:[0,0,.1],intensity:1.5,kelvin:5600,width:2,height:2}]},
+  {name:'05 · Hybrid', description:'ضوء نافذة ومصباح دافئ', lights:[{kind:'window',position:[-5,3,-1],target:[0,0,.1],intensity:3,kelvin:6500,width:3,height:2},{kind:'spot',position:[2,3,1],target:[1,0,.1],intensity:25,kelvin:2700,angle:32}]}
+];
+const btn = 'rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-2.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-40';
+const input = 'rounded-md border border-white/15 bg-black/30 px-2 py-1 text-xs min-w-0';
+const panel = 'pointer-events-auto border border-[#504438] bg-[#1E1915]/95 text-[#F3E7D3] rounded-2xl shadow-xl p-3 flex flex-col gap-3 overflow-y-auto overscroll-contain';
+const heading = 'text-xs font-bold text-[#DDB879]';
+function NumberField({ label,value,onChange,min,max,step=0.1,unit }: { label:string; value:number; onChange:(v:number)=>void; min:number; max:number; step?:number; unit?:string }) {
+  const change = (raw:string) => { if(raw.trim()==='') return; const v=Number(raw); if(Number.isFinite(v)) onChange(Math.min(max,Math.max(min,v))); };
+  return <label className="flex flex-col gap-1 text-xs text-[#D8CBB8]"><span>{label} {unit && <span className="opacity-60">({unit})</span>}</span><div className="flex gap-2 items-center"><input aria-label={label} type="range" min={min} max={max} step={step} value={Math.max(min,Math.min(max,value))} onChange={e=>change(e.target.value)} className="min-w-0 flex-1 accent-[#C9A356]"/><input aria-label={label+' رقم'} dir="ltr" type="number" min={min} max={max} step={step} value={+value.toFixed(3)} onChange={e=>change(e.target.value)} className={input+' w-[82px]'}/></div></label>;
 }
+const VIEW={w:24,h:20};
+const project=(p:V3)=>[p[0],p[2]] as const;
 
-const KIND_ICON: Record<StudioLightKind, React.ComponentType<{ className?: string }>> = {
-  spot: Flashlight, softbox: Square, bulb: Lightbulb, sun: Sun, window: AppWindow, hemi: Sun,
-};
-const KIND_NAME: Record<StudioLightKind, string> = {
-  spot: 'كشّاف', softbox: 'صندوق ناعم', bulb: 'لمبة', sun: 'شمس', window: 'ضوء نافذة', hemi: 'سماء وأرض',
-};
-const LIBRARY: Exclude<StudioLightKind, 'hemi'>[] = ['spot', 'softbox', 'bulb', 'sun', 'window'];
-
-// the top view: the desk is 8.4 × 3.35 centred at z 0.12, the board stands at z −1.52
-const VIEW = { x0: -7.5, x1: 7.5, z0: -4.5, z1: 6.5, w: 330, h: 242 };
-const toSvg = (x: number, z: number) => [((x - VIEW.x0) / (VIEW.x1 - VIEW.x0)) * VIEW.w, ((z - VIEW.z0) / (VIEW.z1 - VIEW.z0)) * VIEW.h] as const;
-const fromSvg = (px: number, py: number) => [VIEW.x0 + (px / VIEW.w) * (VIEW.x1 - VIEW.x0), VIEW.z0 + (py / VIEW.h) * (VIEW.z1 - VIEW.z0)] as const;
-
-const btn = 'h-7 px-2 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-[11px] text-[#F3E7D3] flex items-center gap-1 cursor-pointer transition-colors';
-
-function Slider({ label, value, min, max, step, onChange, unit }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; unit?: string }) {
-  return (
-    <label className="flex items-center gap-2 text-[11px] text-[#D8CBB8]">
-      <span className="w-20 shrink-0">{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} className="flex-1 accent-[#C9A356] h-1" />
-      <input type="number" min={min} step={step} value={+value.toFixed(3)} onChange={(e) => onChange(+e.target.value)}
-        className="w-16 h-6 rounded-md bg-black/30 border border-white/10 px-1 text-[11px] text-[#F3E7D3] text-left" dir="ltr" />
-      {unit && <span className="w-6 text-[10px] opacity-60">{unit}</span>}
-    </label>
-  );
-}
-
-export const LightStudioPanel: React.FC<Props> = ({ studio, onClose }) => {
-  const [, force] = useReducer((n: number) => n + 1, 0);
-  const [selected, setSelected] = useState<string>('key');
-  const [setupName, setSetupName] = useState('');
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const drag = useRef<{ id: string; what: 'light' | 'target' } | null>(null);
-
-  useEffect(() => (studio ? studio.subscribe(force) : undefined), [studio]);
-
-  const lights = studio?.list() ?? [];
-  const sel = lights.find((l) => l.id === selected) ?? lights[0];
-  const meter = useMemo(() => studio?.meter(), [studio, lights]);   // re-read whenever the list changes
-  const maxIntensity = (l: StudioLightState) => Math.max(l.kind === 'spot' ? 200 : l.kind === 'hemi' || l.kind === 'sun' ? 6 : 40, l.intensity * 2);
-
-  if (!studio) {
-    return (
-      <div dir="rtl" className="absolute left-4 bottom-28 z-30 rounded-2xl bg-[#1E1915]/95 border border-[#4A3F35] p-4 text-sm text-[#F3E7D3]">
-        المشهد يتجهّز… <button className={btn} onClick={onClose}>إغلاق</button>
-      </div>
-    );
+export function LightStudioPanel({studio,onClose}:Props) {
+  const [,refresh]=useReducer((n:number)=>n+1,0);
+  const [selected,setSelected]=useState('key');
+  const [showMap,setShowMap]=useState(true);
+  const [mobile,setMobile]=useState<'sources'|'properties'>('sources');
+  const [setupName,setSetupName]=useState('');
+  const [reference,setReference]=useState(0);
+  const [zoom,setZoom]=useState(1);
+  const svg=useRef<SVGSVGElement|null>(null);
+  const drag=useRef<{id:string;what:'light'|'target';pointer:number;offsetX:number;offsetZ:number}|null>(null);
+  useEffect(()=>studio?.subscribe(refresh),[studio]);
+  if(!studio) return <div className="fixed top-20 left-3 z-40 bg-[#1E1915] text-white rounded-xl p-4">المشهد يتجهّز… <button className={btn} onClick={onClose}>إغلاق</button></div>;
+  const lights=studio.list(), sel=lights.find(l=>l.id===selected)??lights[0], meter=studio.meter(), ref=references[reference];
+  const set=(patch:Partial<StudioLightState>)=>{if(sel)studio.update(sel.id,patch)};
+  function point(e:React.PointerEvent) {
+    const el=svg.current, matrix=el?.getScreenCTM();
+    if(!el||!matrix)return null;
+    const p=el.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+    return p.matrixTransform(matrix.inverse());
   }
-
-  const set = (patch: Partial<StudioLightState>) => sel && studio.update(sel.id, patch);
-
-  const onPointer = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!drag.current || !svgRef.current) return;
-    const r = svgRef.current.getBoundingClientRect();
-    const [x, z] = fromSvg(((e.clientX - r.left) / r.width) * VIEW.w, ((e.clientY - r.top) / r.height) * VIEW.h);
-    const l = studio.get(drag.current.id);
-    if (!l) return;
-    if (drag.current.what === 'light') {
-      const dx = x - l.position[0], dz = z - l.position[2];
-      // moving a light carries its aim along, so a spot keeps pointing the same way
-      studio.update(l.id, { position: [x, l.position[1], z], target: e.shiftKey ? l.target : [l.target[0] + dx, l.target[1], l.target[2] + dz] });   // with Shift: the aim stays put
-    } else studio.update(l.id, { target: [x, l.target[1], z] });
-  };
-
-  return (
-    <div dir="rtl" className="absolute left-3 right-3 bottom-[118px] z-30 mx-auto max-w-[1180px] rounded-2xl bg-[#1E1915]/95 backdrop-blur border border-[#4A3F35] shadow-[0_18px_40px_rgba(0,0,0,.45)] p-3 text-[#F3E7D3]">
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2 text-sm font-bold"><Gauge className="w-4 h-4 text-[#E5BD7E]" /> إدارة الضوء</div>
-        <div className="flex items-center gap-1">
-          <button className={btn} onClick={() => studio.resetAll()} title="كل الأضواء كما بناها المشهد، وتُحذف المضافة"><RotateCcw className="w-3.5 h-3.5" /> إرجاع الأصل</button>
-          <button className={btn} onClick={onClose}><X className="w-3.5 h-3.5" /></button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-[230px_330px_1fr] gap-3 items-start">
-        {/* lights, library, setups */}
-        <div className="flex flex-col gap-2">
-          <div className="text-[11px] text-[#C9A356] font-bold">أضواء الغرفة</div>
-          <div className="flex flex-col gap-1 max-h-[150px] overflow-hidden">
-            {lights.map((l) => {
-              const Icon = KIND_ICON[l.kind];
-              return (
-                <div key={l.id} onClick={() => setSelected(l.id)}
-                  className={`h-7 rounded-lg px-2 flex items-center gap-1.5 text-[11px] cursor-pointer ${sel?.id === l.id ? 'bg-[#C9A356]/25 border border-[#C9A356]' : 'bg-white/5 border border-transparent'}`}>
-                  <span className="w-2.5 h-2.5 rounded-full border border-white/30" style={{ background: l.color }} />
-                  <Icon className="w-3.5 h-3.5 opacity-80" />
-                  <span className="flex-1 truncate">{l.label}</span>
-                  <button className="opacity-70 hover:opacity-100" onClick={(e) => { e.stopPropagation(); studio.update(l.id, { on: !l.on }); }}>
-                    {l.on ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <div className="text-[11px] text-[#C9A356] font-bold mt-1">مكتبة الأضواء</div>
-          <div className="flex flex-wrap gap-1">
-            {LIBRARY.map((k) => { const Icon = KIND_ICON[k]; return (
-              <button key={k} className={btn} onClick={() => setSelected(studio.add(k))}><Plus className="w-3 h-3" /><Icon className="w-3.5 h-3.5" />{KIND_NAME[k]}</button>
-            ); })}
-          </div>
-          <div className="text-[11px] text-[#C9A356] font-bold mt-1">الإعدادات المحفوظة</div>
-          <div className="flex gap-1">
-            <input value={setupName} onChange={(e) => setSetupName(e.target.value)} placeholder="اسم الإعداد"
-              className="flex-1 h-7 rounded-lg bg-black/30 border border-white/10 px-2 text-[11px]" />
-            <button className={btn} disabled={!setupName.trim()} onClick={() => { studio.saveSetup(setupName.trim()); setSetupName(''); }}><Save className="w-3.5 h-3.5" /> حفظ</button>
-          </div>
-          <div className="flex flex-wrap gap-1 max-h-[54px] overflow-hidden">
-            {studio.setups().map((s) => (
-              <span key={s.name} className="h-6 rounded-md bg-white/5 border border-white/10 flex items-center text-[11px]">
-                <button className="px-2" onClick={() => studio.load(s)}>{s.name}</button>
-                <button className="px-1 opacity-60 hover:opacity-100" onClick={() => studio.deleteSetup(s.name)}><X className="w-3 h-3" /></button>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* top view */}
-        <div>
-          <div className="text-[11px] text-[#C9A356] font-bold mb-1">المنظر العلوي <span className="text-[#D8CBB8] font-normal">— اسحبي الضوء لتحريكه، والحلقة لتوجيهه (مع Shift يبقى الهدف مكانه)</span></div>
-          <svg ref={svgRef} viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} className="w-[330px] h-[242px] rounded-xl bg-[#14110E] border border-white/10 touch-none select-none"
-            onPointerMove={onPointer} onPointerUp={() => (drag.current = null)} onPointerLeave={() => (drag.current = null)}>
-            {(() => { const [x0, z0] = toSvg(-4.2, 0.12 - 1.675), [x1, z1] = toSvg(4.2, 0.12 + 1.675); return <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} rx={4} fill="#3A2A1C" stroke="#7A5A3A" />; })()}
-            {(() => { const [x0, z] = toSvg(-4.2, -1.52), [x1] = toSvg(4.2, -1.52); return <line x1={x0} y1={z} x2={x1} y2={z} stroke="#8A7A62" strokeWidth={3} />; })()}
-            <text x={VIEW.w / 2} y={toSvg(0, -1.52)[1] - 5} fill="#8A7A62" fontSize={9} textAnchor="middle">اللوح</text>
-            <text x={VIEW.w / 2} y={toSvg(0, 0.12)[1] + 3} fill="#7A5A3A" fontSize={9} textAnchor="middle">المكتب</text>
-            {lights.filter((l) => l.kind !== 'hemi').map((l) => {
-              const [px, pz] = toSvg(l.position[0], l.position[2]), [tx, tz] = toSvg(l.target[0], l.target[2]);
-              const on = l.on, isSel = sel?.id === l.id;
-              // a spot's cone on the floor plan: two lines at ± its angle around the aim
-              const a = Math.atan2(tz - pz, tx - px), len = Math.hypot(tx - px, tz - pz) + 18, half = (l.angle * Math.PI) / 180;
-              return (
-                <g key={l.id} opacity={on ? 1 : 0.35}>
-                  {l.kind === 'spot' && <path d={`M${px},${pz} L${px + Math.cos(a - half) * len},${pz + Math.sin(a - half) * len} L${px + Math.cos(a + half) * len},${pz + Math.sin(a + half) * len} Z`} fill={l.color} fillOpacity={0.12} stroke={l.color} strokeOpacity={0.4} />}
-                  {l.kind !== 'bulb' && <line x1={px} y1={pz} x2={tx} y2={tz} stroke={l.color} strokeOpacity={0.6} strokeDasharray="3 3" />}
-                  {l.kind !== 'bulb' && <circle cx={tx} cy={tz} r={5} fill="none" stroke={isSel ? '#C9A356' : l.color} strokeWidth={1.5} style={{ cursor: 'crosshair' }}
-                    onPointerDown={(e) => { e.stopPropagation(); setSelected(l.id); drag.current = { id: l.id, what: 'target' }; (e.target as Element).setPointerCapture?.(e.pointerId); }} />}
-                  <circle cx={px} cy={pz} r={isSel ? 8 : 6.5} fill={l.color} stroke={isSel ? '#C9A356' : '#000'} strokeWidth={isSel ? 2.5 : 1} style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => { setSelected(l.id); drag.current = { id: l.id, what: 'light' }; (e.target as Element).setPointerCapture?.(e.pointerId); }} />
-                  <text x={px} y={pz - 10} fill="#F3E7D3" fontSize={8.5} textAnchor="middle">{l.label}</text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-
-        {/* inspector, room, meter */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-          {sel && (
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 text-[11px] text-[#C9A356] font-bold">
-                <span>{sel.label}</span><span className="text-[#D8CBB8] font-normal">· {KIND_NAME[sel.kind]}</span>
-                {!sel.builtIn && <button className="mr-auto opacity-70 hover:opacity-100" onClick={() => { studio.remove(sel.id); setSelected('key'); }} title="حذف الضوء"><Trash2 className="w-3.5 h-3.5" /></button>}
-              </div>
-              <label className="flex items-center gap-2 text-[11px] text-[#D8CBB8]">
-                <span className="w-20 shrink-0">اللون</span>
-                <input type="color" value={sel.color} onChange={(e) => set({ color: e.target.value })} className="w-8 h-6 bg-transparent" />
-                <span className="opacity-70">{sel.kelvin ? `${sel.kelvin}K` : 'لون حر'}</span>
-              </label>
-              <Slider label="الحرارة" value={sel.kelvin ?? 5600} min={1800} max={10000} step={50} unit="K" onChange={(v) => set({ kelvin: v })} />
-              <Slider label="الشدّة" value={sel.intensity} min={0} max={maxIntensity(sel)} step={0.01} onChange={(v) => set({ intensity: v })} />
-              {sel.kind !== 'hemi' && <Slider label="الارتفاع" value={sel.position[1]} min={0.1} max={sel.kind === 'sun' ? 20 : 8} step={0.05} onChange={(v) => set({ position: [sel.position[0], v, sel.position[2]] })} />}
-              {(sel.kind === 'spot' || sel.kind === 'softbox' || sel.kind === 'window' || sel.kind === 'sun') &&
-                <Slider label="ارتفاع الهدف" value={sel.target[1]} min={-1} max={4} step={0.05} onChange={(v) => set({ target: [sel.target[0], v, sel.target[2]] })} />}
-              {sel.kind === 'spot' && <>
-                <Slider label="زاوية المخروط" value={sel.angle} min={2} max={89} step={0.5} unit="°" onChange={(v) => set({ angle: v })} />
-                <Slider label="نعومة الحافة" value={sel.softness} min={0} max={1} step={0.01} onChange={(v) => set({ softness: v })} />
-              </>}
-              {(sel.kind === 'softbox' || sel.kind === 'window') && <>
-                <Slider label="العرض" value={sel.width} min={0.1} max={8} step={0.05} onChange={(v) => set({ width: v })} />
-                <Slider label="الطول" value={sel.height} min={0.1} max={8} step={0.05} onChange={(v) => set({ height: v })} />
-              </>}
-              {(sel.kind === 'spot' || sel.kind === 'bulb' || sel.kind === 'sun') && <>
-                <label className="flex items-center gap-2 text-[11px] text-[#D8CBB8]">
-                  <span className="w-20 shrink-0">يرمي ظلاً</span>
-                  <input type="checkbox" checked={sel.shadow} onChange={(e) => set({ shadow: e.target.checked })} className="accent-[#C9A356]" />
-                </label>
-                {sel.shadow && <Slider label="نعومة الظل" value={sel.shadowSoftness} min={0} max={16} step={0.5} onChange={(v) => set({ shadowSoftness: v })} />}
-              </>}
-            </div>
-          )}
-          <div className="flex flex-col gap-1">
-            <div className="text-[11px] text-[#C9A356] font-bold">الغرفة</div>
-            <Slider label="التعريض" value={studio.globals.exposure} min={0.2} max={3} step={0.01} onChange={(v) => studio.setGlobals({ exposure: v })} />
-            <Slider label="ضوء البيئة" value={studio.globals.environment} min={0} max={3} step={0.01} onChange={(v) => studio.setGlobals({ environment: v })} />
-            <label className="flex items-center gap-2 text-[11px] text-[#D8CBB8]">
-              <span className="w-20 shrink-0">منحنى الألوان</span>
-              {(['agx', 'aces', 'neutral'] as const).map((t) => (
-                <button key={t} className={`${btn} ${studio.globals.toneMapping === t ? '!bg-[#C9A356] !text-[#1D160B]' : ''}`} onClick={() => studio.setGlobals({ toneMapping: t })}>
-                  {t === 'agx' ? 'AgX' : t === 'aces' ? 'ACES' : 'Neutral'}
-                </button>
-              ))}
-            </label>
-            <div className="text-[11px] text-[#C9A356] font-bold mt-1">مقياس الضوء على المكتب</div>
-            <div className="text-[18px] font-bold text-[#F8E7C2]" dir="ltr">{meter ? meter.total.toFixed(2) : '–'}</div>
-            <div className="flex flex-col gap-0.5 max-h-[64px] overflow-hidden">
-              {meter?.parts.slice(0, 4).map((p) => (
-                <div key={p.id} className="flex items-center gap-2 text-[10px] text-[#D8CBB8]">
-                  <span className="w-24 truncate">{p.label}</span>
-                  <span className="flex-1 h-1.5 rounded bg-white/10 overflow-hidden"><span className="block h-full bg-[#C9A356]" style={{ width: `${(p.value / (meter.total || 1)) * 100}%` }} /></span>
-                  <span dir="ltr" className="w-10 text-left">{p.value.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-            <div className="text-[9.5px] text-[#8A7A62] leading-tight">الضوء الساقط مباشرة على وسط المكتب بوحدات المشهد، بلا الظلال ولا الضوء المنعكس.</div>
-          </div>
-        </div>
-      </div>
+  function begin(e:React.PointerEvent,id:string,what:'light'|'target') {
+    if(e.button!==0)return; e.preventDefault(); e.stopPropagation();
+    const p=point(e),l=studio?.get(id);if(!p||!l||!svg.current)return;
+    const v=what==='light'?l.position:l.target;
+    setSelected(id);drag.current={id,what,pointer:e.pointerId,offsetX:v[0]-p.x,offsetZ:v[2]-p.y};svg.current.setPointerCapture(e.pointerId);
+  }
+  function move(e:React.PointerEvent) {
+    const d=drag.current,p=point(e);if(!d||d.pointer!==e.pointerId||!p||!studio)return;
+    const l=studio.get(d.id);if(!l)return;
+    const x=p.x+d.offsetX,z=p.y+d.offsetZ;
+    if(d.what==='target')studio.update(l.id,{target:[x,l.target[1],z]});
+    else {const dx=x-l.position[0],dz=z-l.position[2];studio.update(l.id,{position:[x,l.position[1],z],target:e.shiftKey?l.target:[l.target[0]+dx,l.target[1],l.target[2]+dz]});}
+  }
+  function finish(e:React.PointerEvent) {if(drag.current?.pointer===e.pointerId)drag.current=null;}
+  function applyPreset(p:typeof presets[number]) {
+    if(!studio)return;
+    const baseline=studio.snapshot('before '+p.name);
+    if(!window.confirm('سيتم استبدال توزيع الإضاءة الحالي فقط، مع إبقاء التعريض والخامات والكاميرا. متابعة؟'))return;
+    studio.saveSetup('قبل '+p.name);
+    const created:StudioLightState[]=p.lights.map((l,i)=>({id:'preset-'+i+'-'+l.kind,label:labels[l.kind]+' '+(i+1),kind:l.kind,builtIn:false,on:true,kelvin:l.kelvin,color:temperature(l.kelvin),position:l.position,target:l.target,intensity:l.intensity,angle:l.angle??32,softness:.55,width:l.width??1.4,height:l.height??1,shadow:l.kind==='spot'||l.kind==='sun',shadowSoftness:4}));
+    const setup:LightSetup={...baseline,name:p.name,lights:[...baseline.lights.filter(l=>l.builtIn).map(l=>({...l,on:false})),...created]};
+    studio.load(setup);setSelected(created[0].id);
+  }
+  function exportSetup() {if(!studio)return;const blob=new Blob([JSON.stringify(studio.snapshot(setupName||'light-studio'),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='sahifa-light-studio.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function axis(which:'position'|'target',i:number,v:number) {if(!sel)return;const next=[...sel[which]] as V3;next[i]=v;set({[which]:next});}
+  const w=VIEW.w/zoom,h=VIEW.h/zoom;
+  return <div dir="rtl" className="fixed inset-0 z-40 pointer-events-none text-[#F3E7D3]">
+    <div className="pointer-events-auto absolute top-3 left-1/2 -translate-x-1/2 flex gap-1 rounded-xl bg-[#1E1915] border border-[#504438] p-1 shadow-lg max-w-[calc(100vw-24px)]">
+      <button className={btn} onClick={onClose}><X size={14}/>إغلاق</button><button className={btn} onClick={()=>setShowMap(v=>!v)}><Map size={14}/>{showMap?'إخفاء المخطط':'المخطط'}</button>
+      <button className={btn+' xl:hidden'} onClick={()=>{setShowMap(false);setMobile(v=>v==='sources'?'properties':'sources');}}>{mobile==='sources'?'الخصائص':'المصادر'}</button>
     </div>
-  );
-};
+    <aside className={panel+' absolute right-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(!showMap&&mobile==='sources'?'flex':'hidden xl:flex')}>
+      <div className="flex justify-between items-center"><strong>LIGHT LAB</strong><button className={btn} onClick={()=>{if(window.confirm('إرجاع جميع مصادر الضوء إلى الأصل؟'))studio.resetAll();}}><RotateCcw size={13}/>الأصل</button></div>
+      <h3 className={heading}>استوديوهات الضوء · 05</h3>
+      <div className="grid gap-1">{presets.map(p=><button key={p.name} className={btn+' flex-col !items-start text-right'} onClick={()=>applyPreset(p)}><strong dir="ltr">{p.name}</strong><span className="opacity-70">{p.description}</span></button>)}</div>
+      <span className="text-[10px] opacity-70">قيم الاستوديوهات تجريبية وليست قياسات فعلية.</span>
+      <h3 className={heading}>مصادر المشهد · {lights.length}</h3>
+      <div className="grid gap-1">{lights.map(l=>{const Icon=icons[l.kind];return <div key={l.id} className={'flex gap-1 rounded-lg border '+(sel?.id===l.id?'border-[#C9A356] bg-[#C9A356]/15':'border-white/10')}><button className="flex-1 min-w-0 p-2 flex gap-2 items-center text-xs text-right" onClick={()=>{setSelected(l.id);setMobile('properties');}}><span className="w-3 h-3 rounded-full shrink-0" style={{background:l.color}}/><Icon size={14}/><span className="truncate">{l.label}</span></button><button aria-label={l.on?'إطفاء':'تشغيل'} className="px-2" onClick={()=>studio.update(l.id,{on:!l.on})}>{l.on?<Eye size={14}/>:<EyeOff size={14}/>}</button></div>})}</div>
+      <h3 className={heading}>إضافة مصدر</h3><div className="grid grid-cols-2 gap-1">{kinds.map(k=>{const Icon=icons[k];return <button key={k} className={btn} onClick={()=>{setSelected(studio.add(k));setMobile('properties');}}><Plus size={12}/><Icon size={13}/>{labels[k]}</button>})}</div>
+      <h3 className={heading}>حفظ واسترجاع</h3><div className="flex gap-1"><input className={input+' flex-1'} placeholder="اسم الإعداد" value={setupName} onChange={e=>setSetupName(e.target.value)}/><button className={btn} disabled={!setupName.trim()} onClick={()=>{studio.saveSetup(setupName.trim());setSetupName('')}}><Save size={14}/></button></div>
+      {studio.setups().map(s=><div key={s.name} className="flex gap-1"><button className={btn+' flex-1'} onClick={()=>studio.load(s)}>{s.name}</button><button className={btn} aria-label="حذف الإعداد" onClick={()=>studio.deleteSetup(s.name)}><X size={12}/></button></div>)}
+      <button className={btn} onClick={exportSetup}><Download size={14}/>تصدير JSON</button>
+    </aside>
+    {showMap&&<section className="pointer-events-auto absolute top-20 left-1/2 -translate-x-1/2 w-[min(420px,calc(100vw-610px))] min-w-[220px] max-xl:w-[min(440px,calc(100vw-24px))] max-xl:min-w-0 rounded-2xl border border-[#504438] bg-[#14110E]/95 p-2 shadow-xl">
+      <div className="flex justify-between items-center text-xs mb-1"><strong>مخطط الضوء · XZ</strong><div className="flex gap-1"><button className={btn} onClick={()=>setZoom(z=>Math.max(.5,z-.25))}>−</button><button className={btn} onClick={()=>setZoom(z=>Math.min(2,z+.25))}>+</button><button className={btn} onClick={()=>setShowMap(false)}><X size={12}/></button></div></div>
+      <svg ref={svg} dir="ltr" viewBox={[-w/2,-h/2,w,h].join(' ')} className="block w-full max-h-[28vh] bg-[#171411] rounded-xl touch-none select-none" onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
+        <defs><pattern id="studio-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#ffffff" strokeOpacity=".09" strokeWidth=".035"/></pattern></defs>
+        <rect x={-w/2} y={-h/2} width={w} height={h} fill="url(#studio-grid)"/>
+        <rect x={-4.2} y={.12-1.675} width={8.4} height={3.35} rx={.15} fill="#3A2A1C" stroke="#8A6746" strokeWidth=".08"/><line x1={-4.2} y1={-1.52} x2={4.2} y2={-1.52} stroke="#C0A78A" strokeWidth=".15"/><text x="0" y=".3" textAnchor="middle" fill="#B99B79" fontSize=".48">المكتب</text>
+        {lights.filter(l=>l.kind!=='hemi').map(l=>{const [x,z]=project(l.position),[tx,tz]=project(l.target),active=sel?.id===l.id,a=Math.atan2(tz-z,tx-x),d=Math.hypot(tx-x,tz-z)+.5,b=l.angle*Math.PI/180;return <g key={l.id} opacity={l.on?1:.35}>
+          {l.kind==='spot'&&<path pointerEvents="none" d={`M${x} ${z} L${x+Math.cos(a-b)*d} ${z+Math.sin(a-b)*d} L${x+Math.cos(a+b)*d} ${z+Math.sin(a+b)*d} Z`} fill={l.color} fillOpacity=".13" stroke={l.color} strokeWidth=".035"/>}
+          {l.kind!=='bulb'&&<><line pointerEvents="none" x1={x} y1={z} x2={tx} y2={tz} stroke={l.color} strokeWidth=".08" strokeDasharray=".2 .2"/><circle cx={tx} cy={tz} r=".29" stroke={active?'#E8C480':l.color} strokeWidth=".10" fill="#171411" style={{cursor:'crosshair'}} onPointerDown={e=>begin(e,l.id,'target')}/></>}
+          <circle cx={x} cy={z} r={active ? .39 : .31} fill={l.color} stroke={active?'#E8C480':'#111'} strokeWidth=".13" style={{cursor:'grab'}} onPointerDown={e=>begin(e,l.id,'light')}/><text pointerEvents="none" x={x} y={z-.48} fontSize=".43" fill="#F3E7D3" textAnchor="middle">{l.label}</text></g>})}
+      </svg><p className="text-[10px] opacity-75 mt-1">اسحب المصدر أو حلقة الهدف. Shift يثبّت الهدف أثناء التحريك. المخروط تمثيلي.</p>
+    </section>}
+    <aside className={panel+' absolute left-3 top-20 bottom-3 w-[min(280px,calc(100vw-24px))] '+(!showMap&&mobile==='properties'?'flex':'hidden xl:flex')}>
+      <h3 className={heading}>خصائص المصدر المحدد</h3>
+      {sel&&<><div className="flex items-center justify-between"><strong className="text-sm">{sel.label}</strong>{!sel.builtIn&&<button className={btn} onClick={()=>{studio.remove(sel.id);setSelected('key')}} aria-label="حذف المصدر"><Trash2 size={14}/></button>}</div>
+      <label className="text-xs flex items-center gap-2">اللون <input type="color" value={sel.color} onChange={e=>set({color:e.target.value})}/></label>
+      <NumberField label="حرارة اللون" value={sel.kelvin??5600} min={1000} max={15000} step={50} unit="K" onChange={v=>set({kelvin:v})}/>
+      <NumberField label="الشدة · وحدات المشهد" value={sel.intensity} min={0} max={Math.max(200,sel.intensity*2)} step={.05} onChange={v=>set({intensity:v})}/>
+      {sel.kind!=='hemi'&&<><h3 className={heading}>الموقع</h3>{(['X','Y','Z'] as const).map((a,i)=><NumberField key={'p'+a} label={a} value={sel.position[i]} min={-30} max={30} step={.05} onChange={v=>axis('position',i,v)}/>)}{sel.kind!=='bulb'&&<><h3 className={heading}>الهدف</h3>{(['X','Y','Z'] as const).map((a,i)=><NumberField key={'t'+a} label={a} value={sel.target[i]} min={-30} max={30} step={.05} onChange={v=>axis('target',i,v)}/>)}</>}</>}
+      {sel.kind==='spot'&&<><NumberField label="نصف زاوية المخروط" value={sel.angle} min={1} max={89} unit="°" onChange={v=>set({angle:v})}/><NumberField label="نعومة الحافة" value={sel.softness} min={0} max={1} step={.01} onChange={v=>set({softness:v})}/></>}
+      {(sel.kind==='softbox'||sel.kind==='window')&&<><NumberField label="العرض" value={sel.width} min={.05} max={10} onChange={v=>set({width:v})}/><NumberField label="الارتفاع" value={sel.height} min={.05} max={10} onChange={v=>set({height:v})}/><span className="text-[10px] opacity-70">RectAreaLight لا يرمي ظلالاً مباشرة في WebGL.</span></>}
+      {['spot','bulb','sun'].includes(sel.kind)&&<><label className="text-xs flex gap-2"><input type="checkbox" checked={sel.shadow} onChange={e=>set({shadow:e.target.checked})}/>الظلال</label>{sel.shadow&&<NumberField label="نعومة الظل" value={sel.shadowSoftness} min={0} max={16} step={.5} onChange={v=>set({shadowSoftness:v})}/>}</>}
+      <h3 className={heading}>مرجع Physically Based</h3>
+      <select className={input} value={reference} onChange={e=>setReference(+e.target.value)}>{references.map((r,i)=><option value={i} key={r.name}>{r.name}</option>)}</select><div dir="ltr" className="text-sm tabular-nums">{ref.kelvin} K · {ref.value} {ref.unit}</div>
+      <button className={btn} onClick={()=>set({kelvin:ref.kelvin})}>تطبيق حرارة اللون فقط</button><p className="text-[10px] opacity-75">لا تُنقل اللومن أو اللوكس تلقائياً دون معايرة مقياس المشهد والتعريض. <a href="https://physicallybased.info/" target="_blank" rel="noreferrer" className="underline">المصدر</a></p>
+      </>}
+      <h3 className={heading}>مقياس الضوء</h3><strong dir="ltr" className="text-2xl tabular-nums">{meter.total.toFixed(2)}</strong><span className="text-[10px] opacity-70">تقدير مباشر بوحدات المشهد، ليس قياس lux معتمداً؛ لا يشمل الظلال أو الارتداد.</span>
+      {meter.parts.map(p=><div key={p.id} className="flex justify-between text-xs"><span>{p.label}</span><span dir="ltr">{p.value.toFixed(2)}</span></div>)}
+      <details className="border-t border-white/10 pt-2"><summary className={heading+' cursor-pointer'}>إعدادات التصيير (يدوية فقط)</summary><div className="mt-2 grid gap-2"><NumberField label="التعريض" value={studio.globals.exposure} min={.1} max={3} step={.01} onChange={v=>studio.setGlobals({exposure:v})}/><NumberField label="البيئة" value={studio.globals.environment} min={0} max={3} step={.01} onChange={v=>studio.setGlobals({environment:v})}/><select className={input} value={studio.globals.toneMapping} onChange={e=>studio.setGlobals({toneMapping:e.target.value as 'agx'|'aces'|'neutral'})}><option value="agx">AgX</option><option value="aces">ACES</option><option value="neutral">Neutral</option></select></div></details>
+    </aside>
+  </div>;
+}
