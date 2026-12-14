@@ -9,7 +9,8 @@ import { table, TOP_Y } from './models/table.js';
 import { notebook } from './models/notebook.js';
 import { calendar } from './models/calendar.js';
 import { lamp } from './models/lamp.js';
-import { books, stationery } from './models/books.js';
+import { stationery } from './models/stationery.js';
+import { travelersNotebooks } from './models/travelers.js';
 import { addedBooks } from './added.js';
 
 const canvas = document.getElementById('scene');
@@ -39,7 +40,7 @@ Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.
 sun.shadow.bias = -.0002; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xf3e6d2, 0x2a1d14, 0.14));
 
-scene.add(room(), table(), notebook(), calendar(), lamp(), books(), stationery());
+scene.add(room(), table(), notebook(), calendar(), lamp(), travelersNotebooks(), stationery());
 
 // camera: a little above and in front of the desk, looking down at it
 const camera = new THREE.PerspectiveCamera(38, 1, .05, 30);
