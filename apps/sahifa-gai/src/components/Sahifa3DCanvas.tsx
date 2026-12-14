@@ -20,6 +20,7 @@ import {
   type SahifaStudioHandles,
 } from '../scene/sahifaSceneBuilder';
 import { createStudioHDRIEnvironment } from '../scene/sahifaBaker';
+import { LightStudio } from '../scene/lightStudio';
 import { MAX_DESK_BOOKS } from '../data/sahifaData';
 
 // Gentle Subtle Vignette (zero harsh darkening, preserves natural room atmosphere)
@@ -82,6 +83,8 @@ export interface DeskBookDragState {
 export interface SahifaCanvasBridge {
   projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
+  /** إدارة الضوء: the room's lights, editable */
+  lights?: LightStudio;
 }
 
 interface Sahifa3DCanvasProps {
@@ -422,6 +425,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
     studio.folioPivot.rotation.x = folioTargetAngleRef.current;
 
+    let lightStudio: LightStudio | null = null;
     let activeLampOn: boolean = state.preferences.lampOn;
     let hasInitializedLighting = false;
 
@@ -464,9 +468,19 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
       activeLampOn = lampOn;
       hasInitializedLighting = true;
+      lightStudio?.afterSceneLighting();   // the person's own light changes stay on top of a mood
     };
     lightingApiRef.current = applyLighting;
     applyLighting(state.preferences.lightingPreset, state.preferences.lampOn);
+
+    // إدارة الضوء: the room's own lights, as the mood above made them, open to editing
+    lightStudio = new LightStudio(scene, renderer, () => triggerRender(), shadowRes);
+    lightStudio.register('key', 'الكشّاف الرئيسي', keySpot);
+    lightStudio.register('window-wash', 'ضوء النافذة', windowWashLight);
+    lightStudio.register('rim', 'التعبئة الباردة', rimLight);
+    lightStudio.register('hemi', 'ضوء السماء والأرض', hemiLight);
+    lightStudio.register('lamp', 'المصباح النحاسي', studio.lampLight);
+    lightStudio.restore();
 
     // Coalesced On-Demand Rendering Loop + Software-GL Fence Guard
     let rafId = 0;
@@ -686,6 +700,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => {
           studio.setPendingBookDropPos(bookId, worldX, worldZ);
         },
+        lights: lightStudio ?? undefined,
       };
     }
 
@@ -978,6 +993,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         canvasBridgeRef.current = null;
       }
       composer?.dispose();
+      lightStudio?.dispose();
       studio.dispose();
       envRT.dispose();
       renderer.dispose();
