@@ -55,7 +55,8 @@ export function bookShelf({ scene, camera, canvas, glideTo, wake }) {
     const pose = { p: local.getWorldPosition(new THREE.Vector3()), q: local.getWorldQuaternion(new THREE.Quaternion()) };
     cubby.remove(local);
     const spine = new THREE.Mesh(new THREE.BoxGeometry(T, H, o.w + o.t / 2),
-      new THREE.MeshStandardMaterial({ color: o.color, roughness: .45, bumpMap: texture(o.relief, { color: false, repeat: [3, 3] }), bumpScale: 1.2 }));
+      new THREE.MeshStandardMaterial({ color: o.color, roughness: .45, bumpMap: texture(o.relief, { color: false, repeat: [3, 3] }), bumpScale: 1.2,
+        ...(o.map ? { map: texture(o.map), bumpScale: .3, roughness: .9 } : {}) }));
     spine.position.set(x + T / 2 - T / 2, wall + H / 2 + .001, zc);
     spine.castShadow = spine.receiveShadow = true;
     spine.userData.slot = i;

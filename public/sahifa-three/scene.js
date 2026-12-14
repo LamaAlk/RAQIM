@@ -18,7 +18,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));   // past 2× the eye sees no difference
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
@@ -27,22 +27,22 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d0a08);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.1;
+scene.environmentIntensity = 0.16;
 pmrem.dispose();
 
-// a dark, lamp-lit room: one warm pool of light falls on the desk from above and the rest sinks into shadow
-const key = new THREE.SpotLight(0xffc180, 13, 5, Math.PI / 11, .9, 2);
-key.position.set(-.15, 2.35, .75);
-key.target.position.set(-.2, TOP_Y, -.04);
+// a dim room: the light comes from the ceiling far off to the right, so the shadows run long across the desk and stay faint
+const key = new THREE.SpotLight(0xfff1e2, 24, 8, Math.PI / 7, .8, 2);
+key.position.set(3.2, 2.05, -.3);
+key.target.position.set(-.15, TOP_Y, -.05);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-key.shadow.bias = -.0002; key.shadow.normalBias = .02; key.shadow.radius = 4;
-Object.assign(key.shadow.camera, { near: .8, far: 4 });
+key.shadow.bias = -.0004; key.shadow.normalBias = .003; key.shadow.radius = 6;
+Object.assign(key.shadow.camera, { near: 1.5, far: 6 });
 // a faint cool fill from the window, no shadow, so the dark parts keep their shape
-const sun = new THREE.DirectionalLight(0xbcd0ff, .12);
+const sun = new THREE.DirectionalLight(0xdfe6f2, .14);
 sun.position.set(-1.4, 2.6, 1.6);
 sun.target.position.set(0, TOP_Y, 0);
-scene.add(key, key.target, sun, sun.target, new THREE.HemisphereLight(0xf3e0c8, 0x120c08, 0.03));
+scene.add(key, key.target, sun, sun.target, new THREE.HemisphereLight(0xeee8e0, 0x1a1510, 0.12));
 
 scene.add(room(), table(), notebook(), calendar(), lamp(), stationery());
 

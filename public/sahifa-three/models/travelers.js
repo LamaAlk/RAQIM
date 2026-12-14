@@ -11,13 +11,12 @@ const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8b26a, metalness: 1, rou
 const SILVER = new THREE.MeshStandardMaterial({ color: 0xd9d9dc, metalness: 1, roughness: .2 });
 GOLD.userData.shared = SILVER.userData.shared = true;
 
+// one model for every notebook (the burgundy croc is the prototype): only the hide changes
+const PROTO = { w: .12, h: .19, t: .036, band: 'elastic', charms: ['star'], padlock: true, wrap: 'under', groove: .0026, edge: 0xddd0b9 };
 export const BOOKS = [
-  { id: 'croc', w: .12, h: .19, t: .036, color: 0x4f0f17, inner: 0xb48a80, relief: 'croc-height.jpg', tile: .3, bump: 2.4, roughness: .26, gloss: .6,
-    band: 'elastic', bandColor: 0x5a1019, charms: ['star'], padlock: true, edge: 0xddd0b9, edgeTint: 0xd9a9a6, wrap: 'under', groove: .0026 },
-  { id: 'brown', w: .125, h: .2, t: .052, color: 0x2e1a14, inner: 0x8b6a50, relief: 'leather-height.jpg', tile: .18, bump: 1.1, roughness: .48, gloss: .15,
-    band: 'chain', charms: ['fish', 'shell'], cord: true, cards: true, initial: 'ل', ringCharm: 'star', edge: 0xdccfb8, groove: .0009 },
-  { id: 'cowhide', w: .12, h: .19, t: .034, color: 0x3a1c14, inner: 0xa88466, relief: 'croc-square-height.jpg', tile: .085, bump: 2.2, roughness: .3, gloss: .5,
-    band: 'elastic', bandColor: 0x3b2117, metal: 'silver', edge: 0xddd0b9, wrap: 'over', flapHide: 'cowhide.webp', groove: .0018 },
+  { ...PROTO, id: 'croc', color: 0x4f0f17, inner: 0xb48a80, relief: 'croc-height.jpg', tile: .3, bump: 2.4, roughness: .26, gloss: .6, bandColor: 0x5a1019, edgeTint: 0xd9a9a6 },
+  { ...PROTO, id: 'brown', color: 0x2e1a14, inner: 0x8b6a50, relief: 'leather-height.jpg', tile: .18, bump: 1.1, roughness: .48, gloss: .15, bandColor: 0x3b2117 },
+  { ...PROTO, id: 'cowhide', color: 0xffffff, inner: 0xa88466, relief: 'leather-height.jpg', tile: .12, bump: .4, roughness: .9, gloss: 0, bandColor: 0x3b2117, map: 'cowhide.webp' },
 ];
 
 /** One notebook lying on its back: x across the cover (spine at −x, fore-edge at +x), y up, z along its height (head at −z).
@@ -33,9 +32,13 @@ export function travelerNotebook(o) {
   const leather = new THREE.MeshPhysicalMaterial({
     color: o.color, roughness: o.roughness, bumpMap: relief, bumpScale: o.bump,
     clearcoat: o.gloss, clearcoatRoughness: .35, sheen: .3, sheenColor: new THREE.Color(o.color).offsetHSL(0, -.1, .22) });
+  if (o.map) {   // a hair-on hide: its picture, a soft sheen, no gloss
+    leather.map = texture(o.map, { repeat: [1 / .2, 1 / .356] });
+    leather.sheen = 1; leather.sheenRoughness = .45; leather.sheenColor.set(0xfff4e6);
+  }
   // the inside of the hide is a different, suede-like colour; the cut edges are painted darker
   const suede = new THREE.MeshStandardMaterial({ color: o.inner, roughness: .95 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.color).multiplyScalar(.55), roughness: .55 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: o.map ? 0x3a2418 : new THREE.Color(o.color).multiplyScalar(.55), roughness: .55 });
   const hide = o.flapHide && new THREE.MeshPhysicalMaterial({
     map: texture(o.flapHide, { repeat: [1 / .2, 1 / .356] }), roughness: .92, sheen: 1, sheenRoughness: .45, sheenColor: new THREE.Color(0xfff4e6) });
 
@@ -115,17 +118,43 @@ export function travelerNotebook(o) {
   front.position.y = T; onFront.add(front);
   book.add(pivot);
 
-  let flapPivot = null, xRight = x1, flapStart = frontEnd;
+  // the wrap (fore-edge and flap) is one strip of leather bent round the fore-edge; opening unrolls it flat to the right
+  let wrapStrip = null, xRight = x1, flapStart = frontEnd;
   if (o.wrap) {
-    const r2 = flapY / 2, fore = halfRing(r2, 1, hide || leather); fore.position.set(xr, r2, 0);
     flapStart = o.wrap === 'under' ? x0 + .004 : -.004;
-    const flap = panel(flapStart, xr, { dent: true, joinL: false, joinR: true, roundL: o.wrap === 'over', r: .012, outer: hide || leather });
-    flap.position.y = flapY;
-    xRight = xr + r2;
-    // unfolding turns the fore-edge and the flap over to lie open on the right
-    flapPivot = new THREE.Group(); flapPivot.position.set(xr + r2, r2, 0);
-    const inner = new THREE.Group(); inner.position.set(-(xr + r2), -r2, 0);
-    inner.add(fore, flap); flapPivot.add(inner); book.add(flapPivot);
+    const rm = flapY / 2 - lt / 2, Lr = Math.PI * rm, L = Lr + (xr - flapStart), N = 96, NZ = 28;
+    const cr = o.wrap === 'over' ? .012 : .004;    // rounded corners at the flap's free end
+    const grid = (mat) => {
+      const geo = new THREE.BufferGeometry(), idx = [], uv = [];
+      for (let i = 0; i <= N; i++) for (let j = 0; j <= NZ; j++) {
+        uv.push(i / N * L, j / NZ * H - H / 2);
+        if (i < N && j < NZ) { const a = i * (NZ + 1) + j, b2 = a + NZ + 1; idx.push(a, b2, a + 1, b2, b2 + 1, a + 1); }
+      }
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((N + 1) * (NZ + 1) * 3), 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, mat.clone()); m.material.side = THREE.DoubleSide; return m;
+    };
+    const outerSkin = grid(hide || leather), innerSkin = grid(suede);
+    const bend = (k) => {   // k 0: wrapped round the fore-edge and over the top · 1: lying flat on the desk to the right
+      let x = xr, y = lt / 2;
+      const ds = L / N, po = outerSkin.geometry.attributes.position, pi = innerSkin.geometry.attributes.position;
+      for (let i = 0; i <= N; i++) {
+        const s = i * ds, th = (1 - k) * (s < Lr ? s / rm : Math.PI);
+        if (i) { const sm = s - ds / 2, tm = (1 - k) * (sm < Lr ? sm / rm : Math.PI); x += Math.cos(tm) * ds; y += Math.sin(tm) * ds; }
+        const nx = -Math.sin(th), ny = Math.cos(th);   // towards the inside of the book
+        const e = L - s, zh = e < cr ? H / 2 - cr + Math.sqrt(Math.max(0, cr * cr - (cr - e) ** 2)) : H / 2;
+        for (let j = 0; j <= NZ; j++) {
+          const z = -zh + 2 * zh * j / NZ, n = i * (NZ + 1) + j;
+          po.setXYZ(n, x - nx * lt / 2, y - ny * lt / 2, z);
+          pi.setXYZ(n, x + nx * lt / 2, y + ny * lt / 2, z);
+        }
+      }
+      for (const m of [outerSkin, innerSkin]) { m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); }
+    };
+    bend(0);
+    wrapStrip = { bend };
+    book.add(outerSkin, innerSkin);
+    xRight = xr + flapY / 2;
   }
 
   // ── the pages between two insert covers; the edges show fine cream sheets, the top sheet is ruled
@@ -135,7 +164,7 @@ export function travelerNotebook(o) {
     for (let y = 0; y < ch; y += 2) { ctx.fillStyle = y % 4 ? 'rgba(110,90,70,.16)' : 'rgba(255,250,240,.12)'; ctx.fillRect(0, y, cw, 1); }
   });
   const paper = new THREE.MeshStandardMaterial({ map: edges, roughness: .95 });
-  const insert = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.color).lerp(new THREE.Color(0x5c1220), .5), roughness: .75 });
+  const insert = new THREE.MeshStandardMaterial({ color: o.map ? 0x4a2c1e : new THREE.Color(o.color).lerp(new THREE.Color(0x5c1220), .5), roughness: .75 });
   const inner = t - lt * 2 - .0015, card = .0012, bw = w - t / 2 - .002, bx = t / 4;
   const block = new THREE.Mesh(new THREE.BoxGeometry(bw, inner - card * 2, h - .004), paper);
   block.position.set(bx, lt + .0008 + card + (inner - card * 2) / 2, 0);
@@ -157,12 +186,12 @@ export function travelerNotebook(o) {
   const strap = new THREE.Group();
   const bandMat = o.band === 'chain' ? GOLD : new THREE.MeshStandardMaterial({ color: o.bandColor, roughness: .7 });
   const loop = bandLoop({ xs: x0, x1, z: bandZ, e: .0016,
-    steps: o.wrap === 'under' ? [[frontEnd, T - A], [xr, flapY - A * .8]] : o.wrap === 'over' ? [[flapStart, T - A * .5], [xr, flapY - A]] : [[x1, T - A]],
+    steps: o.wrap === 'under' ? [[frontEnd, T - A], [xr, flapY]] : o.wrap === 'over' ? [[flapStart, T - A * .5], [xr, flapY]] : [[x1, T - A]],
     ring: o.wrap ? flapY / 2 : 0, xr });
   strap.add(new THREE.Mesh(new THREE.TubeGeometry(loop, 160, o.band === 'chain' ? .0014 : .0011, 10, true), bandMat));
   (o.charms || []).forEach((kind, i) => {
     const c = kind === 'star' ? star(.008, metal) : kind === 'fish' ? fish() : shell();
-    c.position.set(.012 + i * .02, (o.wrap === 'over' ? flapY : T) - A + .0016, bandZ - (o.band === 'chain' ? .014 + i * .004 : 0));
+    c.position.set(.012 + i * .02, (o.wrap === 'over' ? flapY : T - A) + .0016, bandZ - (o.band === 'chain' ? .014 + i * .004 : 0));
     c.rotation.z = (i ? -1 : 1) * .2;
     strap.add(c);
   });
@@ -196,15 +225,16 @@ export function travelerNotebook(o) {
 
   // open: first the flap unfolds (if it closes over the front), then the front cover swings over the spine and
   // comes to rest with its far edge on the desk
+  let lastFlap = 0;
   const rest = Math.PI - Math.asin(Math.min(1, T / (frontEnd - x0)));
   book.userData = {
     x0, xRight, T, w, h,
     setOpen(p) {
       // over: the flap first, then the front · under: the front first, then the flap
       const first = (q) => THREE.MathUtils.smoothstep(q, 0, .55), second = (q) => THREE.MathUtils.smoothstep(q, .45, 1);
-      const flapK = !flapPivot ? 0 : o.wrap === 'over' ? first(p) : second(p);
-      const frontK = !flapPivot ? THREE.MathUtils.smoothstep(p, 0, 1) : o.wrap === 'over' ? second(p) : first(p);
-      if (flapPivot) flapPivot.rotation.z = -Math.PI * flapK;
+      const flapK = !wrapStrip ? 0 : o.wrap === 'over' ? first(p) : second(p);
+      const frontK = !wrapStrip ? THREE.MathUtils.smoothstep(p, 0, 1) : o.wrap === 'over' ? second(p) : first(p);
+      if (wrapStrip && flapK !== lastFlap) { wrapStrip.bend(flapK); lastFlap = flapK; }
       pivot.rotation.z = rest * frontK;
       strap.visible = p < .02;
     },
