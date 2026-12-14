@@ -10,6 +10,7 @@ import { notebook } from './models/notebook.js';
 import { calendar } from './models/calendar.js';
 import { lamp } from './models/lamp.js';
 import { books, stationery } from './models/books.js';
+import { addedBooks } from './added.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -55,7 +56,7 @@ controls.update();
 const VIEWS = {
   1: [new THREE.Vector3(0, 2.05, .03), new THREE.Vector3(0, TOP_Y, .02)],
   2: [new THREE.Vector3(0, 1.55, 1.05), new THREE.Vector3(0, TOP_Y, .02)],
-  3: [new THREE.Vector3(0, 1.32, .8), new THREE.Vector3(0, 1.32, -.5)],
+  3: [new THREE.Vector3(0, 1.4, 1.0), new THREE.Vector3(0, 1.4, -.5)],
 };
 let glide = null;
 addEventListener('keydown', (e) => {
@@ -95,6 +96,7 @@ function resize() {
   camera.aspect = w / h; camera.updateProjectionMatrix();
   wake();
 }
+addedBooks(scene, wake);   // books sent from «مولّد الأغلفة بالمسارات»
 new ResizeObserver(resize).observe(canvas);
 resize();
 
