@@ -15,7 +15,6 @@ import {
   FoldHorizontal,
   GripVertical,
   LampDesk,
-  Gauge,
   LayoutGrid,
   Loader2,
   Moon,
@@ -46,7 +45,6 @@ import {
   type SheetStatusEvent,
 } from './components/Sahifa3DCanvas';
 import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
-import { LightStudioPanel } from './components/LightStudioPanel';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -168,7 +166,6 @@ export default function App() {
 
   // Studio Camera, Open-Desk Rig & Material State
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
-  const [lightPanelOpen, setLightPanelOpen] = useState(false);   // إدارة الضوء
   const [cameraRequestNonce, setCameraRequestNonce] = useState(0);
   const [lensFov, setLensFov] = useState<number>(38);
   const [activeBookId, setActiveBookId] = useState<string>(
@@ -538,8 +535,6 @@ export default function App() {
           />
         )}
       </div>
-
-      {lightPanelOpen && <LightStudioPanel studio={canvasBridgeRef.current?.lights} onClose={() => setLightPanelOpen(false)} />}
 
       {/* ULTRA-MINIMAL TOP BRAND + LIVE ZONE/TOAST + RETURN DROP ZONE WHILE DRAGGING A 3D BOOK */}
       <header className="pointer-events-none fixed top-0 inset-x-0 z-20 p-3.5 sm:p-5 flex items-start justify-between gap-4">
@@ -1201,18 +1196,6 @@ export default function App() {
                       }`}
                     >
                       <LampDesk className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLightPanelOpen((v) => !v)}
-                      title="إدارة الضوء: الأضواء ومواقعها وألوانها وظلالها"
-                      className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
-                        lightPanelOpen ? 'bg-[#C9A356] text-[#1D160B]' : `border ${subtleBtnClass}`
-                      }`}
-                    >
-                      <Gauge className="w-3.5 h-3.5" />
-                      <span>إدارة الضوء</span>
                     </button>
                   </div>
                 </div>

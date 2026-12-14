@@ -20,7 +20,7 @@ import {
   type SahifaStudioHandles,
 } from '../scene/sahifaSceneBuilder';
 import { createStudioHDRIEnvironment } from '../scene/sahifaBaker';
-import { LightStudio } from '../scene/lightStudio';
+import { createLightStudio } from '../scene/light-studio.js';
 import { MAX_DESK_BOOKS } from '../data/sahifaData';
 
 // Gentle Subtle Vignette (zero harsh darkening, preserves natural room atmosphere)
@@ -83,8 +83,6 @@ export interface DeskBookDragState {
 export interface SahifaCanvasBridge {
   projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
-  /** إدارة الضوء: the room's lights, editable */
-  lights?: LightStudio;
 }
 
 interface Sahifa3DCanvasProps {
@@ -425,7 +423,6 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
     studio.folioPivot.rotation.x = folioTargetAngleRef.current;
 
-    let lightStudio: LightStudio | null = null;
     let activeLampOn: boolean = state.preferences.lampOn;
     let hasInitializedLighting = false;
 
@@ -468,19 +465,9 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
       activeLampOn = lampOn;
       hasInitializedLighting = true;
-      lightStudio?.afterSceneLighting();   // the person's own light changes stay on top of a mood
     };
     lightingApiRef.current = applyLighting;
     applyLighting(state.preferences.lightingPreset, state.preferences.lampOn);
-
-    // إدارة الضوء: the room's own lights, as the mood above made them, open to editing
-    lightStudio = new LightStudio(scene, renderer, () => triggerRender(), shadowRes);
-    lightStudio.register('key', 'الكشّاف الرئيسي', keySpot);
-    lightStudio.register('window-wash', 'ضوء النافذة', windowWashLight);
-    lightStudio.register('rim', 'التعبئة الباردة', rimLight);
-    lightStudio.register('hemi', 'ضوء السماء والأرض', hemiLight);
-    lightStudio.register('lamp', 'المصباح النحاسي', studio.lampLight);
-    lightStudio.restore();
 
     // Coalesced On-Demand Rendering Loop + Software-GL Fence Guard
     let rafId = 0;
@@ -657,6 +644,11 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     controls.addEventListener('start', handleControlsStart);
     controls.addEventListener('change', handleControlsChange);
 
+    // Lama's light studio (light-studio.js, as she wrote it); the scene draws on demand, so any change in its
+    // panel asks for a new frame
+    const lightStudio = createLightStudio({ scene, renderer });
+    for (const ev of ['input', 'change', 'click']) lightStudio.panel.addEventListener(ev, () => requestAnimationFrame(requestRender));
+
     let downX = 0;
     let downY = 0;
     let lastHoverCheck = 0;
@@ -700,7 +692,6 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => {
           studio.setPendingBookDropPos(bookId, worldX, worldZ);
         },
-        lights: lightStudio ?? undefined,
       };
     }
 
@@ -992,8 +983,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       if (canvasBridgeRef) {
         canvasBridgeRef.current = null;
       }
+      lightStudio.dispose();
       composer?.dispose();
-      lightStudio?.dispose();
       studio.dispose();
       envRT.dispose();
       renderer.dispose();
