@@ -112,9 +112,10 @@ export function travelerNotebook(o) {
   const spine = halfRing(T / 2, -1); spine.position.set(x0, T / 2, 0);
   book.add(back, spine);
 
-  // the front cover and what sits on it turn on a hinge along the top of the spine
-  const pivot = new THREE.Group(); pivot.position.set(x0, T, 0);
-  const onFront = new THREE.Group(); onFront.position.set(-x0, -T, 0); pivot.add(onFront);   // book coordinates inside
+  // the pages are glued half to each cover, so the book opens in the middle: the front cover and the upper half of
+  // the pages turn over the spine's axis and lie down mirrored on the left, while the soft spine flattens between them
+  const pivot = new THREE.Group(); pivot.position.set(x0, T / 2, 0);
+  const onFront = new THREE.Group(); onFront.position.set(-x0, -T / 2, 0); pivot.add(onFront);   // book coordinates inside
   front.position.y = T; onFront.add(front);
   book.add(pivot);
 
@@ -166,21 +167,43 @@ export function travelerNotebook(o) {
   const paper = new THREE.MeshStandardMaterial({ map: edges, roughness: .95 });
   const insert = new THREE.MeshStandardMaterial({ color: o.map ? 0x4a2c1e : new THREE.Color(o.color).lerp(new THREE.Color(0x5c1220), .5), roughness: .75 });
   const inner = t - lt * 2 - .0015, card = .0012, bw = w - t / 2 - .002, bx = t / 4;
-  const block = new THREE.Mesh(new THREE.BoxGeometry(bw, inner - card * 2, h - .004), paper);
-  block.position.set(bx, lt + .0008 + card + (inner - card * 2) / 2, 0);
+  const yb = lt + .0008 + card, yt = lt + .0008 + inner - card, ym = T / 2;   // page block bottom, top, and where it parts
+  const pageBox = (y0, y1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, y1 - y0, h - .004, 48, 1, 1), paper); m.position.set(bx, (y0 + y1) / 2, 0); return m; };
+  const lowerPages = pageBox(yb, ym - .0002), upperPages = pageBox(ym + .0002, yt);
   const lined = canvasTexture(512, 800, (ctx, cw, ch) => {
     ctx.fillStyle = '#f4efe9'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = 'rgba(160,150,138,.6)';
     for (let y = 70; y < ch - 40; y += 27) ctx.fillRect(34, y, cw - 68, 1.4);
   });
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(bw - .002, h - .008), new THREE.MeshStandardMaterial({ map: lined, roughness: .9 }));
-  sheet.rotation.x = -Math.PI / 2; sheet.position.set(bx, lt + .0008 + inner - card - .0002, 0); sheet.receiveShadow = true;
+  const ruled = new THREE.MeshStandardMaterial({ map: lined, roughness: .9 });
+  const pageFace = (y, up) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(bw - .002, h - .008, 48, 1), ruled);
+    m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; if (!up) m.rotation.z = Math.PI;
+    m.position.set(bx, y, 0); return m;
+  };
+  const rightPage = pageFace(ym + .0001, true), leftPage = pageFace(ym - .0001, false);   // the two pages that meet in the middle
   const backInsert = new THREE.Mesh(new THREE.BoxGeometry(bw + .003, card, h), insert);
   backInsert.position.set(bx, lt + .0008 + card / 2, 0);
   const topInsert = new THREE.Mesh(new THREE.BoxGeometry(bw + .003, card, h), insert);
   topInsert.position.set(bx, lt + .0008 + inner - card / 2, 0);
-  book.add(block, sheet, backInsert);
-  onFront.add(topInsert);   // the insert's own cover opens with the front
+  book.add(lowerPages, rightPage, backInsert);
+  onFront.add(upperPages, leftPage, topInsert);
+  // where the pages meet, they sink towards the gutter the further the book is open
+  const gutter = [lowerPages, rightPage, upperPages, leftPage].map((m) => {
+    m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.updateMatrix();
+    return { g: m.geometry, base: m.geometry.attributes.position.array.slice(), sign: m === lowerPages || m === rightPage ? -1 : 1 };
+  });
+  const sinkPages = (k) => {
+    for (const { g, base, sign } of gutter) {
+      const pos = g.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const x = base[v * 3], y = base[v * 3 + 1], near = Math.abs(y - ym) < .001;
+        const dip = near ? .0055 * k * Math.exp(-(x - (bx - bw / 2)) / .014) : 0;
+        pos.setY(v, y + sign * dip);
+      }
+      pos.needsUpdate = true; g.computeVertexNormals();
+    }
+  };
 
   // ── the band round the middle, over the spine and both covers; it comes off when the book opens
   const strap = new THREE.Group();
@@ -200,13 +223,14 @@ export function travelerNotebook(o) {
   // ── eyelets near both ends of the spine, each with a split ring; the head end carries the heart
   const eyeletZ = [];
   for (const end of [-1, 1]) for (let i = 0; i < 3; i++) eyeletZ.push(end * (H / 2 - .011 - i * .01));
+  const spineBits = new THREE.Group(); book.add(spineBits);   // rings and what hangs on them sink with the spine as it opens
   eyeletZ.forEach((z) => {
     const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(.0048, .00075, 8, 28), metal);
     ringMesh.position.set(-w / 2 + .002, T / 2, z); ringMesh.rotation.y = Math.PI / 2;
-    book.add(ringMesh);
+    spineBits.add(ringMesh);
   });
-  if (o.ringCharm) { const s = star(.007, metal); s.rotation.set(0, -Math.PI / 2, 0); s.position.set(-w / 2 - .004, T / 2 - .008, eyeletZ[1]); book.add(s); }
-  if (o.padlock) book.add(padlock(-w / 2 - .003, T / 2 - .007, eyeletZ[4]));
+  if (o.ringCharm) { const s = star(.007, metal); s.rotation.set(0, -Math.PI / 2, 0); s.position.set(-w / 2 - .004, T / 2 - .008, eyeletZ[1]); spineBits.add(s); }
+  if (o.padlock) spineBits.add(padlock(-w / 2 - .003, T / 2 - .007, eyeletZ[4]));
   book.add(heartCharm(new THREE.Vector3(-w / 2 - .004, T / 2 - .004, eyeletZ[0]), metal));
 
   if (o.cord) book.add(cord(t, h));
@@ -221,21 +245,21 @@ export function travelerNotebook(o) {
   }
 
   book.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
-  sheet.castShadow = false;
+  rightPage.castShadow = leftPage.castShadow = false;
 
-  // open: first the flap unfolds (if it closes over the front), then the front cover swings over the spine and
-  // comes to rest with its far edge on the desk
-  let lastFlap = 0;
-  const rest = Math.PI - Math.asin(Math.min(1, T / (frontEnd - x0)));
+  let lastFlap = 0, lastFront = 0;
+  
   book.userData = {
     x0, xRight, T, w, h,
     setOpen(p) {
-      // over: the flap first, then the front · under: the front first, then the flap
-      const first = (q) => THREE.MathUtils.smoothstep(q, 0, .55), second = (q) => THREE.MathUtils.smoothstep(q, .45, 1);
-      const flapK = !wrapStrip ? 0 : o.wrap === 'over' ? first(p) : second(p);
-      const frontK = !wrapStrip ? THREE.MathUtils.smoothstep(p, 0, 1) : o.wrap === 'over' ? second(p) : first(p);
+      // the soft wrap unrolls to the right while the book parts in the middle and its front half turns over to the left
+      const flapK = !wrapStrip ? 0 : THREE.MathUtils.smoothstep(p, 0, .6);
+      const frontK = !wrapStrip ? THREE.MathUtils.smoothstep(p, 0, 1) : THREE.MathUtils.smoothstep(p, .15, 1);
       if (wrapStrip && flapK !== lastFlap) { wrapStrip.bend(flapK); lastFlap = flapK; }
-      pivot.rotation.z = rest * frontK;
+      pivot.rotation.z = Math.PI * frontK;
+      // the soft spine flattens onto the desk as the book lies open
+      spine.scale.set(1 - .97 * frontK, 1 - .94 * frontK, 1); spine.position.y = T / 2 * (1 - .94 * frontK); spineBits.position.y = -T / 2 * .8 * frontK;
+      if (frontK !== lastFront) { sinkPages(frontK); lastFront = frontK; }
       strap.visible = p < .02;
     },
   };
