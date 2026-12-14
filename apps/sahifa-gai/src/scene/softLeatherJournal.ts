@@ -6,7 +6,7 @@ import {
   type SoftLeatherJournalSkin,
 } from './sahifaTextures';
 
-import type { JournalLayoutType } from '../types/sahifa';
+import type { JournalLayoutType, LiteBookDesign } from '../types/sahifa';
 
 export interface SoftLeatherJournalSpec {
   bookId: string;
@@ -27,6 +27,8 @@ export interface SoftLeatherJournalSpec {
   kraftPaperTex?: THREE.Texture;
   anisotropy: number;
   onTextureReady: () => void;
+  /** مولد الكتب اللايت: the visitor's cover, paper, type and sections */
+  design?: LiteBookDesign;
 }
 
 export interface SoftLeatherJournalHandle {
@@ -339,13 +341,134 @@ function createMorphableWrapShellGeometry(
 /**
  * Generates a realistic 100-sheet micro-striated page block edge texture + crisp 3-layer cotton spread texture
  */
+const LITE_PAPER: Record<LiteBookDesign['paperBase'], { base: string; grain: [string, string]; specks: number }> = {
+  cream: { base: '#F4EFE4', grain: ['rgba(148,134,110,0.045)', 'rgba(186,174,152,0.035)'], specks: 0 },
+  white: { base: '#FBFAF7', grain: ['rgba(150,150,150,0.03)', 'rgba(190,190,190,0.025)'], specks: 0 },
+  cotton: { base: '#F1EDE4', grain: ['rgba(140,128,108,0.06)', 'rgba(200,190,170,0.05)'], specks: 160 },
+  kraft: { base: '#C9AE86', grain: ['rgba(90,66,40,0.09)', 'rgba(235,215,180,0.07)'], specks: 420 },
+  parchment: { base: '#EFE2C6', grain: ['rgba(150,120,80,0.06)', 'rgba(220,200,160,0.05)'], specks: 60 },
+};
+
+/** مولد الكتب اللايت: one page of a visitor-designed notebook — layer 1 the paper, layer 2 the vector layout, then
+ *  the type in her chosen face and size, and the tab of the section the sheet belongs to. Drawn on a 512 × 700 page. */
+export function drawLiteJournalPage(
+  ctx: CanvasRenderingContext2D,
+  design: LiteBookDesign,
+  title: string,
+  sheetNum: number,
+  totalSheets: number,
+  side: 'left' | 'right'
+) {
+  const w = 512, h = 700;
+  const paper = LITE_PAPER[design.paperBase] || LITE_PAPER.cream;
+  // layer 1: the paper
+  ctx.fillStyle = paper.base;
+  ctx.fillRect(0, 0, w, h);
+  let seed = (sheetNum * 131 + (side === 'right' ? 17 : 73)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? paper.grain[0] : paper.grain[1];
+    ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.0, 1 + rnd() * 1.1);
+  }
+  for (let i = 0; i < paper.specks; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(70,52,34,0.22)' : 'rgba(255,250,240,0.35)';
+    ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 0.5 + rnd() * 1.3, 0, Math.PI * 2); ctx.fill();
+  }
+  if (design.paperBase === 'parchment') {
+    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.75);
+    g.addColorStop(0, 'rgba(255,250,240,0)'); g.addColorStop(1, 'rgba(150,115,70,0.22)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  const gutterGrad = side === 'right' ? ctx.createLinearGradient(0, 0, 48, 0) : ctx.createLinearGradient(w, 0, w - 48, 0);
+  gutterGrad.addColorStop(0, 'rgba(38, 28, 18, 0.22)');
+  gutterGrad.addColorStop(0.45, 'rgba(38, 28, 18, 0.05)');
+  gutterGrad.addColorStop(1, 'rgba(38, 28, 18, 0)');
+  ctx.fillStyle = gutterGrad;
+  ctx.fillRect(side === 'right' ? 0 : w - 48, 0, 48, h);
+
+  // layer 2: the vector layout
+  const marginX = 46, topY = 74, bottomY = h - 62, ink = design.paperBase === 'kraft' ? 'rgba(80,58,36,0.45)' : 'rgba(155,145,128,0.42)';
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  if (design.paperPattern === 'ruled') {
+    ctx.strokeStyle = ink; ctx.lineWidth = 1;
+    for (let y = topY; y <= bottomY; y += 24) { ctx.beginPath(); ctx.moveTo(marginX, y + 0.5); ctx.lineTo(w - marginX, y + 0.5); ctx.stroke(); }
+  } else if (design.paperPattern === 'dotted') {
+    ctx.fillStyle = ink;
+    for (let y = topY; y <= bottomY; y += 24) for (let x = marginX; x <= w - marginX; x += 24) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill(); }
+  } else if (design.paperPattern === 'grid') {
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.8;
+    for (let y = topY; y <= bottomY; y += 24) { ctx.beginPath(); ctx.moveTo(marginX, y); ctx.lineTo(w - marginX, y); ctx.stroke(); }
+    for (let x = marginX; x <= w - marginX; x += 24) { ctx.beginPath(); ctx.moveTo(x, topY); ctx.lineTo(x, bottomY); ctx.stroke(); }
+  } else if (design.paperPattern === 'parchment') {
+    ctx.strokeStyle = 'rgba(154,118,66,0.4)'; ctx.lineWidth = 1.8; ctx.strokeRect(28, 28, w - 56, h - 56);
+  }
+  ctx.restore();
+
+  // the section this sheet belongs to, and its tab at the outer edge
+  const sections = [...(design.sections || [])].sort((a, b) => a.fromSheet - b.fromSheet);
+  const current = [...sections].reverse().find((sec) => sec.fromSheet <= sheetNum);
+  const fs = Math.max(0.7, Math.min(1.5, design.fontScale || 1));
+  const face = `${design.font || 'Alexandria'}, Tajawal, sans-serif`;
+  if (current) {
+    const idx = sections.indexOf(current), tabH = 92, tabW = 24, ty = 60 + (idx % 6) * (tabH + 6);
+    const tx = side === 'right' ? w - tabW : 0;
+    ctx.fillStyle = current.color;
+    ctx.beginPath();
+    ctx.roundRect(tx, ty, tabW, tabH, side === 'right' ? [8, 0, 0, 8] : [0, 8, 8, 0]);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(tx + tabW / 2, ty + tabH / 2);
+    ctx.rotate(side === 'right' ? Math.PI / 2 : -Math.PI / 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = `600 ${Math.round(12 * fs)}px ${face}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+    ctx.fillText(current.name, 0, 0, tabH - 10);
+    ctx.restore();
+  }
+
+  // the type
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(72, 60, 48, 0.78)';
+  ctx.font = `600 ${Math.round(17 * fs)}px ${face}`;
+  ctx.fillText(current ? `${title} · ${current.name}` : title, w - marginX - (side === 'right' && current ? 18 : 0), 46);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(122, 108, 90, 0.8)';
+  ctx.font = `500 ${Math.round(13 * fs)}px ${face}`;
+  const counterLabel = side === 'right'
+    ? (sheetNum >= totalSheets ? `الورقة الأخيرة · ${sheetNum} / ${totalSheets}` : `ورقة ${sheetNum} / ${totalSheets}`)
+    : (sheetNum > 1 ? `ورقة ${sheetNum - 1} / ${totalSheets}` : 'بداية الدفتر');
+  ctx.fillText(counterLabel, marginX + (side === 'left' && current ? 18 : 0), 46);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(132, 118, 100, 0.78)';
+  const pageNum = side === 'right' ? sheetNum * 2 - 1 : Math.max(0, (sheetNum - 1) * 2);
+  if (pageNum > 0) ctx.fillText(`${pageNum}`, w * 0.5, h - 26);
+  ctx.restore();
+}
+
 function createJournalSpreadCanvasTexture(
   title: string,
   sheetNum: number,
   totalSheets: number,
   side: 'left' | 'right',
-  anisotropy: number
+  anisotropy: number,
+  design?: LiteBookDesign
 ): THREE.CanvasTexture {
+  if (design) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 700;
+    drawLiteJournalPage(canvas.getContext('2d')!, design, title, sheetNum, totalSheets, side);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = Math.max(1, anisotropy);
+    tex.needsUpdate = true;
+    return tex;
+  }
   const w = 512;
   const h = 700;
   const canvas = document.createElement('canvas');
@@ -1002,6 +1125,9 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     skin: spec.skin,
     monogram: spec.monogram,
     anisotropy: spec.anisotropy,
+    custom: spec.design
+      ? { color: spec.design.coverColor, image: spec.design.coverImage, relief: spec.design.coverRelief, reliefTile: spec.design.reliefTile }
+      : undefined,
     onReady: () => {
       outerLeatherMat.color.setHex(0xffffff);
       spec.onTextureReady();
@@ -1129,14 +1255,16 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     currentSheet,
     totalSheets,
     'right',
-    spec.anisotropy
+    spec.anisotropy,
+    spec.design
   );
   let leftTex = createJournalSpreadCanvasTexture(
     spec.bookTitle,
     currentSheet,
     totalSheets,
     'left',
-    spec.anisotropy
+    spec.anisotropy,
+    spec.design
   );
 
   const rightSpreadMat = new THREE.MeshStandardMaterial({
@@ -1707,14 +1835,16 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         currentSheet,
         totalSheets,
         'right',
-        spec.anisotropy
+        spec.anisotropy,
+        spec.design
       );
       const nextLeft = createJournalSpreadCanvasTexture(
         spec.bookTitle,
         currentSheet,
         totalSheets,
         'left',
-        spec.anisotropy
+        spec.anisotropy,
+        spec.design
       );
       rightSpreadMat.map = nextRight;
       rightSpreadMat.needsUpdate = true;

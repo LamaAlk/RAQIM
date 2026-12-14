@@ -45,6 +45,7 @@ import {
   type SheetStatusEvent,
 } from './components/Sahifa3DCanvas';
 import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
+import { LiteBookGenerator } from './components/LiteBookGenerator';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -167,6 +168,7 @@ export default function App() {
   // Studio Camera, Open-Desk Rig & Material State
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
   const [lightEditorOpen, setLightEditorOpen] = useState(false);
+  const [liteGenOpen, setLiteGenOpen] = useState(false);   // مولد الكتب للزوار
   const [cameraRequestNonce, setCameraRequestNonce] = useState(0);
   const [lensFov, setLensFov] = useState<number>(38);
   const [activeBookId, setActiveBookId] = useState<string>(
@@ -537,6 +539,20 @@ export default function App() {
         )}
       </div>
 
+      {liteGenOpen && (
+        <LiteBookGenerator
+          books={sahifa.state.books}
+          skins={SKIN_OPTIONS}
+          onClose={() => setLiteGenOpen(false)}
+          onSave={(input) => {
+            const created = sahifa.createBook(input);
+            setActiveBookId(created.id);
+            setFocusedFlipTarget(created.id);
+            setLiteGenOpen(false);
+          }}
+        />
+      )}
+
       {/* ULTRA-MINIMAL TOP BRAND + LIVE ZONE/TOAST + RETURN DROP ZONE WHILE DRAGGING A 3D BOOK */}
       <header className="pointer-events-none fixed top-0 inset-x-0 z-20 p-3.5 sm:p-5 flex items-start justify-between gap-4">
         <div className="pointer-events-auto flex flex-col gap-1.5 items-start">
@@ -660,6 +676,13 @@ export default function App() {
                 }`}
               >
                 صناعة دفتر جديد
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiteGenOpen(true)}
+                className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors border ${subtleBtnClass}`}
+              >
+                توليد الكتب
               </button>
             </div>
 

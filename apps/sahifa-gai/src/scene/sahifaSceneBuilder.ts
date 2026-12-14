@@ -1926,6 +1926,7 @@ export function buildSahifaStudioScene(
         kraftPaperTex: clippedCards.kraftPaperTex,
         anisotropy,
         onTextureReady,
+        design: book.liteDesign,
       });
       bookPbrBindings.push(handle.pbrBinding);
 

@@ -930,6 +930,8 @@ export function bindSculptedLeatherJournalPBR(
     monogram?: string;
     anisotropy: number;
     onReady: () => void;
+    /** مولد الكتب اللايت: a dye colour, an uploaded cover picture and/or an uploaded relief over the chosen hide */
+    custom?: { color?: string; image?: string; relief?: string; reliefTile?: number };
   }
 ): PhotoPBRMaterialBinding {
   let disposed = false;
@@ -1094,7 +1096,14 @@ export function bindSculptedLeatherJournalPBR(
     },
   };
 
-  const cfg = skinSpec[options.skin];
+  const cfg = { ...skinSpec[options.skin] };
+  const custom = options.custom;
+  if (custom?.relief) {   // her own relief: the cover becomes dyed leather pressed with it
+    cfg.url = custom.relief;
+    cfg.mode = 'dyed_height';
+    cfg.tileX = cfg.tileY = custom.reliefTile || 2;
+  }
+  if (custom?.color && cfg.mode !== 'photo_fur') cfg.baseHex = custom.color;
 
   material.ior = cfg.mode === 'photo_fur' ? 1.48 : 1.46;
   material.specularIntensity = cfg.mode === 'photo_fur' ? 0.28 : 0.52;
@@ -1137,9 +1146,12 @@ export function bindSculptedLeatherJournalPBR(
       : loadImageCached(cfg.url)
           .catch(() => loadImageCached(leatherGrainUrl))
           .then((img) => ({ primary: img }));
+  const customImagePromise: Promise<HTMLImageElement | null> = custom?.image
+    ? loadImageCached(custom.image).catch(() => null)
+    : Promise.resolve(null);
 
-  loadPromise
-    .then(({ primary: img, secondary }) => {
+  Promise.all([loadPromise, customImagePromise])
+    .then(([{ primary: img, secondary }, customImg]) => {
       if (disposed) return;
 
       const size = 1024;
@@ -1251,6 +1263,17 @@ export function bindSculptedLeatherJournalPBR(
         }
       }
 
+      // مولد الكتب اللايت: the uploaded picture covers the whole unfolded cover; a dye tints a fur photo
+      if (customImg) {
+        drawCoverFit(aCtx, customImg, 0, 0, size, size);
+      } else if (custom?.color && cfg.mode === 'photo_fur') {
+        aCtx.save();
+        aCtx.globalCompositeOperation = 'multiply';
+        aCtx.fillStyle = custom.color;
+        aCtx.fillRect(0, 0, size, size);
+        aCtx.restore();
+      }
+
       const mapTex = configureColorTexture(new THREE.CanvasTexture(albedoCanvas), options.anisotropy);
       if (cfg.mode === 'dyed_height') {
         // Full physical leather triad: poresMap (skin pores) + wearMap (edge polish) + aoMap (crevice/wrinkle AO)
@@ -1297,6 +1320,21 @@ export function bindSculptedLeatherJournalPBR(
       created.forEach((t) => t.dispose());
     },
   };
+}
+
+/** مولد الكتب اللايت: where each hide's picture comes from, for the flat (unfolded) cover preview. */
+export function liteSkinSource(skin: SoftLeatherJournalSkin): { url: string; photo: boolean; baseHex: string; tile: number } {
+  switch (skin) {
+    case 'croc_oxblood': return { url: USER_CROC_LEATHER_HEIGHT_URL, photo: false, baseHex: '#4F151D', tile: 1.8 };
+    case 'espresso_supple': return { url: USER_WRINKLED_LEATHER_HEIGHT_URL, photo: false, baseHex: '#342119', tile: 2.5 };
+    case 'hornback_cognac': return { url: USER_HORNBACK_HEIGHT_URL, photo: false, baseHex: '#6E3B20', tile: 1.75 };
+    case 'croc_forest': return { url: USER_CROC_LEATHER_HEIGHT_URL, photo: false, baseHex: '#1B3E2D', tile: 1.8 };
+    case 'obsidian_wrinkled': return { url: USER_WRINKLED_LEATHER_HEIGHT_URL, photo: false, baseHex: '#252321', tile: 2.35 };
+    case 'pony_cowhide': return { url: USER_PONY_COWHIDE_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
+    case 'pony_zebra': return { url: USER_PONY_ZEBRA_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
+    case 'pony_dalmatian': return { url: USER_PONY_DALMATIAN_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
+    default: return { url: USER_PONY_COWHIDE_URL, photo: true, baseHex: '#3A1E17', tile: 1 };
+  }
 }
 
 // Mini Vintage Card & Instant Photo tucked beneath the gold binder clip on the espresso leather journal

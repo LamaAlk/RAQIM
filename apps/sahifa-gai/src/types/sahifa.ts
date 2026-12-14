@@ -32,6 +32,26 @@ export interface BookPageEntry {
   photoDataUrl?: string;
 }
 
+// مولد الكتب اللايت: a visitor's redesign of one of our book models
+export type PaperBase = 'cream' | 'white' | 'cotton' | 'kraft' | 'parchment';
+export interface BookSection {
+  id: string;
+  name: string;
+  color: string;
+  fromSheet: number; // the section starts on this sheet
+}
+export interface LiteBookDesign {
+  coverColor?: string;   // a dye over the chosen hide
+  coverImage?: string;   // an uploaded picture laid over the whole cover (back · spine · front), data URL
+  coverRelief?: string;  // an uploaded relief (height) picture, data URL
+  reliefTile?: number;   // how many times the relief repeats across the cover
+  paperBase: PaperBase;  // layer 1 of the paper
+  paperPattern: PaperPattern; // layer 2: the vector layer
+  font: string;          // the notebook's typeface
+  fontScale: number;     // 0.8 … 1.4
+  sections: BookSection[];
+}
+
 export interface SahifaBook {
   id: string;
   name: string;
@@ -47,6 +67,7 @@ export interface SahifaBook {
   journalSize?: JournalSizeCode;
   leatherSkin?: JournalLeatherSkin;
   sheetCount?: number;
+  liteDesign?: LiteBookDesign;
   hashtags: string[];
   activeOnCalendar: boolean;
   tasks: BookTask[];
