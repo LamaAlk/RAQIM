@@ -1033,6 +1033,83 @@ export function buildSahifaStudioScene(
   walnutLedge.receiveShadow = true;
   wallBoardGroup.add(walnutLedge);
 
+  // Brass picture light above the board (Lama's reference: square wall plate, arched arm with two knuckles,
+  // a long round bar with a warm strip of light underneath), turned down onto the cork
+  {
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xb8975c, roughness: 0.36, metalness: 1.0 });
+    const topY = boardH / 2 + topHousingH + 0.04;
+    const plateY = topY + 0.17;
+    const barY = topY + 0.12;
+    const barZ = 0.43;
+    const barL = Math.min(2.4, boardW * 0.62);
+    const lampGroup = new THREE.Group();
+    lampGroup.name = 'boardPictureLight';
+
+    const plate = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.15, 0.032, 2, 0.006), brassMat);
+    plate.position.set(0, plateY, 0.016);
+    plate.castShadow = true;
+    lampGroup.add(plate);
+
+    // the arm: out of the plate, up in an arch, and down to the bar
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, plateY, 0.04),
+      new THREE.Vector3(0, plateY + 0.1, 0.14),
+      new THREE.Vector3(0, plateY + 0.1, 0.3),
+      new THREE.Vector3(0, barY + 0.035, barZ - 0.03),
+    ]);
+    const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 40, 0.0085, 10, false), brassMat);
+    arm.castShadow = true;
+    lampGroup.add(arm);
+
+    // the two knuckles: at the plate and where the arm meets the bar
+    const knuckleGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.07, 16);
+    const k1 = new THREE.Mesh(knuckleGeo, brassMat);
+    k1.rotation.z = Math.PI / 2;
+    k1.position.set(0, plateY, 0.05);
+    lampGroup.add(k1);
+    const k2 = new THREE.Mesh(knuckleGeo, brassMat);
+    k2.rotation.z = Math.PI / 2;
+    k2.position.set(0, barY + 0.03, barZ - 0.02);
+    lampGroup.add(k2);
+
+    // the bar with its end caps
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, barL, 24), brassMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, barY, barZ);
+    bar.castShadow = true;
+    lampGroup.add(bar);
+    for (const side of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 24), brassMat);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.set((side * barL) / 2, barY, barZ);
+      lampGroup.add(cap);
+    }
+
+    // the glowing strip on the underside, facing the board
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(barL - 0.06, 0.018),
+      new THREE.MeshStandardMaterial({ color: 0xfff1dc, emissive: 0xffd9a6, emissiveIntensity: 2.4, roughness: 0.6 })
+    );
+    strip.position.set(0, barY - 0.019, barZ - 0.006);
+    strip.rotation.x = Math.PI / 2 + 0.55;
+    lampGroup.add(strip);
+
+    // the light itself: a wide soft beam from the bar onto the cork, casting the pins' shadows
+    const pictureLight = new THREE.SpotLight(0xffdcae, 6, 0, THREE.MathUtils.degToRad(62), 0.85, 2);
+    pictureLight.position.set(0, barY - 0.03, barZ - 0.01);
+    pictureLight.target.position.set(0, -boardH * 0.08, 0.045);
+    pictureLight.castShadow = true;
+    pictureLight.shadow.mapSize.set(1024, 1024);
+    pictureLight.shadow.bias = -0.0004;
+    pictureLight.shadow.normalBias = 0.02;
+    pictureLight.shadow.camera.near = 0.05;
+    pictureLight.shadow.camera.far = 4;
+    lampGroup.add(pictureLight);
+    lampGroup.add(pictureLight.target);
+
+    wallBoardGroup.add(lampGroup);
+  }
+
   // Built-in 5 Minimal Backgroundless Numeral Buttons on the Top Wooden Frame (numbers ONLY: 1..5)
   const boardButtonsGroup = new THREE.Group();
   wallBoardGroup.add(boardButtonsGroup);
