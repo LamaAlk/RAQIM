@@ -193,6 +193,79 @@ const FONTS = [
 ];
 const SWATCHES = ['#1B1917', '#3D5A80', '#A63C33', '#1F5E39', '#B68942', '#7A4E7E', '#E8E0D2'];
 
+/** نوع طبقة القلم: how a stroke mixes with what is already drawn on the ink layer */
+const BLENDS: { id: GlobalCompositeOperation; label: string }[] = [
+  { id: 'source-over', label: 'عادي' },
+  { id: 'multiply', label: 'مضاعفة' },
+  { id: 'screen', label: 'شاشة' },
+  { id: 'overlay', label: 'تراكب' },
+  { id: 'darken', label: 'تغميق' },
+  { id: 'lighten', label: 'تفتيح' },
+  { id: 'soft-light', label: 'ضوء ناعم' },
+  { id: 'hard-light', label: 'ضوء حاد' },
+  { id: 'color-burn', label: 'حرق اللون' },
+  { id: 'destination-out', label: 'ممحاة' },
+];
+
+/** The brush: one set per tool (القلم / الفراشي), kept in this browser */
+interface BrushSettings {
+  size: number;        // px, 1 … 160
+  hardness: number;    // 0 soft edge … 100 sharp edge
+  opacity: number;     // 0 … 100
+  smoothing: number;   // −100 precise (leads the hand) … 0 raw … 100 smooth (irons out the shake)
+  blend: GlobalCompositeOperation;
+  angle: number;       // nib angle, degrees
+  roundness: number;   // 5 … 100 % (100 = round tip, low = flat calligraphy nib)
+  pressureSize: boolean;
+  pressureOpacity: boolean;
+}
+const BRUSH_DEFAULTS: Record<'pen' | 'brush', BrushSettings> = {
+  pen: { size: 3, hardness: 92, opacity: 100, smoothing: 35, blend: 'source-over', angle: 0, roundness: 100, pressureSize: true, pressureOpacity: false },
+  brush: { size: 22, hardness: 25, opacity: 70, smoothing: 55, blend: 'multiply', angle: 35, roundness: 60, pressureSize: true, pressureOpacity: true },
+};
+const BRUSH_KEY = 'sahifa-brush-settings-v1';
+const loadBrushes = (): Record<'pen' | 'brush', BrushSettings> => {
+  try {
+    const s = JSON.parse(localStorage.getItem(BRUSH_KEY) || '{}');
+    return { pen: { ...BRUSH_DEFAULTS.pen, ...s.pen }, brush: { ...BRUSH_DEFAULTS.brush, ...s.brush } };
+  } catch {
+    return BRUSH_DEFAULTS;
+  }
+};
+
+/** the tip stamped along the stroke: an ellipse turned by the nib angle, its edge as hard or soft as asked */
+function makeTip(sizePx: number, hardness: number, angleDeg: number, roundness: number, color: string): HTMLCanvasElement {
+  const d = Math.max(2, Math.ceil(sizePx + 4));
+  const c = document.createElement('canvas');
+  c.width = c.height = d;
+  const g = c.getContext('2d')!;
+  g.translate(d / 2, d / 2);
+  g.rotate((angleDeg * Math.PI) / 180);
+  g.scale(1, Math.max(0.05, roundness / 100));
+  const r = sizePx / 2;
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  const solid = Math.min(0.999, Math.max(0, hardness / 100));
+  grad.addColorStop(0, color);
+  grad.addColorStop(solid, color);
+  grad.addColorStop(1, color + '00');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
+
+function Slider({ label, value, min, max, step = 1, unit = '', onChange }: {
+  label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-0.5">
+      <span className="flex items-center justify-between text-[10px] text-[#AFA290]"><span>{label}</span><b className="text-[#F5EFE6] font-normal">{value}{unit}</b></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} className="w-full h-1 accent-[#C9A356]" />
+    </label>
+  );
+}
+
 export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, onClose }: {
   /** where the element stands on the screen now */
   getRect: () => { left: number; top: number; width: number; height: number } | null;
@@ -207,14 +280,25 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
   const [rect, setRect] = useState(getRect);
   const [tool, setTool] = useState<InkTool>('pen');
   const [color, setColor] = useState('#1B1917');
-  const [size, setSize] = useState(3);
+  const [brushes, setBrushes] = useState(loadBrushes);
   const [font, setFont] = useState('Tajawal');
   const [fontSize, setFontSize] = useState(28);
   const [textAt, setTextAt] = useState<{ x: number; y: number } | null>(null);
   const [dirty, setDirty] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef<{ x: number; y: number } | null>(null);
+  const [pressure, setPressure] = useState(0);
+  const canvasRef = useRef<HTMLCanvasElement>(null);     // the ink layer
+  const strokeRef = useRef<HTMLCanvasElement>(null);     // the stroke being drawn, shown above at the stroke's opacity
   const textRef = useRef<HTMLInputElement>(null);
+  const stroke = useRef<{ last: { x: number; y: number }; raw: { x: number; y: number }; carry: number; tip: HTMLCanvasElement; set: BrushSettings } | null>(null);
+
+  const brushTool: 'pen' | 'brush' = tool === 'brush' ? 'brush' : 'pen';
+  const set = brushes[brushTool];
+  const patchBrush = (p: Partial<BrushSettings>) =>
+    setBrushes((b) => {
+      const next = { ...b, [brushTool]: { ...b[brushTool], ...p } };
+      try { localStorage.setItem(BRUSH_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+      return next;
+    });
 
   // the camera is still moving into the vertical view: follow the element until it stands still
   useEffect(() => {
@@ -233,47 +317,106 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   useEffect(() => {
-    const c = canvasRef.current;
-    if (!c || !rect || dirty) return;
-    c.width = Math.round(rect.width * dpr);
-    c.height = Math.round(rect.height * dpr);
+    if (!rect || dirty) return;
+    for (const c of [canvasRef.current, strokeRef.current]) {
+      if (!c) continue;
+      c.width = Math.round(rect.width * dpr);
+      c.height = Math.round(rect.height * dpr);
+    }
   }, [rect, dpr, dirty]);
 
-  const ctx = () => {
-    const c = canvasRef.current!.getContext('2d')!;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return c;
+  const ctxOf = (c: HTMLCanvasElement) => {
+    const g = c.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return g;
   };
   const local = (e: React.PointerEvent) => {
     const r = canvasRef.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  // a mouse reports 0.5 while pressed: it is taken as full pressure, a pen gives its own
+  const pressureOf = (e: React.PointerEvent) => (e.pointerType === 'pen' ? Math.max(0.02, e.pressure) : 1);
+
+  // dabs of the tip along a segment, spaced by a fraction of the tip, sized and faded by the pressure
+  const stamp = (from: { x: number; y: number }, to: { x: number; y: number }, pr: number) => {
+    const s = stroke.current!;
+    const g = ctxOf(strokeRef.current!);
+    const size = Math.max(1, s.set.size * (s.set.pressureSize ? 0.15 + 0.85 * pr : 1));
+    const spacing = Math.max(0.5, size * 0.12);
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    g.globalAlpha = s.set.pressureOpacity ? Math.max(0.05, pr) : 1;
+    let t = s.carry;
+    while (t <= dist) {
+      const k = dist === 0 ? 0 : t / dist;
+      const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k;
+      const w = (s.tip.width * size) / s.set.size;
+      g.drawImage(s.tip, x - w / 2, y - w / 2, w, w);
+      t += spacing;
+    }
+    s.carry = t - dist;
+  };
+
   const onDown = (e: React.PointerEvent) => {
     if (tool === 'text') { commitText(); setTextAt(local(e)); return; }
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    drawing.current = local(e);
-    const c = ctx(), p = drawing.current;
-    c.fillStyle = color;
-    c.globalAlpha = tool === 'brush' ? 0.55 : 1;
-    c.beginPath(); c.arc(p.x, p.y, (tool === 'brush' ? size * 3 : size) / 2, 0, Math.PI * 2); c.fill();
+    const p = local(e);
+    const tipSize = Math.max(1, set.size);
+    stroke.current = { last: p, raw: p, carry: 0, tip: makeTip(tipSize, set.hardness, set.angle, set.roundness, color), set };
+    const sc = strokeRef.current!;
+    sc.getContext('2d')!.clearRect(0, 0, sc.width, sc.height);
+    sc.style.opacity = String(set.opacity / 100);
+    sc.style.mixBlendMode = set.blend === 'destination-out' ? 'normal' : (set.blend.replace('source-over', 'normal') as React.CSSProperties['mixBlendMode'] & string);
+    const pr = pressureOf(e);
+    setPressure(pr);
+    stamp(p, p, pr);
     setDirty(true);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drawing.current) return;
-    const p = local(e), c = ctx(), from = drawing.current;
-    c.strokeStyle = color;
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.lineWidth = tool === 'brush' ? size * 3 : size;
-    c.globalAlpha = tool === 'brush' ? 0.55 : 1;
-    c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(p.x, p.y); c.stroke();
-    drawing.current = p;
+    const s = stroke.current;
+    if (!s) return;
+    const events = (e.nativeEvent as PointerEvent).getCoalescedEvents?.() ?? [e.nativeEvent as PointerEvent];
+    const r = canvasRef.current!.getBoundingClientRect();
+    for (const ev of events) {
+      const raw = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+      const pr = ev.pointerType === 'pen' ? Math.max(0.02, ev.pressure) : 1;
+      let target = raw;
+      if (s.set.smoothing > 0) {
+        // smooth: the line follows the hand with a lag, so the shake is ironed out
+        const follow = 1 - (s.set.smoothing / 100) * 0.92;
+        target = { x: s.last.x + (raw.x - s.last.x) * follow, y: s.last.y + (raw.y - s.last.y) * follow };
+      } else if (s.set.smoothing < 0) {
+        // precise: the line leads a little ahead of the hand along its movement, so it never trails behind
+        const lead = (-s.set.smoothing / 100) * 0.6;
+        target = { x: raw.x + (raw.x - s.raw.x) * lead, y: raw.y + (raw.y - s.raw.y) * lead };
+      }
+      stamp(s.last, target, pr);
+      s.last = target;
+      s.raw = raw;
+      setPressure(pr);
+    }
   };
-  const onUp = () => { drawing.current = null; };
+  const onUp = () => {
+    const s = stroke.current;
+    if (!s) return;
+    stroke.current = null;
+    // the finished stroke joins the layer at its opacity, mixed by the layer type
+    const g = canvasRef.current!.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = s.set.opacity / 100;
+    g.globalCompositeOperation = s.set.blend;
+    g.drawImage(strokeRef.current!, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    const sc = strokeRef.current!;
+    sc.getContext('2d')!.clearRect(0, 0, sc.width, sc.height);
+    setPressure(0);
+  };
   const commitText = () => {
     const t = textRef.current?.value.trim();
-    if (t && textAt) {
-      const c = ctx();
+    if (t && textAt && canvasRef.current) {
+      const c = ctxOf(canvasRef.current);
       c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
       c.fillStyle = color;
       c.font = `${fontSize}px "${font}"`;
       c.textBaseline = 'top';
@@ -294,7 +437,7 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
     const data = g.getImageData(0, 0, W, H).data;
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (data[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (data[(y * W + x) * 4 + 3] > 4) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
     if (x1 < 0) return onClose();
     const pad = 6 * dpr;
@@ -311,17 +454,28 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
 
   const toolBtn = (id: InkTool, Icon: React.ComponentType<{ className?: string }>, text: string) => (
     <button type="button" onClick={() => { commitText(); setTool(id); }} title={text}
-      className={`h-9 px-2.5 rounded-lg flex items-center gap-2 text-xs cursor-pointer ${tool === id ? 'bg-[#C9A356] text-[#18120A]' : 'bg-white/[0.06] hover:bg-white/[0.12]'}`}>
-      <Icon className="w-4 h-4" />{text}
+      className={`flex-1 h-8 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs cursor-pointer ${tool === id ? 'bg-[#C9A356] text-[#18120A]' : 'bg-white/[0.06] hover:bg-white/[0.12]'}`}>
+      <Icon className="w-3.5 h-3.5" />{text}
     </button>
+  );
+  const toggle = (on: boolean, text: string, onClick: () => void) => (
+    <button type="button" onClick={onClick}
+      className={`flex-1 h-6 rounded-md text-[10px] cursor-pointer ${on ? 'bg-[#C9A356]/80 text-[#18120A]' : 'bg-white/[0.06] text-[#D9CBB8] hover:bg-white/[0.12]'}`}>{text}</button>
   );
 
   const fontsUsed = useMemo(() => FONTS, []);
+  // a preview of the tip as set now
+  const tipPreview = useMemo(() => {
+    const t = makeTip(Math.min(40, Math.max(2, set.size)), set.hardness, set.angle, set.roundness, color.length === 7 ? color : '#1B1917');
+    return t.toDataURL();
+  }, [set.size, set.hardness, set.angle, set.roundness, color]);
+
   return (
     <>
       {rect && (
         <div className="fixed z-[55]" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}>
-          <canvas ref={canvasRef} className={`w-full h-full touch-none ${tool === 'text' ? 'cursor-text' : 'cursor-crosshair'}`}
+          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+          <canvas ref={strokeRef} className={`absolute inset-0 w-full h-full touch-none ${tool === 'text' ? 'cursor-text' : 'cursor-crosshair'}`}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
           {textAt && (
             <input ref={textRef} autoFocus dir="rtl" placeholder="اكتبي…"
@@ -331,33 +485,62 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
           )}
         </div>
       )}
-      <aside dir="rtl" className="fixed z-[56] right-3 top-1/2 -translate-y-1/2 w-[170px] rounded-2xl bg-[#1E1915]/95 text-[#F5EFE6] p-3 flex flex-col gap-2 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.9)]">
+      <aside dir="rtl" className="fixed z-[56] right-3 top-1/2 -translate-y-1/2 w-[210px] max-h-[calc(100vh-24px)] rounded-2xl bg-[#1E1915]/95 text-[#F5EFE6] p-2.5 flex flex-col gap-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.9)]">
         <span className="font-display text-xs font-bold">أدوات التحرير</span>
-        {toolBtn('pen', PenLine, 'القلم')}
-        {toolBtn('brush', Brush, 'الفراشي')}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[10px] text-[#AFA290]">عجلة الألوان</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} title="عجلة الألوان"
-              className="w-7 h-7 rounded-full cursor-pointer bg-transparent [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0" />
-            {SWATCHES.map((s) => (
-              <button key={s} type="button" onClick={() => setColor(s)} className={`w-4 h-4 rounded-full cursor-pointer ${color === s ? 'ring-2 ring-white/80' : ''}`} style={{ background: s }} />
-            ))}
-          </div>
-          <input type="range" min={1} max={14} value={size} onChange={(e) => setSize(+e.target.value)} className="w-full accent-[#C9A356]" title="السماكة" />
+        <div className="flex gap-1">{toolBtn('pen', PenLine, 'القلم')}{toolBtn('brush', Brush, 'الفراشي')}{toolBtn('text', Type, 'النص')}</div>
+
+        <div className="flex items-center gap-1.5">
+          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} title="عجلة الألوان"
+            className="w-6 h-6 shrink-0 rounded-full cursor-pointer bg-transparent [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0" />
+          {SWATCHES.map((s) => (
+            <button key={s} type="button" onClick={() => setColor(s)} className={`w-3.5 h-3.5 rounded-full cursor-pointer ${color === s ? 'ring-2 ring-white/80' : ''}`} style={{ background: s }} />
+          ))}
         </div>
-        {toolBtn('text', Type, 'النص')}
-        {tool === 'text' && (
+
+        {tool === 'text' ? (
           <div className="flex flex-col gap-1.5">
             <select value={font} onChange={(e) => setFont(e.target.value)} className="h-7 text-xs bg-white/[0.06] rounded-lg outline-none cursor-pointer">
               {fontsUsed.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
             </select>
-            <input type="range" min={14} max={64} value={fontSize} onChange={(e) => setFontSize(+e.target.value)} className="w-full accent-[#C9A356]" title="حجم الخط" />
+            <Slider label="حجم الخط" value={fontSize} min={10} max={96} unit="px" onChange={setFontSize} />
           </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <span className="w-10 h-10 shrink-0 rounded-lg bg-[#F3EDE2] flex items-center justify-center"><img src={tipPreview} alt="" className="max-w-[36px] max-h-[36px]" /></span>
+              <div className="flex-1 flex flex-col gap-0.5">
+                <Slider label="الحجم" value={set.size} min={1} max={160} unit="px" onChange={(v) => patchBrush({ size: v })} />
+              </div>
+            </div>
+            <Slider label="الحواف: ناعمة ← واضحة" value={set.hardness} min={0} max={100} onChange={(v) => patchBrush({ hardness: v })} />
+            <Slider label="الشفافية" value={set.opacity} min={1} max={100} unit="%" onChange={(v) => patchBrush({ opacity: v })} />
+            <Slider label={`الاستقبال: دقيق ← سموث`} value={set.smoothing} min={-100} max={100} onChange={(v) => patchBrush({ smoothing: v })} />
+            <label className="flex flex-col gap-0.5">
+              <span className="text-[10px] text-[#AFA290]">نوع طبقة القلم</span>
+              <select value={set.blend} onChange={(e) => patchBrush({ blend: e.target.value as GlobalCompositeOperation })} className="h-6 text-[11px] bg-white/[0.06] rounded-md outline-none cursor-pointer">
+                {BLENDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-x-2">
+              <Slider label="زاوية القلم" value={set.angle} min={0} max={180} unit="°" onChange={(v) => patchBrush({ angle: v })} />
+              <Slider label="استدارة الرأس" value={set.roundness} min={5} max={100} unit="%" onChange={(v) => patchBrush({ roundness: v })} />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="flex items-center justify-between text-[10px] text-[#AFA290]"><span>الضغط يتحكم في</span><span>{Math.round(pressure * 100)}%</span></span>
+              <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden"><div className="h-full bg-[#C9A356]" style={{ width: `${pressure * 100}%` }} /></div>
+              <div className="flex gap-1 pt-0.5">
+                {toggle(set.pressureSize, 'الحجم', () => patchBrush({ pressureSize: !set.pressureSize }))}
+                {toggle(set.pressureOpacity, 'الشفافية', () => patchBrush({ pressureOpacity: !set.pressureOpacity }))}
+              </div>
+            </div>
+          </>
         )}
-        <button type="button" onClick={onOpenPhotos} className="h-9 px-2.5 rounded-lg flex items-center gap-2 text-xs bg-white/[0.06] hover:bg-white/[0.12] cursor-pointer"><ImageIcon className="w-4 h-4" />الصور</button>
-        <button type="button" onClick={onOpenStickers} className="h-9 px-2.5 rounded-lg flex items-center gap-2 text-xs bg-white/[0.06] hover:bg-white/[0.12] cursor-pointer"><Sparkles className="w-4 h-4" />الستيكر</button>
-        <div className="flex gap-1.5 pt-1">
+
+        <div className="flex gap-1">
+          <button type="button" onClick={onOpenPhotos} className="flex-1 h-8 rounded-lg flex items-center justify-center gap-1.5 text-xs bg-white/[0.06] hover:bg-white/[0.12] cursor-pointer"><ImageIcon className="w-3.5 h-3.5" />الصور</button>
+          <button type="button" onClick={onOpenStickers} className="flex-1 h-8 rounded-lg flex items-center justify-center gap-1.5 text-xs bg-white/[0.06] hover:bg-white/[0.12] cursor-pointer"><Sparkles className="w-3.5 h-3.5" />الستيكر</button>
+        </div>
+        <div className="flex gap-1.5">
           <button type="button" onClick={save} className="flex-1 h-8 rounded-lg bg-[#C9A356] hover:bg-[#D8B467] text-[#18120A] text-xs font-semibold cursor-pointer">حفظ</button>
           <button type="button" onClick={onClose} className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs cursor-pointer">إلغاء</button>
         </div>
