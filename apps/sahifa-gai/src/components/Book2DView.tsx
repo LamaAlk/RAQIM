@@ -46,6 +46,13 @@ export function Book2DView({ bookId, bookName, quality, getSpread, sheetKey, ite
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [pics, setPics] = useState<Record<string, string>>({});
 
+  // a closed journal is opened first: its pages are only there when it is open
+  useEffect(() => {
+    const sp = getSpread();
+    if (sp && sp.open < 0.5) onFlip(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookId]);
+
   // read the pages again after every turn (the 3D book repaints its canvases a moment after the turn starts)
   useEffect(() => {
     setSpread(getSpread());
@@ -157,8 +164,9 @@ export function Book2DView({ bookId, bookName, quality, getSpread, sheetKey, ite
         <p className="text-sm text-[#AFA290]">الدفتر مقفل — اقلبي الصفحة لفتحه</p>
       )}
 
-      {!editing && (
-        <div className="flex items-center gap-2">
+      {/* kept in the layout while editing, so the spread does not move under the pen */}
+      {(
+        <div className={`flex items-center gap-2 ${editing ? 'invisible' : ''}`}>
           <button type="button" onClick={() => onFlip(1)} title="الورقة التالية"
             className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-[#F5EFE6] flex items-center justify-center cursor-pointer"><ChevronRight className="w-4 h-4" /></button>
           <button type="button" onClick={onEdit}

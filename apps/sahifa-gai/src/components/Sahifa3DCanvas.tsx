@@ -1310,7 +1310,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     const lastMetaByKey = new Map<ElementKey, InteractiveMeta>();
     const _corner = new THREE.Vector3();
     const screenRectOf = (key: ElementKey) => {
-      const box = studio.getEditorialFocusBox(key);
+      const box = studio.getElementVisibleBox(key);
       if (!box || box.isEmpty()) return null;
       const rect = renderer.domElement.getBoundingClientRect();
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;

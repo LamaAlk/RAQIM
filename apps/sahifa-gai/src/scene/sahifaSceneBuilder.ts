@@ -160,6 +160,8 @@ export interface SahifaStudioHandles {
   ) => THREE.Box3 | null;
   /** the 2D view of a journal: the very canvases its two open pages are painted with, and the page size in world units */
   getBookSpread2D: (bookId: string) => BookSpread2D | null;
+  /** the box of what of an element is drawn now (hidden parts left out), for its four corners on the screen */
+  getElementVisibleBox: (focusHint: 'binder' | 'calendar' | string) => THREE.Box3 | null;
   setPageTurn: (theta: number, bend: number, visible: boolean) => void;
   setTargetBookPageTurn: (
     target: 'binder' | string,
@@ -4381,6 +4383,24 @@ export function buildSahifaStudioScene(
       const left = mapOf(h.leftSpreadMesh), right = mapOf(h.rightSpreadMesh);
       if (!left || !right) return null;
       return { left, right, pageWidth: h.width - 0.12, pageDepth: h.depth - 0.095, currentSheet: h.currentSheet, totalSheets: h.totalSheets, open: h.openAmount };
+    },
+
+    getElementVisibleBox(focusHint: 'binder' | 'calendar' | string) {
+      root.updateMatrixWorld(true);
+      const targetObj: THREE.Object3D | undefined =
+        focusHint === 'calendar' ? folioGroup : focusHint === 'binder' ? binderGroup : journalRigs.get(focusHint)?.handle.group;
+      if (!targetObj) return null;
+      const box = new THREE.Box3();
+      const part = new THREE.Box3();
+      targetObj.traverseVisible((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.geometry) return;
+        // pages are bent on the CPU every frame: their box is measured again
+        if (!m.geometry.boundingBox || (m.geometry.attributes.position?.count ?? 0) < 40000) m.geometry.computeBoundingBox();
+        part.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+        box.union(part);
+      });
+      return box.isEmpty() ? null : box;
     },
 
     getEditorialFocusBox(focusHint?: 'binder' | 'calendar' | 'board' | 'board_2d' | 'shelves' | string) {
