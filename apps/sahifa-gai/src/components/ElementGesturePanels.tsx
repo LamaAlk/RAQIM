@@ -398,6 +398,8 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
   const onUp = () => {
     const s = stroke.current;
     if (!s) return;
+    // a smoothed line trails the hand: when the pen lifts it catches up to where the hand stopped
+    if (s.set.smoothing > 0 && Math.hypot(s.raw.x - s.last.x, s.raw.y - s.last.y) > 0.5) stamp(s.last, s.raw, 1);
     stroke.current = null;
     // the finished stroke joins the layer at its opacity, mixed by the layer type
     const g = canvasRef.current!.getContext('2d')!;
@@ -454,7 +456,7 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
 
   const toolBtn = (id: InkTool, Icon: React.ComponentType<{ className?: string }>, text: string) => (
     <button type="button" onClick={() => { commitText(); setTool(id); }} title={text}
-      className={`flex-1 h-8 px-2 rounded-lg flex items-center justify-center gap-1.5 text-xs cursor-pointer ${tool === id ? 'bg-[#C9A356] text-[#18120A]' : 'bg-white/[0.06] hover:bg-white/[0.12]'}`}>
+      className={`flex-1 min-w-0 h-8 px-1 rounded-lg flex items-center justify-center gap-1 text-[11px] cursor-pointer ${tool === id ? 'bg-[#C9A356] text-[#18120A]' : 'bg-white/[0.06] hover:bg-white/[0.12]'}`}>
       <Icon className="w-3.5 h-3.5" />{text}
     </button>
   );
