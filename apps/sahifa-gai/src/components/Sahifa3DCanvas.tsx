@@ -20,6 +20,7 @@ import type {
 import {
   buildSahifaStudioScene,
   type BookEdgeActionResult,
+  type BookSpread2D,
   type ClickZone,
   type EphemeraSurfaceHit,
   type InteractiveMeta,
@@ -167,6 +168,7 @@ export interface SahifaCanvasBridge {
   focusElement: (key: ElementKey) => void;
   /** where an element stands on the screen now, in client pixels */
   elementScreenRect: (key: ElementKey) => { left: number; top: number; width: number; height: number } | null;
+  getBookSpread2D: (bookId: string) => BookSpread2D | null;
 }
 
 /** The elements that answer the four-corner gestures: a journal (its id), the brown binder, the calendar folio */
@@ -1399,6 +1401,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
           }
         },
         elementScreenRect: (key: ElementKey) => screenRectOf(key),
+        getBookSpread2D: (bookId: string) => studio.getBookSpread2D(bookId),
         zoomBy: (factor: number) => {
           if (isBoard2DRef.current) return;
           const fromPos = cameraGoalRef.current.active

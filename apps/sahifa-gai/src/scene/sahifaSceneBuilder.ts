@@ -96,6 +96,16 @@ export interface EphemeraSurfaceHit {
 
 export type ClickZone = 'center' | 'right_edge' | 'left_edge';
 
+export interface BookSpread2D {
+  left: CanvasImageSource & { width: number; height: number };
+  right: CanvasImageSource & { width: number; height: number };
+  pageWidth: number;
+  pageDepth: number;
+  currentSheet: number;
+  totalSheets: number;
+  open: number;
+}
+
 export interface BookEdgeActionResult {
   action: 'opened' | 'closed' | 'flipped' | 'finished';
   direction: 1 | -1;
@@ -148,6 +158,8 @@ export interface SahifaStudioHandles {
   getEditorialFocusBox: (
     focusHint?: 'binder' | 'calendar' | 'board' | 'board_2d' | 'shelves' | string
   ) => THREE.Box3 | null;
+  /** the 2D view of a journal: the very canvases its two open pages are painted with, and the page size in world units */
+  getBookSpread2D: (bookId: string) => BookSpread2D | null;
   setPageTurn: (theta: number, bend: number, visible: boolean) => void;
   setTargetBookPageTurn: (
     target: 'binder' | string,
@@ -4356,6 +4368,19 @@ export function buildSahifaStudioScene(
 
     getActiveBoardPage() {
       return activeBoardPage;
+    },
+
+    getBookSpread2D(bookId: string) {
+      const entry = journalRigs.get(bookId);
+      if (!entry) return null;
+      const h = entry.handle;
+      const mapOf = (m: THREE.Mesh) => {
+        const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+        return (mat?.map?.image ?? null) as (CanvasImageSource & { width: number; height: number }) | null;
+      };
+      const left = mapOf(h.leftSpreadMesh), right = mapOf(h.rightSpreadMesh);
+      if (!left || !right) return null;
+      return { left, right, pageWidth: h.width - 0.12, pageDepth: h.depth - 0.095, currentSheet: h.currentSheet, totalSheets: h.totalSheets, open: h.openAmount };
     },
 
     getEditorialFocusBox(focusHint?: 'binder' | 'calendar' | 'board' | 'board_2d' | 'shelves' | string) {

@@ -92,6 +92,8 @@ import {
   type ElementMeta,
 } from './components/ElementGesturePanels';
 import { registerInkAsset } from './data/ephemeraCatalog';
+import { Book2DView, type Book2DRect } from './components/Book2DView';
+import type { BookSpread2D } from './scene/sahifaSceneBuilder';
 import { EphemeraInspector } from './components/EphemeraInspector';
 import {
   Board2DEditOverlay,
@@ -956,6 +958,9 @@ export default function App() {
   const elementZoomRef = useRef<{ key: ElementKey; level: number } | null>(null);
   const [elementMeta, setElementMeta] = useState<Record<string, ElementMeta>>(loadElementMeta);
   const [elementPanel, setElementPanel] = useState<{ kind: 'data' | 'sections' | 'edit'; key: ElementKey } | null>(null);
+  // the 2D view of a journal, for the vertical view: same page pictures, cut-out pieces, drawn shadows
+  const [book2D, setBook2D] = useState<{ bookId: string; editing: boolean } | null>(null);
+  const book2DRectRef = useRef<{ rect: Book2DRect | null; spread: BookSpread2D | null }>({ rect: null, spread: null });
   const levelOf = (key: ElementKey) => (elementZoomRef.current?.key === key ? elementZoomRef.current.level : 0);
   const goVertical = useCallback(
     (key: ElementKey, edgeToEdge: boolean) => {
@@ -989,6 +994,7 @@ export default function App() {
           elementZoomRef.current = { key, level: 2 };
         } else {
           goVertical(key, true);
+          if (meta.type === 'book' && meta.bookId) setBook2D({ bookId: meta.bookId, editing: false });
         }
         return;
       }
@@ -999,6 +1005,10 @@ export default function App() {
       if (quad === 'top_right') {
         // editing is done in the vertical view: it is entered first when the camera is not there
         if (levelOf(key) < 3) goVertical(key, false);
+        if (meta.type === 'book' && meta.bookId) {
+          setBook2D({ bookId: meta.bookId, editing: true });
+          return;
+        }
         setElementPanel({ kind: 'edit', key });
         return;
       }
@@ -1051,7 +1061,9 @@ export default function App() {
       sahifa.showToast('ما لقيت سطح الورقة تحت الرسم — ارسمي فوق الصفحة أو الغلاف');
       return;
     }
-    const worldWidth = Math.max(0.02, Math.hypot(b.x - a.x, b.z - a.z));
+    // the scene shrinks a piece by its host (0.66 on a journal page, 0.72 on covers and the binder, 0.92 on the desk)
+    const hostShrink = hit.hostType === 'board' ? 1 : hit.hostType === 'desk' ? 0.92 : hit.hostType === 'book_page' ? 0.66 : 0.72;
+    const worldWidth = Math.max(0.02, Math.hypot(b.x - a.x, b.z - a.z)) / hostShrink;
     let def;
     try {
       def = registerInkAsset(png, screen.width / screen.height, worldWidth, 'رسم ونص');
@@ -1074,6 +1086,31 @@ export default function App() {
       curlStrength: 0,
       pinStyle: 'none',
       slotPhotos: {},
+    });
+    sahifa.showToast('انحفظ الرسم على الورقة');
+  };
+
+  // drawn in the 2D view: its place on the page comes straight from the flat spread, no ray needed
+  const bakeInk2D = (bookId: string, png: string, screen: { left: number; top: number; width: number; height: number }) => {
+    const { rect, spread } = book2DRectRef.current;
+    if (!rect || !spread) return;
+    const pageW = rect.width / 2;
+    const cx = screen.left + screen.width / 2, cy = screen.top + screen.height / 2;
+    const side: 'left' | 'right' = cx < rect.left + pageW ? 'left' : 'right';
+    const xIn = cx - rect.left - (side === 'right' ? pageW : 0);
+    const u = Math.max(-1, Math.min(1, (xIn / pageW) * 2 - 1));
+    const v = Math.max(-0.84, Math.min(0.84, ((cy - rect.top) / rect.height - 0.5) / 0.46));
+    const worldWidth = ((screen.width / pageW) * spread.pageWidth) / 0.66;
+    let def;
+    try {
+      def = registerInkAsset(png, screen.width / screen.height, worldWidth, 'رسم ونص');
+    } catch {
+      sahifa.showToast('مساحة التخزين في المتصفح ممتلئة');
+      return;
+    }
+    sahifa.addEphemeraItem({
+      assetId: def.id, label: def.label, hostType: 'book_page', hostBookId: bookId, pageSide: side,
+      sheetNumber: spread.currentSheet, u, v, scale: 1, rotation: 0, curlStrength: 0, pinStyle: 'none', slotPhotos: {},
     });
     sahifa.showToast('انحفظ الرسم على الورقة');
   };
@@ -2781,6 +2818,38 @@ export default function App() {
       })()}
 
       {/* «ورق فلو» — PAPER-TO-PROJECT & EVENT HIERARCHY FLOW WINDOW */}
+      {book2D && (
+        <Book2DView
+          bookId={book2D.bookId}
+          bookName={elementBook(book2D.bookId)?.name ?? 'الدفتر'}
+          quality={sahifa.state.preferences.renderQuality || 'cinematic'}
+          getSpread={() => canvasBridgeRef.current?.getBookSpread2D(book2D.bookId) ?? null}
+          sheetKey={String(pageFlipRequest.nonce)}
+          items={sahifa.state.ephemeraItems}
+          editing={book2D.editing}
+          onFlip={(dir) => {
+            setFocusedFlipTarget(book2D.bookId);
+            setPageFlipRequest((prev) => ({ nonce: prev.nonce + 1, direction: dir, target: book2D.bookId }));
+          }}
+          onEdit={() => setBook2D((b) => (b ? { ...b, editing: true } : b))}
+          onClose={() => setBook2D(null)}
+          onSpreadRect={(rect, spread) => { book2DRectRef.current = { rect, spread }; }}
+        />
+      )}
+      {book2D?.editing && (
+        <EditToolsLayer
+          key={`2d-${book2D.bookId}`}
+          getRect={() => book2DRectRef.current.rect}
+          onSave={(png, screen) => {
+            bakeInk2D(book2D.bookId, png, screen);
+            setBook2D((b) => (b ? { ...b, editing: false } : b));
+          }}
+          onOpenPhotos={() => { setBook2D(null); setAddDrawerTab('photos'); setAddPopupOpen(true); }}
+          onOpenStickers={() => { setBook2D(null); setAddDrawerTab('stickers'); setAddPopupOpen(true); }}
+          onClose={() => setBook2D((b) => (b ? { ...b, editing: false } : b))}
+        />
+      )}
+
       {elementPanel?.kind === 'data' && (
         <ElementDataPanel
           elementKey={elementPanel.key}
