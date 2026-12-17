@@ -970,7 +970,16 @@ export default function App() {
       canvasBridgeRef.current?.focusElement(key);
       elementZoomRef.current = { key, level: 2 };
     };
-    if (t.kind === 'book') { setActiveBookId(t.key); setFocusedFlipTarget(t.key); focusKey(t.key); return; }
+    if (t.kind === 'book') {
+      // a journal in the library is brought to the desk first (at most three lie there)
+      const onDesk = sahifa.state.deskBookIds.includes(t.key);
+      if (!onDesk && !sahifa.placeBookOnDesk(t.key)) return;
+      setActiveBookId(t.key);
+      setFocusedFlipTarget(t.key);
+      if (onDesk) focusKey(t.key);
+      else window.setTimeout(() => focusKey(t.key), 600);
+      return;
+    }
     if (t.kind === 'binder') { setFocusedFlipTarget('binder'); focusKey('binder'); return; }
     if (t.kind === 'calendar') { focusKey('calendar'); return; }
     if (t.kind === 'board') { focusCamera('board'); return; }
@@ -2860,6 +2869,7 @@ export default function App() {
       {quickJumpOpen && (
         <QuickJumpPanel
           books={sahifa.state.books}
+          deskBookIds={sahifa.state.deskBookIds}
           items={sahifa.state.ephemeraItems}
           snapshot={(key) => canvasBridgeRef.current?.snapshotElement(key) ?? null}
           onJump={jumpTo}

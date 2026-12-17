@@ -39,8 +39,9 @@ const CATS: { id: 'all' | Entry['cat'] | 'fav'; label: string; icon: React.Compo
 const FAV_KEY = 'sahifa-quickjump-fav-v1';
 const HOST_LABEL: Record<string, string> = { book_page: 'صفحة دفتر', book_cover: 'غلاف دفتر', desk: 'الطاولة', board: 'السبورة' };
 
-export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
+export function QuickJumpPanel({ books, deskBookIds, items, snapshot, onJump, onClose }: {
   books: SahifaBook[];
+  deskBookIds: string[];
   items: StudioEphemeraItem[];
   snapshot: (key: string) => string | null;
   onJump: (t: JumpTarget) => void;
@@ -50,6 +51,7 @@ export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
   const [q, setQ] = useState('');
   const [fav, setFav] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; } });
   const [shots, setShots] = useState<Record<string, string>>({});
+  const [snapDone, setSnapDone] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const entries = useMemo<Entry[]>(() => {
@@ -57,7 +59,8 @@ export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
     return [
       ...books.map<Entry>((b) => ({
         id: `book:${b.id}`, cat: 'books', title: b.name, sub: b.subtitle || 'دفتر',
-        pill: `${b.sheetCount ?? 100} ورقة`, target: { kind: 'book', key: b.id }, snapKey: b.id,
+        pill: deskBookIds.includes(b.id) ? `${b.sheetCount ?? 100} ورقة` : 'في المكتبة',
+        target: { kind: 'book', key: b.id }, snapKey: deskBookIds.includes(b.id) ? b.id : undefined,
       })),
       { id: 'binder', cat: 'files', title: 'الدفتر البني', sub: 'ملف الأوراق', pill: 'ملف', target: { kind: 'binder' }, snapKey: 'binder' },
       { id: 'calendar', cat: 'files', title: 'التقويم', sub: 'ملف التقويم', pill: 'تقويم', target: { kind: 'calendar' }, snapKey: 'calendar' },
@@ -72,14 +75,15 @@ export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
         };
       }),
     ];
-  }, [books, items]);
+  }, [books, items, deskBookIds]);
 
   // the scene pictures are taken one at a time, so the window opens at once and fills in
   useEffect(() => {
     let i = 0, alive = true;
     const keys = entries.filter((e) => e.snapKey).map((e) => e.snapKey!);
     const next = () => {
-      if (!alive || i >= keys.length) return;
+      if (!alive) return;
+      if (i >= keys.length) { setSnapDone(true); return; }
       const k = keys[i++];
       const url = snapshot(k);
       if (url) setShots((s) => ({ ...s, [k]: url }));
@@ -102,7 +106,7 @@ export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
   });
   const catLabel = CATS.find((c) => c.id === cat)!.label;
 
-  const glass = 'bg-[rgba(122,98,84,0.42)] backdrop-blur-2xl';
+  const glass = 'bg-[rgba(122,98,84,0.5)] backdrop-blur-xl';
   return (
     <div className="fixed inset-0 z-[58] flex items-center justify-center bg-black/25" dir="rtl"
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -170,6 +174,8 @@ export function QuickJumpPanel({ books, items, snapshot, onJump, onClose }: {
                       {pic ? (
                         <img src={pic} alt="" draggable={false}
                           className={e.snapKey ? 'w-full h-full object-cover' : 'max-w-[82%] max-h-[82%] object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]'} />
+                      ) : snapDone || !e.snapKey ? (
+                        <BookOpen className="w-8 h-8 text-white/45" />
                       ) : (
                         <span className="w-6 h-6 rounded-full bg-white/20 animate-pulse" />
                       )}

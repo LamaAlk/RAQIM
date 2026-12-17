@@ -1410,25 +1410,33 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
             key === 'board' || key === 'shelves' ? studio.getEditorialFocusBox(key) : studio.getElementVisibleBox(key);
           if (!box || box.isEmpty()) return null;
           const canvasEl = renderer.domElement;
-          const W = canvasEl.width, H = canvasEl.height;
-          if (!W || !H) return null;
+          const H = canvasEl.height;
+          if (!canvasEl.width || !H) return null;
+          const pr = renderer.getPixelRatio();
           const center = box.getCenter(new THREE.Vector3());
           const dims = box.getSize(new THREE.Vector3());
           const wall = key === 'board' || key === 'shelves';
-          const cam = new THREE.PerspectiveCamera(32, W / H, 0.01, 200);
+          const cam = new THREE.PerspectiveCamera(32, 1, 0.01, 200);
           // a desk piece is seen from above and a little in front; the board and shelves straight from the front
           const reach = Math.max(dims.x, wall ? dims.y : dims.z, 0.2) * 0.5;
-          const dist = (reach / Math.tan(THREE.MathUtils.degToRad(16))) * 1.18 * Math.max(1, (H / W));
+          const dist = (reach / Math.tan(THREE.MathUtils.degToRad(16))) * 1.18;
           if (wall) cam.position.set(center.x, center.y, center.z + dist);
           else cam.position.set(center.x, center.y + dist * 0.94, center.z + dist * 0.34);
           cam.lookAt(center);
           cam.updateMatrixWorld();
-          // drawn once with this camera, copied while the frame is still in the canvas, then the view is drawn again
+          // drawn small in a corner of the canvas with this camera (only size × size pixels), copied while the
+          // frame is still there, then the view is drawn again whole
+          const css = renderer.getSize(new THREE.Vector2());
+          const side = size / pr;
+          renderer.setScissorTest(true);
+          renderer.setScissor(0, 0, side, side);
+          renderer.setViewport(0, 0, side, side);
           renderer.render(scene, cam);
-          const side = Math.min(W, H);
           const out = document.createElement('canvas');
           out.width = out.height = size;
-          out.getContext('2d')!.drawImage(canvasEl, (W - side) / 2, (H - side) / 2, side, side, 0, 0, size, size);
+          out.getContext('2d')!.drawImage(canvasEl, 0, H - size, size, size, 0, 0, size, size);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, css.x, css.y);
           try {
             if (composer && activeUseComposer) composer.render();
             else renderer.render(scene, camera);
