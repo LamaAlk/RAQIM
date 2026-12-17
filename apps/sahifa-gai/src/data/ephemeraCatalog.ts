@@ -485,7 +485,41 @@ export const EPHEMERA_CATALOG: EphemeraAssetDef[] = [
 ];
 
 export function getEphemeraAsset(assetId: string): EphemeraAssetDef | undefined {
-  return EPHEMERA_CATALOG.find((a) => a.id === assetId);
+  return EPHEMERA_CATALOG.find((a) => a.id === assetId) ?? INK_ASSETS.get(assetId);
+}
+
+/**
+ * Ink layers: what is drawn and written in edit mode (القلم، الفرشاة، النص) is kept as a picture of its own and
+ * stuck on the page or cover like any other ephemera, so it lies on the paper in 3D. Each one is a dynamic asset kept
+ * in this browser; they are not listed in «إضافة».
+ */
+const INK_KEY = 'sahifa-ink-assets-v1';
+const INK_ASSETS = new Map<string, EphemeraAssetDef>();
+try {
+  const saved = JSON.parse(localStorage.getItem(INK_KEY) || '[]') as EphemeraAssetDef[];
+  saved.forEach((d) => INK_ASSETS.set(d.id, d));
+} catch {
+  /* storage unavailable */
+}
+export function registerInkAsset(src: string, aspect: number, worldWidth: number, label: string): EphemeraAssetDef {
+  const def: EphemeraAssetDef = {
+    id: `ink_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    label,
+    subtitle: 'رسم ونص من وضع التحرير',
+    category: 'paper',
+    src,
+    aspect,
+    defaultWorldWidth: worldWidth,
+    cutoutMode: 'none',
+    slotMode: 'none',
+    expectedScreens: 0,
+    stiffness: 'paper',
+    defaultPin: 'none',
+    defaultCurl: 0,
+  };
+  INK_ASSETS.set(def.id, def);
+  localStorage.setItem(INK_KEY, JSON.stringify([...INK_ASSETS.values()]));   // throws when storage is full
+  return def;
 }
 
 /**

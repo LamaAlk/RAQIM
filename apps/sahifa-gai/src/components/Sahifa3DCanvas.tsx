@@ -163,7 +163,16 @@ export interface SahifaCanvasBridge {
   getCurrentBinderSheet: () => number;
   getBookCurrentSheet: (bookId: string) => number;
   zoomBy: (factor: number) => void;
+  /** level 2: the camera's close angled view of an element (its own focus) */
+  focusElement: (key: ElementKey) => void;
+  /** where an element stands on the screen now, in client pixels */
+  elementScreenRect: (key: ElementKey) => { left: number; top: number; width: number; height: number } | null;
 }
+
+/** The elements that answer the four-corner gestures: a journal (its id), the brown binder, the calendar folio */
+export type ElementKey = 'binder' | 'calendar' | string;
+/** Where on the element, as it is seen on the screen, the click fell */
+export type ElementQuad = 'top_left' | 'top_right' | 'bottom_right' | 'center';
 
 interface Sahifa3DCanvasProps {
   state: SahifaState;
@@ -197,6 +206,10 @@ interface Sahifa3DCanvasProps {
   onBoard2DRectChange?: (
     rect: { left: number; top: number; width: number; height: number } | null
   ) => void;
+  /** a click (count 1) or a double click (count 2) on a corner or the middle of a journal, the binder or the calendar */
+  onElementGesture?: (meta: InteractiveMeta, key: ElementKey, quad: ElementQuad, count: 1 | 2) => void;
+  /** the person turned or moved the camera by hand */
+  onCameraManual?: () => void;
 }
 
 /** Exact narrow telephoto FOV (10°, ~135mm eq.) for a flat, 2D vector-like wall-board editing perspective */
@@ -478,6 +491,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   onSelectBoardPage,
   onCloseLightStudio,
   onBoard2DRectChange,
+  onElementGesture,
+  onCameraManual,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [glEpoch, setGlEpoch] = useState(0);
@@ -494,6 +509,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   const onSelectBoardPageRef = useRef(onSelectBoardPage);
   const onCloseLightStudioRef = useRef(onCloseLightStudio);
   const onBoard2DRectChangeRef = useRef(onBoard2DRectChange);
+  const onElementGestureRef = useRef(onElementGesture);
+  const onCameraManualRef = useRef(onCameraManual);
+  onElementGestureRef.current = onElementGesture;
+  onCameraManualRef.current = onCameraManual;
   onInteractRef.current = onInteract;
   onHoverRef.current = onHoverChange;
   onStationChangeRef.current = onStationBookChange;
@@ -1245,6 +1264,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
     const handleControlsStart = () => {
       cameraGoalRef.current.active = false;
+      onCameraManualRef.current?.();
       requestRender();
     };
     const handleControlsChange = () => {
@@ -1281,6 +1301,37 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
       return null;
     };
+
+    // ---- the four-corner gestures: the element's box as seen on the screen decides the corner
+    const elementKeyOf = (meta: InteractiveMeta): ElementKey | null =>
+      meta.type === 'book' && meta.bookId ? meta.bookId : meta.type === 'notebook' ? 'binder' : meta.type === 'calendar' ? 'calendar' : null;
+    const lastMetaByKey = new Map<ElementKey, InteractiveMeta>();
+    const _corner = new THREE.Vector3();
+    const screenRectOf = (key: ElementKey) => {
+      const box = studio.getEditorialFocusBox(key);
+      if (!box || box.isEmpty()) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        _corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+        const x = rect.left + ((_corner.x + 1) / 2) * rect.width, y = rect.top + ((1 - _corner.y) / 2) * rect.height;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+      return { left: minX, top: minY, width: maxX - minX, height: maxY - minY };
+    };
+    const quadOf = (key: ElementKey, clientX: number, clientY: number): ElementQuad => {
+      const r = screenRectOf(key);
+      if (!r || r.width < 4 || r.height < 4) return 'center';
+      const u = (clientX - r.left) / r.width, v = (clientY - r.top) / r.height;
+      const C = 0.3;
+      if (v < C && u < C) return 'top_left';
+      if (v < C && u > 1 - C) return 'top_right';
+      if (v > 1 - C && u > 1 - C) return 'bottom_right';
+      return 'center';
+    };
+    // one click waits a moment to see whether a second one comes on the same corner of the same element
+    let pendingGesture: { key: ElementKey; quad: ElementQuad; timer: number } | null = null;
+    const DOUBLE_MS = 280;
 
     const projectPointerToDesk = (clientX: number, clientY: number): THREE.Vector3 | null => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -1335,6 +1386,19 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         },
         getCurrentBinderSheet: () => studio.getCurrentBinderSheet(),
         getBookCurrentSheet: (bookId: string) => studio.getBookCurrentSheet(bookId),
+        focusElement: (key: ElementKey) => {
+          const meta =
+            lastMetaByKey.get(key) ??
+            (key === 'binder' ? ({ type: 'notebook', label: '' } as InteractiveMeta)
+              : key === 'calendar' ? ({ type: 'calendar', label: '' } as InteractiveMeta)
+              : ({ type: 'book', bookId: key, label: '' } as InteractiveMeta));
+          const focus = studio.getElementCameraFocus(meta);
+          if (focus) {
+            cameraGoalRef.current = { active: true, pos: focus.pos, target: focus.target };
+            requestRender();
+          }
+        },
+        elementScreenRect: (key: ElementKey) => screenRectOf(key),
         zoomBy: (factor: number) => {
           if (isBoard2DRef.current) return;
           const fromPos = cameraGoalRef.current.active
@@ -1554,14 +1618,26 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         studio.triggerEphemeraCornerFlutter(hit.meta.ephemeraId, hit.point);
         requestRender();
       }
+      const gKey = hit && onElementGestureRef.current ? elementKeyOf(hit.meta) : null;
+      const gQuad = gKey ? quadOf(gKey, e.clientX, e.clientY) : null;
       const zone = hit ? studio.classifyClickZone(hit.meta, hit.point) : 'center';
       const key = hit
-        ? `${hit.meta.type}:${hit.meta.bookId || hit.meta.ephemeraId || ''}:${zone}`
+        ? `${hit.meta.type}:${hit.meta.bookId || hit.meta.ephemeraId || ''}:${gQuad ?? zone}`
         : '';
       if (key !== lastHoveredKey) {
         lastHoveredKey = key;
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
-        if (hit && (hit.meta.type === 'book' || hit.meta.type === 'notebook')) {
+        if (hit && gQuad) {
+          const hint =
+            gQuad === 'top_left'
+              ? 'أعلى اليسار: بيانات العنصر'
+              : gQuad === 'top_right'
+                ? 'أعلى اليمين: التحرير وأدواته'
+                : gQuad === 'bottom_right'
+                  ? 'أسفل اليمين: نقرة تقليب · نقرتان الصفحات والأقسام'
+                  : 'الوسط: نقرة تقريب · نقرتان الوضع الرأسي';
+          onHoverRef.current({ ...hit.meta, label: hint });
+        } else if (hit && (hit.meta.type === 'book' || hit.meta.type === 'notebook')) {
           const hint =
             zone === 'center'
               ? 'الوسط: تقريب الكاميرا · اسحب لنقل الدفتر أو إرجاعه إلى «إضافة»'
@@ -1601,6 +1677,26 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         studio.triggerEphemeraCornerFlutter(hit.meta.ephemeraId, hit.point);
         onSelectEphemeraRef.current?.(hit.meta.ephemeraId);
         requestRender();
+        return;
+      }
+
+      const gestureKey = onElementGestureRef.current ? elementKeyOf(hit.meta) : null;
+      if (gestureKey) {
+        lastMetaByKey.set(gestureKey, hit.meta);
+        const quad = quadOf(gestureKey, e.clientX, e.clientY);
+        const meta = hit.meta;
+        if (pendingGesture && pendingGesture.key === gestureKey && pendingGesture.quad === quad) {
+          window.clearTimeout(pendingGesture.timer);
+          pendingGesture = null;
+          onElementGestureRef.current?.(meta, gestureKey, quad, 2);
+        } else {
+          if (pendingGesture) window.clearTimeout(pendingGesture.timer);
+          const timer = window.setTimeout(() => {
+            pendingGesture = null;
+            onElementGestureRef.current?.(meta, gestureKey, quad, 1);
+          }, DOUBLE_MS);
+          pendingGesture = { key: gestureKey, quad, timer };
+        }
         return;
       }
 

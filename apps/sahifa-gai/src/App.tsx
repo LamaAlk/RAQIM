@@ -78,7 +78,20 @@ import {
   type PageFlipRequest,
   type SahifaCanvasBridge,
   type SheetStatusEvent,
+  type ElementKey,
+  type ElementQuad,
 } from './components/Sahifa3DCanvas';
+import {
+  ElementDataPanel,
+  SectionsPopup,
+  EditToolsLayer,
+  loadElementMeta,
+  saveElementMeta,
+  elementDefaultName,
+  projectOfElement,
+  type ElementMeta,
+} from './components/ElementGesturePanels';
+import { registerInkAsset } from './data/ephemeraCatalog';
 import { EphemeraInspector } from './components/EphemeraInspector';
 import {
   Board2DEditOverlay,
@@ -938,6 +951,133 @@ export default function App() {
     [focusCamera, folioOpen, sahifa]
   );
 
+  // ---- the four-corner gestures on a journal, the brown binder or the calendar
+  // element zoom: 2 = its own close angled view, 3 = vertical (top-down, with a margin), 5 = vertical edge to edge
+  const elementZoomRef = useRef<{ key: ElementKey; level: number } | null>(null);
+  const [elementMeta, setElementMeta] = useState<Record<string, ElementMeta>>(loadElementMeta);
+  const [elementPanel, setElementPanel] = useState<{ kind: 'data' | 'sections' | 'edit'; key: ElementKey } | null>(null);
+  const levelOf = (key: ElementKey) => (elementZoomRef.current?.key === key ? elementZoomRef.current.level : 0);
+  const goVertical = useCallback(
+    (key: ElementKey, edgeToEdge: boolean) => {
+      setEditorialFocusTarget(key);
+      setCameraProximity(edgeToEdge ? 5 : 4);
+      focusCamera('editorial');
+      elementZoomRef.current = { key, level: edgeToEdge ? 5 : 3 };
+    },
+    [focusCamera]
+  );
+  const flipElement = useCallback((key: ElementKey) => {
+    if (key === 'calendar') {
+      setFolioOpen((v) => !v);
+      return;
+    }
+    setFocusedFlipTarget(key);
+    setPageFlipRequest((prev) => ({ nonce: prev.nonce + 1, direction: 1, target: key }));
+  }, []);
+  const handleElementGesture = useCallback(
+    (meta: InteractiveMeta, key: ElementKey, quad: ElementQuad, count: 1 | 2) => {
+      if (meta.type === 'book' && meta.bookId) {
+        setActiveBookId(meta.bookId);
+        setFocusedFlipTarget(meta.bookId);
+      } else if (meta.type === 'notebook') {
+        setFocusedFlipTarget('binder');
+      }
+      if (quad === 'center') {
+        if (count === 1) {
+          setEditorialFocusTarget(key);
+          canvasBridgeRef.current?.focusElement(key);
+          elementZoomRef.current = { key, level: 2 };
+        } else {
+          goVertical(key, true);
+        }
+        return;
+      }
+      if (quad === 'top_left') {
+        setElementPanel({ kind: 'data', key });
+        return;
+      }
+      if (quad === 'top_right') {
+        // editing is done in the vertical view: it is entered first when the camera is not there
+        if (levelOf(key) < 3) goVertical(key, false);
+        setElementPanel({ kind: 'edit', key });
+        return;
+      }
+      // bottom right
+      if (count === 2) {
+        setElementPanel({ kind: 'sections', key });
+        return;
+      }
+      // turning a page needs the camera at level three or closer: it is brought there first
+      if (levelOf(key) >= 3) {
+        flipElement(key);
+      } else {
+        goVertical(key, false);
+        window.setTimeout(() => flipElement(key), 950);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goVertical, flipElement]
+  );
+  const elementBook = (key: ElementKey) => sahifa.state.books.find((b) => b.id === key);
+  const updateElementMeta = (key: ElementKey, m: ElementMeta) => {
+    setElementMeta((all) => {
+      const next = { ...all, [key]: m };
+      saveElementMeta(next);
+      return next;
+    });
+  };
+  const ensureElementProject = (key: ElementKey) => {
+    const existing = projectOfElement(sahifa.state.waraqFlow, key);
+    if (existing) return existing.id;
+    const name = elementBook(key)?.name ?? elementMeta[key]?.name ?? elementDefaultName(key);
+    return sahifa.createWaraqProject({
+      title: name,
+      subtitle: `أقسام ${name}`,
+      mode: 'story',
+      paperTrack: 'notebook',
+      bookId: key,
+      groups: [],
+      linkedItems: [],
+    }).id;
+  };
+  // what was drawn and written in edit mode becomes a picture of its own, stuck on the page where it was drawn
+  const bakeInk = (png: string, screen: { left: number; top: number; width: number; height: number }) => {
+    const bridge = canvasBridgeRef.current;
+    if (!bridge) return;
+    const cx = screen.left + screen.width / 2, cy = screen.top + screen.height / 2;
+    const hit = bridge.pickEphemeraDropAtClient(cx, cy, false);
+    const a = bridge.projectClientToDesk(screen.left, cy), b = bridge.projectClientToDesk(screen.left + screen.width, cy);
+    if (!hit || !a || !b) {
+      sahifa.showToast('ما لقيت سطح الورقة تحت الرسم — ارسمي فوق الصفحة أو الغلاف');
+      return;
+    }
+    const worldWidth = Math.max(0.02, Math.hypot(b.x - a.x, b.z - a.z));
+    let def;
+    try {
+      def = registerInkAsset(png, screen.width / screen.height, worldWidth, 'رسم ونص');
+    } catch {
+      sahifa.showToast('مساحة التخزين في المتصفح ممتلئة');
+      return;
+    }
+    sahifa.addEphemeraItem({
+      assetId: def.id,
+      label: def.label,
+      hostType: hit.hostType,
+      hostBookId: hit.hostBookId,
+      pageSide: hit.pageSide,
+      sheetNumber: hit.sheetNumber,
+      boardPage: hit.boardPage,
+      u: hit.u,
+      v: hit.v,
+      scale: 1,
+      rotation: 0,
+      curlStrength: 0,
+      pinStyle: 'none',
+      slotPhotos: {},
+    });
+    sahifa.showToast('انحفظ الرسم على الورقة');
+  };
+
   const handleSelectBoardPage = useCallback(
     (page: number) => {
       sahifa.updatePreferences({ activeBoardPage: page });
@@ -1099,6 +1239,8 @@ export default function App() {
             onSelectBoardPage={handleSelectBoardPage}
             onCloseLightStudio={() => setLightStudioOpen(false)}
             onBoard2DRectChange={setBoard2DRect}
+            onElementGesture={handleElementGesture}
+            onCameraManual={() => { elementZoomRef.current = null; }}
           />
         )}
       </div>
@@ -2639,6 +2781,74 @@ export default function App() {
       })()}
 
       {/* «ورق فلو» — PAPER-TO-PROJECT & EVENT HIERARCHY FLOW WINDOW */}
+      {elementPanel?.kind === 'data' && (
+        <ElementDataPanel
+          elementKey={elementPanel.key}
+          book={elementBook(elementPanel.key)}
+          meta={elementMeta[elementPanel.key] ?? {}}
+          project={projectOfElement(sahifa.state.waraqFlow, elementPanel.key)}
+          onSave={(bookPatch, m) => {
+            if (bookPatch) sahifa.updateBook(elementPanel.key, bookPatch);
+            updateElementMeta(elementPanel.key, m);
+          }}
+          onClose={() => setElementPanel(null)}
+        />
+      )}
+      {elementPanel?.kind === 'sections' && (() => {
+        const key = elementPanel.key;
+        const book = elementBook(key);
+        const name = book?.name ?? elementMeta[key]?.name ?? elementDefaultName(key);
+        return (
+          <SectionsPopup
+            elementKey={key}
+            name={name}
+            sheetCount={book?.sheetCount ?? elementMeta[key]?.sheetCount ?? 0}
+            project={projectOfElement(sahifa.state.waraqFlow, key)}
+            onSetSheets={(n) => {
+              if (book) sahifa.updateBook(key, { sheetCount: n });
+              else updateElementMeta(key, { ...(elementMeta[key] ?? {}), sheetCount: n });
+            }}
+            onAddSection={(title, color, from, to) => {
+              const pid = ensureElementProject(key);
+              sahifa.addWaraqGroup(pid, {
+                title,
+                unitLabel: 'قسم من الدفتر',
+                bookmarkLabel: title,
+                bookmarkColor: color,
+                startSheet: Math.min(from, to),
+                endSheet: Math.max(from, to),
+              });
+            }}
+            onStartDividing={() => {
+              const pid = ensureElementProject(key);
+              sahifa.setActiveWaraqProject(pid);
+              setElementPanel(null);
+              setWaraqFlowOpen(true);
+            }}
+            onClose={() => setElementPanel(null)}
+          />
+        );
+      })()}
+      {elementPanel?.kind === 'edit' && (
+        <EditToolsLayer
+          key={elementPanel.key}
+          getRect={() => canvasBridgeRef.current?.elementScreenRect(elementPanel.key) ?? null}
+          onSave={(png, screen) => {
+            bakeInk(png, screen);
+            setElementPanel(null);
+          }}
+          onOpenPhotos={() => {
+            setAddDrawerTab('photos');
+            setAddPopupOpen(true);
+          }}
+          onOpenStickers={() => {
+            setAddDrawerTab('stickers');
+            setAddPopupOpen(true);
+          }}
+          onClose={() => setElementPanel(null)}
+        />
+      )}
+
       <WaraqFlowModal
         open={waraqFlowOpen}
         waraqFlow={sahifa.state.waraqFlow || createDefaultWaraqFlowState()}

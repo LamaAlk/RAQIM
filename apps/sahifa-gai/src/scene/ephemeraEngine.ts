@@ -1119,7 +1119,10 @@ export function createEphemera3DRig(
     shadowMat
   );
   shadowMesh.position.set(-0.012, -0.014, -0.0038);
-  group.add(shadowMesh);
+  // ink layers (drawing and text from edit mode) are ink on the paper itself: no paper of their own, so no shadow
+  const isInkLayer = asset.id.startsWith('ink_');
+  if (!isInkLayer) group.add(shadowMesh);
+  if (isInkLayer) paperMesh.castShadow = false;
 
   let pinGroup: THREE.Group | null = null;
   let activePinStyle: StudioEphemeraItem['pinStyle'] = 'none';
