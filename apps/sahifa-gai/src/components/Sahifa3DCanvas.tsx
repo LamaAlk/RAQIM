@@ -169,6 +169,8 @@ export interface SahifaCanvasBridge {
   /** where an element stands on the screen now, in client pixels */
   elementScreenRect: (key: ElementKey) => { left: number; top: number; width: number; height: number } | null;
   getBookSpread2D: (bookId: string) => BookSpread2D | null;
+  /** a picture of an element taken from the scene itself (same materials and light), square, as a data URL */
+  snapshotElement: (key: ElementKey | 'board' | 'shelves', size?: number) => string | null;
 }
 
 /** The elements that answer the four-corner gestures: a journal (its id), the brown binder, the calendar folio */
@@ -1402,6 +1404,39 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         },
         elementScreenRect: (key: ElementKey) => screenRectOf(key),
         getBookSpread2D: (bookId: string) => studio.getBookSpread2D(bookId),
+        snapshotElement: (key, size = 320) => {
+          if (!isGlAlive()) return null;
+          const box =
+            key === 'board' || key === 'shelves' ? studio.getEditorialFocusBox(key) : studio.getElementVisibleBox(key);
+          if (!box || box.isEmpty()) return null;
+          const canvasEl = renderer.domElement;
+          const W = canvasEl.width, H = canvasEl.height;
+          if (!W || !H) return null;
+          const center = box.getCenter(new THREE.Vector3());
+          const dims = box.getSize(new THREE.Vector3());
+          const wall = key === 'board' || key === 'shelves';
+          const cam = new THREE.PerspectiveCamera(32, W / H, 0.01, 200);
+          // a desk piece is seen from above and a little in front; the board and shelves straight from the front
+          const reach = Math.max(dims.x, wall ? dims.y : dims.z, 0.2) * 0.5;
+          const dist = (reach / Math.tan(THREE.MathUtils.degToRad(16))) * 1.18 * Math.max(1, (H / W));
+          if (wall) cam.position.set(center.x, center.y, center.z + dist);
+          else cam.position.set(center.x, center.y + dist * 0.94, center.z + dist * 0.34);
+          cam.lookAt(center);
+          cam.updateMatrixWorld();
+          // drawn once with this camera, copied while the frame is still in the canvas, then the view is drawn again
+          renderer.render(scene, cam);
+          const side = Math.min(W, H);
+          const out = document.createElement('canvas');
+          out.width = out.height = size;
+          out.getContext('2d')!.drawImage(canvasEl, (W - side) / 2, (H - side) / 2, side, side, 0, 0, size, size);
+          try {
+            if (composer && activeUseComposer) composer.render();
+            else renderer.render(scene, camera);
+          } catch {
+            requestRender();
+          }
+          return out.toDataURL('image/jpeg', 0.86);
+        },
         zoomBy: (factor: number) => {
           if (isBoard2DRef.current) return;
           const fromPos = cameraGoalRef.current.active

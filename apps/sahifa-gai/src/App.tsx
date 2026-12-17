@@ -93,6 +93,7 @@ import {
 } from './components/ElementGesturePanels';
 import { registerInkAsset } from './data/ephemeraCatalog';
 import { Book2DView, type Book2DRect } from './components/Book2DView';
+import { QuickJumpPanel, type JumpTarget } from './components/QuickJumpPanel';
 import type { BookSpread2D } from './scene/sahifaSceneBuilder';
 import { EphemeraInspector } from './components/EphemeraInspector';
 import {
@@ -960,6 +961,26 @@ export default function App() {
   const [elementPanel, setElementPanel] = useState<{ kind: 'data' | 'sections' | 'edit'; key: ElementKey } | null>(null);
   // the 2D view of a journal, for the vertical view: same page pictures, cut-out pieces, drawn shadows
   const [book2D, setBook2D] = useState<{ bookId: string; editing: boolean } | null>(null);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  // «العناصر»: the camera goes to what was picked
+  const jumpTo = (t: JumpTarget) => {
+    setQuickJumpOpen(false);
+    const focusKey = (key: string) => {
+      setEditorialFocusTarget(key);
+      canvasBridgeRef.current?.focusElement(key);
+      elementZoomRef.current = { key, level: 2 };
+    };
+    if (t.kind === 'book') { setActiveBookId(t.key); setFocusedFlipTarget(t.key); focusKey(t.key); return; }
+    if (t.kind === 'binder') { setFocusedFlipTarget('binder'); focusKey('binder'); return; }
+    if (t.kind === 'calendar') { focusKey('calendar'); return; }
+    if (t.kind === 'board') { focusCamera('board'); return; }
+    if (t.kind === 'shelves') { focusCamera('shelves'); return; }
+    const it = t.item;
+    if (it.hostBookId && (it.hostType === 'book_page' || it.hostType === 'book_cover')) { setActiveBookId(it.hostBookId); focusKey(it.hostBookId); return; }
+    if (it.hostType === 'board') { focusCamera('board'); return; }
+    if (String(it.hostType).startsWith('binder')) { focusKey('binder'); return; }
+    focusCamera('topdown');
+  };
   const book2DRectRef = useRef<{ rect: Book2DRect | null; spread: BookSpread2D | null }>({ rect: null, spread: null });
   const levelOf = (key: ElementKey) => (elementZoomRef.current?.key === key ? elementZoomRef.current.level : 0);
   const goVertical = useCallback(
@@ -1371,6 +1392,24 @@ export default function App() {
             >
               <Workflow className={`w-3.5 h-3.5 shrink-0 ${noirAccentText}`} />
               <span>ورق فلو</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenDockMenu(null);
+                setAddPopupOpen(false);
+                setQuickJumpOpen(true);
+              }}
+              className={`px-3.5 py-2 border shadow-sm font-display text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${noirShellRadius} ${surfaceClass} ${
+                isNoir
+                  ? 'text-[#ECE7DC] hover:border-[#E56320]/70'
+                  : 'text-[#F5E6CE] hover:border-[#C9A356]/70'
+              }`}
+              title="قائمة العناصر الموجودة للانتقال السريع"
+            >
+              <LayoutGrid className={`w-3.5 h-3.5 shrink-0 ${noirAccentText}`} />
+              <span>العناصر</span>
             </button>
 
             {(cameraPreset === 'calendar' || folioOpen) && (
@@ -2818,6 +2857,16 @@ export default function App() {
       })()}
 
       {/* «ورق فلو» — PAPER-TO-PROJECT & EVENT HIERARCHY FLOW WINDOW */}
+      {quickJumpOpen && (
+        <QuickJumpPanel
+          books={sahifa.state.books}
+          items={sahifa.state.ephemeraItems}
+          snapshot={(key) => canvasBridgeRef.current?.snapshotElement(key) ?? null}
+          onJump={jumpTo}
+          onClose={() => setQuickJumpOpen(false)}
+        />
+      )}
+
       {book2D && (
         <Book2DView
           bookId={book2D.bookId}
