@@ -181,22 +181,28 @@ export class PureTexelCanvasSlot {
     viewportW: number,
     viewportH: number,
     isIPadOrMobile: boolean,
-    targetMaterial: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial
+    targetMaterial: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+    uncapped = false
   ): boolean {
     const projected = computeProjectedScreenSize(mesh, camera, viewportW, viewportH);
     if (projected.width < 24 && projected.height < 24) return false;
 
-    const maxW = isIPadOrMobile ? this.maxWMobile : this.maxWDesktop;
-    // Match 2x screen pixels along dominant axis while strictly preserving original physical aspect ratio
-    const desiredFromW = projected.width * 2;
-    const desiredFromH = projected.height * 2 * this.aspect;
+    const maxW = uncapped
+      ? 4096
+      : isIPadOrMobile
+        ? this.maxWMobile
+        : this.maxWDesktop;
+    const multiplier = uncapped ? 2.6 : 2.0;
+    // Match 2x+ screen pixels along dominant axis while strictly preserving original physical aspect ratio
+    const desiredFromW = projected.width * multiplier;
+    const desiredFromH = projected.height * multiplier * this.aspect;
     const desiredW = Math.max(
       this.minW,
       Math.min(maxW, Math.round(Math.max(desiredFromW, desiredFromH)))
     );
 
     const ratioDelta = Math.abs(desiredW - this.currentW) / Math.max(1, this.currentW);
-    if (ratioDelta < 0.18) return false;
+    if (ratioDelta < 0.14) return false;
 
     const nextW = desiredW;
     const nextH = Math.max(16, Math.round(nextW / this.aspect));

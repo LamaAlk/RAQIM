@@ -45,9 +45,9 @@ jobs:
         run: |
           cd apps/sahifa-gai
           bun install
-          # her source stays exactly as she exported it; only this build's copy points the nine public
-          # textures under the site's sub-folder (a root '/' on GitHub Pages is outside /RAQIM/)
-          sed -i "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#" src/scene/sahifaTextures.ts
+          # her source stays exactly as she exported it; only this build's copy points her public
+          # pictures under the site's sub-folder (a root '/' on GitHub Pages is outside /RAQIM/)
+          grep -rlZ "'/assets/aistudio/" src | xargs -0 -r sed -i "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#g"
           npx vite build --base=/RAQIM/sahifa-gai/ --outDir ../../dist/sahifa-gai --emptyOutDir
       - name: Tag this publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

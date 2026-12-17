@@ -5,7 +5,7 @@
   --font-display: "Alexandria", system-ui, sans-serif;
   --font-body: "Tajawal", system-ui, sans-serif;
   --font-serif-ar: "Amiri", serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: "Courier Prime", "IBM Plex Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -108,6 +108,26 @@
 
 .pb-safe {
   padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+/* Noir Detective Optical Viewfinder Frame & Subtle 35mm Halftone Grain (zero backdrop-filter!) */
+.noir-viewfinder-vignette {
+  background: radial-gradient(
+    ellipse 78% 72% at 50% 48%,
+    rgba(11, 11, 12, 0) 56%,
+    rgba(11, 11, 12, 0.34) 84%,
+    rgba(6, 6, 8, 0.72) 100%
+  );
+}
+
+.noir-scan-texture {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(220, 215, 201, 0.018) 0px,
+    rgba(220, 215, 201, 0.018) 1px,
+    transparent 1px,
+    transparent 4px
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {

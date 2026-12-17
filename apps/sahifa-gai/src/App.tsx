@@ -6,50 +6,92 @@ import {
   BookOpen,
   Calendar,
   Camera,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   CornerUpLeft,
   Eye,
+  FileText,
+  Film,
   FoldHorizontal,
+  FolderOpen,
   GripVertical,
+  Image as ImageIcon,
   LampDesk,
-  ScanSearch,
   LayoutGrid,
+  Library,
   Loader2,
+  Magnet,
+  Maximize2,
   Moon,
+  PenTool,
   Pin,
   Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  StickyNote,
   Sun,
   Sunset,
+  Workflow,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useSahifaState } from './hooks/useSahifaState';
-import { DESK_WOOD_PALETTE, MAX_DESK_BOOKS, getTodayIso } from './data/sahifaData';
+import {
+  DESK_WOOD_PALETTE,
+  MAX_DESK_BOOKS,
+  createDefaultPaperFolioState,
+  createDefaultWaraqFlowState,
+  getTodayIso,
+} from './data/sahifaData';
+import {
+  EPHEMERA_CATALOG,
+  type EphemeraAssetDef,
+  type EphemeraCategory,
+} from './data/ephemeraCatalog';
+import {
+  getDetectedScreenCount,
+  getProceduralPreviewDataUrl,
+} from './scene/ephemeraEngine';
 import type {
   CameraPresetId,
+  CameraProximityLevel,
   CoverMaterial,
   DeskWoodTone,
   JournalLayoutType,
   JournalLeatherSkin,
   JournalSizeCode,
   PlanAccentColor,
+  RenderQualityPreset,
   SahifaBook,
+  StudioEphemeraHostType,
   StudioLightingPreset,
 } from './types/sahifa';
 import {
   Sahifa3DCanvas,
+  isFrontBoardEditCamera,
   type DeskBookDragState,
   type PageFlipRequest,
   type SahifaCanvasBridge,
   type SheetStatusEvent,
 } from './components/Sahifa3DCanvas';
-import type { ClickZone, InteractiveMeta } from './scene/sahifaSceneBuilder';
-import { LiteBookGenerator } from './components/LiteBookGenerator';
-import { FahesPanel } from './components/FahesPanel';
-import { AddCategoryBody, ADD_CATEGORIES, type AddCategory } from './components/AddCategoryBody';
-import { NOTE_ASSETS, noteUrl, slotsUrl, assetCategory, loadDeskNotes, saveDeskNotes, placeNewNote, loadSlotPhoto, storeSlotPhoto, dropSlotPhoto, type DeskNote } from './data/deskNotes';
+import { EphemeraInspector } from './components/EphemeraInspector';
+import {
+  Board2DEditOverlay,
+  type Board2DScreenRect,
+} from './components/Board2DEditOverlay';
+import { PaperFolio2DOverlay } from './components/PaperFolio2DOverlay';
+import { QuickSceneNavBar, type QuickSceneZoneId } from './components/QuickSceneNavBar';
+import { WaraqFlowModal } from './components/WaraqFlowModal';
+import type {
+  ClickZone,
+  EphemeraSurfaceHit,
+  InteractiveMeta,
+} from './scene/sahifaSceneBuilder';
 import {
   exportBrownBinderZip,
   exportSingleLeatherBookZip,
@@ -61,9 +103,16 @@ const CAMERA_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'overview', label: 'المشهد', icon: Eye },
-  { id: 'topdown', label: 'علوي', icon: LayoutGrid },
+  { id: 'topdown', label: 'علوي (عين الطائر)', icon: LayoutGrid },
+  { id: 'front', label: 'أمامي نقي', icon: Square },
+  { id: 'editorial', label: 'التحريري', icon: Maximize2 },
+  { id: 'board2d', label: 'تحرير 2D للوح الجداري', icon: PenTool },
+  { id: 'folio2d', label: 'ملف الورق (منظور أمامي)', icon: FolderOpen },
   { id: 'notebook', label: 'الدفتر البني', icon: BookOpen },
-  { id: 'calendar', label: 'ملف التقويم', icon: Calendar },
+  { id: 'calendar', label: 'ملف الورق 3D', icon: Calendar },
+  { id: 'deskRight', label: 'طاولة جزء يمين', icon: LayoutGrid },
+  { id: 'deskLeft', label: 'طاولة جزء يسار', icon: LayoutGrid },
+  { id: 'shelves', label: 'رفّي الكتب', icon: Library },
   { id: 'bookshelf', label: 'الكتب', icon: BookCopy },
   { id: 'board', label: 'اللوح', icon: Pin },
   { id: 'lamp', label: 'المصباح', icon: LampDesk },
@@ -74,16 +123,32 @@ const LIGHTING_OPTIONS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'morning', label: 'صباح', icon: Sun },
-  { id: 'golden', label: 'عصر', icon: Sunset },
-  { id: 'evening', label: 'مساء', icon: Moon },
+  { id: 'noir', label: 'عاتم للغاية', icon: Film },
+  { id: 'evening', label: 'خافت دافئ', icon: Moon },
+  { id: 'golden', label: 'مضيء قليلاً', icon: Sunset },
+  { id: 'morning', label: 'ضوء ناعم', icon: Sun },
 ];
 
-const LENS_OPTIONS: { fov: number; label: string }[] = [
-  { fov: 30, label: '30mm' },
-  { fov: 38, label: '38mm' },
-  { fov: 48, label: '48mm' },
+const LENS_OPTIONS: { fov: number; label: string; title: string }[] = [
+  {
+    fov: 14,
+    label: 'فل سكرين',
+    title: 'زاوية حادة (14°): ملء الشاشة رأسياً أو أمامياً بالكامل حسب موضع العنصر',
+  },
+  { fov: 30, label: '30mm', title: 'عدسة مقرّبة 30mm' },
+  { fov: 38, label: '38mm', title: 'عدسة قياسية 38mm' },
+  { fov: 48, label: '48mm', title: 'عدسة واسعة 48mm' },
 ];
+
+const QUALITY_OPTIONS: { id: RenderQualityPreset; label: string; title: string }[] = [
+  { id: 'fast', label: 'سريع', title: 'أولوية السرعة وسلاسة الإطارات' },
+  { id: 'balanced', label: 'متوازن', title: 'توازن بين الأداء وجودة الإضاءة والظلال' },
+  { id: 'cinematic', label: 'سينمائي', title: 'أعلى دقة للظلال والتظليل المحيطي GTAO وجودة 2x' },
+];
+
+const BOARD_PAGE_LABELS = ['فلين', 'بيضاء سادة', 'مربعات', 'نقط', 'ورق كاملة'] as const;
+
+type DockMenuId = 'camera' | 'books' | 'lighting' | 'studio';
 
 const LAYOUT_OPTIONS: {
   id: JournalLayoutType;
@@ -160,6 +225,50 @@ function isPointInsideElement(el: HTMLElement | null, x: number, y: number, pad 
   return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
 }
 
+type AddDrawerTab = 'books' | EphemeraCategory;
+
+const ADD_DRAWER_TABS: {
+  id: AddDrawerTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'books', label: 'دفتر', icon: BookCopy },
+  { id: 'paper', label: 'ورق', icon: FileText },
+  { id: 'notes', label: 'ملاحظات', icon: StickyNote },
+  { id: 'stickers', label: 'ستكر', icon: Sparkles },
+  { id: 'photos', label: 'صور', icon: ImageIcon },
+];
+
+const PLACEMENT_TARGETS: { id: StudioEphemeraHostType; label: string }[] = [
+  { id: 'board', label: 'السبورة' },
+  { id: 'book_cover', label: 'غلاف الدفتر' },
+  { id: 'book_page', label: 'ورقة الدفتر' },
+  { id: 'desk', label: 'الطاولة' },
+];
+
+function formatHostHitLabel(hit: EphemeraSurfaceHit | null, books: SahifaBook[]): string {
+  if (!hit) return 'اسحب نحو السبورة أو الدفتر أو الطاولة';
+  switch (hit.hostType) {
+    case 'board':
+      return 'السبورة الجدارية';
+    case 'book_cover': {
+      const b = books.find((bk) => bk.id === hit.hostBookId);
+      return `غلاف «${b?.name || 'الدفتر'}»`;
+    }
+    case 'book_page': {
+      const b = books.find((bk) => bk.id === hit.hostBookId);
+      return `ورقة «${b?.name || 'الدفتر'}»`;
+    }
+    case 'binder_cover':
+      return 'غلاف الدفتر البني';
+    case 'binder_page':
+      return 'ورقة الدفتر البني';
+    case 'desk':
+    default:
+      return 'سطح الطاولة';
+  }
+}
+
 export default function App() {
   const sahifa = useSahifaState();
   const todayIso = getTodayIso();
@@ -171,9 +280,7 @@ export default function App() {
 
   // Studio Camera, Open-Desk Rig & Material State
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('overview');
-  const [lightEditorOpen, setLightEditorOpen] = useState(false);
-  const [liteGenOpen, setLiteGenOpen] = useState(false);   // مولد الكتب للزوار
-  const [fahesOpen, setFahesOpen] = useState(false);   // الفاحص
+  const [cameraProximity, setCameraProximity] = useState<CameraProximityLevel>(2);
   const [cameraRequestNonce, setCameraRequestNonce] = useState(0);
   const [lensFov, setLensFov] = useState<number>(38);
   const [activeBookId, setActiveBookId] = useState<string>(
@@ -183,6 +290,9 @@ export default function App() {
   const [binderFolded, setBinderFolded] = useState(false);
   const [stationBookId, setStationBookId] = useState<string | null>(null);
   const [focusedFlipTarget, setFocusedFlipTarget] = useState<'binder' | string>('binder');
+  const [editorialFocusTarget, setEditorialFocusTarget] = useState<
+    'binder' | 'calendar' | 'board' | string
+  >('binder');
   const [sheetStatus, setSheetStatus] = useState<{ sheet: number; total: number; label: string }>({
     sheet: 1,
     total: 100,
@@ -194,14 +304,19 @@ export default function App() {
     target: 'binder',
   });
   const [hoveredMeta, setHoveredMeta] = useState<InteractiveMeta | null>(null);
+  const [board2DRect, setBoard2DRect] = useState<Board2DScreenRect | null>(null);
   const [dockOpen, setDockOpen] = useState(true);
+  const [openDockMenu, setOpenDockMenu] = useState<DockMenuId | null>(null);
 
-  // «إضافة» Popup State (Library Drag-and-Drop + Craft New Book + Standalone Book Export)
+  // «إضافة» Popup State (Exact 5 tabs: دفتر · ورق · ملاحظات · ستكر · صور)
   const [addPopupOpen, setAddPopupOpen] = useState(false);
-  const [addPopupTab, setAddPopupTab] = useState<'shelf' | 'craft'>('shelf');
-  const [addCategory, setAddCategory] = useState<AddCategory>('book');
-  const [deskNotes, setDeskNotes] = useState<DeskNote[]>(loadDeskNotes);
-  const [selectedDeskItem, setSelectedDeskItem] = useState<string | null>(null);
+  const [addDrawerTab, setAddDrawerTab] = useState<AddDrawerTab>('books');
+  const [bookSubTab, setBookSubTab] = useState<'shelf' | 'craft'>('shelf');
+  const [ephemeraTargetHost, setEphemeraTargetHost] = useState<StudioEphemeraHostType>('board');
+  const [selectedEphemeraId, setSelectedEphemeraId] = useState<string | null>(null);
+  const [detectedScreenCounts, setDetectedScreenCounts] = useState<Record<string, number>>({});
+  const [lightStudioOpen, setLightStudioOpen] = useState(false);
+  const [waraqFlowOpen, setWaraqFlowOpen] = useState(false);
   const [newBookName, setNewBookName] = useState('');
   const [newBookLayout, setNewBookLayout] = useState<JournalLayoutType>('trifold_wrap');
   const [newBookSize, setNewBookSize] = useState<JournalSizeCode>('A6');
@@ -210,24 +325,10 @@ export default function App() {
 
   // Bidirectional Drag-and-Drop Refs & Live Drag Overlays
   const canvasBridgeRef = useRef<SahifaCanvasBridge | null>(null);
-  // the paper notes on the desk: kept in this browser and handed to the scene whenever they change
-  useEffect(() => {
-    saveDeskNotes(deskNotes);
-    const assets = new Map(NOTE_ASSETS.map((a) => [a.id, a]));
-    canvasBridgeRef.current?.setDeskNotes?.(
-      deskNotes.flatMap((n) => {
-        const a = assets.get(n.asset);
-        if (!a) return [];
-        return [{
-          ...n, url: noteUrl(a), width: a.width,
-          ...(a.slots ? { slotsUrl: slotsUrl(a), slots: a.slots, photos: a.slots.map((_, i) => { const k = n.photos?.[i]; return k ? loadSlotPhoto(k) : null; }) } : {}),
-        }];
-      })
-    );
-  }, [deskNotes]);
   const addPopupRef = useRef<HTMLDivElement | null>(null);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const returnDropZoneRef = useRef<HTMLDivElement | null>(null);
+  const dockContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [deskBookDrag, setDeskBookDrag] = useState<DeskBookDragState>({
     active: false,
@@ -241,6 +342,13 @@ export default function App() {
     clientX: number;
     clientY: number;
     overDesk: boolean;
+  } | null>(null);
+
+  const [ephemeraDrag, setEphemeraDrag] = useState<{
+    asset: EphemeraAssetDef;
+    clientX: number;
+    clientY: number;
+    hit: EphemeraSurfaceHit | null;
   } | null>(null);
 
   const deskBookSet = useMemo(() => new Set(sahifa.state.deskBookIds), [sahifa.state.deskBookIds]);
@@ -267,6 +375,303 @@ export default function App() {
     );
   }, [activeBookId, deskBooks, sahifa.state.books]);
 
+  const selectedEphemeraItem = useMemo(
+    () =>
+      selectedEphemeraId
+        ? sahifa.state.ephemeraItems.find((it) => it.id === selectedEphemeraId) || null
+        : null,
+    [sahifa.state.ephemeraItems, selectedEphemeraId]
+  );
+
+  const catalogPreviews = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const asset of EPHEMERA_CATALOG) {
+      map[asset.id] = asset.src || getProceduralPreviewDataUrl(asset.id) || '';
+    }
+    return map;
+  }, []);
+
+  const handleEphemeraScreensDetected = useCallback((assetId: string, count: number) => {
+    setDetectedScreenCounts((prev) =>
+      prev[assetId] === count ? prev : { ...prev, [assetId]: count }
+    );
+  }, []);
+
+  const focusCamera = useCallback((preset: CameraPresetId) => {
+    setCameraPreset(preset);
+    setCameraRequestNonce((n) => n + 1);
+    if (preset === 'calendar') {
+      setEditorialFocusTarget('calendar');
+    } else if (preset === 'notebook') {
+      setEditorialFocusTarget('binder');
+    } else if (preset === 'board') {
+      setEditorialFocusTarget('board');
+    } else if (preset === 'board2d' || preset === 'front') {
+      setEditorialFocusTarget('board');
+      setDockOpen(false);
+      setOpenDockMenu(null);
+      setLightStudioOpen(false);
+      setSelectedEphemeraId(null);
+      setAddPopupOpen(false);
+    } else if (preset === 'folio2d') {
+      setEditorialFocusTarget('calendar');
+      setFolioOpen(true);
+      setDockOpen(false);
+      setOpenDockMenu(null);
+      setLightStudioOpen(false);
+      setSelectedEphemeraId(null);
+      setAddPopupOpen(false);
+    } else if (preset === 'deskRight') {
+      setEditorialFocusTarget('calendar');
+    } else if (preset === 'deskLeft') {
+      setEditorialFocusTarget('binder');
+    } else if (preset === 'shelves') {
+      setEditorialFocusTarget('shelves');
+    } else if (preset === 'editorial') {
+      // Collapse bottom dock so the focused item fills the viewport with a clean 10px top margin!
+      setDockOpen(false);
+    } else if (
+      preset === 'overview' ||
+      preset === 'topdown' ||
+      preset === 'bookshelf' ||
+      preset === 'lamp'
+    ) {
+      setLensFov((prev) => (prev <= 18 ? 38 : prev));
+    }
+    if (preset === 'topdown' || preset === 'front') {
+      setCameraProximity(4);
+    } else if (preset === 'overview') {
+      setCameraProximity(2);
+    }
+  }, []);
+
+  const handleSelectQuickScene = useCallback(
+    (zone: QuickSceneZoneId) => {
+      setOpenDockMenu(null);
+      if (zone === 'board') {
+        setCameraProximity(4);
+      }
+      focusCamera(zone);
+    },
+    [focusCamera]
+  );
+
+  const handleSelectProximity = useCallback(
+    (level: CameraProximityLevel) => {
+      setCameraProximity(level);
+      if (level < 4 && (cameraPreset === 'board2d' || cameraPreset === 'front')) {
+        setCameraPreset('board');
+      }
+      setCameraRequestNonce((n) => n + 1);
+      if (level === 5) {
+        setDockOpen(false);
+        setOpenDockMenu(null);
+      }
+    },
+    [cameraPreset]
+  );
+
+  const handleCameraZoom = useCallback((direction: 'in' | 'out') => {
+    canvasBridgeRef.current?.zoomBy(direction === 'in' ? 0.78 : 1.28);
+  }, []);
+
+  const handleSelectLens = useCallback((fov: number) => {
+    setLensFov(fov);
+    setCameraRequestNonce((n) => n + 1);
+    if (fov <= 18) {
+      // Sharp full-screen mode: collapse bottom dock so the focused item fills the entire screen!
+      setDockOpen(false);
+    }
+  }, []);
+
+  const handleSelectEphemera = useCallback((id: string | null) => {
+    setSelectedEphemeraId(id);
+    if (id) {
+      setLightStudioOpen(false);
+    }
+  }, []);
+
+  const handleQuickAddEphemera = useCallback(
+    (asset: EphemeraAssetDef) => {
+      const targetBook = activeBook || deskBooks[0] || sahifa.state.books[0];
+      const hostType = ephemeraTargetHost;
+      const jitterU = (Math.random() - 0.5) * 0.24;
+      const jitterV = (Math.random() - 0.5) * 0.2;
+
+      let u = jitterU;
+      let v = jitterV;
+      let hostBookId: string | undefined;
+      let pageSide: 'left' | 'right' | undefined;
+      let sheetNumber: number | undefined;
+      let scale = 0.92;
+      let pinStyle = asset.defaultPin;
+
+      if (hostType === 'board') {
+        u = Math.max(-0.82, Math.min(0.82, jitterU * 2.2));
+        v = Math.max(-0.62, Math.min(0.62, jitterV * 2.0));
+        scale = 0.94;
+      } else if (hostType === 'book_cover') {
+        hostBookId = targetBook?.id;
+        u = jitterU * 0.6;
+        v = -0.05 + jitterV * 0.6;
+        scale = 0.85;
+        pinStyle = 'none';
+      } else if (hostType === 'book_page') {
+        hostBookId = targetBook?.id;
+        pageSide = 'right';
+        sheetNumber = targetBook
+          ? canvasBridgeRef.current?.getBookCurrentSheet(targetBook.id) ?? 1
+          : 1;
+        u = jitterU * 0.6;
+        v = jitterV * 0.6;
+        scale = 0.72;
+        pinStyle = 'none';
+      } else if (hostType === 'desk') {
+        u = 0.25 + jitterU * 1.4;
+        v = 0.85 + jitterV * 1.1;
+        scale = 0.88;
+        pinStyle = 'none';
+      }
+
+      const created = sahifa.addEphemeraItem({
+        assetId: asset.id,
+        label: asset.label,
+        hostType,
+        hostBookId,
+        pageSide,
+        sheetNumber,
+        boardPage: hostType === 'board' ? (sahifa.state.preferences.activeBoardPage ?? 1) : undefined,
+        u,
+        v,
+        scale,
+        rotation: (Math.random() - 0.5) * 0.08,
+        curlStrength: asset.defaultCurl,
+        pinStyle,
+        slotPhotos: {},
+      });
+
+      handleSelectEphemera(created.id);
+      if (hostType === 'board') {
+        focusCamera('board');
+      }
+      sahifa.showToast(`تمت إضافة «${asset.label}» — يمكنك سحبه لأي سطح`);
+    },
+    [activeBook, deskBooks, ephemeraTargetHost, focusCamera, handleSelectEphemera, sahifa]
+  );
+
+  // Drag any stationery / photo / note / paper / sticker straight from «إضافة» onto any 3D surface!
+  const startEphemeraCatalogDrag = useCallback(
+    (asset: EphemeraAssetDef, e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let dragging = false;
+      const magEnabled = sahifa.state.preferences.magneticSnapEnabled;
+
+      const onMove = (ev: PointerEvent) => {
+        const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+        if (!dragging && dist > 6) {
+          dragging = true;
+        }
+        if (!dragging) return;
+
+        const insidePopup = isPointInsideElement(addPopupRef.current, ev.clientX, ev.clientY, 0);
+        if (insidePopup) {
+          canvasBridgeRef.current?.clearMagneticPreview();
+          setEphemeraDrag({
+            asset,
+            clientX: ev.clientX,
+            clientY: ev.clientY,
+            hit: null,
+          });
+          return;
+        }
+
+        const hit =
+          canvasBridgeRef.current?.setMagneticPreviewAtClient(
+            ev.clientX,
+            ev.clientY,
+            magEnabled
+          ) ?? null;
+
+        setEphemeraDrag({
+          asset,
+          clientX: ev.clientX,
+          clientY: ev.clientY,
+          hit,
+        });
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        canvasBridgeRef.current?.clearMagneticPreview();
+        setEphemeraDrag(null);
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        const wasDragging = dragging;
+        cleanup();
+        if (!wasDragging) return;
+
+        const insidePopup = isPointInsideElement(addPopupRef.current, ev.clientX, ev.clientY, 0);
+        if (insidePopup) return;
+
+        const hit =
+          canvasBridgeRef.current?.pickEphemeraDropAtClient(
+            ev.clientX,
+            ev.clientY,
+            magEnabled
+          ) ?? null;
+        if (!hit) return;
+
+        const defaultScale =
+          hit.hostType === 'board'
+            ? 0.94
+            : hit.hostType === 'book_page' || hit.hostType === 'binder_page'
+              ? 0.72
+              : hit.hostType === 'book_cover' || hit.hostType === 'binder_cover'
+                ? 0.84
+                : 0.88;
+
+        const created = sahifa.addEphemeraItem({
+          assetId: asset.id,
+          label: asset.label,
+          hostType: hit.hostType,
+          hostBookId: hit.hostBookId,
+          pageSide: hit.pageSide,
+          sheetNumber: hit.sheetNumber,
+          boardPage:
+            hit.hostType === 'board'
+              ? (hit.boardPage ?? sahifa.state.preferences.activeBoardPage ?? 1)
+              : undefined,
+          u: hit.u,
+          v: hit.v,
+          scale: defaultScale,
+          rotation: hit.snappedRotation ?? 0,
+          curlStrength: asset.defaultCurl,
+          pinStyle: hit.hostType === 'board' ? asset.defaultPin : 'none',
+          slotPhotos: {},
+        });
+
+        handleSelectEphemera(created.id);
+        sahifa.showToast(
+          `تم تثبيت «${asset.label}» على ${formatHostHitLabel(hit, sahifa.state.books)}${hit.snapped ? ' (محاذاة مغناطيسية)' : ''}`
+        );
+      };
+
+      const onCancel = () => cleanup();
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    },
+    [handleSelectEphemera, sahifa]
+  );
+
   const deskDragOverReturnZone = useMemo(() => {
     if (!deskBookDrag.active || !deskBookDrag.bookId) return false;
     return (
@@ -275,11 +680,6 @@ export default function App() {
       isPointInsideElement(addButtonRef.current, deskBookDrag.clientX, deskBookDrag.clientY, 16)
     );
   }, [deskBookDrag]);
-
-  const focusCamera = useCallback((preset: CameraPresetId) => {
-    setCameraPreset(preset);
-    setCameraRequestNonce((n) => n + 1);
-  }, []);
 
   const triggerTargetPageFlip = useCallback(
     (direction: 1 | -1) => {
@@ -292,19 +692,54 @@ export default function App() {
     [focusedFlipTarget]
   );
 
-  // Keyboard shortcut: H to hide/show bottom studio dock
+  // Keyboard shortcut: H to hide/show bottom studio dock, Escape to close upward popovers
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDockMenu(null);
+        setWaraqFlowOpen(false);
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.key === 'h' || e.key === 'H' || e.key === 'ا') {
-        if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-          setDockOpen((v) => !v);
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === 'h' || e.key === 'H' || e.key === 'ا') {
+          setDockOpen((v) => {
+            if (v) setOpenDockMenu(null);
+            return !v;
+          });
+        } else if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          handleCameraZoom('in');
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          handleCameraZoom('out');
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleCameraZoom]);
+
+  // Dismiss any open upward dock menu when clicking outside the bottom studio bar
+  useEffect(() => {
+    if (!openDockMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const container = dockContainerRef.current;
+      if (container && !container.contains(e.target as Node)) {
+        setOpenDockMenu(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [openDockMenu]);
+
+  const toggleDockMenu = useCallback((id: DockMenuId) => {
+    setOpenDockMenu((prev) => {
+      const next = prev === id ? null : id;
+      if (next) setAddPopupOpen(false);
+      return next;
+    });
   }, []);
 
   // Pointer-event drag-and-drop from «إضافة» popup onto the 3D wooden desk!
@@ -424,10 +859,11 @@ export default function App() {
 
   const handleSelectLighting = useCallback(
     (preset: StudioLightingPreset) => {
+      const darkPreset = preset === 'evening' || preset === 'noir';
       sahifa.updatePreferences({
         lightingPreset: preset,
-        theme: preset === 'evening' ? 'dark' : 'light',
-        lampOn: preset === 'evening' ? true : sahifa.state.preferences.lampOn,
+        theme: darkPreset ? 'dark' : 'light',
+        lampOn: darkPreset ? true : sahifa.state.preferences.lampOn,
       });
     },
     [sahifa]
@@ -467,23 +903,98 @@ export default function App() {
       }
 
       if (meta.type === 'calendar') {
+        setEditorialFocusTarget('calendar');
         if (zone !== 'center') {
           setFolioOpen((v) => !v);
+        } else if (folioOpen) {
+          focusCamera('folio2d');
         }
         return;
       }
 
       if (meta.type === 'notebook') {
         setFocusedFlipTarget('binder');
+        setEditorialFocusTarget('binder');
+        return;
+      }
+
+      if (meta.type === 'board') {
+        setEditorialFocusTarget('board');
+        focusCamera('board2d');
+        return;
+      }
+
+      if (meta.type === 'wall_shelves') {
+        setEditorialFocusTarget('shelves');
         return;
       }
 
       if (meta.type === 'book' && meta.bookId) {
         setActiveBookId(meta.bookId);
         setFocusedFlipTarget(meta.bookId);
+        setEditorialFocusTarget(meta.bookId);
       }
     },
+    [focusCamera, folioOpen, sahifa]
+  );
+
+  const handleSelectBoardPage = useCallback(
+    (page: number) => {
+      sahifa.updatePreferences({ activeBoardPage: page });
+      const labels = ['الأساسي', 'الخطط', 'الملاحظات', 'الإلهام', 'حرة'];
+      const name = labels[page - 1] || `${page}`;
+      sahifa.showToast(
+        page === 1
+          ? 'عادت اللوحة الأساسية الفلينية'
+          : `نزلت لوحة ${page} (${name}) من الأعلى`
+      );
+    },
     [sahifa]
+  );
+
+  const handleJumpToWaraqBook = useCallback(
+    (bookId: string) => {
+      setActiveBookId(bookId);
+      setFocusedFlipTarget(bookId);
+      setEditorialFocusTarget(bookId);
+      if (sahifa.state.deskBookIds.includes(bookId)) {
+        focusCamera('deskLeft');
+      } else {
+        focusCamera('shelves');
+      }
+      const bk = sahifa.state.books.find((b) => b.id === bookId);
+      if (bk) sahifa.showToast(`تم الانتقال إلى دفتر «${bk.name}»`);
+    },
+    [focusCamera, sahifa]
+  );
+
+  const handleJumpToWaraqFolioSection = useCallback(
+    (sectionId?: string) => {
+      if (sectionId) {
+        sahifa.setPaperFolioSection(sectionId);
+      }
+      focusCamera('folio2d');
+    },
+    [focusCamera, sahifa]
+  );
+
+  const handleJumpToWaraqEphemera = useCallback(
+    (itemId: string) => {
+      const item = sahifa.state.ephemeraItems.find((e) => e.id === itemId);
+      if (!item) return;
+      handleSelectEphemera(item.id);
+      if (item.hostType === 'board') {
+        focusCamera('board');
+      } else if (item.hostType === 'binder_cover' || item.hostType === 'binder_page') {
+        focusCamera('notebook');
+      } else if (item.hostType === 'book_cover' || item.hostType === 'book_page') {
+        if (item.hostBookId) setActiveBookId(item.hostBookId);
+        focusCamera('deskLeft');
+      } else {
+        focusCamera('overview');
+      }
+    },
+    [focusCamera, handleSelectEphemera, sahifa.state.ephemeraItems]
   );
 
   const handleCreateLeatherJournal = useCallback(
@@ -512,26 +1023,45 @@ export default function App() {
       setActiveBookId(created.id);
       setFocusedFlipTarget(created.id);
       setNewBookName('');
-      setAddPopupTab('shelf');
+      setBookSubTab('shelf');
     },
     [newBookLayout, newBookName, newBookSize, newBookSkin, sahifa, todayIso]
   );
 
+  const isNoir = sahifa.state.preferences.lightingPreset === 'noir';
   const isEvening = sahifa.state.preferences.lightingPreset === 'evening';
 
-  // Solid warm espresso HUD surfaces (zero backdrop-filter over WebGL!)
-  const surfaceClass = isEvening
-    ? 'bg-[#171411]/94 text-[#F3EFE8] border-[#342D26]'
-    : 'bg-[#26201C]/94 text-[#F6F1E9] border-[#443A32]';
+  // Noir Detective Dossier palette ("The Last Statement"): Asphalt Black, Case File Ivory, Warning Amber, Blood Velvet
+  // vs Warm Studio Espresso palette in daylight/evening studio modes (zero backdrop-filter over WebGL!)
+  const surfaceClass = isNoir
+    ? 'bg-[#0C0C0E]/96 text-[#DCD7C9] border-[#2A2C30]'
+    : isEvening
+      ? 'bg-[#171411]/94 text-[#F3EFE8] border-[#342D26]'
+      : 'bg-[#26201C]/94 text-[#F6F1E9] border-[#443A32]';
 
-  const subtleBtnClass = isEvening
-    ? 'bg-[#221E1A] hover:bg-[#2E2822] text-[#EAE3D8] border-[#38312A]'
-    : 'bg-[#342C26] hover:bg-[#423830] text-[#F2ECE2] border-[#51453C]';
+  const subtleBtnClass = isNoir
+    ? 'bg-[#151518] hover:bg-[#1F2025] text-[#DCD7C9] border-[#2B2D32]'
+    : isEvening
+      ? 'bg-[#221E1A] hover:bg-[#2E2822] text-[#EAE3D8] border-[#38312A]'
+      : 'bg-[#342C26] hover:bg-[#423830] text-[#F2ECE2] border-[#51453C]';
+
+  const noirShellRadius = isNoir ? 'rounded-[4px]' : 'rounded-2xl';
+  const noirBtnRadius = isNoir ? 'rounded-[3px]' : 'rounded-xl';
+  const noirAccentBg = isNoir
+    ? 'bg-[#E56320] hover:bg-[#F0712E] text-[#0B0B0C]'
+    : 'bg-[#C9A356] hover:bg-[#D7B265] text-[#1A140B]';
+  const noirAccentText = isNoir ? 'text-[#E56320]' : 'text-[#D9B468]';
 
   const deskIsFull = deskBooks.length >= MAX_DESK_BOOKS;
+  const isBoardFrontEdit = isFrontBoardEditCamera(cameraPreset, cameraProximity);
 
   return (
-    <div dir="rtl" className="relative h-screen w-screen overflow-hidden select-none bg-[#161310]">
+    <div
+      dir="rtl"
+      className={`relative h-screen w-screen overflow-hidden select-none ${
+        isNoir ? 'bg-[#0B0B0C]' : 'bg-[#161310]'
+      }`}
+    >
       {/* FULL-VIEWPORT 3D SAHIFA STUDIO CANVAS */}
       <div className="absolute inset-0">
         {activeBook && (
@@ -542,64 +1072,139 @@ export default function App() {
             viewMonth={viewMonth}
             selectedDate={selectedDate}
             cameraPreset={cameraPreset}
+            cameraProximity={cameraProximity}
             cameraRequestNonce={cameraRequestNonce}
             folioOpen={folioOpen}
             binderFolded={binderFolded}
             stationBookId={stationBookId}
             pageFlipRequest={pageFlipRequest}
             lensFov={lensFov}
+            editorialFocusTarget={editorialFocusTarget}
+            selectedEphemeraId={selectedEphemeraId}
+            lightStudioOpen={lightStudioOpen}
             canvasBridgeRef={canvasBridgeRef}
             onInteract={handle3DInteract}
             onHoverChange={setHoveredMeta}
             onStationBookChange={(id) => {
               setStationBookId(id);
               setFocusedFlipTarget(id ?? 'binder');
+              setEditorialFocusTarget(id ?? 'binder');
             }}
             onSheetStatusChange={handleSheetStatusChange}
             onDeskBookDragChange={setDeskBookDrag}
             onDeskBookDropReturnCheck={handleDeskBookDropReturnCheck}
-            onDeskItemMoved={(id, x, z) => setDeskNotes((list) => {
-              const top = list.reduce((m, d) => Math.max(m, d.layer), -1);
-              return list.map((n) => (n.id === id ? { ...n, x, z, layer: n.layer === top ? n.layer : top + 1 } : n));
-            })}
-            onDeskItemSelect={(id) => {
-              const n = deskNotes.find((d) => d.id === id);
-              const a = n && NOTE_ASSETS.find((x) => x.id === n.asset);
-              if (!a) return;
-              setAddCategory(assetCategory(a));
-              setSelectedDeskItem(id);
-              setAddPopupOpen(true);
-            }}
+            onSelectEphemera={handleSelectEphemera}
+            onUpdateEphemera={sahifa.updateEphemeraItem}
+            onEphemeraScreensDetected={handleEphemeraScreensDetected}
+            onSelectBoardPage={handleSelectBoardPage}
+            onCloseLightStudio={() => setLightStudioOpen(false)}
+            onBoard2DRectChange={setBoard2DRect}
           />
         )}
       </div>
 
-      {fahesOpen && <FahesPanel onClose={() => setFahesOpen(false)} />}
-
-      {liteGenOpen && (
-        <LiteBookGenerator
-          books={sahifa.state.books}
-          skins={SKIN_OPTIONS}
-          onClose={() => setLiteGenOpen(false)}
-          onSave={(input) => {
-            const created = sahifa.createBook(input);
-            setActiveBookId(created.id);
-            setFocusedFlipTarget(created.id);
-            setLiteGenOpen(false);
+      {/* FRONT-VIEW 2D BOARD EDITING OVERLAY + SIDEBAR (brushes & 7 addition types on exact 7:6 board) */}
+      {isBoardFrontEdit && (
+        <Board2DEditOverlay
+          boardRect={board2DRect}
+          activeBoardPage={sahifa.state.preferences.activeBoardPage ?? 1}
+          cards={sahifa.state.wallCards}
+          threads={sahifa.state.wallThreads}
+          strokes={sahifa.state.wallStrokes || []}
+          isNoirTheme={isNoir}
+          onSelectBoardPage={handleSelectBoardPage}
+          onAddCard={sahifa.addWallCard}
+          onUpdateCard={sahifa.updateWallCard}
+          onDeleteCard={sahifa.deleteWallCard}
+          onToggleThread={sahifa.toggleWallThread}
+          onAddStroke={sahifa.addWallStroke}
+          onDeleteStroke={sahifa.deleteWallStroke}
+          onUndoStroke={sahifa.undoWallStroke}
+          onClearStrokes={sahifa.clearWallStrokesForPage}
+          onExit2DMode={() => {
+            setCameraProximity(2);
+            focusCamera('board');
+            setDockOpen(true);
           }}
         />
       )}
 
+      {/* DEAD-FLAT FRONTAL 2D PAPER FOLIO SPREAD OVERLAY */}
+      {cameraPreset === 'folio2d' && (
+        <PaperFolio2DOverlay
+          folio={sahifa.state.paperFolio || createDefaultPaperFolioState()}
+          onSelectSection={sahifa.setPaperFolioSection}
+          onUpdateSection={sahifa.updatePaperFolioSection}
+          onAddSheet={sahifa.addPaperFolioSheet}
+          onUpdateSheet={sahifa.updatePaperFolioSheet}
+          onDeleteSheet={sahifa.deletePaperFolioSheet}
+          onResetFolio={sahifa.resetPaperFolio}
+          onExit={() => {
+            focusCamera('calendar');
+            setDockOpen(true);
+          }}
+        />
+      )}
+
+      {/* NOIR DETECTIVE OPTICAL VIEWFINDER FRAME & SUBTLE 35MM FILM GRAIN OVERLAY (POINTER-EVENTS-NONE) */}
+      {isNoir && !isBoardFrontEdit && cameraPreset !== 'folio2d' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 noir-viewfinder-vignette noir-scan-texture"
+        >
+          <span className="absolute top-3 right-3 w-4 h-4 border-t border-r border-[#DCD7C9]/30" />
+          <span className="absolute top-3 left-3 w-4 h-4 border-t border-l border-[#DCD7C9]/30" />
+          <span className="absolute bottom-3 right-3 w-4 h-4 border-b border-r border-[#DCD7C9]/30" />
+          <span className="absolute bottom-3 left-3 w-4 h-4 border-b border-l border-[#DCD7C9]/30" />
+        </div>
+      )}
+
       {/* ULTRA-MINIMAL TOP BRAND + LIVE ZONE/TOAST + RETURN DROP ZONE WHILE DRAGGING A 3D BOOK */}
+      {!isBoardFrontEdit && cameraPreset !== 'folio2d' && (
       <header className="pointer-events-none fixed top-0 inset-x-0 z-20 p-3.5 sm:p-5 flex items-start justify-between gap-4">
         <div className="pointer-events-auto flex flex-col gap-1.5 items-start">
-          <button
-            type="button"
-            onClick={() => focusCamera('overview')}
-            className={`px-4 py-2 rounded-2xl border shadow-sm font-display text-sm sm:text-base font-bold tracking-tight text-[#F5E6CE] cursor-pointer whitespace-nowrap ${surfaceClass}`}
-          >
-            صحيفة رقيم
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => focusCamera('overview')}
+              className={`px-4 py-2 border shadow-sm font-display text-sm sm:text-base font-bold tracking-tight cursor-pointer whitespace-nowrap transition-colors ${noirShellRadius} ${surfaceClass} ${
+                isNoir
+                  ? 'text-[#ECE7DC] hover:border-[#E56320]/65'
+                  : 'text-[#F5E6CE]'
+              }`}
+            >
+              صحيفة رقيم
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenDockMenu(null);
+                setAddPopupOpen(false);
+                setWaraqFlowOpen(true);
+              }}
+              className={`px-3.5 py-2 border shadow-sm font-display text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${noirShellRadius} ${surfaceClass} ${
+                isNoir
+                  ? 'text-[#ECE7DC] hover:border-[#E56320]/70'
+                  : 'text-[#F5E6CE] hover:border-[#C9A356]/70'
+              }`}
+              title="فتح نافذة ورق فلو لربط الأوراق والعناصر المضافة بالمشاريع"
+            >
+              <Workflow className={`w-3.5 h-3.5 shrink-0 ${noirAccentText}`} />
+              <span>ورق فلو</span>
+            </button>
+
+            {(cameraPreset === 'calendar' || folioOpen) && (
+              <button
+                type="button"
+                onClick={() => focusCamera('folio2d')}
+                className={`px-3 py-2 border shadow-sm font-display text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${noirShellRadius} ${noirAccentBg} border-transparent`}
+              >
+                <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>المنظور الأمامي لملف الورق</span>
+              </button>
+            )}
+          </div>
 
           <AnimatePresence>
             {(sahifa.toast || hoveredMeta) && (
@@ -608,7 +1213,9 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14 }}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-medium shadow-xs ${surfaceClass}`}
+                className={`px-3 py-1.5 border text-xs font-medium shadow-xs ${noirBtnRadius} ${surfaceClass} ${
+                  isNoir ? 'border-[#E56320]/45 text-[#ECE7DC]' : ''
+                }`}
               >
                 {sahifa.toast || hoveredMeta?.label}
               </motion.div>
@@ -625,10 +1232,14 @@ export default function App() {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
               transition={{ duration: 0.14 }}
-              className={`pointer-events-auto px-4 py-3 rounded-2xl border-2 border-dashed text-xs font-display font-bold shadow-lg flex items-center gap-2 transition-colors ${
+              className={`pointer-events-auto px-4 py-3 border-2 border-dashed text-xs font-display font-bold shadow-lg flex items-center gap-2 transition-colors ${noirShellRadius} ${
                 deskDragOverReturnZone
-                  ? 'bg-[#C9A356] text-[#1A140B] border-[#F8E7C2]'
-                  : 'bg-[#26201C]/95 text-[#F5E6CE] border-[#C9A356]'
+                  ? isNoir
+                    ? 'bg-[#E56320] text-[#0B0B0C] border-[#F4EFE4]'
+                    : 'bg-[#C9A356] text-[#1A140B] border-[#F8E7C2]'
+                  : isNoir
+                    ? 'bg-[#0C0C0E]/96 text-[#ECE7DC] border-[#E56320]'
+                    : 'bg-[#26201C]/95 text-[#F5E6CE] border-[#C9A356]'
               }`}
             >
               <CornerUpLeft className="w-4 h-4 shrink-0" />
@@ -637,6 +1248,7 @@ export default function App() {
           )}
         </AnimatePresence>
       </header>
+      )}
 
       {/* SIDE POPUP WINDOW NAMED «إضافة» (MAX 3 ON DESK · BIDIRECTIONAL DRAG & DROP · STANDALONE EXPORT) */}
       <AnimatePresence>
@@ -647,29 +1259,36 @@ export default function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`fixed top-16 sm:top-20 right-3.5 sm:right-5 z-30 w-[calc(100vw-1.75rem)] max-w-[360px] max-h-[calc(100vh-12.5rem)] flex flex-col rounded-2xl border shadow-2xl overflow-hidden transition-colors ${surfaceClass} ${
+            className={`fixed top-16 sm:top-20 right-3.5 sm:right-5 z-30 w-[calc(100vw-1.75rem)] max-w-[360px] max-h-[calc(100vh-9.5rem)] flex flex-col border shadow-2xl overflow-hidden transition-colors ${noirShellRadius} ${surfaceClass} ${
               deskBookDrag.active
                 ? deskDragOverReturnZone
-                  ? 'ring-2 ring-[#F5D68E] border-[#F5D68E]'
-                  : 'ring-2 ring-[#C9A356]/70 border-[#C9A356]'
+                  ? isNoir
+                    ? 'ring-1 ring-[#E56320] border-[#E56320]'
+                    : 'ring-2 ring-[#F5D68E] border-[#F5D68E]'
+                  : isNoir
+                    ? 'ring-1 ring-[#E56320]/60 border-[#E56320]/70'
+                    : 'ring-2 ring-[#C9A356]/70 border-[#C9A356]'
                 : ''
             }`}
           >
             {/* Header */}
             <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <BookCopy className="w-4 h-4 text-[#D9B468] shrink-0" />
-                <h2 className="font-display text-sm font-bold text-[#F5E6CE] truncate">
+                <Plus className={`w-4 h-4 shrink-0 ${noirAccentText}`} />
+                <h2 className="font-display text-sm font-bold text-[#ECE7DC] truncate">
                   إضافة
                 </h2>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-[#1A1512] border border-[#443A32] text-[#E5BD7E]">
-                  {deskBooks.length}/{MAX_DESK_BOOKS} على الطاولة
+                <span className="text-[11px] font-mono tabular-nums text-[#8C9096]">
+                  ·{' '}
+                  {addDrawerTab === 'books'
+                    ? `${deskBooks.length}/${MAX_DESK_BOOKS} على الطاولة`
+                    : `${sahifa.state.ephemeraItems.length} بالمشهد`}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setAddPopupOpen(false)}
-                className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer shrink-0 ${subtleBtnClass}`}
+                className={`w-7 h-7 border flex items-center justify-center cursor-pointer shrink-0 ${noirBtnRadius} ${subtleBtnClass}`}
                 title="إغلاق"
               >
                 <X className="w-3.5 h-3.5" />
@@ -681,8 +1300,10 @@ export default function App() {
               <div
                 className={`px-4 py-2.5 text-xs font-display font-bold flex items-center justify-center gap-2 shrink-0 transition-colors ${
                   deskDragOverReturnZone
-                    ? 'bg-[#C9A356] text-[#1A140B]'
-                    : 'bg-[#C9A356]/20 text-[#F5E6CE] border-b border-[#C9A356]/40'
+                    ? noirAccentBg
+                    : isNoir
+                      ? 'bg-[#6B1D1D]/30 text-[#F0D5D5] border-b border-[#6B1D1D]'
+                      : 'bg-[#C9A356]/20 text-[#F5E6CE] border-b border-[#C9A356]/40'
                 }`}
               >
                 <CornerUpLeft className="w-4 h-4" />
@@ -690,99 +1311,67 @@ export default function App() {
               </div>
             )}
 
-            {/* Categories: دفتر / ورق / ملاحظات / ستكر / صور */}
-            <div className="px-3 pt-2.5 flex items-center gap-1 shrink-0">
-              {ADD_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setAddCategory(c.id)}
-                  className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
-                    addCategory === c.id ? 'bg-[#C9A356] text-[#1C160C]' : 'bg-white/[0.05] text-[#E8DCCB] hover:bg-white/[0.1]'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
+            {/* Exact 5 Tabs: دفتر · ورق · ملاحظات · ستكر · صور */}
+            <div className="px-2.5 pt-2.5 pb-2 grid grid-cols-5 gap-1 shrink-0 border-b border-white/10">
+              {ADD_DRAWER_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = addDrawerTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAddDrawerTab(tab.id)}
+                    className={`h-9 text-[11px] font-display font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${noirBtnRadius} ${
+                      active
+                        ? isNoir
+                          ? 'bg-[#E56320] text-[#0B0B0C]'
+                          : 'bg-[#C9A356] text-[#1C160C]'
+                        : `border ${subtleBtnClass}`
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="leading-none">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
-
-            {/* Tabs */}
-            {addCategory === 'book' && (
-            <div className="px-3 pt-2.5 pb-2 flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setAddPopupTab('shelf')}
-                className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
-                  addPopupTab === 'shelf'
-                    ? 'bg-[#C9A356] text-[#1C160C]'
-                    : `border ${subtleBtnClass}`
-                }`}
-              >
-                الكتب والتصدير ({sahifa.state.books.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddPopupTab('craft')}
-                className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
-                  addPopupTab === 'craft'
-                    ? 'bg-[#C9A356] text-[#1C160C]'
-                    : `border ${subtleBtnClass}`
-                }`}
-              >
-                صناعة دفتر جديد
-              </button>
-              <button
-                type="button"
-                onClick={() => setLiteGenOpen(true)}
-                className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors border ${subtleBtnClass}`}
-              >
-                توليد الكتب
-              </button>
-            </div>
-            )}
 
             {/* Scrollable Body */}
-            <div className={`px-3 pb-3 overflow-y-auto flex-1 flex flex-col gap-3 ${addCategory === 'book' ? '' : 'pt-3'}`}>
-              {addCategory !== 'book' ? (
-                <AddCategoryBody
-                  category={addCategory}
-                  deskNotes={deskNotes}
-                  selectedId={selectedDeskItem}
-                  onSelect={setSelectedDeskItem}
-                  onAdd={(assetId) => {
-                    const placed = placeNewNote(assetId, deskNotes);
-                    setDeskNotes((list) => [...list, placed]);
-                    if (placed.photos) setSelectedDeskItem(placed.id);
-                  }}
-                  onRemove={(id) => {
-                    deskNotes.find((n) => n.id === id)?.photos?.forEach((k) => k && dropSlotPhoto(k));
-                    setDeskNotes((list) => list.filter((n) => n.id !== id));
-                  }}
-                  onSetPhoto={async (id, slot, file) => {
-                    let key: string;
-                    try { key = await storeSlotPhoto(file); } catch { window.alert('مساحة التخزين في المتصفح ممتلئة'); return; }
-                    setDeskNotes((list) => list.map((n) => {
-                      if (n.id !== id) return n;
-                      const photos = [...(n.photos ?? [])];
-                      if (photos[slot]) dropSlotPhoto(photos[slot]!);
-                      photos[slot] = key;
-                      return { ...n, photos };
-                    }));
-                  }}
-                  onClearPhoto={(id, slot) => setDeskNotes((list) => list.map((n) => {
-                    if (n.id !== id || !n.photos?.[slot]) return n;
-                    dropSlotPhoto(n.photos[slot]!);
-                    const photos = [...n.photos];
-                    photos[slot] = null;
-                    return { ...n, photos };
-                  }))}
-                />
-              ) : addPopupTab === 'shelf' ? (
+            <div className="px-3 py-2.5 overflow-y-auto flex-1 flex flex-col gap-3">
+              {addDrawerTab === 'books' ? (
                 <>
-                  {/* Brief Bidirectional Drag Hint */}
-                  <p className="text-[11px] leading-relaxed text-[#C9BBA9] px-1">
-                    الحد الأقصى على الطاولة <strong className="text-[#F5E6CE]">٣ كتب</strong> لثبات الأداء. اسحب أي كتاب وأفلته على الطاولة، أو اسحب أي كتاب من الطاولة إلى هنا لإرجاعه.
-                  </p>
+                  {/* Sub-switcher inside «دفتر»: Shelf/Export vs Craft New Book */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBookSubTab('shelf')}
+                      className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
+                        bookSubTab === 'shelf'
+                          ? 'bg-[#9A6B2F] text-white'
+                          : `border ${subtleBtnClass}`
+                      }`}
+                    >
+                      الكتب والتصدير ({sahifa.state.books.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBookSubTab('craft')}
+                      className={`flex-1 h-8 rounded-xl text-xs font-display font-semibold cursor-pointer transition-colors ${
+                        bookSubTab === 'craft'
+                          ? 'bg-[#9A6B2F] text-white'
+                          : `border ${subtleBtnClass}`
+                      }`}
+                    >
+                      صناعة دفتر جديد
+                    </button>
+                  </div>
+
+                  {bookSubTab === 'shelf' ? (
+                    <>
+                      {/* Brief Bidirectional Drag Hint */}
+                      <p className="text-[11px] leading-relaxed text-[#C9BBA9] px-1">
+                        الحد الأقصى على الطاولة <strong className="text-[#F5E6CE]">٣ كتب</strong> لثبات الأداء. اسحب أي كتاب وأفلته على الطاولة، أو اسحب أي كتاب من الطاولة إلى هنا لإرجاعه.
+                      </p>
 
                   {/* Stored Library Books (Draggable onto 3D Desk) */}
                   <div className="flex flex-col gap-1.5">
@@ -947,7 +1536,7 @@ export default function App() {
                         />
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-[#F5EFE6] truncate">
-                            الدفتر البني الجلدي (٦ حلقات)
+                            الدفتر البني الجلدي (خياطة يدوية)
                           </div>
                           <div className="text-[10px] text-[#B8A996] truncate">
                             دفتر المكتب الأساسي · ١٠٠ ورقة
@@ -1063,11 +1652,167 @@ export default function App() {
                     {deskIsFull ? 'حفظ الدفتر في نافذة «إضافة»' : 'صناعة ووضع الدفتر على الطاولة'}
                   </button>
                 </form>
+                  )}
+                </>
+              ) : (
+                /* Ephemera Gallery Tabs: ورق · ملاحظات · ستكر · صور */
+                <>
+                  {/* Target Surface Selector + Magnetic Snap Toggle */}
+                  <div className="rounded-xl bg-[#1A1512] border border-[#3F352D] p-2.5 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#D9B468]">
+                        موضع الإضافة السريعة
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sahifa.updatePreferences({
+                            magneticSnapEnabled:
+                              !sahifa.state.preferences.magneticSnapEnabled,
+                          })
+                        }
+                        className={`h-6 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                          sahifa.state.preferences.magneticSnapEnabled
+                            ? 'bg-[#C9A356] text-[#1A140B]'
+                            : `border ${subtleBtnClass}`
+                        }`}
+                        title="المحاذاة المغناطيسية التلقائية عند السحب والإفلات"
+                      >
+                        <Magnet className="w-3 h-3" />
+                        <span>
+                          {sahifa.state.preferences.magneticSnapEnabled
+                            ? 'مغناطيسي: مفعّل'
+                            : 'مغناطيسي: إيقاف'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1">
+                      {PLACEMENT_TARGETS.map((t) => {
+                        const active = ephemeraTargetHost === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setEphemeraTargetHost(t.id)}
+                            className={`h-7 px-1 rounded-lg text-[10px] font-semibold cursor-pointer transition-colors truncate ${
+                              active
+                                ? 'bg-[#9A6B2F] text-white'
+                                : `border ${subtleBtnClass}`
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[10px] text-[#B8A996] leading-relaxed">
+                      اسحب أي بطاقة وأفلتها مباشرة فوق السبورة أو غلاف الدفتر أو الورق، أو اضغط عليها لإضافتها فوراً.
+                    </p>
+                  </div>
+
+                  {/* 2-Column Stationery / Photo Cards */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {EPHEMERA_CATALOG.filter((a) => a.category === addDrawerTab).map(
+                      (asset) => {
+                        const thumb = catalogPreviews[asset.id];
+                        const screens =
+                          detectedScreenCounts[asset.id] ?? asset.expectedScreens;
+                        return (
+                          <div
+                            key={asset.id}
+                            onPointerDown={(e) => {
+                              if ((e.target as HTMLElement).closest('button')) return;
+                              startEphemeraCatalogDrag(asset, e);
+                            }}
+                            className="group rounded-xl border border-[#473D34] bg-[#2D2621] hover:bg-[#372F28] hover:border-[#C9A356]/70 p-2 flex flex-col gap-1.5 cursor-grab active:cursor-grabbing transition-colors"
+                          >
+                            <div className="relative w-full aspect-[4/3] rounded-lg bg-[#1A1512] border border-white/10 overflow-hidden flex items-center justify-center p-1.5">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={asset.label}
+                                  draggable={false}
+                                  className="max-w-full max-h-full object-contain pointer-events-none select-none"
+                                />
+                              ) : null}
+                              {screens > 0 && (
+                                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#12100E]/90 border border-[#C9A356]/60 text-[9px] font-bold text-[#F5D68E]">
+                                  {screens === 1
+                                    ? 'شاشة ١'
+                                    : screens === 3
+                                      ? '٣ شاشات'
+                                      : `${screens} شاشات`}
+                                </span>
+                              )}
+                              {asset.writable && screens === 0 && (
+                                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#12100E]/90 border border-white/15 text-[9px] font-medium text-[#D8CFC2]">
+                                  كتابة
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-[#F5EFE6] truncate">
+                                {asset.label}
+                              </div>
+                              <div className="text-[9.5px] text-[#B8A996] truncate">
+                                {asset.subtitle}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAddEphemera(asset)}
+                              className="h-7 w-full rounded-lg bg-[#C9A356] hover:bg-[#D7B265] text-[#1A140B] text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>إضافة</span>
+                            </button>
+                          </div>
+                        );
+                      }
+                    )}
+                  </div>
+                </>
               )}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* FLOATING INSPECTOR FOR SELECTED 3D PHOTO / NOTE / PAPER / STICKER */}
+      {selectedEphemeraItem && !lightStudioOpen && (
+        <EphemeraInspector
+          item={selectedEphemeraItem}
+          books={sahifa.state.books}
+          deskBooks={deskBooks}
+          activeBookId={activeBook?.id || activeBookId}
+          screenCount={
+            detectedScreenCounts[selectedEphemeraItem.assetId] ??
+            getDetectedScreenCount(selectedEphemeraItem.assetId)
+          }
+          currentBinderSheet={canvasBridgeRef.current?.getCurrentBinderSheet() ?? 1}
+          getBookSheet={(bookId) =>
+            canvasBridgeRef.current?.getBookCurrentSheet(bookId) ?? 1
+          }
+          isEvening={isEvening}
+          isNoir={isNoir}
+          onUpdate={(patch) =>
+            sahifa.updateEphemeraItem(selectedEphemeraItem.id, patch)
+          }
+          onSetSlotPhoto={(slotIdx, dataUrl) =>
+            sahifa.setEphemeraSlotPhoto(selectedEphemeraItem.id, slotIdx, dataUrl)
+          }
+          onDelete={() => {
+            sahifa.deleteEphemeraItem(selectedEphemeraItem.id);
+            setSelectedEphemeraId(null);
+          }}
+          onClose={() => setSelectedEphemeraId(null)}
+          onNotify={sahifa.showToast}
+        />
+      )}
 
       {/* FLOATING DRAG GHOST WHEN DRAGGING A BOOK FROM «إضافة» TO THE 3D DESK */}
       {libraryDrag && (
@@ -1100,207 +1845,827 @@ export default function App() {
         </div>
       )}
 
-      {/* COLLAPSIBLE 3D STUDIO BAR (CAMERA · RIG · إضافة · LIGHTING · MATERIALS) */}
-      <div className="pointer-events-none fixed bottom-3 sm:bottom-4 inset-x-0 z-20 flex flex-col items-center px-3">
-        <button
-          type="button"
-          onClick={() => setDockOpen((v) => !v)}
-          className={`pointer-events-auto mb-1.5 px-3.5 py-1 rounded-full border text-[11px] font-display font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors ${surfaceClass}`}
+      {/* FLOATING DRAG GHOST WHEN DRAGGING STATIONERY / PHOTO / NOTE FROM «إضافة» TO ANY 3D SURFACE */}
+      {ephemeraDrag && (
+        <div
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2"
+          style={{ left: ephemeraDrag.clientX, top: ephemeraDrag.clientY }}
         >
-          {dockOpen ? (
-            <>
-              <ChevronDown className="w-3.5 h-3.5" />
-              <span>إخفاء شريط الكاميرا والخامات</span>
-            </>
-          ) : (
-            <>
-              <ChevronUp className="w-3.5 h-3.5" />
-              <span>الكاميرا والخامات</span>
-            </>
-          )}
-        </button>
+          <div
+            className={`px-3 py-2 rounded-xl border shadow-2xl flex items-center gap-2.5 ${
+              ephemeraDrag.hit
+                ? ephemeraDrag.hit.snapped
+                  ? 'bg-[#C9A356] text-[#1A140B] border-[#FFF3D1]'
+                  : 'bg-[#2E2620] text-[#F5EFE6] border-[#C9A356]'
+                : 'bg-[#26201C] text-[#F5EFE6] border-[#66584C]'
+            }`}
+          >
+            {catalogPreviews[ephemeraDrag.asset.id] && (
+              <img
+                src={catalogPreviews[ephemeraDrag.asset.id]}
+                alt={ephemeraDrag.asset.label}
+                className="w-7 h-7 rounded object-contain bg-black/20 shrink-0"
+              />
+            )}
+            <div className="flex flex-col">
+              <span className="text-xs font-display font-bold whitespace-nowrap">
+                {ephemeraDrag.asset.label}
+              </span>
+              <span className="text-[10px] opacity-85 whitespace-nowrap">
+                {formatHostHitLabel(ephemeraDrag.hit, sahifa.state.books)}
+                {ephemeraDrag.hit?.snapped ? ' · محاذاة مغناطيسية' : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
-        <AnimatePresence initial={false}>
-          {dockOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className={`pointer-events-auto w-full max-w-5xl rounded-2xl border shadow-lg px-3 py-2.5 flex flex-col gap-2 ${surfaceClass}`}
-            >
-              {/* Row 1: Camera Presets + Focal Length Lens Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 overflow-x-auto">
-                  {CAMERA_NAV.map((cam) => {
-                    const Icon = cam.icon;
-                    const active = cameraPreset === cam.id;
-                    return (
-                      <button
-                        key={cam.id}
-                        type="button"
-                        onClick={() => focusCamera(cam.id)}
-                        className={`h-8 px-2.5 sm:px-3 rounded-xl text-xs font-display font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                          active
-                            ? 'bg-[#C9A356] text-[#1C160C] font-semibold'
-                            : `border ${subtleBtnClass}`
+      {/* PRO STUDIO / NOIR DETECTIVE COMMAND BAR — SINGLE-ROW DOCK WITH UPWARD CASE-FILE DROPDOWN MENUS */}
+      {(() => {
+        const activeCamItem =
+          CAMERA_NAV.find((c) => c.id === cameraPreset) || CAMERA_NAV[0];
+        const ActiveCamIcon = activeCamItem.icon;
+        const activeLensItem =
+          LENS_OPTIONS.find((l) => l.fov === lensFov) || LENS_OPTIONS[2];
+        const activeLightingItem =
+          LIGHTING_OPTIONS.find(
+            (l) => l.id === sahifa.state.preferences.lightingPreset
+          ) || LIGHTING_OPTIONS[0];
+        const ActiveLightIcon = activeLightingItem.icon;
+        const activeQualityId =
+          sahifa.state.preferences.renderQuality || 'cinematic';
+        const activeQualityItem =
+          QUALITY_OPTIONS.find((q) => q.id === activeQualityId) ||
+          QUALITY_OPTIONS[2];
+        const activeWoodTone = sahifa.state.preferences.deskWoodTone;
+        const activeWoodPalette =
+          DESK_WOOD_PALETTE[activeWoodTone] || Object.values(DESK_WOOD_PALETTE)[0];
+        const activeBoardPage = sahifa.state.preferences.activeBoardPage ?? 1;
+        const lampActive = sahifa.state.preferences.lampOn || isEvening || isNoir;
+
+        const dockShellClass = isNoir
+          ? 'bg-[#0B0B0C]/96 text-[#DCD7C9] border-[#2A2C30]'
+          : isEvening
+            ? 'bg-[#14110E]/96 text-[#F4EFE8] border-[#312921]'
+            : 'bg-[#1B1714]/96 text-[#F6F1E9] border-[#3C332A]';
+        const popoverShellClass = isNoir
+          ? 'bg-[#0F0F12]/98 text-[#DCD7C9] border-[#2E3035]'
+          : isEvening
+            ? 'bg-[#16120F]/98 text-[#F4EFE8] border-[#393027]'
+            : 'bg-[#1D1815]/98 text-[#F6F1E9] border-[#453B31]';
+        const triggerIdleClass = isNoir
+          ? 'text-[#DCD7C9] hover:bg-[#191A1E] hover:text-[#F4EFE4] border-transparent'
+          : 'text-[#E9E0D3] hover:bg-[#2A231E] hover:text-[#FAF5EC] border-transparent';
+        const triggerOpenClass = isNoir
+          ? 'bg-[#1A1B1F] text-[#F4EFE4] border-[#E56320]/70 shadow-[inset_0_-1px_0_rgba(229,99,32,0.55)]'
+          : 'bg-[#2C241D] text-[#F7E5BF] border-[#C9A356]/55 shadow-[inset_0_1px_0_rgba(247,229,191,0.12)]';
+
+        const dockRadius = isNoir ? 'rounded-[4px]' : 'rounded-2xl';
+        const itemRadius = isNoir ? 'rounded-[3px]' : 'rounded-xl';
+        const segRadius = isNoir ? 'rounded-[2px]' : 'rounded-lg';
+        const accentIcon = isNoir ? 'text-[#E56320]' : 'text-[#D8B266]';
+        const accentHeading = isNoir ? 'text-[#E56320]' : 'text-[#D9B468]';
+        const mutedMeta = isNoir ? 'text-[#6E7277]' : 'text-[#9E9080]';
+        const dividerHairline = isNoir ? 'bg-[#2A2C30]' : 'bg-[#F5E6CE]/12';
+        const segmentTrack = isNoir
+          ? 'bg-[#080809] border-[#25272B]'
+          : 'bg-[#120F0D] border-[#2F2720]';
+        const activeCell = isNoir
+          ? 'bg-[#E56320] text-[#0B0B0C] border-[#F07838] font-semibold'
+          : 'bg-[#C9A356] text-[#1A140B] border-[#DFC07D] font-semibold';
+        const idleCell = isNoir
+          ? 'bg-[#15161A] hover:bg-[#1F2026] text-[#DCD7C9] border-[#2A2C31]'
+          : 'bg-[#241E1A] hover:bg-[#2F2722] text-[#EFE7DB] border-[#382F27]';
+        const activeSeg = isNoir
+          ? 'bg-[#E56320] text-[#0B0B0C] font-semibold'
+          : 'bg-[#C9A356] text-[#1A140B] font-semibold';
+        const idleSeg = isNoir
+          ? 'text-[#9A9FA6] hover:text-[#ECE7DC] hover:bg-[#18191D]'
+          : 'text-[#C8BBA9] hover:text-[#FAF5EC] hover:bg-[#241E1A]';
+
+        if (cameraPreset === 'folio2d') return null;
+
+        if (isBoardFrontEdit) {
+          return (
+            <div className="pointer-events-none fixed bottom-2.5 sm:bottom-3.5 inset-x-0 z-40 flex flex-col items-center px-3">
+              <QuickSceneNavBar
+                activePreset={cameraPreset}
+                proximity={cameraProximity}
+                isNoir={isNoir}
+                isEvening={isEvening}
+                onSelectScene={handleSelectQuickScene}
+                onSelectProximity={handleSelectProximity}
+              />
+            </div>
+          );
+        }
+
+        return (
+          <div
+            ref={dockContainerRef}
+            className="pointer-events-none fixed bottom-2.5 sm:bottom-3.5 inset-x-0 z-20 flex flex-col items-center gap-1.5 px-3"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {!dockOpen ? (
+                <motion.button
+                  key="dock-collapsed"
+                  type="button"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={() => setDockOpen(true)}
+                  title="إظهار شريط التحكم (H)"
+                  aria-label="إظهار شريط التحكم"
+                  className={`pointer-events-auto w-9 h-8 border shadow-[0_14px_34px_-10px_rgba(0,0,0,0.78)] flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${dockShellClass} ${
+                    isNoir ? 'hover:border-[#E56320]/65' : 'hover:border-[#C9A356]/55'
+                  }`}
+                >
+                  <ChevronUp className={`w-4 h-4 ${accentIcon}`} />
+                </motion.button>
+              ) : (
+                <motion.div
+                  key="dock-expanded"
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 14 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className={`pointer-events-auto relative max-w-full border px-1.5 py-1.5 shadow-[0_22px_48px_-14px_rgba(0,0,0,0.85)] flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 ${dockRadius} ${dockShellClass}`}
+                >
+                  {/* 1. CAMERA & LENS UPWARD MENU */}
+                  <div className="sm:relative">
+                    <button
+                      type="button"
+                      aria-expanded={openDockMenu === 'camera'}
+                      onClick={() => toggleDockMenu('camera')}
+                      title={`${activeCamItem.label} · ${activeLensItem.label}`}
+                      aria-label={`الكاميرا: ${activeCamItem.label}`}
+                      className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                        openDockMenu === 'camera' ? triggerOpenClass : triggerIdleClass
+                      }`}
+                    >
+                      <ActiveCamIcon className={`w-4 h-4 shrink-0 ${accentIcon}`} />
+                    </button>
+
+                    <AnimatePresence>
+                      {openDockMenu === 'camera' && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                          className={`absolute bottom-full mb-2.5 inset-x-0 sm:inset-x-auto sm:right-0 w-auto sm:w-[336px] border p-3 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.88)] z-30 ${dockRadius} ${popoverShellClass}`}
+                        >
+                          <div className="flex items-center justify-between px-1 pb-2">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              زوايا الكاميرا
+                            </span>
+                            <span className={`text-[10px] ${mutedMeta}`}>
+                              {activeCamItem.label}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {CAMERA_NAV.map((cam) => {
+                              const Icon = cam.icon;
+                              const active = cameraPreset === cam.id;
+                              return (
+                                <button
+                                  key={cam.id}
+                                  type="button"
+                                  onClick={() => {
+                                    focusCamera(cam.id);
+                                    setOpenDockMenu(null);
+                                  }}
+                                  className={`h-9 px-2.5 border text-xs font-display font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                    cam.id === 'board2d' || cam.id === 'folio2d' ? 'col-span-2' : ''
+                                  } ${itemRadius} ${
+                                    active ? activeCell : idleCell
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2 min-w-0 truncate">
+                                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">{cam.label}</span>
+                                  </span>
+                                  {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
+
+                          <div className="flex items-center justify-between px-1 pb-1.5">
+                            <span className={`text-[11px] font-display font-semibold flex items-center gap-1.5 ${accentHeading}`}>
+                              <ZoomIn className="w-3.5 h-3.5" />
+                              <span>التقريب والتبعيد</span>
+                            </span>
+                            <span className={`text-[10px] font-mono ${mutedMeta}`}>+ / −</span>
+                          </div>
+
+                          <div className={`grid grid-cols-2 gap-1 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            <button
+                              type="button"
+                              onClick={() => handleCameraZoom('in')}
+                              title="تكبير وتقريب الكاميرا (+)"
+                              className={`h-8 text-xs font-display font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${segRadius} ${idleSeg}`}
+                            >
+                              <ZoomIn className={`w-3.5 h-3.5 ${accentIcon}`} />
+                              <span>تكبير</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCameraZoom('out')}
+                              title="تصغير وتبعيد الكاميرا (−)"
+                              className={`h-8 text-xs font-display font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${segRadius} ${idleSeg}`}
+                            >
+                              <ZoomOut className={`w-3.5 h-3.5 ${accentIcon}`} />
+                              <span>تصغير</span>
+                            </button>
+                          </div>
+
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
+
+                          <div className="flex items-center justify-between px-1 pb-1.5">
+                            <span className={`text-[11px] font-display font-semibold flex items-center gap-1.5 ${accentHeading}`}>
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>العدسة والمنظور</span>
+                            </span>
+                            <span className={`text-[10px] font-mono ${mutedMeta}`}>
+                              {activeLensItem.label}
+                            </span>
+                          </div>
+
+                          <div className={`grid grid-cols-4 gap-1 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            {LENS_OPTIONS.map((lens) => {
+                              const active = lensFov === lens.fov;
+                              return (
+                                <button
+                                  key={lens.fov}
+                                  type="button"
+                                  title={lens.title}
+                                  onClick={() => handleSelectLens(lens.fov)}
+                                  className={`h-8 text-[11px] font-mono font-medium transition-colors cursor-pointer whitespace-nowrap ${segRadius} ${
+                                    active ? activeSeg : idleSeg
+                                  }`}
+                                >
+                                  {lens.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <p className={`mt-2 px-1 text-[10px] leading-relaxed ${mutedMeta}`}>
+                            {activeLensItem.title}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Quick One-Click Zoom In / Zoom Out Controls */}
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCameraZoom('in')}
+                      title="تكبير الكاميرا (+)"
+                      aria-label="تكبير الكاميرا"
+                      className={`w-8 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${triggerIdleClass}`}
+                    >
+                      <ZoomIn className={`w-3.5 h-3.5 ${accentIcon}`} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCameraZoom('out')}
+                      title="تصغير الكاميرا (−)"
+                      aria-label="تصغير الكاميرا"
+                      className={`w-8 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${triggerIdleClass}`}
+                    >
+                      <ZoomOut className={`w-3.5 h-3.5 ${accentIcon}`} />
+                    </button>
+                  </div>
+
+                  <span className={`w-px h-5 shrink-0 ${dividerHairline}`} />
+
+                  {/* 2. BOOKS, PAGES & WALL BOARD UPWARD MENU */}
+                  <div className="sm:relative">
+                    <button
+                      type="button"
+                      aria-expanded={openDockMenu === 'books'}
+                      onClick={() => toggleDockMenu('books')}
+                      title={`الدفاتر واللوح (${sheetStatus.sheet}/${sheetStatus.total})`}
+                      aria-label="الدفاتر واللوح"
+                      className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                        openDockMenu === 'books' ? triggerOpenClass : triggerIdleClass
+                      }`}
+                    >
+                      <BookOpen className={`w-4 h-4 shrink-0 ${accentIcon}`} />
+                    </button>
+
+                    <AnimatePresence>
+                      {openDockMenu === 'books' && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                          className={`absolute bottom-full mb-2.5 inset-x-0 sm:inset-x-auto sm:right-0 w-auto sm:w-[316px] border p-3 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.88)] z-30 ${dockRadius} ${popoverShellClass}`}
+                        >
+                          {/* Sheet Turning Controls */}
+                          <div className="flex items-center justify-between px-1 pb-2">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              تقليب الأوراق
+                            </span>
+                            <span className={`text-[10px] truncate max-w-[150px] ${mutedMeta}`}>
+                              {sheetStatus.label}
+                            </span>
+                          </div>
+
+                          <div className={`flex items-center gap-1.5 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            <button
+                              type="button"
+                              onClick={() => triggerTargetPageFlip(1)}
+                              title="تقليب الورقة التالية"
+                              className={`flex-1 h-8 px-2.5 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${segRadius} ${
+                                isNoir
+                                  ? 'bg-[#16171B] hover:bg-[#22242A] text-[#ECE7DC]'
+                                  : 'bg-[#241E1A] hover:bg-[#312922] text-[#F5EFE6]'
+                              }`}
+                            >
+                              <ChevronRight className={`w-3.5 h-3.5 ${accentIcon}`} />
+                              <span>التالية</span>
+                            </button>
+                            <div className="px-2.5 text-center font-mono tabular-nums">
+                              <span className="text-xs font-bold text-[#ECE7DC]">
+                                {sheetStatus.sheet}
+                              </span>
+                              <span className={`text-[10px] ${mutedMeta}`}>
+                                /{sheetStatus.total}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => triggerTargetPageFlip(-1)}
+                              title="الورقة السابقة / إغلاق"
+                              className={`flex-1 h-8 px-2.5 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${segRadius} ${
+                                isNoir
+                                  ? 'bg-[#16171B] hover:bg-[#22242A] text-[#ECE7DC]'
+                                  : 'bg-[#241E1A] hover:bg-[#312922] text-[#F5EFE6]'
+                              }`}
+                            >
+                              <span>السابقة</span>
+                              <ChevronLeft className={`w-3.5 h-3.5 ${accentIcon}`} />
+                            </button>
+                          </div>
+
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
+
+                          {/* Physical Rig Toggles */}
+                          <div className="px-1 pb-1.5">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              التحكم بالدفاتر والملفات
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBinderFolded((v) => !v);
+                                setFocusedFlipTarget('binder');
+                              }}
+                              className={`h-9 px-3 border text-xs font-medium flex items-center justify-between cursor-pointer transition-colors ${itemRadius} ${idleCell}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <FoldHorizontal className={`w-3.5 h-3.5 ${accentIcon}`} />
+                                <span>
+                                  {binderFolded ? 'فتح الدفتر البني' : 'طي الدفتر البني'}
+                                </span>
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold ${
+                                  binderFolded ? mutedMeta : accentHeading
+                                }`}
+                              >
+                                {binderFolded ? 'مطوي' : 'مفتوح'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setFolioOpen((v) => !v)}
+                              className={`h-9 px-3 border text-xs font-medium flex items-center justify-between cursor-pointer transition-colors ${itemRadius} ${idleCell}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <Calendar className={`w-3.5 h-3.5 ${accentIcon}`} />
+                                <span>{folioOpen ? 'إغلاق ملف الورق' : 'فتح ملف الورق'}</span>
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold ${
+                                  folioOpen ? accentHeading : mutedMeta
+                                }`}
+                              >
+                                {folioOpen ? 'مفتوح' : 'مغلق'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => focusCamera('folio2d')}
+                              className={`h-9 px-3 border text-xs font-display font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${itemRadius} ${activeCell}`}
+                            >
+                              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                              <span>المنظور الأمامي لملف الورق</span>
+                            </button>
+                          </div>
+
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
+
+                          {/* Pull-down Wall Board Pages */}
+                          <div className="flex items-center justify-between px-1 pb-1.5">
+                            <span className={`text-[11px] font-display font-semibold flex items-center gap-1.5 ${accentHeading}`}>
+                              <Pin className="w-3.5 h-3.5" />
+                              <span>صفحات اللوحة الجدارية</span>
+                            </span>
+                            <span className={`text-[10px] ${mutedMeta}`}>
+                              {BOARD_PAGE_LABELS[activeBoardPage - 1] || activeBoardPage}
+                            </span>
+                          </div>
+
+                          <div className={`grid grid-cols-5 gap-1 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            {BOARD_PAGE_LABELS.map((label, idx) => {
+                              const pageNum = idx + 1;
+                              const active = activeBoardPage === pageNum;
+                              return (
+                                <button
+                                  key={pageNum}
+                                  type="button"
+                                  title={`لوحة ${pageNum} — ${label}`}
+                                  onClick={() => handleSelectBoardPage(pageNum)}
+                                  className={`h-8 text-xs font-mono font-bold transition-colors cursor-pointer px-1 ${segRadius} ${
+                                    active ? activeSeg : idleSeg
+                                  }`}
+                                >
+                                  {pageNum}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => focusCamera('board2d')}
+                            className={`mt-2 w-full h-9 px-3 border text-xs font-display font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${itemRadius} ${activeCell}`}
+                          >
+                            <PenTool className="w-3.5 h-3.5 shrink-0" />
+                            <span>وضع التحرير 2D المسطّح للوح الجداري</span>
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <span className={`w-px h-5 shrink-0 ${dividerHairline}`} />
+
+                  {/* 3. LIGHTING, NOIR STYLE & LAMP UPWARD MENU */}
+                  <div className="sm:relative">
+                    <button
+                      type="button"
+                      aria-expanded={openDockMenu === 'lighting'}
+                      onClick={() => toggleDockMenu('lighting')}
+                      title={`الإضاءة: ${activeLightingItem.label}`}
+                      aria-label={`الإضاءة: ${activeLightingItem.label}`}
+                      className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                        openDockMenu === 'lighting' || lightStudioOpen
+                          ? triggerOpenClass
+                          : triggerIdleClass
+                      }`}
+                    >
+                      <ActiveLightIcon className={`w-4 h-4 shrink-0 ${accentIcon}`} />
+                    </button>
+
+                    <AnimatePresence>
+                      {openDockMenu === 'lighting' && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                          className={`absolute bottom-full mb-2.5 inset-x-0 sm:inset-x-auto sm:left-0 w-auto sm:w-[320px] border p-3 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.88)] z-30 ${dockRadius} ${popoverShellClass}`}
+                        >
+                          <div className="flex items-center justify-between px-1 pb-2">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              الأجواء والنمط البصري
+                            </span>
+                            <span className={`text-[10px] ${mutedMeta}`}>
+                              {activeLightingItem.label}
+                            </span>
+                          </div>
+
+                          <div className={`grid grid-cols-4 gap-1 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            {LIGHTING_OPTIONS.map((l) => {
+                              const Icon = l.icon;
+                              const active =
+                                sahifa.state.preferences.lightingPreset === l.id;
+                              return (
+                                <button
+                                  key={l.id}
+                                  type="button"
+                                  onClick={() => handleSelectLighting(l.id)}
+                                  className={`h-9 text-[11px] font-display font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer ${segRadius} ${
+                                    active ? activeSeg : idleSeg
+                                  }`}
+                                >
+                                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{l.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
+
+                          <div className="flex flex-col gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                sahifa.updatePreferences({
+                                  lampOn: !sahifa.state.preferences.lampOn,
+                                })
+                              }
+                              className={`h-9 px-3 border text-xs font-medium flex items-center justify-between cursor-pointer transition-colors ${itemRadius} ${idleCell}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <LampDesk
+                                  className={`w-3.5 h-3.5 ${
+                                    lampActive ? accentIcon : mutedMeta
+                                  }`}
+                                />
+                                <span>مصباح المكتب</span>
+                              </span>
+                              <span
+                                className={`w-8 h-4.5 p-0.5 flex items-center transition-colors ${
+                                  isNoir ? 'rounded-[2px]' : 'rounded-full'
+                                } ${
+                                  lampActive
+                                    ? isNoir
+                                      ? 'bg-[#E56320] justify-start'
+                                      : 'bg-[#C9A356] justify-start'
+                                    : isNoir
+                                      ? 'bg-[#26282D] justify-end'
+                                      : 'bg-[#3A3129] justify-end'
+                                }`}
+                              >
+                                <span
+                                  className={`w-3.5 h-3.5 bg-[#0B0B0C] ${
+                                    isNoir ? 'rounded-[1px]' : 'rounded-full'
+                                  }`}
+                                />
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLightStudioOpen((prev) => {
+                                  const next = !prev;
+                                  if (next) setSelectedEphemeraId(null);
+                                  return next;
+                                });
+                                setOpenDockMenu(null);
+                              }}
+                              className={`h-9 px-3 border text-xs font-display font-medium flex items-center justify-between cursor-pointer transition-colors ${itemRadius} ${
+                                lightStudioOpen ? activeCell : idleCell
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                <span>أداة الإضاءة ثلاثية الأبعاد</span>
+                              </span>
+                              <span className="text-[10px] opacity-80">
+                                {lightStudioOpen ? 'مفتوحة' : 'فتح'}
+                              </span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <span className={`w-px h-5 shrink-0 ${dividerHairline}`} />
+
+                  {/* 4. MATERIALS & RENDER QUALITY UPWARD MENU */}
+                  <div className="sm:relative">
+                    <button
+                      type="button"
+                      aria-expanded={openDockMenu === 'studio'}
+                      onClick={() => toggleDockMenu('studio')}
+                      title={`الخامات والجودة: ${activeWoodPalette.label} · ${activeQualityItem.label}`}
+                      aria-label="الخامات والجودة"
+                      className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                        openDockMenu === 'studio' ? triggerOpenClass : triggerIdleClass
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 border border-white/35 shrink-0 ${
+                          isNoir ? 'rounded-[2px]' : 'rounded-full'
                         }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{cam.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                        style={{ backgroundColor: activeWoodPalette.base }}
+                      />
+                    </button>
 
-                {/* Camera Lens Focal Length */}
-                <div className="flex items-center gap-1">
-                  <Camera className="w-3.5 h-3.5 opacity-65 ml-1" />
-                  {LENS_OPTIONS.map((lens) => {
-                    const active = lensFov === lens.fov;
-                    return (
-                      <button
-                        key={lens.fov}
-                        type="button"
-                        onClick={() => setLensFov(lens.fov)}
-                        className={`h-8 px-2.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#9A6B2F] text-white'
-                            : `border ${subtleBtnClass}`
-                        }`}
-                      >
-                        {lens.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                    <AnimatePresence>
+                      {openDockMenu === 'studio' && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                          transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                          className={`absolute bottom-full mb-2.5 inset-x-0 sm:inset-x-auto sm:left-0 w-auto sm:w-[304px] border p-3 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.88)] z-30 ${dockRadius} ${popoverShellClass}`}
+                        >
+                          <div className="flex items-center justify-between px-1 pb-2">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              خامة خشب الطاولة
+                            </span>
+                            <span className={`text-[10px] ${mutedMeta}`}>
+                              {activeWoodPalette.label.split(' ')[0]}
+                            </span>
+                          </div>
 
-              <div className="h-px w-full bg-current opacity-10" />
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(Object.keys(DESK_WOOD_PALETTE) as DeskWoodTone[]).map(
+                              (tone) => {
+                                const p = DESK_WOOD_PALETTE[tone];
+                                const active = activeWoodTone === tone;
+                                return (
+                                  <button
+                                    key={tone}
+                                    type="button"
+                                    onClick={() =>
+                                      sahifa.updatePreferences({ deskWoodTone: tone })
+                                    }
+                                    className={`h-10 px-2 border text-xs font-display font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${itemRadius} ${
+                                      active
+                                        ? isNoir
+                                          ? 'border-[#E56320] bg-[#E56320]/18 text-[#F4EFE4] font-semibold'
+                                          : 'border-[#C9A356] bg-[#C9A356]/20 text-[#F8E7C2] font-semibold'
+                                        : idleCell
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-3.5 h-3.5 border border-white/30 shrink-0 ${
+                                        isNoir ? 'rounded-[2px]' : 'rounded-full'
+                                      }`}
+                                      style={{ backgroundColor: p.base }}
+                                    />
+                                    <span>{p.label.split(' ')[0]}</span>
+                                  </button>
+                                );
+                              }
+                            )}
+                          </div>
 
-              {/* Row 2: 3D Book Mechanics + «إضافة» Popup Trigger + Lighting & Desk Wood Materials */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Physical 3D Book Rig Actions */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    ref={addButtonRef}
-                    type="button"
-                    onClick={() => setAddPopupOpen((v) => !v)}
-                    className={`h-8 px-3 rounded-xl text-xs font-display font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                      addPopupOpen || (deskBookDrag.active && deskDragOverReturnZone)
-                        ? 'bg-[#C9A356] text-[#1C160C]'
-                        : `border ${subtleBtnClass}`
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>إضافة</span>
-                    <span className="text-[10px] opacity-80">
-                      ({deskBooks.length}/{MAX_DESK_BOOKS})
-                    </span>
-                  </button>
+                          <div className={`my-2.5 h-px ${dividerHairline}`} />
 
+                          <div className="flex items-center justify-between px-1 pb-1.5">
+                            <span className={`text-[11px] font-display font-semibold ${accentHeading}`}>
+                              التشغيل من السرعة إلى الجودة
+                            </span>
+                            <span className={`text-[10px] ${mutedMeta}`}>
+                              {activeQualityItem.label}
+                            </span>
+                          </div>
+
+                          <div className={`grid grid-cols-3 gap-1 p-1 border ${itemRadius} ${segmentTrack}`}>
+                            {QUALITY_OPTIONS.map((q) => {
+                              const active = activeQualityId === q.id;
+                              return (
+                                <button
+                                  key={q.id}
+                                  type="button"
+                                  title={q.title}
+                                  onClick={() =>
+                                    sahifa.updatePreferences({ renderQuality: q.id })
+                                  }
+                                  className={`h-8 text-xs font-display font-medium transition-colors cursor-pointer ${segRadius} ${
+                                    active ? activeSeg : idleSeg
+                                  }`}
+                                >
+                                  {q.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <p className={`mt-2 px-1 text-[10px] leading-relaxed ${mutedMeta}`}>
+                            {activeQualityItem.title}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <span className={`w-px h-5 shrink-0 ${dividerHairline}`} />
+
+                  {/* 5. ICON-ONLY «ورق فلو» TRIGGER BUTTON */}
                   <button
                     type="button"
                     onClick={() => {
-                      setBinderFolded((v) => !v);
-                      setFocusedFlipTarget('binder');
+                      setOpenDockMenu(null);
+                      setAddPopupOpen(false);
+                      setWaraqFlowOpen((v) => !v);
                     }}
-                    className={`h-8 px-2.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${subtleBtnClass}`}
-                  >
-                    <FoldHorizontal className="w-3.5 h-3.5 text-[#E5BD7E]" />
-                    <span>{binderFolded ? 'فتح الدفتر البني' : 'طي الدفتر البني'}</span>
-                  </button>
-
-                  {/* Sequential 1..100 Page Flip Controls */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => triggerTargetPageFlip(1)}
-                      className={`h-8 px-2.5 rounded-xl border text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${subtleBtnClass}`}
-                      title="تقليب الورقة التالية"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5 text-[#E5BD7E]" />
-                      <span>
-                        ورقة {sheetStatus.sheet}/{sheetStatus.total}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerTargetPageFlip(-1)}
-                      className={`h-8 w-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${subtleBtnClass}`}
-                      title="الورقة السابقة / إغلاق"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5 text-[#E5BD7E]" />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setFolioOpen((v) => !v)}
-                    className={`h-8 px-2.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${subtleBtnClass}`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-[#9BD8B3]" />
-                    <span>{folioOpen ? 'إغلاق التقويم' : 'فتح التقويم'}</span>
-                  </button>
-                </div>
-
-                {/* Lighting Mood & Desk Wood Tone */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Wood Material Swatches */}
-                  <div className="flex items-center gap-1">
-                    {(Object.keys(DESK_WOOD_PALETTE) as DeskWoodTone[]).map((tone) => {
-                      const p = DESK_WOOD_PALETTE[tone];
-                      const active = sahifa.state.preferences.deskWoodTone === tone;
-                      return (
-                        <button
-                          key={tone}
-                          type="button"
-                          onClick={() => sahifa.updatePreferences({ deskWoodTone: tone })}
-                          className={`h-8 px-2.5 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
-                            active
-                              ? 'border-[#C9A356] bg-[#C9A356]/20 text-[#F8E7C2]'
-                              : subtleBtnClass
-                          }`}
-                        >
-                          <span
-                            className="w-3 h-3 rounded-full border border-white/25"
-                            style={{ backgroundColor: p.base }}
-                          />
-                          <span>{p.label.split(' ')[0]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <span className="h-4 w-px bg-current opacity-15 hidden sm:inline-block" />
-
-                  {/* محرر الإضاءة: opens Lama's light studio (it replaces the moods and the lamp switch) */}
-                  <button
-                    type="button"
-                    onClick={() => setLightEditorOpen(canvasBridgeRef.current?.toggleLightEditor?.() ?? false)}
-                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
-                      lightEditorOpen ? 'bg-[#C9A356] text-[#1D160B]' : `border ${subtleBtnClass}`
+                    title="ورق فلو — هيكل ترابط الإضافات الورقية بالمشروع"
+                    aria-label="ورق فلو"
+                    className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                      waraqFlowOpen ? activeCell : triggerIdleClass
                     }`}
                   >
-                    <Sun className="w-3.5 h-3.5" />
-                    <span>محرر الإضاءة</span>
+                    <Workflow className={`w-4 h-4 ${waraqFlowOpen ? '' : accentIcon}`} />
                   </button>
 
-                  {/* فاحص: Lama's inspector over the app's rendering code */}
+                  {/* 6. PRIMARY «إضافة» BUTTON (PRESERVED REF FOR 3D BOOK DRAG-RETURN) */}
+                  <button
+                    ref={addButtonRef}
+                    type="button"
+                    onClick={() => {
+                      setOpenDockMenu(null);
+                      setAddPopupOpen((v) => !v);
+                    }}
+                    title={`إضافة (${deskBooks.length}/${MAX_DESK_BOOKS})`}
+                    aria-label="إضافة"
+                    className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${itemRadius} ${
+                      addPopupOpen || (deskBookDrag.active && deskDragOverReturnZone)
+                        ? activeCell
+                        : isNoir
+                          ? 'bg-[#1D1511] hover:bg-[#2A1D16] text-[#F2D5C4] border-[#E56320]/50'
+                          : 'bg-[#2B2219] hover:bg-[#372B1F] text-[#F5DFB0] border-[#C9A356]/40'
+                    }`}
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+
+                  {/* 6. MINIMAL DOCK COLLAPSE BUTTON */}
                   <button
                     type="button"
-                    onClick={() => setFahesOpen(true)}
-                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border ${subtleBtnClass}`}
+                    onClick={() => {
+                      setOpenDockMenu(null);
+                      setDockOpen(false);
+                    }}
+                    title="إخفاء الشريط (H)"
+                    className={`h-9 w-8 flex items-center justify-center cursor-pointer transition-colors shrink-0 ${itemRadius} ${
+                      isNoir
+                        ? 'text-[#6E7277] hover:text-[#ECE7DC] hover:bg-[#191A1E]'
+                        : 'text-[#9C8D7B] hover:text-[#FAF5EC] hover:bg-[#2A231E]'
+                    }`}
                   >
-                    <ScanSearch className="w-3.5 h-3.5" />
-                    <span>فاحص</span>
+                    <ChevronDown className="w-4 h-4" />
                   </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* LOWER QUICK-NAVIGATION BAR: 4 ARCHITECTURAL SCENE SYMBOLS + 5 CAMERA PROXIMITY LEVELS */}
+            <QuickSceneNavBar
+              activePreset={cameraPreset}
+              proximity={cameraProximity}
+              isNoir={isNoir}
+              isEvening={isEvening}
+              onSelectScene={handleSelectQuickScene}
+              onSelectProximity={handleSelectProximity}
+            />
+          </div>
+        );
+      })()}
+
+      {/* «ورق فلو» — PAPER-TO-PROJECT & EVENT HIERARCHY FLOW WINDOW */}
+      <WaraqFlowModal
+        open={waraqFlowOpen}
+        waraqFlow={sahifa.state.waraqFlow || createDefaultWaraqFlowState()}
+        books={sahifa.state.books}
+        ephemeraItems={sahifa.state.ephemeraItems}
+        wallCards={sahifa.state.wallCards}
+        paperFolio={sahifa.state.paperFolio || createDefaultPaperFolioState()}
+        isNoir={isNoir}
+        isEvening={isEvening}
+        onClose={() => setWaraqFlowOpen(false)}
+        onSelectProject={sahifa.setActiveWaraqProject}
+        onCreateProject={sahifa.createWaraqProject}
+        onUpdateProject={sahifa.updateWaraqProject}
+        onDeleteProject={sahifa.deleteWaraqProject}
+        onAddGroup={sahifa.addWaraqGroup}
+        onUpdateGroup={sahifa.updateWaraqGroup}
+        onDeleteGroup={sahifa.deleteWaraqGroup}
+        onAddTask={sahifa.addWaraqTask}
+        onToggleTask={sahifa.toggleWaraqTask}
+        onDeleteTask={sahifa.deleteWaraqTask}
+        onLinkItem={sahifa.linkItemToWaraqNode}
+        onUnlinkItem={sahifa.unlinkItemFromWaraqNode}
+        onJumpToBook={handleJumpToWaraqBook}
+        onJumpToFolioSection={handleJumpToWaraqFolioSection}
+        onJumpToWallBoard={() => focusCamera('board')}
+        onJumpToEphemera={handleJumpToWaraqEphemera}
+      />
     </div>
   );
 }

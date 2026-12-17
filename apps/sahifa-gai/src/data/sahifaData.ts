@@ -2,12 +2,19 @@ import type {
   CoverMaterial,
   DailyTimeBlock,
   DeskWoodTone,
+  PaperFolioState,
   PaperPattern,
   PlanAccentColor,
   SahifaBook,
   SahifaState,
   WallCardColor,
+  WaraqFlowMode,
+  WaraqFlowState,
+  WaraqPaperTrack,
+  WaraqQuranGroupUnit,
+  WaraqQuranTaskUnit,
 } from '../types/sahifa';
+import { createStarterEphemeraItems } from './ephemeraCatalog';
 
 export const COVER_MATERIAL_HEX: Record<
   CoverMaterial,
@@ -38,6 +45,8 @@ export const WALL_CARD_PALETTE: Record<
   sage: { label: 'أخضر هادئ', bg: '#EAF1EB', border: '#C7D8CA', ink: '#1B2D21', accent: '#1E5631' },
   sand: { label: 'رملي دافئ', bg: '#F4EBD9', border: '#DFCEAF', ink: '#322618', accent: '#9A6B2F' },
   blush: { label: 'وردي خافت', bg: '#F5EAE8', border: '#DFC7C3', ink: '#33201E', accent: '#964B32' },
+  lavender: { label: 'خزامى', bg: '#E6D6EA', border: '#CBAED2', ink: '#2B1D30', accent: '#7B3E8C' },
+  sky: { label: 'سماوي', bg: '#DFEEF8', border: '#B7D4E8', ink: '#192A38', accent: '#2D6B94' },
 };
 
 export const DESK_WOOD_PALETTE: Record<
@@ -473,6 +482,7 @@ export function createInitialSahifaState(): SahifaState {
       },
     ],
     customStickerLibrary: [],
+    ephemeraItems: createStarterEphemeraItems(),
     dayNotes: {
       [today]: {
         dateIso: today,
@@ -545,16 +555,531 @@ export function createInitialSahifaState(): SahifaState {
         color: '#2B6244',
       },
     ],
+    paperFolio: createDefaultPaperFolioState(),
+    waraqFlow: createDefaultWaraqFlowState(),
     preferences: {
-      theme: 'light',
+      theme: 'dark',
       calendarPaper: 'dotted',
       fontSize: 'md',
       city: 'الرياض',
       showStickers: true,
       showPrayerBlocks: true,
-      lightingPreset: 'morning',
-      deskWoodTone: 'oak',
-      lampOn: false,
+      lightingPreset: 'noir',
+      renderQuality: 'cinematic',
+      deskWoodTone: 'walnut',
+      lampOn: true,
+      magneticSnapEnabled: true,
+      activeBoardPage: 1,
     },
+  };
+}
+
+export function createDefaultPaperFolioState(): PaperFolioState {
+  return {
+    activeSectionId: 'sec_11',
+    sections: [
+      {
+        id: 'sec_11',
+        tabLabel: 'القسم ١١',
+        sectionCode: 'SECTION 11',
+        verticalTitle: 'ملاحظات من الأعلى',
+        footerText: 'ملف الورق · صحيفة رقيم',
+        leftBackingColor: '#E6EBC8',
+        rightBackingColor: '#52B467',
+      },
+      {
+        id: 'sec_12',
+        tabLabel: 'القسم ١٢',
+        sectionCode: 'SECTION 12',
+        verticalTitle: 'مسودات القراءة',
+        footerText: 'ملف الورق · صحيفة رقيم',
+        leftBackingColor: '#EAE6D3',
+        rightBackingColor: '#4A9C7D',
+      },
+      {
+        id: 'sec_13',
+        tabLabel: 'القسم ١٣',
+        sectionCode: 'SECTION 13',
+        verticalTitle: 'قصاصات سريعة',
+        footerText: 'ملف الورق · صحيفة رقيم',
+        leftBackingColor: '#E7E9D7',
+        rightBackingColor: '#679F5B',
+      },
+    ],
+    sheets: [
+      {
+        id: 'folio_ruled_left',
+        sectionId: 'sec_11',
+        variant: 'ruled_white',
+        clip: 'paperclip',
+        xPct: -0.2,
+        yPct: -1.6,
+        wPct: 38.6,
+        hPct: 79.0,
+        zIndex: 10,
+        body: `«إذا أتقنت البداية الهادئة هنا، أتقنتها في كل مكان.» هذه القاعدة تصدق حين يتصل الأمر بمن يداوم على الورق يوماً بعد يوم.\n\nلكن حين يتعلق الأمر بفكرة جديدة تراودك، فإن الفكرة الحقيقية تحتاج مكاناً يجمع الشوارد ويجعلها قابلة للتشكّل. المكان المليء بالصبر والانضباط يفتح آفاقاً لا تظهر في العجلة.\n\nدوّن ما يخطر قبل أن يضيع، راجع هوامشك كل أسبوع، واحتفظ بالورقة المسطّرة للأفكار الطويلة. بالتوفيق.`,
+        author: 'دفتر الهوامش',
+        role: 'ملاحظات التحرير اليومي',
+        source: 'ملف الورق · ١١',
+      },
+      {
+        id: 'folio_cream_right',
+        sectionId: 'sec_11',
+        variant: 'cream_sheet',
+        clip: 'binder',
+        xPct: 65.4,
+        yPct: 0.4,
+        wPct: 33.4,
+        hPct: 63.2,
+        zIndex: 12,
+        body: `لا فائدة كبيرة من تكديس الملاحظات إن بقيت معزولة عن يومك. اجعل لكل ورقة مهمةً واضحة، واجمع بين القراءة والتأمل والكتابة اليدوية في سجل واحد.\n\nجرّب أن تترك هامشاً واسعاً للأسئلة غير المكتملة، فكثير من أفضل المشاريع وُلدت من سطر قصير على ورقة كريمية بسيطة، ثم نضجت بالمراجعة الهادئة وتبادل الأفكار.`,
+        author: 'مذكرة المحرّر',
+        role: 'الأرشيف التحريري المفتوح',
+        source: 'صحيفة رقيم',
+      },
+      {
+        id: 'folio_lav_bottom_left',
+        sectionId: 'sec_11',
+        variant: 'lavender_card',
+        clip: 'none',
+        xPct: 18.6,
+        yPct: 63.8,
+        wPct: 23.8,
+        hPct: 33.4,
+        zIndex: 20,
+        body: `ابدأ صباحك بربع ساعة من الكتابة الحرة قبل فتح أي شاشة، واحتفظ ببطاقة صغيرة في جيب الملف لالتقاط الجمل العابرة.`,
+        author: 'بطاقة الصباح',
+        role: 'روتين الكتابة الهادئة',
+        source: 'هامش ١',
+      },
+      {
+        id: 'folio_lav_center',
+        sectionId: 'sec_11',
+        variant: 'lavender_card',
+        clip: 'none',
+        xPct: 40.3,
+        yPct: 45.2,
+        wPct: 23.6,
+        hPct: 33.0,
+        zIndex: 24,
+        body: `رتّب أوراقك بحسب الموضوع لا التاريخ فقط؛ فربط قصاصتين متقاربتين عبر طيّة الملف يكشف صلاتٍ لم تنتبه لها من قبل.`,
+        author: 'قاعدة الفهرسة',
+        role: 'تنظيم القصاصات',
+        source: 'هامش ٢',
+      },
+      {
+        id: 'folio_lav_bottom_right',
+        sectionId: 'sec_11',
+        variant: 'lavender_card',
+        clip: 'none',
+        xPct: 62.3,
+        yPct: 62.2,
+        wPct: 38.6,
+        hPct: 29.8,
+        zIndex: 26,
+        body: `خذ وقتك في قراءة السياق والتفاصيل الدقيقة قبل تثبيت القرار النهائي. التأنّي في فهم الروابط بين الملاحظات يمنحك وضوحاً طويل الأمد عند التنفيذ.`,
+        author: 'خلاصة الأسبوع',
+        role: 'مراجعة الأوراق المجمّعة',
+        source: 'هامش ٣',
+      },
+      {
+        id: 'folio_sec12_ruled',
+        sectionId: 'sec_12',
+        variant: 'ruled_white',
+        clip: 'paperclip',
+        xPct: -0.2,
+        yPct: -1.6,
+        wPct: 38.6,
+        hPct: 76.0,
+        zIndex: 10,
+        body: `مسودة مفتوحة لقراءات هذا الشهر:\n\n١. تدوين أهم ثلاثة اقتباسات من كل فصل.\n٢. تلخيص الفكرة المحورية في فقرة واحدة.\n٣. ربط الكتاب بمشروع عملي قائم.`,
+        author: 'قائمة القراءة',
+        role: 'مسودة القسم ١٢',
+        source: 'ملف الورق',
+      },
+      {
+        id: 'folio_sec12_lav',
+        sectionId: 'sec_12',
+        variant: 'lavender_card',
+        clip: 'none',
+        xPct: 41.0,
+        yPct: 46.0,
+        wPct: 26.0,
+        hPct: 31.0,
+        zIndex: 20,
+        body: `انقر على أي ورقة لتعديل نصّها مباشرة، أو اسحبها لترتيب تداخل الأوراق بحرية داخل الملف.`,
+        author: 'إرشاد سريع',
+        role: 'تحرير مباشر',
+        source: 'صحيفة رقيم',
+      },
+    ],
+  };
+}
+
+export const WARAQ_MODE_META: Record<
+  WaraqFlowMode,
+  {
+    axisLabel: string;
+    projectLabel: string;
+    groupLabel: string;
+    taskLabel: string;
+    groupUnitHint: string;
+    taskUnitHint: string;
+    defaultGroupTitle: string;
+    defaultTaskTitle: string;
+  }
+> = {
+  story: {
+    axisLabel: 'حسب التشغيل',
+    projectLabel: 'قصة',
+    groupLabel: 'مجموعة أحداث',
+    taskLabel: 'حدث',
+    groupUnitHint: 'فصل أو قوس أحداث مترابطة',
+    taskUnitHint: 'مشهد أو حدث مستقل',
+    defaultGroupTitle: 'مجموعة أحداث جديدة',
+    defaultTaskTitle: 'حدث جديد',
+  },
+  quran: {
+    axisLabel: 'حسب التشغيل',
+    projectLabel: 'قرآن',
+    groupLabel: '٢٠ صفحة \\ جزء \\ سور طويلة \\ سور وسط',
+    taskLabel: 'آية \\ سور قصيرة أقل من صفحتين',
+    groupUnitHint: '٢٠ صفحة أو جزء أو سورة طويلة أو متوسطة',
+    taskUnitHint: 'آية أو سورة قصيرة (أقل من صفحتين)',
+    defaultGroupTitle: 'الجزء الأول (٢٠ صفحة)',
+    defaultTaskTitle: 'آية أو سورة قصيرة',
+  },
+  time: {
+    axisLabel: 'حسب الزمن',
+    projectLabel: 'شهر',
+    groupLabel: 'أيام',
+    taskLabel: 'ساعات',
+    groupUnitHint: 'يوم أو نطاق أيام داخل الشهر',
+    taskUnitHint: 'كتلة ساعات تنفيذية',
+    defaultGroupTitle: 'اليوم الأول',
+    defaultTaskTitle: 'جلسة ساعتين',
+  },
+};
+
+export const WARAQ_TRACK_META: Record<
+  WaraqPaperTrack,
+  {
+    projectContainer: string;
+    groupContainer: string;
+    taskContainer: string;
+    shortDesc: string;
+  }
+> = {
+  notebook: {
+    projectContainer: 'دفتر',
+    groupContainer: 'قسم من الدفتر (بوك مارك)',
+    taskContainer: 'ورق',
+    shortDesc: 'ربط المشروع بدفتر جلدي، وكل مجموعة مهام بقسم بوك مارك وصفحاته',
+  },
+  binder: {
+    projectContainer: 'مجلد ملفات',
+    groupContainer: 'ملف أوراق',
+    taskContainer: 'ورق',
+    shortDesc: 'ربط المشروع بمجلد ملفات متعدد الجيوب، وكل مجموعة مهام بملف أوراق',
+  },
+};
+
+export const WARAQ_QURAN_GROUP_UNITS: { id: WaraqQuranGroupUnit; label: string }[] = [
+  { id: 'twenty_pages', label: '٢٠ صفحة' },
+  { id: 'juz', label: 'جزء' },
+  { id: 'long_surah', label: 'سور طويلة' },
+  { id: 'medium_surah', label: 'سور وسط' },
+];
+
+export const WARAQ_QURAN_TASK_UNITS: { id: WaraqQuranTaskUnit; label: string }[] = [
+  { id: 'ayah', label: 'آية' },
+  { id: 'short_surah', label: 'سور قصيرة (< صفحتين)' },
+];
+
+export const WARAQ_BOOKMARK_COLORS = [
+  { hex: '#B68942', label: 'عنبر' },
+  { hex: '#2D6A45', label: 'زمردي' },
+  { hex: '#9F3A32', label: 'قرمزي' },
+  { hex: '#3D5266', label: 'أزرق رمادي' },
+  { hex: '#7B3E8C', label: 'خزامى' },
+  { hex: '#C06C30', label: 'نحاسي' },
+];
+
+export function createDefaultWaraqFlowState(): WaraqFlowState {
+  const today = getTodayIso();
+  return {
+    activeProjectId: 'wf_proj_quran',
+    projects: [
+      {
+        id: 'wf_proj_quran',
+        title: 'ختمة وتدبّر الشهر',
+        subtitle: 'ربط الورد القرآني بدفتر الختمة الشهرية وأقسام البوك مارك',
+        mode: 'quran',
+        paperTrack: 'notebook',
+        bookId: 'book_khatma',
+        createdAt: today,
+        linkedItems: [
+          {
+            id: 'wl_q_p1',
+            kind: 'ephemera',
+            refId: 'eph_init_book_label',
+            label: 'ملصق غلاف دفتر الختمة',
+          },
+          {
+            id: 'wl_q_p2',
+            kind: 'wall_card',
+            refId: 'card_niyyah',
+          },
+        ],
+        groups: [
+          {
+            id: 'wf_grp_q1',
+            title: 'الجزء الأول — سورة البقرة (بداية)',
+            unitLabel: 'جزء · ٢٠ صفحة',
+            quranUnit: 'juz',
+            bookmarkLabel: 'بوك مارك ١ · الجزء الأول',
+            bookmarkColor: '#2D6A45',
+            startSheet: 1,
+            endSheet: 20,
+            linkedItems: [
+              {
+                id: 'wl_q_g1',
+                kind: 'book_page',
+                refId: 'book_khatma',
+                sheetNumber: 1,
+                pageSide: 'right',
+                label: 'افتتاحية الجزء الأول — ورقة ١',
+              },
+            ],
+            tasks: [
+              {
+                id: 'wf_tsk_q1',
+                title: 'تدبّر سورة الفاتحة وأوائل البقرة',
+                unitLabel: 'سور قصيرة (< صفحتين)',
+                quranUnit: 'short_surah',
+                completed: true,
+                notes: 'تلخيص معاني الهداية على الورقة الأولى من الدفتر.',
+                linkedItems: [
+                  {
+                    id: 'wl_q_t1',
+                    kind: 'book_page',
+                    refId: 'book_khatma',
+                    sheetNumber: 2,
+                    pageSide: 'left',
+                    label: 'ورقة تدبّر سورة الفاتحة',
+                  },
+                ],
+              },
+              {
+                id: 'wf_tsk_q2',
+                title: 'آية الكرسي — وقفات ولطائف',
+                unitLabel: 'آية',
+                quranUnit: 'ayah',
+                completed: false,
+                notes: 'جمع فوائد الآية وربطها ببطاقة المراجعة المسائية.',
+                linkedItems: [
+                  {
+                    id: 'wl_q_t2',
+                    kind: 'wall_card',
+                    refId: 'card_reminder',
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            id: 'wf_grp_q2',
+            title: 'سورة الكهف والملك (سور وسط)',
+            unitLabel: 'سور وسط',
+            quranUnit: 'medium_surah',
+            bookmarkLabel: 'بوك مارك ٢ · السور المتوسطة',
+            bookmarkColor: '#B68942',
+            startSheet: 21,
+            endSheet: 36,
+            linkedItems: [],
+            tasks: [
+              {
+                id: 'wf_tsk_q3',
+                title: 'مراجعة سورة الضحى والشرح',
+                unitLabel: 'سور قصيرة (< صفحتين)',
+                quranUnit: 'short_surah',
+                completed: false,
+                notes: 'كتابة الخواطر في ورقة منفصلة تحت قسم البوك مارك الثاني.',
+                linkedItems: [
+                  {
+                    id: 'wl_q_t3',
+                    kind: 'book_page',
+                    refId: 'book_khatma',
+                    sheetNumber: 22,
+                    pageSide: 'right',
+                    label: 'ورقة خواطر الضحى والشرح',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'wf_proj_month',
+        title: 'خطة الشهر التحريرية',
+        subtitle: 'تنظيم أيام وساعات الشهر داخل مجلد الملفات وملفات الأوراق',
+        mode: 'time',
+        paperTrack: 'binder',
+        folioLinked: true,
+        createdAt: today,
+        linkedItems: [
+          {
+            id: 'wl_t_p1',
+            kind: 'wall_card',
+            refId: 'card_focus',
+          },
+        ],
+        groups: [
+          {
+            id: 'wf_grp_t1',
+            title: 'أيام الأسبوع الأول (١ – ٧)',
+            unitLabel: 'أيام',
+            folioSectionId: 'sec_11',
+            linkedItems: [
+              {
+                id: 'wl_t_g1',
+                kind: 'folio_sheet',
+                refId: 'folio_ruled_left',
+                sectionId: 'sec_11',
+              },
+            ],
+            tasks: [
+              {
+                id: 'wf_tsk_t1',
+                title: 'جلسة الفجر — كتابة وتوثيق',
+                unitLabel: '٢ ساعة',
+                completed: true,
+                notes: 'تفريغ الأفكار الصباحية داخل الورقة المسطّرة وبطاقة الصباح.',
+                linkedItems: [
+                  {
+                    id: 'wl_t_t1',
+                    kind: 'folio_sheet',
+                    refId: 'folio_lav_bottom_left',
+                    sectionId: 'sec_11',
+                  },
+                ],
+              },
+              {
+                id: 'wf_tsk_t2',
+                title: 'جلسة المساء — فهرسة القصاصات',
+                unitLabel: '١.٥ ساعة',
+                completed: false,
+                notes: 'مراجعة مذكرة المحرّر وربطها بملف القسم ١١.',
+                linkedItems: [
+                  {
+                    id: 'wl_t_t2',
+                    kind: 'folio_sheet',
+                    refId: 'folio_cream_right',
+                    sectionId: 'sec_11',
+                  },
+                  {
+                    id: 'wl_t_t3',
+                    kind: 'folio_sheet',
+                    refId: 'folio_lav_center',
+                    sectionId: 'sec_11',
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            id: 'wf_grp_t2',
+            title: 'أيام الأسبوع الثاني (٨ – ١٤)',
+            unitLabel: 'أيام',
+            folioSectionId: 'sec_12',
+            linkedItems: [],
+            tasks: [
+              {
+                id: 'wf_tsk_t3',
+                title: 'ساعات القراءة والتلخيص',
+                unitLabel: '٣ ساعات',
+                completed: false,
+                notes: 'تدوين الاقتباسات الأساسية في ملف مسودات القراءة.',
+                linkedItems: [
+                  {
+                    id: 'wl_t_t4',
+                    kind: 'folio_sheet',
+                    refId: 'folio_sec12_ruled',
+                    sectionId: 'sec_12',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'wf_proj_story',
+        title: 'قصة حكاية الرقيم',
+        subtitle: 'بناء مجموعات الأحداث والمشاهد وربطها بالأوراق والصور',
+        mode: 'story',
+        paperTrack: 'notebook',
+        bookId: 'book_studio',
+        createdAt: today,
+        linkedItems: [
+          {
+            id: 'wl_s_p1',
+            kind: 'wall_card',
+            refId: 'card_quote',
+          },
+        ],
+        groups: [
+          {
+            id: 'wf_grp_s1',
+            title: 'الفصل الأول — استهلال المكتب الهادئ',
+            unitLabel: 'مجموعة أحداث',
+            bookmarkLabel: 'بوك مارك · الاستهلال',
+            bookmarkColor: '#9F3A32',
+            startSheet: 1,
+            endSheet: 12,
+            linkedItems: [],
+            tasks: [
+              {
+                id: 'wf_tsk_s1',
+                title: 'حدث: العثور على الدفتر القديم على الرف',
+                unitLabel: 'حدث',
+                completed: true,
+                notes: 'تثبيت صورة البولارويد والطابع البريدي كمرجع بصري للمشهد.',
+                linkedItems: [
+                  {
+                    id: 'wl_s_t1',
+                    kind: 'ephemera',
+                    refId: 'eph_init_binder_polaroid',
+                  },
+                  {
+                    id: 'wl_s_t2',
+                    kind: 'ephemera',
+                    refId: 'eph_init_board_stamp',
+                  },
+                ],
+              },
+              {
+                id: 'wf_tsk_s2',
+                title: 'حدث: قراءة الهامش الأول تحت ضوء المصباح',
+                unitLabel: 'حدث',
+                completed: false,
+                notes: 'كتابة حوار المشهد في صفحة الدفتر وربطه ببطاقة اللوح.',
+                linkedItems: [
+                  {
+                    id: 'wl_s_t3',
+                    kind: 'book_page',
+                    refId: 'book_studio',
+                    sheetNumber: 4,
+                    pageSide: 'right',
+                    label: 'مسودة حوار المشهد الثاني',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
   };
 }

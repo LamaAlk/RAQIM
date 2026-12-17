@@ -1347,7 +1347,7 @@ export async function exportBrownBinderZip(
   drawBinderPageToCanvas(pageCanvas, activeBook, selectedDate);
   const pageFrontUrl = pageCanvas.toDataURL('image/png');
 
-  const reverseTex = createReverseRuledPaperTexture(4, true);
+  const reverseTex = createReverseRuledPaperTexture(4, false);
   const pageBackUrl = textureImageToDataUrl(reverseTex, '#F4EFE4');
   reverseTex.dispose();
 
@@ -1356,9 +1356,9 @@ export async function exportBrownBinderZip(
   edgesTex.dispose();
 
   const spec = {
-    type: 'brown_ring_binder',
+    type: 'brown_sewn_notebook',
     id: 'brown_leather_binder',
-    name: 'الدفتر البني الجلدي ذو ٦ حلقات',
+    name: 'الدفتر البني الجلدي (خياطة يدوية)',
     totalSheets: 100,
     dimensions: { wingWidth: 0.94, depth: 1.48, spineWidth: 0.162, flapWidth: 0.34 },
     textures: {

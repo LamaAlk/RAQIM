@@ -7,6 +7,7 @@ import type {
   SahifaState,
   WallBoardCard,
 } from '../types/sahifa';
+import { drawBoardStickerOnCanvas } from './boardBrushRenderer';
 import {
   COVER_MATERIAL_HEX,
   PLAN_ACCENT_HEX,
@@ -224,9 +225,9 @@ export function bindPhotoPBRMaterial(
         options.repeatY ?? 1
       );
 
-      // Compute Sobel normal & roughness at 512px scale for snappy frame-0 load & smooth mipmaps
-      const mapScaleW = Math.min(options.width, 768);
-      const mapScaleH = Math.min(options.height, 512);
+      // Compute 16-bit HalfFloat Sobel normal & roughness at 1024px studio baking scale for razor-sharp close-up relief
+      const mapScaleW = Math.min(options.width, 1024);
+      const mapScaleH = Math.min(options.height, 768);
       const mapCanvas = document.createElement('canvas');
       mapCanvas.width = mapScaleW;
       mapCanvas.height = mapScaleH;
@@ -266,37 +267,124 @@ export function bindPhotoPBRMaterial(
 }
 
 // High-level photo PBR helpers for each studio material
+// Full native photographic desk wood: zero downscaling, zero muddy procedural overlays, mirrored-seamless tiling for sharp macro detail
 export function bindDeskWoodPhotoPBR(
   material: THREE.MeshPhysicalMaterial,
   tone: DeskWoodTone,
   anisotropy: number,
   onReady: () => void
 ): PhotoPBRMaterialBinding {
+  let disposed = false;
+  const createdTextures: THREE.Texture[] = [];
   const url = tone === 'walnut' ? walnutWoodUrl : pineWoodUrl;
-  return bindPhotoPBRMaterial(material, {
-    url,
-    width: 1536,
-    height: 864,
-    normalStrength: tone === 'walnut' ? 1.85 : 1.55,
-    roughMin: tone === 'walnut' ? 0.3 : 0.28,
-    roughMax: tone === 'walnut' ? 0.62 : 0.58,
-    invertRoughness: true,
-    anisotropy,
-    postDraw:
-      tone === 'ash'
-        ? (ctx, w, h) => {
-            ctx.fillStyle = 'rgba(246, 240, 230, 0.34)';
-            ctx.fillRect(0, 0, w, h);
-          }
-        : tone === 'oak'
-          ? (ctx, w, h) => {
-              // Subtle warm Scandinavian honey-pine warmth matching the reference desk
-              ctx.fillStyle = 'rgba(222, 186, 134, 0.08)';
-              ctx.fillRect(0, 0, w, h);
-            }
-          : undefined,
-    onReady,
-  });
+
+  loadImageCached(url)
+    .then((img) => {
+      if (disposed) return;
+
+      const natW = Math.max(512, img.naturalWidth || img.width || 1376);
+      const natH = Math.max(512, img.naturalHeight || img.height || 768);
+
+      const albedoCanvas = document.createElement('canvas');
+      albedoCanvas.width = natW;
+      albedoCanvas.height = natH;
+      const ctx = albedoCanvas.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, natW, natH);
+
+      // Gentle optical tone calibration for ash (lighter Nordic wash) without obscuring crisp photographic wood fibers
+      if (tone === 'ash') {
+        ctx.fillStyle = 'rgba(248, 244, 236, 0.24)';
+        ctx.fillRect(0, 0, natW, natH);
+      }
+
+      const repeatX = 2.0;
+      const repeatY = 1.4;
+      const mapTex = new THREE.CanvasTexture(albedoCanvas);
+      mapTex.colorSpace = THREE.SRGBColorSpace;
+      mapTex.generateMipmaps = true;
+      mapTex.minFilter = THREE.LinearMipmapLinearFilter;
+      mapTex.magFilter = THREE.LinearFilter;
+      mapTex.anisotropy = Math.max(1, anisotropy);
+      mapTex.wrapS = THREE.MirroredRepeatWrapping;
+      mapTex.wrapT = THREE.MirroredRepeatWrapping;
+      mapTex.repeat.set(repeatX, repeatY);
+      mapTex.needsUpdate = true;
+
+      // Full native-resolution 16-bit HalfFloat Sobel normal & roughness maps (NO 1024px downscale cap!)
+      const { normalMap, roughnessMap } = buildNormalAndRoughnessFromCanvas(
+        albedoCanvas,
+        tone === 'walnut' ? 1.85 : 1.45,
+        tone === 'walnut' ? 0.24 : 0.28,
+        tone === 'walnut' ? 0.56 : 0.58,
+        true,
+        anisotropy,
+        repeatX,
+        repeatY
+      );
+      normalMap.wrapS = THREE.MirroredRepeatWrapping;
+      normalMap.wrapT = THREE.MirroredRepeatWrapping;
+      roughnessMap.wrapS = THREE.MirroredRepeatWrapping;
+      roughnessMap.wrapT = THREE.MirroredRepeatWrapping;
+
+      createdTextures.push(mapTex, normalMap, roughnessMap);
+      material.color.setHex(
+        tone === 'walnut' ? 0xf2e4d8 : tone === 'ash' ? 0xfbf8f2 : 0xfffaf2
+      );
+      material.map = mapTex;
+      material.normalMap = normalMap;
+      material.roughnessMap = roughnessMap;
+      material.roughness = 1.0;
+      material.needsUpdate = true;
+      onReady();
+    })
+    .catch(() => {
+      // Fallback color already set on material
+    });
+
+  return {
+    dispose() {
+      disposed = true;
+      createdTextures.forEach((t) => t.dispose());
+    },
+  };
+}
+
+/**
+ * Generates an authentic interior leather/fur reverse texture directly from the exact exterior hide canvas:
+ * preserves 100% of the same grain/fur pattern while making it slightly lighter and cleanly desaturated.
+ */
+function buildLightDesaturatedInnerTexture(
+  sourceCanvas: HTMLCanvasElement,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oCtx = out.getContext('2d')!;
+  oCtx.drawImage(sourceCanvas, 0, 0, w, h);
+
+  const imgData = oCtx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const luma = r * 0.299 + g * 0.587 + b * 0.114;
+    // Strip ~74% saturation (matte raw reverse hide) & gently lift brightness so it reads slightly lighter
+    const dr = luma + (r - luma) * 0.26;
+    const dg = luma + (g - luma) * 0.26;
+    const db = luma + (b - luma) * 0.26;
+    const lift = 34;
+    d[i] = Math.min(255, Math.round(dr * 0.88 + lift));
+    d[i + 1] = Math.min(255, Math.round(dg * 0.88 + lift - 1));
+    d[i + 2] = Math.min(255, Math.round(db * 0.88 + lift - 2));
+  }
+  oCtx.putImageData(imgData, 0, 0);
+  return configureColorTexture(new THREE.CanvasTexture(out), anisotropy);
 }
 
 export function bindWalnutPhotoPBR(
@@ -489,25 +577,58 @@ function buildLeatherPoreWearAOMaps(
   wearMap: THREE.DataTexture;
   aoMap: THREE.DataTexture;
 } {
-  const w = sourceCanvas.width;
-  const h = sourceCanvas.height;
-  const ctx = sourceCanvas.getContext('2d')!;
+  // Bake normal/roughness/AO at up to 1024px with high-quality smoothing for fast, alias-free micro-relief
+  const w = Math.min(sourceCanvas.width, 1024);
+  const h = Math.min(sourceCanvas.height, 1024);
+  let sampleCanvas = sourceCanvas;
+  if (sourceCanvas.width !== w || sourceCanvas.height !== h) {
+    sampleCanvas = document.createElement('canvas');
+    sampleCanvas.width = w;
+    sampleCanvas.height = h;
+    const sCtx = sampleCanvas.getContext('2d')!;
+    sCtx.imageSmoothingEnabled = true;
+    sCtx.imageSmoothingQuality = 'high';
+    sCtx.drawImage(sourceCanvas, 0, 0, w, h);
+  }
+  const ctx = sampleCanvas.getContext('2d')!;
   const pixels = ctx.getImageData(0, 0, w, h).data;
 
-  // Add subtle high-frequency dermal pores directly onto the height field
-  const luma = new Float32Array(w * h);
-  const rnd = mulberry32(9187);
-  for (let i = 0; i < w * h; i++) {
-    const p = i * 4;
-    const base = (pixels[p] * 0.299 + pixels[p + 1] * 0.587 + pixels[p + 2] * 0.114) / 255;
-    const pore = rnd() < 0.085 ? -0.095 * rnd() : (rnd() - 0.5) * 0.028;
-    luma[i] = clamp01(base + pore);
+  // Clean smooth photographic heightfield (zero synthetic random pebble bumps or pore dimples!)
+  const rawLuma = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const p = i * 4;
+      const base = (pixels[p] * 0.299 + pixels[p + 1] * 0.587 + pixels[p + 2] * 0.114) / 255;
+      rawLuma[i] = clamp01(base);
+    }
   }
 
-  const normalData = new Uint16Array(w * h * 4);
+  // 3x3 Gaussian anti-aliasing pre-filter so Sobel normals stay silky from afar (zero specular pixel noise!)
+  const luma = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const ym = y > 0 ? y - 1 : 0;
+    const yp = y < h - 1 ? y + 1 : h - 1;
+    for (let x = 0; x < w; x++) {
+      const xm = x > 0 ? x - 1 : 0;
+      const xp = x < w - 1 ? x + 1 : w - 1;
+      const sum =
+        rawLuma[ym * w + xm] +
+        rawLuma[ym * w + x] * 2 +
+        rawLuma[ym * w + xp] +
+        rawLuma[y * w + xm] * 2 +
+        rawLuma[y * w + x] * 4 +
+        rawLuma[y * w + xp] * 2 +
+        rawLuma[yp * w + xm] +
+        rawLuma[yp * w + x] * 2 +
+        rawLuma[yp * w + xp];
+      luma[y * w + x] = sum * 0.0625;
+    }
+  }
+
+  const normalData = new Uint8Array(w * h * 4);
   const wearData = new Uint8Array(w * h * 4);
   const aoData = new Uint8Array(w * h * 4);
-  const toHalf = THREE.DataUtils.toHalfFloat;
 
   for (let y = 0; y < h; y++) {
     const v = y / Math.max(1, h - 1);
@@ -531,38 +652,38 @@ function buildLeatherPoreWearAOMaps(
       const b = luma[yp * w + x];
       const br = luma[yp * w + xp];
 
-      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * normalStrength;
-      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * normalStrength;
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * normalStrength * 1.25;
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * normalStrength * 1.25;
       const nz = 1.0;
       const invLen = 1 / Math.sqrt(dx * dx + dy * dy + nz * nz);
 
       const o = idx * 4;
-      normalData[o] = toHalf((-dx * invLen) * 0.5 + 0.5);
-      normalData[o + 1] = toHalf((-dy * invLen) * 0.5 + 0.5);
-      normalData[o + 2] = toHalf((nz * invLen) * 0.5 + 0.5);
-      normalData[o + 3] = toHalf(1.0);
+      normalData[o] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      normalData[o + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      normalData[o + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      normalData[o + 3] = 255;
 
-      // Edge-burnished wear roughness multiplier (used with material.roughness = 0.6):
-      // Polished edges & fold creases -> lower roughness (~0.58 * 0.6 = 0.35), inner matte grain -> ~0.98 * 0.6 = 0.59!
+      // Edge-burnished hand-wear roughness multiplier:
+      // Burnished outer edges & fold spines gleam softly, raised pebble crowns catch warm studio highlights, valleys stay matte!
       const borderDist = Math.min(edgeU, edgeV);
-      const edgePolish = Math.exp(-Math.pow(borderDist / 0.085, 1.8));
+      const edgePolish = Math.exp(-Math.pow(borderDist / 0.085, 1.75));
       let creasePolish = 0;
       for (let k = 0; k < creaseUs.length; k++) {
         const dCrease = Math.abs(u - creaseUs[k]);
-        creasePolish = Math.max(creasePolish, Math.exp(-Math.pow(dCrease / 0.045, 2.0)));
+        creasePolish = Math.max(creasePolish, Math.exp(-Math.pow(dCrease / 0.055, 2.0)));
       }
-      const grainRough = 0.86 + (1 - c) * 0.14;
-      const wearVal = clamp01(grainRough - edgePolish * 0.32 - creasePolish * 0.2);
+      const grainRough = 0.78 + (1 - c) * 0.22;
+      const wearVal = clamp01(grainRough - edgePolish * 0.34 - creasePolish * 0.22);
       const wByte = Math.round(wearVal * 255);
       wearData[o] = wByte;
       wearData[o + 1] = wByte;
       wearData[o + 2] = wByte;
       wearData[o + 3] = 255;
 
-      // Micro-crevice & wrinkle ambient occlusion (deep pores/valleys gently shaded, ridges bright!)
+      // Rich micro-crevice & wrinkle ambient occlusion (deep pores/valleys & border stitch channels softly darkened!)
       const localAvg = (tl + t + tr + l + r + bl + b + br) * 0.125;
       const cavity = Math.max(0, localAvg - c);
-      const aoVal = clamp01(0.76 + c * 0.24 - cavity * 1.35);
+      const aoVal = clamp01(0.76 + c * 0.24 - cavity * 1.85);
       const aoByte = Math.round(aoVal * 255);
       aoData[o] = aoByte;
       aoData[o + 1] = aoByte;
@@ -571,18 +692,22 @@ function buildLeatherPoreWearAOMaps(
     }
   }
 
-  const poresMap = new THREE.DataTexture(normalData, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  const poresMap = new THREE.DataTexture(normalData, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  poresMap.colorSpace = THREE.NoColorSpace;
   poresMap.wrapS = THREE.ClampToEdgeWrapping;
   poresMap.wrapT = THREE.ClampToEdgeWrapping;
-  poresMap.minFilter = THREE.LinearFilter;
+  poresMap.generateMipmaps = true;
+  poresMap.minFilter = THREE.LinearMipmapLinearFilter;
   poresMap.magFilter = THREE.LinearFilter;
   poresMap.anisotropy = Math.max(1, anisotropy);
   poresMap.needsUpdate = true;
 
   const wearMap = new THREE.DataTexture(wearData, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  wearMap.colorSpace = THREE.NoColorSpace;
   wearMap.wrapS = THREE.ClampToEdgeWrapping;
   wearMap.wrapT = THREE.ClampToEdgeWrapping;
-  wearMap.minFilter = THREE.LinearFilter;
+  wearMap.generateMipmaps = true;
+  wearMap.minFilter = THREE.LinearMipmapLinearFilter;
   wearMap.magFilter = THREE.LinearFilter;
   wearMap.anisotropy = Math.max(1, anisotropy);
   wearMap.needsUpdate = true;
@@ -591,7 +716,8 @@ function buildLeatherPoreWearAOMaps(
   aoMap.channel = 0; // Sample directly from UV0 on all parametric leather geometries!
   aoMap.wrapS = THREE.ClampToEdgeWrapping;
   aoMap.wrapT = THREE.ClampToEdgeWrapping;
-  aoMap.minFilter = THREE.LinearFilter;
+  aoMap.generateMipmaps = true;
+  aoMap.minFilter = THREE.LinearMipmapLinearFilter;
   aoMap.magFilter = THREE.LinearFilter;
   aoMap.anisotropy = Math.max(1, anisotropy);
   aoMap.needsUpdate = true;
@@ -604,7 +730,8 @@ function buildLeatherPoreWearAOMaps(
 export function bindBakedLeatherBinderAtlas(
   material: THREE.MeshPhysicalMaterial,
   anisotropy: number,
-  onReady: () => void
+  onReady: () => void,
+  innerMaterial?: THREE.MeshPhysicalMaterial
 ): PhotoPBRMaterialBinding {
   let disposed = false;
   const created: THREE.Texture[] = [];
@@ -705,25 +832,25 @@ export function bindBakedLeatherBinderAtlas(
       ctx.setLineDash([]);
       ctx.restore();
 
-      // 5. Dedicated supple calfskin pores + edge-wear + wrinkle-AO maps
+      // 5. High-resolution 1024x680 supple calfskin pores + edge-wear + embossed stitch-channel AO maps
       const mapCanvas = document.createElement('canvas');
-      mapCanvas.width = 768;
-      mapCanvas.height = 512;
+      mapCanvas.width = 1024;
+      mapCanvas.height = 680;
       const mCtx = mapCanvas.getContext('2d')!;
       const gTile = 256;
-      for (let ty = 0; ty < 512 + gTile; ty += gTile) {
-        for (let tx = 0; tx < 768 + gTile; tx += gTile) {
+      for (let ty = 0; ty < 680 + gTile; ty += gTile) {
+        for (let tx = 0; tx < 1024 + gTile; tx += gTile) {
           mCtx.drawImage(grainImg, tx, ty, gTile, gTile);
         }
       }
-      mCtx.globalAlpha = 0.22;
-      mCtx.drawImage(canvas, 0, 0, 768, 512);
+      mCtx.globalAlpha = 0.28;
+      mCtx.drawImage(canvas, 0, 0, 1024, 680);
       mCtx.globalAlpha = 1;
 
       const mapTex = configureColorTexture(new THREE.CanvasTexture(canvas), anisotropy);
       const { poresMap, wearMap, aoMap } = buildLeatherPoreWearAOMaps(
         mapCanvas,
-        0.78,
+        0.92,
         anisotropy,
         [0.425, 0.84]
       );
@@ -731,14 +858,31 @@ export function bindBakedLeatherBinderAtlas(
       created.push(mapTex, poresMap, wearMap, aoMap);
       material.map = mapTex;
       material.normalMap = poresMap;
-      material.normalScale = new THREE.Vector2(0.42, 0.42);
+      material.normalScale = new THREE.Vector2(0.52, 0.52);
       material.roughnessMap = wearMap;
       material.roughness = 0.6;
       material.aoMap = aoMap;
-      material.aoMapIntensity = 0.72;
+      material.aoMapIntensity = 0.82;
       material.sheen = 0.4;
       material.sheenRoughness = 0.7;
+      material.envMapIntensity = 1.25;
       material.needsUpdate = true;
+
+      if (innerMaterial) {
+        const innerMap = buildLightDesaturatedInnerTexture(canvas, anisotropy);
+        created.push(innerMap);
+        innerMaterial.color.setHex(0xffffff);
+        innerMaterial.map = innerMap;
+        innerMaterial.normalMap = poresMap;
+        innerMaterial.normalScale = new THREE.Vector2(0.28, 0.28);
+        innerMaterial.roughness = 0.92;
+        innerMaterial.metalness = 0.0;
+        innerMaterial.sheen = 0.48;
+        innerMaterial.sheenColor = new THREE.Color(0xc8bfb5);
+        innerMaterial.sheenRoughness = 0.82;
+        innerMaterial.needsUpdate = true;
+      }
+
       onReady();
     })
     .catch(() => {
@@ -929,9 +1073,9 @@ export function bindSculptedLeatherJournalPBR(
     skin: SoftLeatherJournalSkin;
     monogram?: string;
     anisotropy: number;
+    resolution?: number;
+    innerMaterial?: THREE.MeshPhysicalMaterial;
     onReady: () => void;
-    /** مولد الكتب اللايت: a dye colour, an uploaded cover picture and/or an uploaded relief over the chosen hide */
-    custom?: { color?: string; image?: string; relief?: string; reliefTile?: number };
   }
 ): PhotoPBRMaterialBinding {
   let disposed = false;
@@ -958,77 +1102,77 @@ export function bindSculptedLeatherJournalPBR(
     croc_oxblood: {
       url: USER_CROC_LEATHER_HEIGHT_URL,
       mode: 'dyed_height',
-      tileX: 1.8,
-      tileY: 1.48,
-      baseHex: '#4F151D',
-      normalStrength: 1.05,
-      normalScale: 0.46,
-      roughMin: 0.36,
-      roughMax: 0.52,
-      clearcoat: 0.28,
+      tileX: 1.85,
+      tileY: 1.5,
+      baseHex: '#5E1B24',
+      normalStrength: 0.75,
+      normalScale: 0.42,
+      roughMin: 0.34,
+      roughMax: 0.56,
+      clearcoat: 0.24,
       clearcoatRoughness: 0.36,
-      sheen: 0.14,
-      sheenHex: 0x6f1e27,
+      sheen: 0.22,
+      sheenHex: 0x862c37,
     },
     espresso_supple: {
       url: USER_WRINKLED_LEATHER_HEIGHT_URL,
       mode: 'dyed_height',
-      tileX: 2.5,
-      tileY: 2.0,
-      baseHex: '#342119',
-      normalStrength: 0.56,
-      normalScale: 0.32,
-      roughMin: 0.48,
-      roughMax: 0.6,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.46,
-      sheen: 0.24,
-      sheenHex: 0x52372b,
+      tileX: 2.4,
+      tileY: 1.95,
+      baseHex: '#482D21',
+      normalStrength: 0.62,
+      normalScale: 0.36,
+      roughMin: 0.42,
+      roughMax: 0.66,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.44,
+      sheen: 0.32,
+      sheenHex: 0x734d39,
     },
     hornback_cognac: {
       url: USER_HORNBACK_HEIGHT_URL,
       mode: 'dyed_height',
-      tileX: 1.75,
-      tileY: 1.4,
-      baseHex: '#6E3B20',
-      normalStrength: 0.96,
-      normalScale: 0.44,
-      roughMin: 0.38,
-      roughMax: 0.54,
-      clearcoat: 0.24,
+      tileX: 1.8,
+      tileY: 1.45,
+      baseHex: '#7D4524',
+      normalStrength: 0.72,
+      normalScale: 0.4,
+      roughMin: 0.36,
+      roughMax: 0.58,
+      clearcoat: 0.22,
       clearcoatRoughness: 0.38,
-      sheen: 0.18,
-      sheenHex: 0x8f522e,
+      sheen: 0.26,
+      sheenHex: 0xa6643a,
     },
     croc_forest: {
       url: USER_CROC_LEATHER_HEIGHT_URL,
       mode: 'dyed_height',
-      tileX: 1.8,
-      tileY: 1.48,
-      baseHex: '#1B3E2D',
-      normalStrength: 1.02,
-      normalScale: 0.46,
-      roughMin: 0.36,
-      roughMax: 0.52,
-      clearcoat: 0.26,
+      tileX: 1.85,
+      tileY: 1.5,
+      baseHex: '#214A35',
+      normalStrength: 0.74,
+      normalScale: 0.42,
+      roughMin: 0.34,
+      roughMax: 0.56,
+      clearcoat: 0.24,
       clearcoatRoughness: 0.36,
-      sheen: 0.15,
-      sheenHex: 0x2c5c43,
+      sheen: 0.22,
+      sheenHex: 0x356f51,
     },
     obsidian_wrinkled: {
       url: USER_WRINKLED_LEATHER_HEIGHT_URL,
       mode: 'dyed_height',
       tileX: 2.35,
       tileY: 1.9,
-      baseHex: '#252321',
+      baseHex: '#312E2B',
       normalStrength: 0.64,
-      normalScale: 0.35,
-      roughMin: 0.44,
-      roughMax: 0.58,
-      clearcoat: 0.16,
+      normalScale: 0.36,
+      roughMin: 0.4,
+      roughMax: 0.64,
+      clearcoat: 0.18,
       clearcoatRoughness: 0.42,
-      sheen: 0.2,
-      sheenHex: 0x3b3835,
+      sheen: 0.28,
+      sheenHex: 0x524d48,
     },
     // Real Hair-on-Hide Cowhide Fur (true photographic chocolate & crisp ivory calfskin!)
     pony_cowhide: {
@@ -1096,14 +1240,7 @@ export function bindSculptedLeatherJournalPBR(
     },
   };
 
-  const cfg = { ...skinSpec[options.skin] };
-  const custom = options.custom;
-  if (custom?.relief) {   // her own relief: the cover becomes dyed leather pressed with it
-    cfg.url = custom.relief;
-    cfg.mode = 'dyed_height';
-    cfg.tileX = cfg.tileY = custom.reliefTile || 2;
-  }
-  if (custom?.color && cfg.mode !== 'photo_fur') cfg.baseHex = custom.color;
+  const cfg = skinSpec[options.skin];
 
   material.ior = cfg.mode === 'photo_fur' ? 1.48 : 1.46;
   material.specularIntensity = cfg.mode === 'photo_fur' ? 0.28 : 0.52;
@@ -1146,24 +1283,26 @@ export function bindSculptedLeatherJournalPBR(
       : loadImageCached(cfg.url)
           .catch(() => loadImageCached(leatherGrainUrl))
           .then((img) => ({ primary: img }));
-  const customImagePromise: Promise<HTMLImageElement | null> = custom?.image
-    ? loadImageCached(custom.image).catch(() => null)
-    : Promise.resolve(null);
 
-  Promise.all([loadPromise, customImagePromise])
-    .then(([{ primary: img, secondary }, customImg]) => {
+  loadPromise
+    .then(({ primary: img, secondary }) => {
       if (disposed) return;
 
-      const size = 1024;
+      const size = options.resolution ?? 2048;
+      const s = size / 1024;
       const albedoCanvas = document.createElement('canvas');
       albedoCanvas.width = size;
       albedoCanvas.height = size;
       const aCtx = albedoCanvas.getContext('2d')!;
+      aCtx.imageSmoothingEnabled = true;
+      aCtx.imageSmoothingQuality = 'high';
 
       const heightCanvas = document.createElement('canvas');
       heightCanvas.width = size;
       heightCanvas.height = size;
       const hCtx = heightCanvas.getContext('2d')!;
+      hCtx.imageSmoothingEnabled = true;
+      hCtx.imageSmoothingQuality = 'high';
 
       if (cfg.mode === 'photo_fur') {
         // Pure 100% original photographic color (zero tint/dimming washout!)
@@ -1175,12 +1314,13 @@ export function bindSculptedLeatherJournalPBR(
         drawCoverFit(hCtx, img, 0, 0, size, size);
         hCtx.globalAlpha = 1.0;
         const rndFur = mulberry32(4173);
-        for (let i = 0; i < 6500; i++) {
+        const hairCount = Math.round(6500 * s);
+        for (let i = 0; i < hairCount; i++) {
           const fx = rndFur() * size;
           const fy = rndFur() * size;
-          const len = 5 + rndFur() * 11;
-          hCtx.strokeStyle = rndFur() > 0.5 ? 'rgba(220,220,220,0.16)' : 'rgba(65,65,65,0.16)';
-          hCtx.lineWidth = 1.0;
+          const len = (5 + rndFur() * 11) * s;
+          hCtx.strokeStyle = rndFur() > 0.5 ? 'rgba(220,220,220,0.14)' : 'rgba(65,65,65,0.14)';
+          hCtx.lineWidth = 1.0 * s;
           hCtx.beginPath();
           hCtx.moveTo(fx, fy);
           hCtx.lineTo(fx + len * 0.22, fy + len);
@@ -1193,19 +1333,19 @@ export function bindSculptedLeatherJournalPBR(
         const splitX = Math.round(size * 0.78);
         aCtx.save();
         aCtx.shadowColor = 'rgba(18, 8, 4, 0.45)';
-        aCtx.shadowBlur = 12;
-        aCtx.shadowOffsetX = -4;
+        aCtx.shadowBlur = 12 * s;
+        aCtx.shadowOffsetX = -4 * s;
         aCtx.beginPath();
-        aCtx.roundRect(splitX, 14, size - splitX + 24, size - 28, [34, 0, 0, 34]);
+        aCtx.roundRect(splitX, 14 * s, size - splitX + 24 * s, size - 28 * s, [34 * s, 0, 0, 34 * s]);
         aCtx.fillStyle = '#EAE2D6';
         aCtx.fill();
         aCtx.restore();
 
         aCtx.save();
         aCtx.beginPath();
-        aCtx.roundRect(splitX, 14, size - splitX + 24, size - 28, [34, 0, 0, 34]);
+        aCtx.roundRect(splitX, 14 * s, size - splitX + 24 * s, size - 28 * s, [34 * s, 0, 0, 34 * s]);
         aCtx.clip();
-        drawCoverFit(aCtx, img, splitX - 40, 0, size - splitX + 80, size);
+        drawCoverFit(aCtx, img, splitX - 40 * s, 0, size - splitX + 80 * s, size);
         aCtx.restore();
 
         const tileW = Math.round(size / cfg.tileX);
@@ -1218,42 +1358,15 @@ export function bindSculptedLeatherJournalPBR(
         }
         hCtx.save();
         hCtx.beginPath();
-        hCtx.roundRect(splitX, 14, size - splitX + 24, size - 28, [34, 0, 0, 34]);
+        hCtx.roundRect(splitX, 14 * s, size - splitX + 24 * s, size - 28 * s, [34 * s, 0, 0, 34 * s]);
         hCtx.clip();
         hCtx.fillStyle = '#909090';
         hCtx.fillRect(splitX, 0, size - splitX, size);
         hCtx.globalAlpha = 0.42;
-        drawCoverFit(hCtx, img, splitX - 40, 0, size - splitX + 80, size);
+        drawCoverFit(hCtx, img, splitX - 40 * s, 0, size - splitX + 80 * s, size);
         hCtx.restore();
       } else {
-        aCtx.fillStyle = cfg.baseHex;
-        aCtx.fillRect(0, 0, size, size);
-
-        const edgeGrad = aCtx.createRadialGradient(
-          size * 0.5,
-          size * 0.5,
-          size * 0.35,
-          size * 0.5,
-          size * 0.5,
-          size * 0.76
-        );
-        edgeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.02)');
-        edgeGrad.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
-        aCtx.fillStyle = edgeGrad;
-        aCtx.fillRect(0, 0, size, size);
-
-        if (options.monogram) {
-          aCtx.save();
-          aCtx.font = '700 38px Alexandria, Tajawal, serif';
-          aCtx.textAlign = 'center';
-          aCtx.textBaseline = 'middle';
-          aCtx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-          aCtx.fillText(options.monogram, size * 0.91 + 2, size * 0.875 + 2);
-          aCtx.fillStyle = '#D9B66C';
-          aCtx.fillText(options.monogram, size * 0.91, size * 0.875);
-          aCtx.restore();
-        }
-
+        // 1. Tile the photographic leather hide heightfield FIRST so albedo & normal share 100% locked grain!
         const tileW = Math.round(size / cfg.tileX);
         const tileH = Math.round(size / cfg.tileY);
         for (let ty = 0; ty < size + tileH; ty += tileH) {
@@ -1261,55 +1374,285 @@ export function bindSculptedLeatherJournalPBR(
             hCtx.drawImage(img, tx, ty, tileW, tileH);
           }
         }
-      }
 
-      // مولد الكتب اللايت: the uploaded picture covers the whole unfolded cover; a dye tints a fur photo
-      if (customImg) {
-        drawCoverFit(aCtx, customImg, 0, 0, size, size);
-      } else if (custom?.color && cfg.mode === 'photo_fur') {
-        aCtx.save();
-        aCtx.globalCompositeOperation = 'multiply';
-        aCtx.fillStyle = custom.color;
-        aCtx.fillRect(0, 0, size, size);
-        aCtx.restore();
-      }
+        // 2. Build true pull-up aniline leather albedo: deep valleys, warm oil-tanned crowns, spine pull-up patina & corner burnish!
+        const hImgData = hCtx.getImageData(0, 0, size, size);
+        const hPx = hImgData.data;
+        const baseCol = new THREE.Color(cfg.baseHex);
+        const pullUpCol = baseCol.clone().offsetHSL(0.012, 0.08, 0.095);
+        const valleyCol = baseCol.clone().offsetHSL(-0.006, 0.04, -0.075);
 
-      const mapTex = configureColorTexture(new THREE.CanvasTexture(albedoCanvas), options.anisotropy);
-      if (cfg.mode === 'dyed_height') {
-        // Full physical leather triad: poresMap (skin pores) + wearMap (edge polish) + aoMap (crevice/wrinkle AO)
+        const aImgData = aCtx.createImageData(size, size);
+        const aPx = aImgData.data;
+        const rndGrain = mulberry32(3049);
+
+        for (let y = 0; y < size; y++) {
+          const v = y / (size - 1);
+          const edgeV = Math.min(v, 1 - v);
+          // Subtle warm hand-rubbed patina near top/bottom leather lips
+          const vEdgeWarm = Math.exp(-Math.pow(edgeV / 0.065, 2.0)) * 0.14;
+          for (let x = 0; x < size; x++) {
+            const u = x / (size - 1);
+            const idx = y * size + x;
+            const p = idx * 4;
+            const rawH = (hPx[p] * 0.299 + hPx[p + 1] * 0.587 + hPx[p + 2] * 0.114) / 255;
+
+            // Organic broad hide mottling (real vegetable-tanned leather is never uniform like plastic!)
+            const mottle =
+              Math.sin(u * 9.5 + Math.cos(v * 7.2) * 1.3) * 0.045 +
+              Math.cos(v * 13.0 - u * 6.4) * 0.032 +
+              (rndGrain() - 0.5) * 0.025;
+
+            // Pull-up leather warming where the hide wraps around the curved spine (u ≈ 0.5) & hinge joints (0.365, 0.635)
+            const spinePull = Math.exp(-Math.pow((u - 0.5) / 0.11, 2.0)) * 0.24;
+            const hingeGroove =
+              Math.exp(-Math.pow((u - 0.365) / 0.012, 2.0)) * 0.22 +
+              Math.exp(-Math.pow((u - 0.635) / 0.012, 2.0)) * 0.22;
+            const frontForeEdge = Math.exp(-Math.pow((1 - u) / 0.04, 2.0)) * 0.16;
+
+            // Blend deep valley -> base -> warm pull-up crown from actual hide heightfield
+            const crownWeight = clamp01((rawH - 0.35) * 1.45 + mottle + spinePull + frontForeEdge + vEdgeWarm);
+            const valleyWeight = clamp01((0.46 - rawH) * 1.65 + hingeGroove);
+
+            let r = baseCol.r;
+            let g = baseCol.g;
+            let b = baseCol.b;
+            r = THREE.MathUtils.lerp(r, pullUpCol.r, crownWeight * 0.68);
+            g = THREE.MathUtils.lerp(g, pullUpCol.g, crownWeight * 0.68);
+            b = THREE.MathUtils.lerp(b, pullUpCol.b, crownWeight * 0.68);
+
+            r = THREE.MathUtils.lerp(r, valleyCol.r, valleyWeight * 0.62);
+            g = THREE.MathUtils.lerp(g, valleyCol.g, valleyWeight * 0.62);
+            b = THREE.MathUtils.lerp(b, valleyCol.b, valleyWeight * 0.62);
+
+            // Subtle dark edge burnish right at the very outer rim
+            const outerRimDark =
+              Math.exp(-Math.pow(Math.min(Math.min(u, 1 - u), edgeV) / 0.014, 2.0)) * 0.26;
+            const rimMul = 1 - outerRimDark;
+
+            aPx[p] = Math.round(clamp01(r * rimMul) * 255);
+            aPx[p + 1] = Math.round(clamp01(g * rimMul) * 255);
+            aPx[p + 2] = Math.round(clamp01(b * rimMul) * 255);
+            aPx[p + 3] = 255;
+
+            // Carve subtle natural vertical flex creases along the leather spine into heightMap
+            if (u > 0.35 && u < 0.65) {
+              const flexNoise =
+                Math.sin(u * 145 + Math.sin(v * 18) * 1.8) * 12 * Math.exp(-Math.pow((u - 0.5) / 0.14, 2));
+              const grooveDrop = hingeGroove * 52;
+              const hv = Math.round(clamp01((hPx[p] + flexNoise - grooveDrop) / 255) * 255);
+              hPx[p] = hv;
+              hPx[p + 1] = hv;
+              hPx[p + 2] = hv;
+            }
+          }
+        }
+        aCtx.putImageData(aImgData, 0, 0);
+        hCtx.putImageData(hImgData, 0, 0);
+
+        // 3. Smooth seamless leather spine (raised horizontal hub bumps removed for a clean, sleek finish)
+
+        // 4. Artisan edge-creaser line + hand-sewn waxed-linen saddle stitching along front & back cover borders!
+        const threadHex =
+          options.skin === 'obsidian_wrinkled'
+            ? '#7A7268'
+            : options.skin === 'croc_forest'
+              ? '#8B7956'
+              : options.skin === 'croc_oxblood'
+                ? '#9E6254'
+                : '#B58D60';
+
+        const drawCoverCraftBorder = (x0: number, y0: number, x1: number, y1: number) => {
+          const insetCrease = 11 * s;
+          const insetStitch = 23 * s;
+          const rad = 22 * s;
+
+          // Subtle blind-pressed edge creaser groove
+          aCtx.save();
+          aCtx.strokeStyle = 'rgba(12, 5, 2, 0.36)';
+          aCtx.lineWidth = 2.4 * s;
+          aCtx.beginPath();
+          aCtx.roundRect(x0 + insetCrease, y0 + insetCrease, x1 - x0 - insetCrease * 2, y1 - y0 - insetCrease * 2, rad);
+          aCtx.stroke();
+          aCtx.restore();
+
+          hCtx.save();
+          hCtx.strokeStyle = 'rgba(28, 28, 28, 0.72)';
+          hCtx.lineWidth = 3.0 * s;
+          hCtx.beginPath();
+          hCtx.roundRect(x0 + insetCrease, y0 + insetCrease, x1 - x0 - insetCrease * 2, y1 - y0 - insetCrease * 2, rad);
+          hCtx.stroke();
+          hCtx.restore();
+
+          // Individual slanted hand-sewn saddle stitches (recessed needle pricks + raised waxed linen thread!)
+          const sx0 = x0 + insetStitch;
+          const sy0 = y0 + insetStitch;
+          const sx1 = x1 - insetStitch;
+          const sy1 = y1 - insetStitch;
+          const step = 14 * s;
+          const stitchLen = 8.4 * s;
+
+          const drawStitchSeg = (ax: number, ay: number, bx: number, by: number, dx: number, dy: number) => {
+            const total = Math.hypot(bx - ax, by - ay);
+            const count = Math.max(2, Math.floor(total / step));
+            const ux = (bx - ax) / total;
+            const uy = (by - ay) / total;
+            const nx = -uy;
+            const ny = ux;
+            for (let i = 0; i < count; i++) {
+              const t0 = (i + 0.16) / count;
+              const t1 = Math.min(1, t0 + stitchLen / total);
+              const px0 = ax + (bx - ax) * t0 + nx * dx;
+              const py0 = ay + (by - ay) * t0 + ny * dy;
+              const px1 = ax + (bx - ax) * t1 - nx * dx;
+              const py1 = ay + (by - ay) * t1 - ny * dy;
+
+              // Dark recessed needle-prick holes on both ends
+              aCtx.fillStyle = 'rgba(8, 3, 1, 0.78)';
+              aCtx.beginPath();
+              aCtx.arc(px0, py0, 1.5 * s, 0, Math.PI * 2);
+              aCtx.arc(px1, py1, 1.5 * s, 0, Math.PI * 2);
+              aCtx.fill();
+
+              hCtx.fillStyle = 'rgba(18, 18, 18, 0.92)';
+              hCtx.beginPath();
+              hCtx.arc(px0, py0, 1.9 * s, 0, Math.PI * 2);
+              hCtx.arc(px1, py1, 1.9 * s, 0, Math.PI * 2);
+              hCtx.fill();
+
+              // Raised waxed-linen stitch thread (shadow underneath + warm linen highlight on top!)
+              aCtx.strokeStyle = 'rgba(12, 5, 2, 0.45)';
+              aCtx.lineWidth = 3.1 * s;
+              aCtx.lineCap = 'round';
+              aCtx.beginPath();
+              aCtx.moveTo(px0 + 0.8 * s, py0 + 1.0 * s);
+              aCtx.lineTo(px1 + 0.8 * s, py1 + 1.0 * s);
+              aCtx.stroke();
+
+              aCtx.strokeStyle = threadHex;
+              aCtx.lineWidth = 2.0 * s;
+              aCtx.beginPath();
+              aCtx.moveTo(px0, py0);
+              aCtx.lineTo(px1, py1);
+              aCtx.stroke();
+
+              hCtx.strokeStyle = 'rgba(248, 248, 248, 0.88)';
+              hCtx.lineWidth = 2.6 * s;
+              hCtx.lineCap = 'round';
+              hCtx.beginPath();
+              hCtx.moveTo(px0, py0);
+              hCtx.lineTo(px1, py1);
+              hCtx.stroke();
+            }
+          };
+
+          // Top, Bottom, Outer Fore-Edge & Inner Spine-Side border stitches
+          drawStitchSeg(sx0 + 12 * s, sy0, sx1 - 12 * s, sy0, 0, 1.1 * s);
+          drawStitchSeg(sx0 + 12 * s, sy1, sx1 - 12 * s, sy1, 0, -1.1 * s);
+          drawStitchSeg(sx1, sy0 + 12 * s, sx1, sy1 - 12 * s, -1.1 * s, 0);
+          drawStitchSeg(sx0, sy0 + 12 * s, sx0, sy1 - 12 * s, 1.1 * s, 0);
+        };
+
+        // Front cover (u: 0.65..0.995) and Back cover (u: 0.005..0.35)
+        drawCoverCraftBorder(Math.round(size * 0.655), Math.round(8 * s), size - Math.round(6 * s), size - Math.round(8 * s));
+        drawCoverCraftBorder(Math.round(6 * s), Math.round(8 * s), Math.round(size * 0.345), size - Math.round(8 * s));
+
+        // 5. Pure natural leather surface (ZERO gold squares/cartouches or inner frame lines on covers/flaps!)
+        const mapTex = configureColorTexture(new THREE.CanvasTexture(albedoCanvas), options.anisotropy);
+
+        // Full physical leather triad: poresMap (skin pores + stitches) + wearMap (edge polish) + aoMap (crevice/wrinkle AO)
         const { poresMap, wearMap, aoMap } = buildLeatherPoreWearAOMaps(
           heightCanvas,
           cfg.normalStrength,
           options.anisotropy,
-          [0.5]
+          [0.365, 0.5, 0.635]
         );
         created.push(mapTex, poresMap, wearMap, aoMap);
         material.map = mapTex;
         material.normalMap = poresMap;
         material.normalScale = new THREE.Vector2(cfg.normalScale, cfg.normalScale);
         material.roughnessMap = wearMap;
-        material.roughness = 0.6;
+        material.roughness = 0.62;
+        material.metalnessMap = null;
+        material.metalness = 0.02;
         material.aoMap = aoMap;
-        material.aoMapIntensity = 0.68;
-        material.sheen = 0.4;
-        material.sheenRoughness = 0.7;
-      } else {
-        const { normalMap, roughnessMap } = buildNormalAndRoughnessFromCanvas(
-          heightCanvas,
-          cfg.normalStrength,
-          cfg.roughMin,
-          cfg.roughMax,
-          true,
-          options.anisotropy
-        );
-        created.push(mapTex, normalMap, roughnessMap);
-        material.map = mapTex;
-        material.normalMap = normalMap;
-        material.normalScale = new THREE.Vector2(cfg.normalScale, cfg.normalScale);
-        material.roughnessMap = roughnessMap;
-        material.roughness = 1.0;
+        material.aoMapIntensity = 0.72;
+        material.clearcoat = cfg.clearcoat;
+        material.clearcoatRoughness = cfg.clearcoatRoughness;
+        material.sheen = cfg.sheen;
+        material.sheenColor = new THREE.Color(cfg.sheenHex);
+        material.sheenRoughness = 0.64;
+        material.envMapIntensity = 1.38;
+        material.needsUpdate = true;
+
+        if (options.innerMaterial) {
+          const innerMap = buildLightDesaturatedInnerTexture(albedoCanvas, options.anisotropy);
+          created.push(innerMap);
+          options.innerMaterial.color.setHex(0xffffff);
+          options.innerMaterial.map = innerMap;
+          options.innerMaterial.normalMap = poresMap;
+          options.innerMaterial.normalScale = new THREE.Vector2(
+            cfg.normalScale * 0.42,
+            cfg.normalScale * 0.42
+          );
+          options.innerMaterial.roughness = 0.92;
+          options.innerMaterial.metalness = 0.0;
+          options.innerMaterial.sheen = 0.46;
+          options.innerMaterial.sheenColor = new THREE.Color(0xc8c0b6);
+          options.innerMaterial.sheenRoughness = 0.84;
+          options.innerMaterial.needsUpdate = true;
+        }
+
+        options.onReady();
+        return;
       }
+
+      const mapTex = configureColorTexture(new THREE.CanvasTexture(albedoCanvas), options.anisotropy);
+      // Downsample heightCanvas smoothly to 1024px for fast, silky HalfFloat Sobel normals
+      let furHeightSample = heightCanvas;
+      if (heightCanvas.width > 1024) {
+        furHeightSample = document.createElement('canvas');
+        furHeightSample.width = 1024;
+        furHeightSample.height = 1024;
+        const fhCtx = furHeightSample.getContext('2d')!;
+        fhCtx.imageSmoothingEnabled = true;
+        fhCtx.imageSmoothingQuality = 'high';
+        fhCtx.drawImage(heightCanvas, 0, 0, 1024, 1024);
+      }
+      const { normalMap, roughnessMap } = buildNormalAndRoughnessFromCanvas(
+        furHeightSample,
+        cfg.normalStrength,
+        cfg.roughMin,
+        cfg.roughMax,
+        true,
+        options.anisotropy
+      );
+      created.push(mapTex, normalMap, roughnessMap);
+      material.map = mapTex;
+      material.normalMap = normalMap;
+      material.normalScale = new THREE.Vector2(cfg.normalScale, cfg.normalScale);
+      material.roughnessMap = roughnessMap;
+      material.roughness = 1.0;
       material.needsUpdate = true;
+
+      if (options.innerMaterial) {
+        const innerMap = buildLightDesaturatedInnerTexture(albedoCanvas, options.anisotropy);
+        created.push(innerMap);
+        options.innerMaterial.color.setHex(0xffffff);
+        options.innerMaterial.map = innerMap;
+        options.innerMaterial.normalMap = normalMap;
+        options.innerMaterial.normalScale = new THREE.Vector2(
+          cfg.normalScale * 0.4,
+          cfg.normalScale * 0.4
+        );
+        options.innerMaterial.roughness = 0.92;
+        options.innerMaterial.metalness = 0.0;
+        options.innerMaterial.sheen = 0.42;
+        options.innerMaterial.sheenColor = new THREE.Color(0xd0cac2);
+        options.innerMaterial.sheenRoughness = 0.84;
+        options.innerMaterial.needsUpdate = true;
+      }
+
       options.onReady();
     })
     .catch(() => {});
@@ -1320,21 +1663,6 @@ export function bindSculptedLeatherJournalPBR(
       created.forEach((t) => t.dispose());
     },
   };
-}
-
-/** مولد الكتب اللايت: where each hide's picture comes from, for the flat (unfolded) cover preview. */
-export function liteSkinSource(skin: SoftLeatherJournalSkin): { url: string; photo: boolean; baseHex: string; tile: number } {
-  switch (skin) {
-    case 'croc_oxblood': return { url: USER_CROC_LEATHER_HEIGHT_URL, photo: false, baseHex: '#4F151D', tile: 1.8 };
-    case 'espresso_supple': return { url: USER_WRINKLED_LEATHER_HEIGHT_URL, photo: false, baseHex: '#342119', tile: 2.5 };
-    case 'hornback_cognac': return { url: USER_HORNBACK_HEIGHT_URL, photo: false, baseHex: '#6E3B20', tile: 1.75 };
-    case 'croc_forest': return { url: USER_CROC_LEATHER_HEIGHT_URL, photo: false, baseHex: '#1B3E2D', tile: 1.8 };
-    case 'obsidian_wrinkled': return { url: USER_WRINKLED_LEATHER_HEIGHT_URL, photo: false, baseHex: '#252321', tile: 2.35 };
-    case 'pony_cowhide': return { url: USER_PONY_COWHIDE_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
-    case 'pony_zebra': return { url: USER_PONY_ZEBRA_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
-    case 'pony_dalmatian': return { url: USER_PONY_DALMATIAN_URL, photo: true, baseHex: '#FFFFFF', tile: 1 };
-    default: return { url: USER_PONY_COWHIDE_URL, photo: true, baseHex: '#3A1E17', tile: 1 };
-  }
 }
 
 // Mini Vintage Card & Instant Photo tucked beneath the gold binder clip on the espresso leather journal
@@ -1429,7 +1757,7 @@ export function createClippedJournalCardTextures(anisotropy: number): {
   };
 }
 
-// Spun radial satin-gold brushed metal PBR (ideal for LatheGeometry brass dome lamp!)
+// Spun radial antique satin-brass PBR (Lathe-spun concentric brush lines + aged patina for AAA brass lamp & instruments!)
 export function createBrushedBrassTextures(anisotropy: number): {
   map: THREE.CanvasTexture;
   normalMap: THREE.DataTexture;
@@ -1444,22 +1772,40 @@ export function createBrushedBrassTextures(anisotropy: number): {
   const ctx = canvas.getContext('2d')!;
   const rand = mulberry32(613);
 
-  ctx.fillStyle = '#DFC085';
+  const brassGrad = ctx.createLinearGradient(0, 0, 0, h);
+  brassGrad.addColorStop(0, '#C59C54');
+  brassGrad.addColorStop(0.35, '#DFBE7E');
+  brassGrad.addColorStop(0.72, '#CFA862');
+  brassGrad.addColorStop(1, '#9E783B');
+  ctx.fillStyle = brassGrad;
   ctx.fillRect(0, 0, w, h);
 
   // Ultra-fine concentric lathe-spun satin brush streaks
   for (let y = 0; y < h; y++) {
-    const delta = (rand() - 0.5) * 18;
-    ctx.fillStyle = delta > 0 ? `rgba(255,244,218,${delta / 110})` : `rgba(110,82,36,${-delta / 110})`;
+    const delta = (rand() - 0.5) * 24;
+    ctx.fillStyle =
+      delta > 0 ? `rgba(255,244,214,${delta / 95})` : `rgba(82,56,22,${-delta / 95})`;
     ctx.fillRect(0, y, w, 1);
+  }
+
+  // Subtle hand-aged antique patina mottling (like museum-grade brushed brass in AAA games!)
+  for (let i = 0; i < 95; i++) {
+    const px = rand() * w;
+    const py = rand() * h;
+    const pr = 12 + rand() * 38;
+    const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+    g.addColorStop(0, 'rgba(84, 58, 22, 0.065)');
+    g.addColorStop(1, 'rgba(84, 58, 22, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
   }
 
   const map = configureColorTexture(new THREE.CanvasTexture(canvas), anisotropy);
   const { normalMap, roughnessMap } = buildNormalAndRoughnessFromCanvas(
     canvas,
-    0.85,
-    0.16,
-    0.32,
+    1.1,
+    0.15,
+    0.34,
     true,
     anisotropy
   );
@@ -2077,16 +2423,18 @@ export function drawCalendarToCanvas(
   ctx.restore();
 }
 
-// Exact shared binder ring geometry coordinates so punched paper holes align to the sub-millimeter with the 3D chrome torus rings!
-export const BINDER_RING_ZS = [-0.47, -0.35, -0.23, 0.23, 0.35, 0.47] as const;
+// Shared binder pad dimensions (hand-sewn thread binding)
+export const BINDER_RING_ZS = [-0.45, -0.32, -0.19, 0.19, 0.32, 0.45] as const;
 export const BINDER_PAD_W = 0.88;
 export const BINDER_PAD_D = 1.28;
-export const BINDER_HOLE_U = 0.056; // Exact U coordinate where each chrome ring pierces the arched cotton page
+export const BINDER_HOLE_U = 0.0432;
 
 export function drawBinderPageToCanvas(
   canvas: HTMLCanvasElement,
   book: SahifaBook,
-  selectedDate: string
+  selectedDate: string,
+  sheetNum = 1,
+  totalSheets = 100
 ) {
   const ctx = canvas.getContext('2d')!;
   // Logical vector coordinate space (640x928) scaled crisply to any dynamic 2x Texel-Density canvas size!
@@ -2095,46 +2443,33 @@ export function drawBinderPageToCanvas(
   ctx.save();
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
 
+  const clampedSheet = Math.max(1, Math.min(totalSheets, Math.round(sheetNum)));
   const diff = diffDaysIso(book.startDate, selectedDate);
   const dayIndex = Math.max(1, Math.min(book.durationDays, diff >= 0 ? diff + 1 : 1));
-  const entry = book.pages[dayIndex];
-  const dateIso = entry?.dateIso || addDaysIso(book.startDate, dayIndex - 1);
+  const entry = book.pages[clampedSheet] || book.pages[dayIndex];
+  const dateIso = entry?.dateIso || addDaysIso(book.startDate, clampedSheet - 1);
   const dateMeta = formatSahifaDate(isoToDate(dateIso));
   const accent = PLAN_ACCENT_HEX[book.accentColor] || '#1E5631';
 
   drawPaperPattern(ctx, book.paperPattern, w, h, 165);
 
-  const gutter = ctx.createLinearGradient(0, 0, 48, 0);
-  gutter.addColorStop(0, 'rgba(32, 20, 10, 0.26)');
-  gutter.addColorStop(0.55, 'rgba(32, 20, 10, 0.07)');
+  // Authentic hand-sewn book gutter fold shadow (no metal ring punch holes!)
+  const gutter = ctx.createLinearGradient(0, 0, 68, 0);
+  gutter.addColorStop(0, 'rgba(26, 16, 8, 0.34)');
+  gutter.addColorStop(0.28, 'rgba(32, 20, 10, 0.14)');
+  gutter.addColorStop(0.65, 'rgba(32, 20, 10, 0.04)');
   gutter.addColorStop(1, 'rgba(32, 20, 10, 0)');
   ctx.fillStyle = gutter;
-  ctx.fillRect(0, 0, 48, h);
+  ctx.fillRect(0, 0, 68, h);
 
-  // Mathematically exact punched ring holes matching BINDER_RING_ZS on BINDER_PAD_D!
-  const holeX = BINDER_HOLE_U * w;
-  for (const rz of BINDER_RING_ZS) {
-    const holeV = (rz + BINDER_PAD_D * 0.5) / BINDER_PAD_D;
-    const hy = holeV * h;
-
-    // Subtle recessed paper bevel shadow around punched hole
-    ctx.fillStyle = 'rgba(42, 26, 14, 0.24)';
+  // Tiny authentic needle-prick shadow notches right at the sewn signature crease edge
+  const stitchStations = [-0.47, -0.25, -0.03, 0.03, 0.25, 0.47];
+  for (const sz of stitchStations) {
+    const sy = ((sz + BINDER_PAD_D * 0.5) / BINDER_PAD_D) * h;
+    ctx.fillStyle = 'rgba(28, 17, 9, 0.42)';
     ctx.beginPath();
-    ctx.arc(holeX - 1.2, hy + 1.2, 12.2, 0, Math.PI * 2);
+    ctx.ellipse(2.5, sy, 3.2, 2.2, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Crisp dark hole opening passing through stack
-    ctx.fillStyle = '#23140A';
-    ctx.beginPath();
-    ctx.arc(holeX, hy, 10.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tiny rim highlight on right paper edge of hole
-    ctx.strokeStyle = 'rgba(255, 250, 240, 0.48)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(holeX, hy, 10.9, -Math.PI * 0.42, Math.PI * 0.42);
-    ctx.stroke();
   }
 
   // LAYER 3: Pure Vector Ink & Arabic Typography (multiply blend, generous margins so zero text clips!)
@@ -2155,8 +2490,8 @@ export function drawBinderPageToCanvas(
   ctx.fillText(titleLines[0] || book.name, rightPad - 22, 78);
 
   ctx.fillStyle = '#756C5E';
-  ctx.font = '500 17px Tajawal, sans-serif';
-  ctx.fillText(`اليوم ${dayIndex} من ${book.durationDays} · ${dateMeta.hijri}`, rightPad - 22, 106);
+  ctx.font = '600 17px Tajawal, sans-serif';
+  ctx.fillText(`ورقة ${clampedSheet} من ${totalSheets} · ${dateMeta.hijri}`, rightPad - 22, 106);
 
   ctx.strokeStyle = 'rgba(130, 112, 84, 0.26)';
   ctx.lineWidth = 1.4;
@@ -2210,7 +2545,7 @@ export function drawBinderPageToCanvas(
   ctx.fillText('تدوين اليوم', rightPad, noteTop + 36);
 
   const noteText =
-    entry?.note?.trim() || 'انقر على الدفتر لتقليب الأوراق وتدوين ملاحظاتك اليومية بهدوء.';
+    entry?.note?.trim() || 'انقر على طرف الورقة لتقليبها وتراكم الأوراق المقلوبة بواقعية على الجهة اليسرى.';
   ctx.fillStyle = entry?.note?.trim() ? '#26221C' : '#857B6C';
   ctx.font = '500 20px Amiri, Tajawal, serif';
   const lines = wrapArabicLines(ctx, noteText, maxTextW, 6);
@@ -2218,11 +2553,105 @@ export function drawBinderPageToCanvas(
     ctx.fillText(line, rightPad, noteTop + 78 + idx * 40);
   });
 
+  // Bottom sheet count indicator (remaining vs total)
   ctx.fillStyle = '#8A7F6E';
-  ctx.font = '500 14px Tajawal, sans-serif';
-  ctx.fillText(book.hashtags.slice(0, 3).join('  '), rightPad, h - 38);
+  ctx.font = '600 15px Tajawal, sans-serif';
+  ctx.fillText(
+    book.hashtags.slice(0, 2).join('  ') || `المتبقي ${totalSheets - clampedSheet} ورقة`,
+    rightPad,
+    h - 38
+  );
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#6E6354';
+  ctx.font = '700 16px Alexandria, Tajawal, sans-serif';
+  ctx.fillText(`${clampedSheet} / ${totalSheets}`, 76, h - 38);
   ctx.restore(); // end Layer 3 multiply ink
   ctx.restore(); // end logical vector transform
+}
+
+/**
+ * Draws the turned left-side sheet of the 6-ring brown binder with ring holes aligned on the RIGHT inner edge,
+ * warm reverse cotton rulings, and clear Arabic turned-page numbering so every flipped page stays visibly accounted for.
+ */
+export function drawBinderLeftTurnedPageToCanvas(
+  canvas: HTMLCanvasElement,
+  book: SahifaBook,
+  turnedCount: number,
+  totalSheets = 100
+) {
+  const ctx = canvas.getContext('2d')!;
+  const w = 640;
+  const h = 928;
+  ctx.save();
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+
+  const safeTurned = Math.max(1, Math.min(totalSheets, Math.round(turnedCount)));
+  const accent = PLAN_ACCENT_HEX[book.accentColor] || '#1E5631';
+
+  drawPaperPattern(ctx, book.paperPattern, w, h, 140);
+
+  // Subtle warm archival tint on turned verso page + right inner ring-gutter shadow
+  ctx.fillStyle = 'rgba(235, 224, 204, 0.22)';
+  ctx.fillRect(0, 0, w, h);
+
+  const rightGutter = ctx.createLinearGradient(w - 68, 0, w, 0);
+  rightGutter.addColorStop(0, 'rgba(32, 20, 10, 0)');
+  rightGutter.addColorStop(0.35, 'rgba(32, 20, 10, 0.05)');
+  rightGutter.addColorStop(0.72, 'rgba(32, 20, 10, 0.15)');
+  rightGutter.addColorStop(1, 'rgba(26, 16, 8, 0.34)');
+  ctx.fillStyle = rightGutter;
+  ctx.fillRect(w - 68, 0, 68, h);
+
+  // Tiny authentic needle-prick shadow notches right at the sewn signature crease edge
+  const stitchStations = [-0.47, -0.25, -0.03, 0.03, 0.25, 0.47];
+  for (const sz of stitchStations) {
+    const sy = ((sz + BINDER_PAD_D * 0.5) / BINDER_PAD_D) * h;
+    ctx.fillStyle = 'rgba(28, 17, 9, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(w - 2.5, sy, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Arabic header & visible turned-page tally printed crisply on the resting left page
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+
+  const rightEdge = w - 82;
+  ctx.fillStyle = accent;
+  ctx.font = '700 22px Alexandria, Tajawal, sans-serif';
+  ctx.fillText(`صفحة ${safeTurned} (مقلوبة)`, rightEdge, 82);
+
+  ctx.fillStyle = '#7A6F60';
+  ctx.font = '500 16px Tajawal, sans-serif';
+  ctx.fillText(`الأوراق المقلوبة حتى الآن: ${safeTurned} من ${totalSheets}`, rightEdge, 112);
+
+  ctx.strokeStyle = 'rgba(130, 112, 84, 0.24)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(46, 134);
+  ctx.lineTo(rightEdge, 134);
+  ctx.stroke();
+
+  // Subtle archival margin note lines
+  ctx.fillStyle = '#8F8474';
+  ctx.font = '500 17px Amiri, Tajawal, serif';
+  ctx.fillText('ملخص الورقة السابقة وملاحظات الهامش', rightEdge, 174);
+
+  // Clean bottom-left corner folio number matching real books
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#5E5346';
+  ctx.font = '700 18px Alexandria, Tajawal, sans-serif';
+  ctx.fillText(`${safeTurned}`, 48, h - 38);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#8A7E6E';
+  ctx.font = '500 14px Tajawal, sans-serif';
+  ctx.fillText(book.name, rightEdge, h - 38);
+  ctx.restore();
+
+  ctx.restore();
 }
 
 /**
@@ -2263,10 +2692,15 @@ export function createReverseRuledPaperTexture(anisotropy: number, withPunchHole
     for (const rz of BINDER_RING_ZS) {
       const holeV = (rz + BINDER_PAD_D * 0.5) / BINDER_PAD_D;
       const hy = holeV * h;
-      ctx.fillStyle = '#23140A';
+      ctx.fillStyle = '#1E1109';
       ctx.beginPath();
-      ctx.arc(holeX, hy, 8.5, 0, Math.PI * 2);
+      ctx.arc(holeX, hy, 10.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.55)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(holeX, hy, 10.5, -Math.PI * 0.4, Math.PI * 0.4);
+      ctx.stroke();
     }
   }
 
@@ -2275,45 +2709,539 @@ export function createReverseRuledPaperTexture(anisotropy: number, withPunchHole
 
 export function createWallCardTexture(card: WallBoardCard, anisotropy: number): THREE.CanvasTexture {
   const pal = WALL_CARD_PALETTE[card.color] || WALL_CARD_PALETTE.cream;
+  const isSticker = card.kind === 'sticker';
   const canvas = document.createElement('canvas');
-  canvas.width = 420;
-  canvas.height = 300;
+  canvas.width = isSticker ? 320 : 420;
+  canvas.height = isSticker ? 320 : 300;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = pal.bg;
-  ctx.fillRect(0, 0, 420, 300);
+  const tex = configureColorTexture(new THREE.CanvasTexture(canvas), anisotropy);
 
-  ctx.fillStyle = pal.accent;
-  ctx.globalAlpha = 0.85;
-  ctx.fillRect(0, 0, 420, 12);
-  ctx.globalAlpha = 1;
+  const renderCard = (img?: HTMLImageElement) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.strokeStyle = pal.border;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(10, 20, 400, 270);
+    if (card.kind === 'sticker') {
+      drawBoardStickerOnCanvas(ctx, card.stickerKey, 160, 160, 134);
+      tex.needsUpdate = true;
+      return;
+    }
 
-  ctx.strokeStyle = 'rgba(110, 95, 74, 0.14)';
-  ctx.lineWidth = 1.5;
-  for (let y = 128; y < 270; y += 36) {
-    ctx.beginPath();
-    ctx.moveTo(26, y);
-    ctx.lineTo(394, y);
-    ctx.stroke();
+    if (card.kind === 'photo' && card.imageDataUrl) {
+      // Editorial photo frame with caption strip underneath
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 420, 300);
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(4, 4, 412, 292);
+      const pad = 16;
+      const frameW = 420 - pad * 2;
+      const frameH = 224;
+      ctx.fillStyle = '#ECE7DF';
+      ctx.fillRect(pad, pad, frameW, frameH);
+      if (img && img.naturalWidth > 0) {
+        const ir = img.naturalWidth / img.naturalHeight;
+        const fr = frameW / frameH;
+        let sx = 0;
+        let sy = 0;
+        let sw = img.naturalWidth;
+        let sh = img.naturalHeight;
+        if (ir > fr) {
+          sw = img.naturalHeight * fr;
+          sx = (img.naturalWidth - sw) * 0.5;
+        } else {
+          sh = img.naturalWidth / fr;
+          sy = (img.naturalHeight - sh) * 0.5;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, pad, pad, frameW, frameH);
+      }
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#25211B';
+      ctx.font = '700 22px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'صورة', 400, 274);
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (card.kind === 'paper') {
+      // Crisp cotton ruled paper sheet with vertical red margin & subtle clip header
+      ctx.fillStyle = '#FCFBF7';
+      ctx.fillRect(0, 0, 420, 300);
+      ctx.strokeStyle = '#D9D2C4';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(3, 3, 414, 294);
+      // Soft horizontal rules
+      ctx.strokeStyle = 'rgba(94, 126, 162, 0.24)';
+      ctx.lineWidth = 1.4;
+      for (let y = 76; y <= 274; y += 33) {
+        ctx.beginPath();
+        ctx.moveTo(16, y);
+        ctx.lineTo(404, y);
+        ctx.stroke();
+      }
+      // Subtle warm rose vertical margin on the right (RTL notebook sheet)
+      ctx.strokeStyle = 'rgba(196, 98, 92, 0.34)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(372, 14);
+      ctx.lineTo(372, 286);
+      ctx.stroke();
+
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#26231F';
+      ctx.font = '700 25px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'ورقة', 358, 56);
+      ctx.fillStyle = '#3B3630';
+      ctx.font = '500 20px Tajawal, sans-serif';
+      const lines = wrapArabicLines(ctx, card.body, 330, 5);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 358, 102 + idx * 33);
+      });
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (card.kind === 'notebook') {
+      // Bound mini journal card with dark stitched spine band + bookmark ribbon + framed title plaque
+      ctx.fillStyle = '#F2EBE0';
+      ctx.fillRect(0, 0, 420, 300);
+      // Right-hand bound leather spine strip (Arabic book opens RTL)
+      ctx.fillStyle = '#4B3222';
+      ctx.fillRect(366, 0, 54, 300);
+      ctx.strokeStyle = '#C9A356';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(356, 14);
+      ctx.lineTo(356, 286);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Subtle vertical elastic closure band on the left
+      ctx.fillStyle = '#2B221B';
+      ctx.fillRect(42, 0, 14, 300);
+      // Crimson bookmark ribbon tab at bottom
+      ctx.fillStyle = '#8F2937';
+      ctx.fillRect(190, 266, 26, 34);
+      // Border
+      ctx.strokeStyle = '#B7A286';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 412, 292);
+      // Framed cream title plaque
+      ctx.fillStyle = '#FCF9F2';
+      ctx.fillRect(82, 46, 248, 184);
+      ctx.strokeStyle = '#C9A356';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(86, 50, 240, 176);
+
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#3A2618';
+      ctx.font = '700 26px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'دفتر', 310, 96);
+      ctx.fillStyle = '#57483A';
+      ctx.font = '500 20px Tajawal, sans-serif';
+      const lines = wrapArabicLines(ctx, card.body, 212, 3);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 310, 138 + idx * 32);
+      });
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (card.kind === 'folder') {
+      // Warm kraft manila paper folder with top index tab & inner peeking sheet
+      ctx.fillStyle = '#CFA773';
+      ctx.fillRect(0, 34, 420, 266);
+      // Top-right folder index tab
+      ctx.fillStyle = '#D9B684';
+      ctx.beginPath();
+      ctx.moveTo(230, 34);
+      ctx.lineTo(246, 8);
+      ctx.lineTo(404, 8);
+      ctx.lineTo(418, 34);
+      ctx.closePath();
+      ctx.fill();
+      // Inner peeking white document sheet along top
+      ctx.fillStyle = '#FCFBF6';
+      ctx.fillRect(24, 24, 210, 28);
+      ctx.strokeStyle = '#DCD4C5';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(24, 24, 210, 28);
+      // Front kraft pocket cover
+      ctx.fillStyle = '#DFBC8C';
+      ctx.fillRect(0, 44, 420, 256);
+      ctx.strokeStyle = '#A88250';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(3, 45, 414, 252);
+      // Cream archival label patch
+      ctx.fillStyle = '#FAF5EA';
+      ctx.fillRect(46, 88, 328, 166);
+      ctx.strokeStyle = '#C4A576';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(46, 88, 328, 166);
+
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#4A341C';
+      ctx.font = '700 26px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'ملف أوراق', 356, 134);
+      ctx.fillStyle = '#5F4B35';
+      ctx.font = '500 20px Tajawal, sans-serif';
+      const lines = wrapArabicLines(ctx, card.body, 294, 3);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 356, 174 + idx * 32);
+      });
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (card.kind === 'leather') {
+      // Hand-stitched full-grain espresso leather card with warm gold embossed title
+      const grad = ctx.createLinearGradient(0, 0, 420, 300);
+      grad.addColorStop(0, '#4A2C1D');
+      grad.addColorStop(0.55, '#3B2216');
+      grad.addColorStop(1, '#2D1910');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 420, 300);
+
+      // Subtle warm leather perimeter saddle-stitching
+      ctx.strokeStyle = '#C79B59';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([9, 7]);
+      ctx.strokeRect(16, 16, 388, 268);
+      ctx.setLineDash([]);
+
+      // Inner blind-debossed frame
+      ctx.strokeStyle = 'rgba(218, 178, 112, 0.34)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(28, 28, 364, 244);
+
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#E8C680';
+      ctx.font = '700 28px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'بطاقة جلدية', 370, 96);
+      ctx.fillStyle = '#E6D6BC';
+      ctx.font = '500 21px Tajawal, sans-serif';
+      const lines = wrapArabicLines(ctx, card.body, 322, 4);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 370, 140 + idx * 34);
+      });
+      tex.needsUpdate = true;
+      return;
+    }
+
+    if (card.kind === 'tag') {
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, 420, 300);
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 404, 284);
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = pal.ink;
+      ctx.font = '700 44px Alexandria, Tajawal, sans-serif';
+      ctx.fillText(card.title || 'عنوان', 210, 152);
+      if (card.body) {
+        ctx.fillStyle = pal.accent;
+        ctx.font = '500 22px Tajawal, sans-serif';
+        ctx.fillText(card.body.slice(0, 44), 210, 210);
+      }
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // Default: 'note' sticky note card
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, 420, 300);
+
+    ctx.fillStyle = pal.accent;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(0, 0, 420, 12);
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 20, 400, 270);
+
+    ctx.strokeStyle = 'rgba(110, 95, 74, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let y = 128; y < 270; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(26, y);
+      ctx.lineTo(394, y);
+      ctx.stroke();
+    }
+
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = '700 28px Alexandria, Tajawal, sans-serif';
+    ctx.fillText(card.title, 390, 82);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = '500 22px Tajawal, sans-serif';
+    const lines = wrapArabicLines(ctx, card.body, 360, 4);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, 390, 124 + idx * 36);
+    });
+    tex.needsUpdate = true;
+  };
+
+  renderCard();
+
+  if (card.kind === 'photo' && card.imageDataUrl && typeof Image !== 'undefined') {
+    const img = new Image();
+    img.onload = () => renderCard(img);
+    img.src = card.imageDataUrl;
   }
 
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'right';
+  return tex;
+}
 
-  ctx.fillStyle = pal.accent;
-  ctx.font = '700 28px Alexandria, Tajawal, sans-serif';
-  ctx.fillText(card.title, 390, 82);
+export interface BoardPageSpec {
+  page: number;
+  numeral: string;
+  label: string;
+  subtitle: string;
+  accent: string;
+}
 
-  ctx.fillStyle = pal.ink;
-  ctx.font = '500 22px Tajawal, sans-serif';
-  const lines = wrapArabicLines(ctx, card.body, 360, 4);
-  lines.forEach((line, idx) => {
-    ctx.fillText(line, 390, 124 + idx * 36);
-  });
+export const BOARD_PAGE_SPECS: BoardPageSpec[] = [
+  { page: 1, numeral: '1', label: 'فلين', subtitle: 'اللوح الأساسي', accent: '#C9A356' },
+  { page: 2, numeral: '2', label: 'بيضاء سادة', subtitle: 'سبورة بيضاء سادة', accent: '#E5E8EC' },
+  { page: 3, numeral: '3', label: 'مربعات', subtitle: 'سبورة مربعات', accent: '#7CA3C8' },
+  { page: 4, numeral: '4', label: 'نقط', subtitle: 'سبورة نقط', accent: '#8FA69A' },
+  { page: 5, numeral: '5', label: 'ورق كاملة', subtitle: 'سبورة ورق كاملة', accent: '#D5C09A' },
+];
+
+/**
+ * Tactile engraved numeric brass/wood keycap texture for each push-button
+ * mounted on the top wooden frame of the wall board (numbers only: 1..5).
+ */
+export function createBoardButtonCapTexture(
+  spec: BoardPageSpec,
+  isActive: boolean,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 112;
+  const ctx = canvas.getContext('2d')!;
+
+  // Transparent background — crisp floating numeral ONLY (no box, no fill, no bezel)
+  ctx.clearRect(0, 0, 160, 112);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = isActive ? '#F5C96B' : '#EFE7D8';
+  ctx.font = `${isActive ? '800' : '600'} 66px "JetBrains Mono", Alexandria, sans-serif`;
+  ctx.fillText(spec.numeral, 80, 52);
+
+  if (isActive) {
+    ctx.fillStyle = '#F5C96B';
+    ctx.fillRect(54, 90, 52, 6);
+  }
 
   return configureColorTexture(new THREE.CanvasTexture(canvas), anisotropy);
 }
+
+/**
+ * High-resolution completely blank pull-down board surface textures (Pages 2..5).
+ * Zero text, zero headers, zero sample content — pure clean surfaces:
+ *   2 = Plain white whiteboard (سبورة بيضاء سادة)
+ *   3 = Square graph grid board (سبورة مربعات)
+ *   4 = Precision dot-grid board (سبورة نقط)
+ *   5 = Full warm archival paper sheet (سبورة ورق كاملة)
+ */
+export const WHITEBOARD_TEMPLATE_URL = '/assets/aistudio/image_a1daf3b3.png';
+export const WHITEBOARD_TEMPLATE_CROP = {
+  sxFrac: 0.074,
+  syFrac: 0.254,
+  swFrac: 0.922,
+  shFrac: 0.498,
+};
+
+export function createDropBoardPanelTexture(
+  pageNum: number,
+  anisotropy: number,
+  onReady?: () => void
+): THREE.CanvasTexture {
+  // Exact 9:6 aspect ratio canvas matching the 9:6 wall board dimensions (1800 / 1200 = 9 / 6)
+  const w = 1800;
+  const h = 1200;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const tex = configureColorTexture(new THREE.CanvasTexture(canvas), anisotropy);
+
+  if (pageNum === 2) {
+    // Page 2: Clean satin-white board hosting the user's attached visual multi-column whiteboard template
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#FAFBFA');
+    bg.addColorStop(0.5, '#F6F7F6');
+    bg.addColorStop(1, '#F1F2F0');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    if (typeof Image !== 'undefined') {
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const sx = img.naturalWidth * WHITEBOARD_TEMPLATE_CROP.sxFrac;
+          const sy = img.naturalHeight * WHITEBOARD_TEMPLATE_CROP.syFrac;
+          const sw = img.naturalWidth * WHITEBOARD_TEMPLATE_CROP.swFrac;
+          const sh = img.naturalHeight * WHITEBOARD_TEMPLATE_CROP.shFrac;
+          const padX = 24;
+          const padY = 18;
+          const dstW = w - padX * 2;
+          const dstH = h - padY * 2;
+          // Fit template cleanly inside the satin white board preserving exact proportions
+          const srcAspect = sw / sh;
+          const dstAspect = dstW / dstH;
+          let drawW = dstW;
+          let drawH = dstH;
+          let drawX = padX;
+          let drawY = padY;
+          if (srcAspect > dstAspect) {
+            drawH = dstW / srcAspect;
+            drawY = padY + (dstH - drawH) * 0.5;
+          } else {
+            drawW = dstH * srcAspect;
+            drawX = padX + (dstW - drawW) * 0.5;
+          }
+          ctx.fillStyle = '#F9FAF8';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
+          tex.needsUpdate = true;
+          onReady?.();
+        }
+      };
+      img.src = WHITEBOARD_TEMPLATE_URL;
+    }
+    return tex;
+  } else if (pageNum === 3) {
+    // Page 3: Pure blank square-grid board (سبورة مربعات — فارغة تماماً)
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#FBFCFA');
+    bg.addColorStop(1, '#F3F5F2');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const step = 32;
+    const majorEvery = 5;
+
+    // Fine minor square grid edge-to-edge
+    ctx.strokeStyle = 'rgba(96, 120, 146, 0.22)';
+    ctx.lineWidth = 1;
+    for (let x = step; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+    for (let y = step; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+
+    // Subtle major square grid lines every 5 squares
+    ctx.strokeStyle = 'rgba(72, 98, 126, 0.36)';
+    ctx.lineWidth = 1.5;
+    for (let x = step * majorEvery; x < w; x += step * majorEvery) {
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+    for (let y = step * majorEvery; y < h; y += step * majorEvery) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
+      ctx.stroke();
+    }
+  } else if (pageNum === 4) {
+    // Page 4: Pure blank dot-grid board (سبورة نقط — فارغة تماماً)
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#FCFBF8');
+    bg.addColorStop(1, '#F4F2EC');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const step = 36;
+    ctx.fillStyle = 'rgba(78, 88, 98, 0.44)';
+    for (let y = 26; y <= h - 22; y += step) {
+      for (let x = 28; x <= w - 24; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // Page 5: Full blank warm archival cotton paper sheet (سبورة ورق كاملة — فارغة تماماً)
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#F5EFE2');
+    bg.addColorStop(0.5, '#EFE7D6');
+    bg.addColorStop(1, '#EAE0CC');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle warm radial paper luminance variation
+    const paperGlow = ctx.createRadialGradient(w * 0.5, h * 0.46, 80, w * 0.5, h * 0.46, w * 0.62);
+    paperGlow.addColorStop(0, 'rgba(255, 252, 244, 0.34)');
+    paperGlow.addColorStop(1, 'rgba(182, 162, 130, 0.14)');
+    ctx.fillStyle = paperGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Organic fine cotton-paper fiber texture & speckles (deterministic)
+    let seed = 4219;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 3600; i++) {
+      const fx = rand() * w;
+      const fy = rand() * h;
+      const dark = rand() > 0.45;
+      ctx.fillStyle = dark ? 'rgba(128, 108, 82, 0.065)' : 'rgba(255, 253, 248, 0.16)';
+      ctx.fillRect(fx, fy, 1 + rand() * 2.2, 1 + rand() * 1.4);
+    }
+    ctx.strokeStyle = 'rgba(138, 118, 90, 0.055)';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 420; i++) {
+      const fx = rand() * w;
+      const fy = rand() * h;
+      const ang = rand() * Math.PI * 2;
+      const len = 6 + rand() * 14;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+  }
+
+  // Subtle top roller-slot cast shadow + bottom weighted-dowel shadow for realistic 3D depth
+  const topShade = ctx.createLinearGradient(0, 0, 0, 28);
+  topShade.addColorStop(0, 'rgba(30, 20, 10, 0.24)');
+  topShade.addColorStop(1, 'rgba(30, 20, 10, 0)');
+  ctx.fillStyle = topShade;
+  ctx.fillRect(0, 0, w, 28);
+
+  const botShade = ctx.createLinearGradient(0, h - 20, 0, h);
+  botShade.addColorStop(0, 'rgba(30, 20, 10, 0)');
+  botShade.addColorStop(1, 'rgba(30, 20, 10, 0.14)');
+  ctx.fillStyle = botShade;
+  ctx.fillRect(0, h - 20, w, 20);
+
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+

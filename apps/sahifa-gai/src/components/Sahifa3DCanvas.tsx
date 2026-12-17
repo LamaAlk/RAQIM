@@ -1,34 +1,48 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type {
   CameraPresetId,
+  CameraProximityLevel,
+  RenderQualityPreset,
   SahifaBook,
   SahifaState,
+  StudioEphemeraItem,
   StudioLightingPreset,
 } from '../types/sahifa';
 import {
   buildSahifaStudioScene,
   type BookEdgeActionResult,
   type ClickZone,
+  type EphemeraSurfaceHit,
   type InteractiveMeta,
   type SahifaStudioHandles,
 } from '../scene/sahifaSceneBuilder';
 import { createStudioHDRIEnvironment } from '../scene/sahifaBaker';
-import { createLightStudio } from '../scene/light-studio.js';
+import { createLightStudio, type LightStudioHandle } from '../scene/lightStudio';
 import { MAX_DESK_BOOKS } from '../data/sahifaData';
 
-// Gentle Subtle Vignette (zero harsh darkening, preserves natural room atmosphere)
-const StudioVignetteShader = {
+// PlayStation / Cinema 35mm Finishing Pass:
+// Subtle filmic S-curve micro-contrast, warm-highlight / cool-shadow split-tone balance,
+// whisper-subtle edge lens dispersion, organic micro-grain, and optical vignette.
+const CinematicGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    offset: { value: 0.14 },
-    darkness: { value: 0.16 },
+    offset: { value: 0.16 },
+    darkness: { value: 0.2 },
+    contrast: { value: 1.045 },
+    saturation: { value: 1.055 },
+    warmth: { value: 0.025 },
+    grain: { value: 0.0 },
+    chromaEdge: { value: 0.0 },
+    noirMode: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -41,12 +55,64 @@ const StudioVignetteShader = {
     uniform sampler2D tDiffuse;
     uniform float offset;
     uniform float darkness;
+    uniform float contrast;
+    uniform float saturation;
+    uniform float warmth;
+    uniform float grain;
+    uniform float chromaEdge;
+    uniform float noirMode;
     varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
     void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec2 uv = (vUv - vec2(0.5)) * vec2(1.0 + offset);
-      float vig = clamp(1.0 - dot(uv, uv) * darkness, 0.0, 1.0);
-      gl_FragColor = vec4(texel.rgb * vig, texel.a);
+      vec2 centered = vUv - vec2(0.5);
+      float r2 = dot(centered, centered);
+
+      // Subtle cinema anamorphic edge chromatic dispersion (only near far outer corners, zero text blur at center!)
+      vec2 caShift = centered * (r2 * chromaEdge);
+      float cr = texture2D(tDiffuse, vUv + caShift).r;
+      vec4 base = texture2D(tDiffuse, vUv);
+      float cb = texture2D(tDiffuse, vUv - caShift).b;
+      vec3 col = vec3(cr, base.g, cb);
+
+      // Gentle filmic S-curve contrast preserving highlight rolloff & shadow detail
+      col = clamp((col - 0.5) * contrast + 0.5, 0.0, 1.0);
+
+      // Balanced saturation (or Noir Detective chiaroscuro monochrome with selective amber & blood-velvet retention!)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      if (noirMode > 0.5) {
+        // Selective Neo-Noir palette ("The Last Statement"):
+        // Deep asphalt shadows, aged case-file ivory highlights, and preserved Warning Amber / Blood Velvet accents
+        float warmDominance = clamp((col.r - col.b) * 2.15 + (col.r - col.g) * 0.55, 0.0, 1.0);
+        float selectiveSat = mix(0.24, 0.92, smoothstep(0.18, 0.62, warmDominance));
+        // Subtle aged silver-gelatin ivory lift in upper midtones + deep charcoal blacks
+        vec3 silverBase = vec3(luma) * mix(vec3(0.90, 0.92, 0.96), vec3(1.03, 0.99, 0.91), smoothstep(0.22, 0.82, luma));
+        col = mix(silverBase, col, selectiveSat);
+        // Crisp chiaroscuro S-curve punch
+        col = clamp((col - 0.48) * 1.16 + 0.46, 0.0, 1.0);
+      } else {
+        col = mix(vec3(luma), col, saturation);
+        // Cinematic warm-highlight / cool-shadow split-tone balance
+        vec3 shadowTint = vec3(0.975, 0.99, 1.025);
+        vec3 highTint = vec3(1.0 + warmth, 1.0 + warmth * 0.45, 1.0 - warmth * 0.65);
+        col *= mix(shadowTint, highTint, smoothstep(0.15, 0.85, luma));
+      }
+
+      // Delicate optical lens vignette (deeper viewfinder shadow framing in Noir mode)
+      vec2 uvVig = centered * vec2(1.0 + offset);
+      float vig = clamp(1.0 - dot(uvVig, uvVig) * darkness, 0.0, 1.0);
+      col *= vig;
+
+      // 35mm luminance grain (tactile vintage detective film texture in Noir mode!)
+      float n = (hash12(gl_FragCoord.xy) - 0.5) * grain;
+      col = clamp(col + vec3(n), 0.0, 1.0);
+
+      gl_FragColor = vec4(col, base.a);
     }
   `,
 };
@@ -80,22 +146,23 @@ export interface DeskBookDragState {
   clientY: number;
 }
 
-/** A paper, note, sticker or photo frame lying on the desk. Frames: slots are the windows of the picture,
- *  slotsUrl the mask that says which pixels belong to each, photos the picture put in each (data URL) or null. */
-export interface DeskItemInput {
-  id: string; url: string; width: number; x: number; z: number; rot: number; layer: number;
-  slotsUrl?: string;
-  slots?: { cx: number; cy: number; w: number; h: number; angle: number; fill: string }[];
-  photos?: (string | null)[];
-}
-
 export interface SahifaCanvasBridge {
   projectClientToDesk: (clientX: number, clientY: number) => { x: number; z: number } | null;
   setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => void;
-  /** «محرر الإضاءة»: shows or hides Lama's light studio panel; returns whether it is now shown */
-  toggleLightEditor?: () => boolean;
-  /** «إضافة» › ملاحظات: lays exactly this list of paper notes on the desk (adds the new ones, removes the missing ones) */
-  setDeskNotes?: (notes: DeskItemInput[]) => void;
+  pickEphemeraDropAtClient: (
+    clientX: number,
+    clientY: number,
+    magneticSnap: boolean
+  ) => EphemeraSurfaceHit | null;
+  setMagneticPreviewAtClient: (
+    clientX: number,
+    clientY: number,
+    magneticSnap: boolean
+  ) => EphemeraSurfaceHit | null;
+  clearMagneticPreview: () => void;
+  getCurrentBinderSheet: () => number;
+  getBookCurrentSheet: (bookId: string) => number;
+  zoomBy: (factor: number) => void;
 }
 
 interface Sahifa3DCanvasProps {
@@ -105,12 +172,16 @@ interface Sahifa3DCanvasProps {
   viewMonth: number;
   selectedDate: string;
   cameraPreset: CameraPresetId;
+  cameraProximity?: CameraProximityLevel;
   cameraRequestNonce: number;
   folioOpen: boolean;
   binderFolded: boolean;
   stationBookId: string | null;
   pageFlipRequest: PageFlipRequest;
   lensFov: number;
+  editorialFocusTarget?: 'binder' | 'calendar' | 'board' | string;
+  selectedEphemeraId?: string | null;
+  lightStudioOpen?: boolean;
   canvasBridgeRef?: React.MutableRefObject<SahifaCanvasBridge | null>;
   onInteract: (meta: InteractiveMeta, zone: ClickZone) => void;
   onHoverChange: (meta: InteractiveMeta | null) => void;
@@ -118,10 +189,24 @@ interface Sahifa3DCanvasProps {
   onSheetStatusChange?: (status: SheetStatusEvent) => void;
   onDeskBookDragChange?: (drag: DeskBookDragState) => void;
   onDeskBookDropReturnCheck?: (bookId: string, clientX: number, clientY: number) => boolean;
-  /** a desk item was dragged to a new place */
-  onDeskItemMoved?: (id: string, x: number, z: number) => void;
-  /** a desk item was clicked (not dragged) */
-  onDeskItemSelect?: (id: string) => void;
+  onSelectEphemera?: (id: string | null) => void;
+  onUpdateEphemera?: (id: string, patch: Partial<StudioEphemeraItem>) => void;
+  onEphemeraScreensDetected?: (assetId: string, count: number) => void;
+  onSelectBoardPage?: (page: number) => void;
+  onCloseLightStudio?: () => void;
+  onBoard2DRectChange?: (
+    rect: { left: number; top: number; width: number; height: number } | null
+  ) => void;
+}
+
+/** Exact narrow telephoto FOV (10°, ~135mm eq.) for a flat, 2D vector-like wall-board editing perspective */
+export const BOARD_2D_FOV = 10;
+
+export function isFrontBoardEditCamera(
+  preset: CameraPresetId,
+  proximity: CameraProximityLevel
+): boolean {
+  return preset === 'board2d' || preset === 'front' || (preset === 'board' && proximity >= 4);
 }
 
 const CAMERA_PRESETS: Record<
@@ -130,19 +215,115 @@ const CAMERA_PRESETS: Record<
 > = {
   // Immersive studio flat-angled perspective filling the viewport edge-to-edge with the knotty wood desk, corkboard ledge & props
   overview: { pos: [0.02, 4.18, 1.92], target: [0.02, 0.06, 0.08] },
-  // Crisp overhead flat-lay perspective matching the studio workstation layout
-  topdown: { pos: [0.02, 4.86, 0.72], target: [0.02, 0.0, 0.1] },
+  // Pure vertical Top-Down / Bird's-Eye View directly overhead (90° flat-lay with tiny 0.004 Z guard against polar gimbal lock)
+  topdown: { pos: [0.02, 5.25, 0.104], target: [0.02, 0.0, 0.1] },
+  // Pure dead-level Frontal View facing the 9:6 wall board straight ahead
+  front: { pos: [-0.04, 1.62, 16.4], target: [-0.04, 1.62, -1.47] },
+  // Front-View 2D Editing Mood (wall-mounted 9:6 board): dynamically solved at exact 10° focal length & perpendicular distance
+  board2d: { pos: [-0.04, 1.62, 16.4], target: [-0.04, 1.62, -1.47] },
+  // Dead-Flat Frontal Paper Folio Spread (2D kraft folder collage overlay over matte black backdrop)
+  folio2d: { pos: [0.68, 2.35, 0.084], target: [0.68, 0.05, 0.08] },
+  // Vertical Editorial Framing (dynamically recomputed from live object Box3 for exact 10px edge margin!)
+  editorial: { pos: [-0.56, 2.38, 0.224], target: [-0.56, 0.06, 0.22] },
+  // Right Half of Desk (Paper Folio, Satin-Gold Desk Lamp & Right Workspace)
+  deskRight: { pos: [1.46, 2.22, 1.56], target: [1.34, 0.08, 0.12] },
+  // Left Half of Desk (Brown Leather Binder, Stacked Journals & Loose Sheets)
+  deskLeft: { pos: [-1.42, 2.22, 1.58], target: [-1.36, 0.08, 0.16] },
   // Focused view on the Matte Ribbed Calendar Portfolio
   calendar: { pos: [1.46, 2.15, 1.48], target: [1.48, 0.05, 0.08] },
-  // Intimate close-up on the Open Full-Grain Leather Ring-Binder & Curved Pages
+  // Intimate close-up on the Open Full-Grain Leather Sewn Notebook & Curved Pages
   notebook: { pos: [-0.52, 1.72, 1.32], target: [-0.56, 0.06, 0.22] },
-  // Architectural eye-level view of the Natural Cork Pinboard, Blueprint & Walnut Ledge
-  board: { pos: [-0.04, 1.42, 1.62], target: [-0.04, 1.38, -1.52] },
+  // Architectural eye-level view of the 9:6 Natural Cork Pinboard, Blueprint & Walnut Ledge
+  board: { pos: [-0.04, 1.64, 2.58], target: [-0.04, 1.62, -1.52] },
+  // Head-on studio view of the Two Floating Solid-Wood Wall Bookshelves
+  shelves: { pos: [-3.44, 1.54, 1.24], target: [-3.48, 1.48, -1.42] },
   // Macro close-up of the Left Dishonored-Style Books with Loose Sheets, Brass Corners & Buckles
   bookshelf: { pos: [-2.18, 1.68, 1.44], target: [-2.68, 0.08, 0.06] },
   // Cinematic macro view of the Spun Satin-Gold Dome Lamp, Ribbed Folio & Morning Sunbeam
   lamp: { pos: [2.15, 1.48, 1.56], target: [2.95, 0.44, 0.04] },
 };
+
+function resolveCameraWithProximity(
+  presetId: CameraPresetId,
+  proximity: CameraProximityLevel,
+  fovDeg: number,
+  aspect: number
+): { pos: [number, number, number]; target: [number, number, number] } {
+  const halfTan = Math.tan(THREE.MathUtils.degToRad(Math.max(12, fovDeg)) * 0.5);
+  const safeAspect = Math.max(0.6, aspect);
+
+  // Handcrafted 5-step proximity positions for the 4 quick-navigation zones:
+  // 1 = Far, 2 = Medium, 3 = Close, 4 = Pure Frontal (wall) or Pure Overhead 90° (desk),
+  // 5 = Edge-to-Edge Full-Screen Vertical/Frontal (outer edges touch viewport borders!)
+  if (presetId === 'board') {
+    if (proximity === 1) return { pos: [-0.04, 1.76, 4.35], target: [-0.04, 1.54, -1.52] };
+    if (proximity === 2) return { pos: [-0.04, 1.64, 2.72], target: [-0.04, 1.62, -1.52] };
+    if (proximity === 3) return { pos: [-0.04, 1.62, 1.48], target: [-0.04, 1.62, -1.52] };
+    const fill = proximity === 5 ? 0.96 : 0.84;
+    const distY = (2.58 / fill) / (2 * halfTan);
+    const distX = (3.72 / fill) / (2 * halfTan * safeAspect);
+    const dist = Math.max(1.45, Math.min(7.5, Math.max(distY, distX)));
+    return { pos: [-0.04, 1.62, -1.46 + dist], target: [-0.04, 1.62, -1.46] };
+  }
+
+  if (presetId === 'shelves') {
+    if (proximity === 1) return { pos: [-2.55, 1.65, 3.15], target: [-3.35, 1.36, -1.42] };
+    if (proximity === 2) return { pos: [-3.18, 1.54, 1.68], target: [-3.48, 1.46, -1.42] };
+    if (proximity === 3) return { pos: [-3.38, 1.5, 0.56], target: [-3.48, 1.48, -1.42] };
+    const fill = proximity === 5 ? 0.99 : 0.84;
+    const distY = (1.56 / fill) / (2 * halfTan);
+    const distX = (1.88 / fill) / (2 * halfTan * safeAspect);
+    const dist = Math.max(1.15, Math.min(6.2, Math.max(distY, distX)));
+    return { pos: [-3.48, 1.48, -1.24 + dist], target: [-3.48, 1.48, -1.24] };
+  }
+
+  if (presetId === 'deskRight') {
+    if (proximity === 1) return { pos: [1.58, 3.55, 2.45], target: [1.18, 0.08, 0.1] };
+    if (proximity === 2) return { pos: [1.46, 2.22, 1.56], target: [1.34, 0.08, 0.12] };
+    if (proximity === 3) return { pos: [1.22, 1.38, 0.92], target: [1.12, 0.06, 0.1] };
+    const fill = proximity === 5 ? 0.99 : 0.84;
+    const distZ = (1.86 / fill) / (2 * halfTan);
+    const distX = (2.75 / fill) / (2 * halfTan * safeAspect);
+    const height = Math.max(1.45, Math.min(5.2, Math.max(distZ, distX)));
+    return { pos: [1.52, 0.06 + height, 0.104], target: [1.52, 0.06, 0.1] };
+  }
+
+  if (presetId === 'deskLeft') {
+    if (proximity === 1) return { pos: [-1.52, 3.55, 2.45], target: [-1.22, 0.08, 0.14] };
+    if (proximity === 2) return { pos: [-1.42, 2.22, 1.58], target: [-1.36, 0.08, 0.16] };
+    if (proximity === 3) return { pos: [-1.18, 1.38, 0.94], target: [-1.18, 0.06, 0.18] };
+    const fill = proximity === 5 ? 0.99 : 0.84;
+    const distZ = (1.86 / fill) / (2 * halfTan);
+    const distX = (2.75 / fill) / (2 * halfTan * safeAspect);
+    const height = Math.max(1.45, Math.min(5.2, Math.max(distZ, distX)));
+    return { pos: [-1.42, 0.06 + height, 0.164], target: [-1.42, 0.06, 0.16] };
+  }
+
+  const base = CAMERA_PRESETS[presetId] || CAMERA_PRESETS.overview;
+  if (proximity === 2) return base;
+
+  const [tx, ty, tz] = base.target;
+  const dx = base.pos[0] - tx;
+  const dy = base.pos[1] - ty;
+  const dz = base.pos[2] - tz;
+  const baseDist = Math.max(0.8, Math.hypot(dx, dy, dz));
+
+  if (proximity === 4 || proximity === 5) {
+    const tightMul = proximity === 5 ? 0.68 : 0.92;
+    if (presetId === 'front') {
+      const dist = Math.max(1.6, Math.min(6.4, baseDist * tightMul));
+      return { pos: [tx, ty, tz + dist], target: [tx, ty, tz] };
+    }
+    const height = Math.max(1.15, Math.min(5.4, baseDist * tightMul));
+    return { pos: [tx, ty + height, tz + 0.004], target: [tx, ty, tz] };
+  }
+
+  const scale = proximity === 1 ? 1.42 : 0.62;
+  return {
+    pos: [tx + dx * scale, Math.max(0.45, ty + dy * scale), tz + dz * scale],
+    target: [tx, ty, tz],
+  };
+}
 
 const LIGHTING_PRESETS: Record<
   StudioLightingPreset,
@@ -163,56 +344,73 @@ const LIGHTING_PRESETS: Record<
     exposure: number;
   }
 > = {
-  // Natural Soft Bedroom Morning Light: gentle translucent shadows with warm wood bounce (NEVER crushed black!)
-  morning: {
-    bg: 0xf4f4f2,
+  // Ultra-Dark Chiaroscuro («عاتم للغاية»): pitch-dark atmosphere, velvet shadows, minimal moonlight edge
+  noir: {
+    bg: 0x050506,
     fogNear: 14,
-    fogFar: 28,
-    hemiSky: 0xe6ecf4,
-    hemiGround: 0x9e8c78,
-    hemiIntensity: 0.72,
-    keyColor: 0xfff2dc,
-    keyIntensity: 2.35,
+    fogFar: 36,
+    hemiSky: 0x262c38,
+    hemiGround: 0x0d0b09,
+    hemiIntensity: 0.045,
+    keyColor: 0xa2b2c8,
+    keyIntensity: 0.24,
+    keyPos: [5.6, 3.85, 2.2],
+    windowWashColor: 0xd0884a,
+    windowWashIntensity: 0.08,
+    rimColor: 0x5c708c,
+    rimIntensity: 0.14,
+    exposure: 0.72,
+  },
+  // Soft Diffused Studio Light («ضوء ناعم»): calm overcast studio light, zero overexposure or white glare
+  morning: {
+    bg: 0xc8c4bc,
+    fogNear: 24,
+    fogFar: 54,
+    hemiSky: 0xd8dce0,
+    hemiGround: 0x7b6f60,
+    hemiIntensity: 0.36,
+    keyColor: 0xfff0da,
+    keyIntensity: 1.05,
     keyPos: [6.0, 4.15, 2.05],
-    windowWashColor: 0xffefd4,
-    windowWashIntensity: 2.2,
-    rimColor: 0xb8cae0,
-    rimIntensity: 0.46,
-    exposure: 1.0,
-  },
-  // Warm golden afternoon sunlight with translucent amber shadows
-  golden: {
-    bg: 0xa6927c,
-    fogNear: 10.5,
-    fogFar: 23,
-    hemiSky: 0xe5ceb0,
-    hemiGround: 0x877058,
-    hemiIntensity: 0.54,
-    keyColor: 0xffc682,
-    keyIntensity: 2.65,
-    keyPos: [6.5, 2.95, 2.35],
-    windowWashColor: 0xffc882,
-    windowWashIntensity: 2.5,
-    rimColor: 0xb2bdd6,
-    rimIntensity: 0.36,
-    exposure: 1.01,
-  },
-  // Cozy nocturnal study: warm glowing brass dome lamp pool with soft velvety ambient shadow
-  evening: {
-    bg: 0x12100e,
-    fogNear: 8.5,
-    fogFar: 19,
-    hemiSky: 0x4b5873,
-    hemiGround: 0x332a22,
-    hemiIntensity: 0.24,
-    keyColor: 0x9ab0d4,
-    keyIntensity: 0.45,
-    keyPos: [4.6, 4.4, 2.8],
-    windowWashColor: 0xffb968,
-    windowWashIntensity: 0.65,
-    rimColor: 0x7d92ba,
+    windowWashColor: 0xffe8c6,
+    windowWashIntensity: 0.45,
+    rimColor: 0xa8bbd0,
     rimIntensity: 0.24,
-    exposure: 1.01,
+    exposure: 0.9,
+  },
+  // Gently / Slightly Lit Studio («مضيء قليلاً»): warm restrained dusk glow with crisp shadow modeling
+  golden: {
+    bg: 0x241f1a,
+    fogNear: 22,
+    fogFar: 48,
+    hemiSky: 0x9b8e7d,
+    hemiGround: 0x4b3f32,
+    hemiIntensity: 0.22,
+    keyColor: 0xffd29e,
+    keyIntensity: 0.78,
+    keyPos: [6.3, 3.1, 2.3],
+    windowWashColor: 0xf4c288,
+    windowWashIntensity: 0.32,
+    rimColor: 0x8ea0ba,
+    rimIntensity: 0.2,
+    exposure: 0.85,
+  },
+  // Dim Intimate Evening («خافت دافئ»): deeply dimmed twilight study lit softly by the desk lamp
+  evening: {
+    bg: 0x0b0908,
+    fogNear: 20,
+    fogFar: 44,
+    hemiSky: 0x353c4c,
+    hemiGround: 0x1d1712,
+    hemiIntensity: 0.1,
+    keyColor: 0xc9b498,
+    keyIntensity: 0.42,
+    keyPos: [4.8, 4.2, 2.7],
+    windowWashColor: 0xe6a866,
+    windowWashIntensity: 0.16,
+    rimColor: 0x627494,
+    rimIntensity: 0.15,
+    exposure: 0.8,
   },
 };
 
@@ -223,17 +421,29 @@ const _goalTarget = new THREE.Vector3();
 const _dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.22);
 const _dragHit = new THREE.Vector3();
 
+let cachedSoftwareGl: boolean | null = null;
+
 function detectSoftwareGl(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
   try {
     const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
     const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-    if (!gl) return true;
+    if (!gl) {
+      cachedSoftwareGl = true;
+      return true;
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const rendererStr = ext
       ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '')
       : String(gl.getParameter(gl.RENDERER) || '');
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
+    // Release the probe context immediately so we never leak a browser WebGL context slot!
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    cachedSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
+    return cachedSoftwareGl;
   } catch {
+    cachedSoftwareGl = false;
     return false;
   }
 }
@@ -245,12 +455,16 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   viewMonth,
   selectedDate,
   cameraPreset,
+  cameraProximity = 2,
   cameraRequestNonce,
   folioOpen,
   binderFolded,
   stationBookId,
   pageFlipRequest,
   lensFov,
+  editorialFocusTarget = 'binder',
+  selectedEphemeraId = null,
+  lightStudioOpen = false,
   canvasBridgeRef,
   onInteract,
   onHoverChange,
@@ -258,10 +472,15 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   onSheetStatusChange,
   onDeskBookDragChange,
   onDeskBookDropReturnCheck,
-  onDeskItemMoved,
-  onDeskItemSelect,
+  onSelectEphemera,
+  onUpdateEphemera,
+  onEphemeraScreensDetected,
+  onSelectBoardPage,
+  onCloseLightStudio,
+  onBoard2DRectChange,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [glEpoch, setGlEpoch] = useState(0);
 
   const onInteractRef = useRef(onInteract);
   const onHoverRef = useRef(onHoverChange);
@@ -269,16 +488,35 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   const onSheetStatusRef = useRef(onSheetStatusChange);
   const onDeskBookDragRef = useRef(onDeskBookDragChange);
   const onDeskBookDropReturnRef = useRef(onDeskBookDropReturnCheck);
+  const onSelectEphemeraRef = useRef(onSelectEphemera);
+  const onUpdateEphemeraRef = useRef(onUpdateEphemera);
+  const onScreensDetectedRef = useRef(onEphemeraScreensDetected);
+  const onSelectBoardPageRef = useRef(onSelectBoardPage);
+  const onCloseLightStudioRef = useRef(onCloseLightStudio);
+  const onBoard2DRectChangeRef = useRef(onBoard2DRectChange);
   onInteractRef.current = onInteract;
   onHoverRef.current = onHoverChange;
   onStationChangeRef.current = onStationBookChange;
   onSheetStatusRef.current = onSheetStatusChange;
   onDeskBookDragRef.current = onDeskBookDragChange;
   onDeskBookDropReturnRef.current = onDeskBookDropReturnCheck;
-  const onDeskItemMovedRef = useRef(onDeskItemMoved);
-  const onDeskItemSelectRef = useRef(onDeskItemSelect);
-  onDeskItemMovedRef.current = onDeskItemMoved;
-  onDeskItemSelectRef.current = onDeskItemSelect;
+  onSelectEphemeraRef.current = onSelectEphemera;
+  onUpdateEphemeraRef.current = onUpdateEphemera;
+  onScreensDetectedRef.current = onEphemeraScreensDetected;
+  onSelectBoardPageRef.current = onSelectBoardPage;
+  onCloseLightStudioRef.current = onCloseLightStudio;
+  onBoard2DRectChangeRef.current = onBoard2DRectChange;
+  const isBoard2DActive = isFrontBoardEditCamera(cameraPreset, cameraProximity);
+  const isBoard2DRef = useRef<boolean>(isBoard2DActive);
+  isBoard2DRef.current = isBoard2DActive;
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const board2DLockApiRef = useRef<((active: boolean) => void) | null>(null);
+
+  const magneticSnapRef = useRef<boolean>(state.preferences.magneticSnapEnabled !== false);
+  magneticSnapRef.current = state.preferences.magneticSnapEnabled !== false;
+
+  const ephemeraItemsRef = useRef<StudioEphemeraItem[]>(state.ephemeraItems || []);
+  ephemeraItemsRef.current = state.ephemeraItems || [];
 
   const latestDeskBooksRef = useRef<SahifaBook[]>([]);
   latestDeskBooksRef.current = (state.deskBookIds || [])
@@ -287,6 +525,19 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     .slice(0, MAX_DESK_BOOKS);
 
   const studioRef = useRef<SahifaStudioHandles | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const defaultLightsRef = useRef<THREE.Object3D[]>([]);
+  const lightStudioRef = useRef<LightStudioHandle | null>(null);
+  const lightingPresetRef = useRef<{ preset: StudioLightingPreset; lampOn: boolean }>({
+    preset: state.preferences.lightingPreset,
+    lampOn: state.preferences.lampOn,
+  });
+  lightingPresetRef.current = {
+    preset: state.preferences.lightingPreset,
+    lampOn: state.preferences.lampOn,
+  };
+  const qualityApiRef = useRef<((q: RenderQualityPreset) => void) | null>(null);
   const requestRenderRef = useRef<() => void>(() => {});
   const cameraGoalRef = useRef<{
     active: boolean;
@@ -318,12 +569,44 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
     const isSoftwareGl = detectSoftwareGl();
     const isIPadOrMobile = detectIPadOrMobile();
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
+    const width = Math.max(1, container.clientWidth || window.innerWidth);
+    const height = Math.max(1, container.clientHeight || window.innerHeight);
     let viewportW = width;
     let viewportH = height;
 
-    // AgX Tone Mapping + sRGB Output + Hardware SMAA (antialias: false when EffectComposer runs!)
+    const computeTargetDpr = (
+      quality: RenderQualityPreset,
+      forceUncapped: boolean,
+      cssW: number
+    ): number => {
+      if (isSoftwareGl || quality === 'fast') return 1.0;
+      const nativeDpr = window.devicePixelRatio || 1;
+      // Visual supersampling boost: even on 1x displays and from far away, render at >= 1.65x (cinematic)
+      // or >= 1.3x (balanced) so distant book silhouettes & spines stay razor-smooth (zero Minecraft stair-stepping!)
+      const minSupersample = isIPadOrMobile
+        ? 1.25
+        : forceUncapped
+          ? 2.0
+          : quality === 'cinematic'
+            ? 1.65
+            : 1.3;
+      const maxCap = forceUncapped
+        ? isIPadOrMobile
+          ? 2.25
+          : 3.0
+        : isIPadOrMobile
+          ? 1.75
+          : quality === 'cinematic'
+            ? 2.5
+            : 2.0;
+      const maxSafeByWidth = Math.max(1.25, 3600 / Math.max(640, cssW));
+      return Math.min(Math.max(nativeDpr, minSupersample), maxCap, maxSafeByWidth);
+    };
+
+    const initQuality: RenderQualityPreset = state.preferences.renderQuality || 'cinematic';
+    const initDpr = computeTargetDpr(initQuality, false, width);
+
+    // AgX Tone Mapping + sRGB Output + WebGL2 4x Hardware MSAA + Linear-Space SMAA
     const usePostFX = !isSoftwareGl;
     const renderer = new THREE.WebGLRenderer({
       antialias: !usePostFX,
@@ -332,7 +615,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       powerPreference: 'high-performance',
       alpha: false,
     });
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(initDpr);
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.AgXToneMapping;
@@ -341,27 +624,35 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
+    const glContext = renderer.getContext();
+    const supportsHalfFloat =
+      renderer.capabilities.isWebGL2 &&
+      (renderer.extensions.has('EXT_color_buffer_float') ||
+        renderer.extensions.has('EXT_color_buffer_half_float'));
+    const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+
     const scene = new THREE.Scene();
     const initLightCfg = LIGHTING_PRESETS[state.preferences.lightingPreset];
     scene.background = new THREE.Color(initLightCfg.bg);
-    scene.fog = new THREE.Fog(initLightCfg.bg, initLightCfg.fogNear, initLightCfg.fogFar);
+    scene.fog = null;
 
     // Custom High-Contrast Studio Softbox HDRI Environment (frames=1 baked PMREM!)
     let activeEnvPreset: StudioLightingPreset = state.preferences.lightingPreset;
     let envRT = createStudioHDRIEnvironment(renderer, activeEnvPreset);
     scene.environment = envRT.texture;
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 50);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 180);
     camera.position.set(...CAMERA_PRESETS.overview.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    controlsRef.current = controls;
     controls.target.set(...CAMERA_PRESETS.overview.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.075;
-    controls.minDistance = 0.55;
-    controls.maxDistance = 8.2;
-    controls.minPolarAngle = 0.08;
-    controls.maxPolarAngle = Math.PI / 2.12;
+    controls.minDistance = 0.45;
+    controls.maxDistance = 48;
+    controls.minPolarAngle = 0.0005;
+    controls.maxPolarAngle = Math.PI * 0.52;
     controls.minAzimuthAngle = -Math.PI * 0.44;
     controls.maxAzimuthAngle = Math.PI * 0.44;
     controls.panSpeed = 0.72;
@@ -376,57 +667,139 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     );
     scene.add(hemiLight);
 
-    // Primary Warm Window/Lamp SpotLight (#ffdfb0, penumbra=0.9, 2048px Desktop / 1024px iPad)
+    // Primary Warm Architectural Window / Study Key SpotLight (4096px Desktop / 1024px Mobile, PCFSoftShadowMap!)
     const keySpot = new THREE.SpotLight(
       initLightCfg.keyColor,
-      initLightCfg.keyIntensity * 26,
+      initLightCfg.keyIntensity * 27,
       19,
-      0.86,
-      0.9,
+      0.84,
+      0.88,
       1.35
     );
     keySpot.position.set(...initLightCfg.keyPos);
     keySpot.target.position.set(-0.25, 0.0, 0.12);
     keySpot.castShadow = !isSoftwareGl;
-    const shadowRes = isIPadOrMobile ? 1024 : 2048;
+    const shadowRes =
+      isIPadOrMobile || initQuality !== 'cinematic' || maxTexSize < 4096 ? 1024 : 2048;
     keySpot.shadow.mapSize.set(shadowRes, shadowRes);
-    keySpot.shadow.camera.near = 0.8;
-    keySpot.shadow.camera.far = 16;
-    keySpot.shadow.bias = -0.0002;
-    keySpot.shadow.normalBias = 0.022;
-    keySpot.shadow.radius = 4.2;
+    keySpot.shadow.camera.near = 1.1;
+    keySpot.shadow.camera.far = 15.5;
+    keySpot.shadow.bias = -0.00012;
+    keySpot.shadow.normalBias = 0.012;
+    keySpot.shadow.radius = 3.2;
     scene.add(keySpot);
     scene.add(keySpot.target);
 
-    // Warm sunlit window rim PointLight (castShadow = false — outlines paper stack thickness & chrome rings!)
+    // Warm sunlit window rim PointLight (castShadow = false — outlines paper stack thickness, brass bevels & steel rings!)
     const windowWashLight = new THREE.PointLight(
       initLightCfg.windowWashColor,
       initLightCfg.windowWashIntensity,
-      8.5,
-      1.6
+      8.8,
+      1.55
     );
     windowWashLight.position.set(2.85, 1.45, 0.75);
     windowWashLight.castShadow = false;
     scene.add(windowWashLight);
 
-    // Cool bedroom shadow fill DirectionalLight (#a8c5e5, castShadow = false — breaks pure black shadows!)
+    // Cool architectural shadow fill DirectionalLight (warm-vs-cool PlayStation chiaroscuro modeling!)
     const rimLight = new THREE.DirectionalLight(initLightCfg.rimColor, initLightCfg.rimIntensity);
     rimLight.position.set(-4.8, 3.8, 2.2);
     rimLight.castShadow = false;
     scene.add(rimLight);
 
-    // Post-Processing Composer: SMAA (crisp zero-blur anti-aliasing) + Photographic Vignette + AgX OutputPass
+    // Physical Studio Softboxes (RectAreaLight — real elongated specular highlights across leather, lacquered wood & brass!)
+    let warmSoftbox: THREE.RectAreaLight | null = null;
+    let coolSoftbox: THREE.RectAreaLight | null = null;
+    if (!isSoftwareGl) {
+      RectAreaLightUniformsLib.init();
+      warmSoftbox = new THREE.RectAreaLight(0xffdfb4, 2.1, 4.6, 2.6);
+      warmSoftbox.position.set(4.8, 2.75, 1.35);
+      warmSoftbox.lookAt(-0.3, 0.05, 0.15);
+      scene.add(warmSoftbox);
+
+      coolSoftbox = new THREE.RectAreaLight(0xa4c4eb, 1.05, 4.8, 2.6);
+      coolSoftbox.position.set(-4.8, 2.95, 1.2);
+      coolSoftbox.lookAt(0.2, 0.1, 0.1);
+      scene.add(coolSoftbox);
+    }
+
+    sceneRef.current = scene;
+    rendererRef.current = renderer;
+    defaultLightsRef.current = [
+      hemiLight,
+      keySpot,
+      windowWashLight,
+      rimLight,
+      ...(warmSoftbox ? [warmSoftbox] : []),
+      ...(coolSoftbox ? [coolSoftbox] : []),
+    ];
+
+    // PlayStation AAA HDR Post-Processing Composer:
+    // 4x WebGL2 Hardware MSAA RenderTarget -> RenderPass -> Full-Res GTAO -> Restrained Optical Bloom -> Linear SMAA -> AgX OutputPass -> 35mm Grade
     let composer: EffectComposer | null = null;
-    let vignettePass: ShaderPass | null = null;
-    if (usePostFX) {
-      composer = new EffectComposer(renderer);
-      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      composer.setSize(width, height);
+    let composerRT: THREE.WebGLRenderTarget | null = null;
+    let gtaoPass: GTAOPass | null = null;
+    let gradePass: ShaderPass | null = null;
+    const canUseGtao = !isIPadOrMobile && supportsHalfFloat && maxTexSize >= 4096;
+    if (usePostFX && !glContext.isContextLost()) {
+      const msaaSamples = renderer.capabilities.isWebGL2
+        ? Math.min(4, renderer.capabilities.maxSamples || 4)
+        : 0;
+      composerRT = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(width * initDpr)),
+        Math.max(1, Math.floor(height * initDpr)),
+        {
+          type: supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+          format: THREE.RGBAFormat,
+          samples: msaaSamples,
+        }
+      );
+      composer = new EffectComposer(renderer, composerRT);
       composer.addPass(new RenderPass(scene, camera));
+
+      // Ground-Truth Ambient Occlusion at FULL 1.0x resolution (tight radius & subtle blend for zero fuzzy haloes!)
+      if (canUseGtao) {
+        gtaoPass = new GTAOPass(scene, camera, width, height);
+        gtaoPass.output = GTAOPass.OUTPUT.Default;
+        gtaoPass.blendIntensity = 0.22;
+        gtaoPass.setSceneClipBox(
+          new THREE.Box3(new THREE.Vector3(-4.8, -0.4, -2.1), new THREE.Vector3(4.8, 3.2, 2.3))
+        );
+        gtaoPass.updateGtaoMaterial({
+          radius: 0.11,
+          distanceExponent: 2.0,
+          thickness: 0.55,
+          distanceFallOff: 0.96,
+          scale: 1.0,
+          samples: 16,
+        });
+        gtaoPass.updatePdMaterial({
+          lumaPhi: 10,
+          depthPhi: 4.0,
+          normalPhi: 4.6,
+          radius: 2,
+          radiusExponent: 2,
+          rings: 2,
+          samples: 12,
+        });
+        composer.addPass(gtaoPass);
+      }
+
+      // Bloom disabled to prevent any blurry glow dots or light haze across books and paper
+
+      // Crisp Subpixel Anti-Aliasing in linear-sRGB space (BEFORE OutputPass per Three.js SMAAPass contract!)
       composer.addPass(new SMAAPass());
-      vignettePass = new ShaderPass(StudioVignetteShader);
-      composer.addPass(vignettePass);
+
+      // Linear HDR -> AgX Filmic Tone Mapping + sRGB output
       composer.addPass(new OutputPass());
+
+      // Subtle 35mm Cinema Contrast, Warm/Cool Split-Tone, Micro-Grain & Lens Vignette
+      gradePass = new ShaderPass(CinematicGradeShader);
+      composer.addPass(gradePass);
+
+      // Size composer AFTER all passes are attached so SMAAPass & GTAOPass initialize at full pixel resolution on frame 1!
+      composer.setPixelRatio(initDpr);
+      composer.setSize(width, height);
     }
 
     let triggerRender = () => {};
@@ -439,7 +812,9 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       selectedDate,
       maxAniso,
       isIPadOrMobile,
-      () => triggerRender()
+      () => triggerRender(),
+      isSoftwareGl,
+      (assetId, count) => onScreensDetectedRef.current?.(assetId, count)
     );
     scene.add(studio.root);
     studioRef.current = studio;
@@ -449,33 +824,94 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     let activeLampOn: boolean = state.preferences.lampOn;
     let hasInitializedLighting = false;
 
+    // Coalesced On-Demand Rendering Loop + Software-GL Fence Guard
+    let rafId = 0;
+    let renderNeeded = true;
+    let lastTime = performance.now();
+    let lastTexelCheck = 0;
+    let destroyed = false;
+    let contextLost = false;
+    const isGlAlive = () => !destroyed && !contextLost && !glContext.isContextLost();
+
     const applyLighting = (preset: StudioLightingPreset, lampOn: boolean) => {
+      if (!isGlAlive()) return;
       const cfg = LIGHTING_PRESETS[preset];
       scene.background = new THREE.Color(cfg.bg);
-      scene.fog = new THREE.Fog(cfg.bg, cfg.fogNear, cfg.fogFar);
+      scene.fog = null;
       hemiLight.color.setHex(cfg.hemiSky);
       hemiLight.groundColor.setHex(cfg.hemiGround);
       hemiLight.intensity = cfg.hemiIntensity;
       keySpot.color.setHex(cfg.keyColor);
-      keySpot.intensity = cfg.keyIntensity * 26;
+      keySpot.intensity = cfg.keyIntensity * 27;
       keySpot.position.set(...cfg.keyPos);
       windowWashLight.color.setHex(cfg.windowWashColor);
       windowWashLight.intensity = cfg.windowWashIntensity;
       rimLight.color.setHex(cfg.rimColor);
       rimLight.intensity = cfg.rimIntensity;
       renderer.toneMappingExposure = cfg.exposure;
-      if (vignettePass) {
-        vignettePass.uniforms.darkness.value = preset === 'evening' ? 0.3 : 0.16;
+
+      const isNoir = preset === 'noir';
+      if (warmSoftbox && coolSoftbox) {
+        if (isNoir) {
+          warmSoftbox.color.setHex(0xd88846);
+          warmSoftbox.intensity = lampOn ? 0.42 : 0.06;
+          coolSoftbox.color.setHex(0x526480);
+          coolSoftbox.intensity = 0.12;
+        } else if (preset === 'evening') {
+          warmSoftbox.color.setHex(0xe8a864);
+          warmSoftbox.intensity = lampOn ? 0.68 : 0.16;
+          coolSoftbox.color.setHex(0x5e769c);
+          coolSoftbox.intensity = 0.18;
+        } else if (preset === 'golden') {
+          warmSoftbox.color.setHex(0xf2c58e);
+          warmSoftbox.intensity = 0.78;
+          coolSoftbox.color.setHex(0x839cbe);
+          coolSoftbox.intensity = 0.28;
+        } else {
+          warmSoftbox.color.setHex(0xf6e6d0);
+          warmSoftbox.intensity = 0.85;
+          coolSoftbox.color.setHex(0xa8bdd6);
+          coolSoftbox.intensity = 0.42;
+        }
       }
 
-      const effectiveLamp = lampOn || preset === 'evening';
-      studio.lampLight.intensity = effectiveLamp ? (preset === 'evening' ? 8.6 : 4.2) : 0.45;
-      studio.lampBulbMat.emissiveIntensity = effectiveLamp ? 3.1 : 0.28;
+      if (gradePass) {
+        gradePass.uniforms.noirMode.value = isNoir ? 0.38 : 0.0;
+        gradePass.uniforms.darkness.value = isNoir
+          ? 0.46
+          : preset === 'evening'
+            ? 0.32
+            : preset === 'golden'
+              ? 0.18
+              : 0.1;
+        gradePass.uniforms.warmth.value = isNoir
+          ? 0.018
+          : preset === 'evening'
+            ? 0.025
+            : preset === 'golden'
+              ? 0.022
+              : 0.008;
+        gradePass.uniforms.grain.value = 0.0;
+        gradePass.uniforms.contrast.value = isNoir ? 1.07 : 1.03;
+      }
+
+      // Respect the user's lamp switch honestly — turning the lamp OFF truly dims the desk!
+      studio.lampLight.color.setHex(isNoir ? 0xffae62 : 0xffc684);
+      studio.lampLight.intensity = lampOn
+        ? isNoir
+          ? 3.8
+          : preset === 'evening'
+            ? 4.6
+            : preset === 'golden'
+              ? 3.2
+              : 2.2
+        : 0.0;
+      studio.lampBulbMat.emissiveIntensity = lampOn ? (isNoir ? 2.4 : 2.6) : 0.08;
 
       const presetChanged = preset !== activeEnvPreset;
       const lampChanged = lampOn !== activeLampOn;
 
-      if (presetChanged) {
+      if (presetChanged && !glContext.isContextLost()) {
         const nextEnv = createStudioHDRIEnvironment(renderer, preset);
         scene.environment = nextEnv.texture;
         envRT.dispose();
@@ -492,13 +928,58 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     lightingApiRef.current = applyLighting;
     applyLighting(state.preferences.lightingPreset, state.preferences.lampOn);
 
-    // Coalesced On-Demand Rendering Loop + Software-GL Fence Guard
-    let rafId = 0;
-    let renderNeeded = true;
-    let lastTime = performance.now();
-    let lastTexelCheck = 0;
-    let destroyed = false;
-    let contextLost = false;
+    // Stage 4 Speed-to-Quality Runtime Scaling + Uncapped Full-Precision Close-Up Boost!
+    // Whenever the camera is close (<= 3.15 units, proximity >= 2 close-up, or narrow macro lens),
+    // all DPR, shadow map, GTAO, and texel-density caps are lifted for maximum optical sharpness.
+    let activeUseComposer = Boolean(composer);
+    let currentQualityPreset: RenderQualityPreset = initQuality;
+    let closeUpUncappedActive = false;
+
+    const applyRenderQuality = (quality: RenderQualityPreset, forceUncapped = closeUpUncappedActive) => {
+      currentQualityPreset = quality;
+      closeUpUncappedActive = forceUncapped;
+      if (!isGlAlive()) return;
+      if (isSoftwareGl) {
+        activeUseComposer = false;
+        renderer.setPixelRatio(1);
+        return;
+      }
+      const cw = Math.max(1, container.clientWidth);
+      const ch = Math.max(1, container.clientHeight);
+      const nextDpr = computeTargetDpr(quality, forceUncapped, cw);
+      renderer.setPixelRatio(nextDpr);
+      renderer.setSize(cw, ch, false);
+
+      const nextShadowRes = forceUncapped
+        ? Math.min(4096, maxTexSize)
+        : quality === 'cinematic' && !isIPadOrMobile && maxTexSize >= 4096
+          ? 2048
+          : 1024;
+      if (keySpot.shadow.mapSize.x !== nextShadowRes) {
+        keySpot.shadow.mapSize.set(nextShadowRes, nextShadowRes);
+        if (keySpot.shadow.map) {
+          keySpot.shadow.map.dispose();
+          keySpot.shadow.map = null;
+        }
+      }
+
+      if (composer) {
+        composer.setPixelRatio(nextDpr);
+        composer.setSize(cw, ch);
+        if (gtaoPass) {
+          gtaoPass.enabled = (forceUncapped || quality === 'cinematic') && canUseGtao;
+          gtaoPass.setSize(cw, ch);
+        }
+        if (gradePass) {
+          gradePass.enabled = forceUncapped || quality !== 'fast';
+        }
+        activeUseComposer = forceUncapped || quality !== 'fast';
+      } else {
+        activeUseComposer = false;
+      }
+    };
+    qualityApiRef.current = (q: RenderQualityPreset) => applyRenderQuality(q, closeUpUncappedActive);
+    applyRenderQuality(initQuality, false);
 
     const afterDraw = (): Promise<void> => {
       if (!isSoftwareGl) return Promise.resolve();
@@ -525,7 +1006,7 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
     const tick = () => {
       rafId = 0;
-      if (destroyed || contextLost) return;
+      if (!isGlAlive()) return;
 
       const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -592,7 +1073,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         const flipTarget = pageFlipRef.current.target;
         if (isSoftwareGl) {
           pageFlipRef.current.active = false;
-          studio.setTargetBookPageTurn(flipTarget, 0, 0, false);
+          studio.finishTargetBookPageTurn(flipTarget);
+          renderNeeded = true;
         } else {
           pageFlipRef.current.progress = Math.min(1, pageFlipRef.current.progress + dt * 2.0);
           const p = pageFlipRef.current.progress;
@@ -601,7 +1083,8 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
           const bend = Math.sin(p * Math.PI) * 0.58 * pageFlipRef.current.direction;
           if (p >= 1) {
             pageFlipRef.current.active = false;
-            studio.setTargetBookPageTurn(flipTarget, 0, 0, false);
+            studio.finishTargetBookPageTurn(flipTarget);
+            renderNeeded = true;
           } else {
             studio.setTargetBookPageTurn(flipTarget, theta, bend, true);
             keepAnimating = true;
@@ -620,11 +1103,30 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         keepAnimating = true;
       }
 
-      // Update Geometry LODs & 2x Texel Density Projection Matching (throttled cleanly to 4Hz on zoom/orbit!)
+      // Project the exact wall-mounted board surface rect to screen pixels when in 2D Editing Mood
+      if (isBoard2DRef.current) {
+        emitBoard2DScreenRect();
+      }
+
+      // Update Geometry LODs, Uncapped Close-Up Quality Boost & 2x/4K Texel Density Matching!
       studio.updateLODs(camera);
-      if (now - lastTexelCheck > 240) {
+      if (now - lastTexelCheck > 220) {
         lastTexelCheck = now;
-        const upgraded = studio.syncTexelDensity(camera, viewportW, viewportH, isIPadOrMobile);
+        const camDist = camera.position.distanceTo(controls.target);
+        const wantUncapped =
+          !isSoftwareGl &&
+          (camDist <= 3.15 || camera.fov <= 24 || isBoard2DRef.current);
+        if (wantUncapped !== closeUpUncappedActive) {
+          applyRenderQuality(currentQualityPreset, wantUncapped);
+          renderNeeded = true;
+        }
+        const upgraded = studio.syncTexelDensity(
+          camera,
+          viewportW,
+          viewportH,
+          isIPadOrMobile,
+          wantUncapped
+        );
         if (upgraded) renderNeeded = true;
       }
 
@@ -633,21 +1135,105 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
       if (renderNeeded || keepAnimating) {
         renderNeeded = false;
-        if (composer) {
-          composer.render();
-        } else {
-          renderer.render(scene, camera);
+        if (!isGlAlive()) return;
+        try {
+          if (composer && activeUseComposer) {
+            composer.render();
+          } else {
+            renderer.render(scene, camera);
+          }
+        } catch {
+          // If post-processing hits a GPU limit/context issue, degrade cleanly to direct rendering
+          activeUseComposer = false;
+          if (isGlAlive()) {
+            try {
+              renderer.render(scene, camera);
+            } catch {
+              contextLost = true;
+              return;
+            }
+          }
         }
         afterDraw().then(() => {
-          if (!destroyed && !contextLost && (keepAnimating || renderNeeded) && !rafId) {
+          if (isGlAlive() && (keepAnimating || renderNeeded) && !rafId) {
             rafId = requestAnimationFrame(tick);
           }
         });
       }
     };
 
+    const lastBoard2DRect = { left: -1, top: -1, width: -1, height: -1 };
+    const emitBoard2DScreenRect = () => {
+      if (!isBoard2DRef.current || !onBoard2DRectChangeRef.current) return;
+      camera.updateMatrixWorld(true);
+      const corners = studio.getBoard2DSurfaceCorners();
+      const tl = corners.topLeft.clone().project(camera);
+      const br = corners.bottomRight.clone().project(camera);
+      const left = (tl.x * 0.5 + 0.5) * viewportW;
+      const top = (-tl.y * 0.5 + 0.5) * viewportH;
+      const right = (br.x * 0.5 + 0.5) * viewportW;
+      const bottom = (-br.y * 0.5 + 0.5) * viewportH;
+      const w = Math.max(40, right - left);
+      const h = Math.max(40, bottom - top);
+      if (
+        Math.abs(left - lastBoard2DRect.left) > 0.4 ||
+        Math.abs(top - lastBoard2DRect.top) > 0.4 ||
+        Math.abs(w - lastBoard2DRect.width) > 0.4 ||
+        Math.abs(h - lastBoard2DRect.height) > 0.4
+      ) {
+        lastBoard2DRect.left = left;
+        lastBoard2DRect.top = top;
+        lastBoard2DRect.width = w;
+        lastBoard2DRect.height = h;
+        onBoard2DRectChangeRef.current({ left, top, width: w, height: h });
+      }
+    };
+
+    const computeExactBoard2DCamera = (vw: number, vh: number) => {
+      const corners = studio.getBoard2DSurfaceCorners();
+      const aspect = Math.max(0.4, vw / Math.max(1, vh));
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(BOARD_2D_FOV * 0.5));
+      // Reserve clean space on right for the always-visible Board Settings Sidebar, top for bare numbers, bottom for quick-nav bar
+      const rightReservePx = vw >= 768 ? 248 : 16;
+      const leftMarginPx = vw >= 768 ? 28 : 16;
+      const usableWFrac = Math.min(
+        0.9,
+        Math.max(0.52, (vw - rightReservePx - leftMarginPx) / Math.max(320, vw))
+      );
+      const usableHFrac = Math.min(0.84, Math.max(0.62, (vh - 114) / Math.max(320, vh)));
+      const distForY = corners.height / usableHFrac / (2 * halfTan);
+      const distForX = corners.width / usableWFrac / (2 * halfTan * aspect);
+      const camDist = Math.max(distForY, distForX);
+      // Shift camera X slightly right so the 9:6 board centers cleanly in the open area to the left of the sidebar
+      const visWorldW = 2 * camDist * halfTan * aspect;
+      const shiftWorldX = ((rightReservePx - leftMarginPx) * 0.5 / Math.max(320, vw)) * visWorldW;
+      const cx = corners.center.x + shiftWorldX;
+      return {
+        pos: [cx, corners.center.y, corners.frontZ + camDist] as [number, number, number],
+        target: [cx, corners.center.y, corners.frontZ] as [number, number, number],
+      };
+    };
+
+    board2DLockApiRef.current = (active: boolean) => {
+      controls.enableRotate = !active;
+      controls.enableZoom = !active;
+      controls.enablePan = !active;
+      studio.setBoard2DEditMode(active);
+      scene.fog = null;
+      if (active) {
+        const goal = computeExactBoard2DCamera(viewportW, viewportH);
+        targetFovRef.current = BOARD_2D_FOV;
+        cameraGoalRef.current = { active: true, pos: goal.pos, target: goal.target };
+        lastBoard2DRect.left = -1;
+      } else {
+        lastBoard2DRect.left = -1;
+        onBoard2DRectChangeRef.current?.(null);
+      }
+      requestRender();
+    };
+
     const requestRender = () => {
-      if (destroyed || contextLost) return;
+      if (!isGlAlive()) return;
       renderNeeded = true;
       if (!rafId) {
         lastTime = performance.now();
@@ -667,287 +1253,6 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     controls.addEventListener('start', handleControlsStart);
     controls.addEventListener('change', handleControlsChange);
 
-    // Lama's light studio (light-studio.js, as she wrote it); the scene draws on demand, so any change in its
-    // panel asks for a new frame
-    const lightStudio = createLightStudio({ scene, renderer });
-    for (const ev of ['input', 'change', 'click']) lightStudio.panel.addEventListener(ev, () => requestAnimationFrame(requestRender));
-    lightStudio.panel.style.display = 'none';   // opened by «محرر الإضاءة»
-
-    // Paper notes laid on the desk from «إضافة» › ملاحظات: a flat plane per note, its picture's own alpha cut out,
-    // lying just above the desk top and casting its shadow like the desk's own stickies
-    const deskNotesGroup = new THREE.Group();
-    deskNotesGroup.name = 'deskNotes';
-    studio.root.add(deskNotesGroup);
-    const noteTexLoader = new THREE.TextureLoader();
-    const noteTexCache = new Map<string, Promise<THREE.Texture>>();
-    const loadNoteTex = (url: string) => {
-      let p = noteTexCache.get(url);
-      if (!p) {
-        p = noteTexLoader.loadAsync(url).then((t) => {
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-          return t;
-        });
-        noteTexCache.set(url, p);
-      }
-      return p;
-    };
-    // One mesh per desk item: a 14×14 plane, so its paper can bend at the edge while it is carried
-    type DeskItemMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> & {
-      userData: { deskItem: true; id: string; sig: string; layer: number; bend: number; bendDir: THREE.Vector2; baseZ: Float32Array };
-    };
-    const noteMeshes = new Map<string, DeskItemMesh>();
-    const loadImg = (src: string) =>
-      new Promise<HTMLImageElement>((res, rej) => {
-        const im = new Image();
-        im.crossOrigin = 'anonymous';
-        im.onload = () => res(im);
-        im.onerror = rej;
-        im.src = src;
-      });
-    const slotMaskCache = new Map<string, Promise<HTMLCanvasElement[]>>();
-    // the mask of each slot as its own canvas: white where the slot's pixels are, clear elsewhere
-    const loadSlotMasks = (url: string, count: number) => {
-      let p = slotMaskCache.get(url);
-      if (!p) {
-        p = loadImg(url).then((im) => {
-          const src = document.createElement('canvas');
-          src.width = im.width; src.height = im.height;
-          const sctx = src.getContext('2d', { willReadFrequently: true })!;
-          sctx.drawImage(im, 0, 0);
-          const data = sctx.getImageData(0, 0, im.width, im.height).data;
-          return Array.from({ length: count }, (_, i) => {
-            const c = document.createElement('canvas');
-            c.width = im.width; c.height = im.height;
-            const ctx = c.getContext('2d')!;
-            const out = ctx.createImageData(im.width, im.height);
-            for (let k = 0; k < data.length; k += 4) {
-              if (data[k] === i + 1) { out.data[k] = out.data[k + 1] = out.data[k + 2] = 255; out.data[k + 3] = 255; }
-            }
-            ctx.putImageData(out, 0, 0);
-            return c;
-          });
-        });
-        slotMaskCache.set(url, p);
-      }
-      return p;
-    };
-    // a frame's picture with its windows filled: each slot gets its photo (cropped to cover the slot, turned
-    // with it) or its own colour when empty, cut to the slot's pixels; the frame is drawn over it, so its tape stays on top
-    const composeFrame = async (n: DeskItemInput) => {
-      const frame = await loadImg(n.url);
-      const masks = await loadSlotMasks(n.slotsUrl!, n.slots!.length);
-      const c = document.createElement('canvas');
-      c.width = frame.width; c.height = frame.height;
-      const ctx = c.getContext('2d')!;
-      for (let i = 0; i < n.slots!.length; i++) {
-        const s = n.slots![i];
-        const layer = document.createElement('canvas');
-        layer.width = c.width; layer.height = c.height;
-        const lctx = layer.getContext('2d')!;
-        const photo = n.photos?.[i];
-        if (photo) {
-          const im = await loadImg(photo);
-          const k = Math.max(s.w / im.width, s.h / im.height) * 1.02;
-          lctx.translate(s.cx, s.cy);
-          lctx.rotate((s.angle * Math.PI) / 180);
-          lctx.drawImage(im, (-im.width * k) / 2, (-im.height * k) / 2, im.width * k, im.height * k);
-          lctx.setTransform(1, 0, 0, 1, 0, 0);
-        } else {
-          lctx.fillStyle = s.fill;
-          lctx.fillRect(0, 0, layer.width, layer.height);
-        }
-        lctx.globalCompositeOperation = 'destination-in';
-        lctx.drawImage(masks[i], 0, 0);
-        ctx.drawImage(layer, 0, 0);
-      }
-      ctx.drawImage(frame, 0, 0);
-      const tex = new THREE.CanvasTexture(c);
-      tex.userData.own = true;   // made for this item alone (the plain pictures share one cached texture)
-      return tex;
-    };
-    const placeMesh = (mesh: DeskItemMesh, n: DeskItemInput) => {
-      mesh.rotation.set(-Math.PI / 2, 0, n.rot, 'YXZ');
-      mesh.position.set(n.x, 0.003 + n.layer * 0.0012, n.z);
-      mesh.userData.layer = n.layer;
-    };
-    const setDeskNotes: NonNullable<SahifaCanvasBridge['setDeskNotes']> = (notes) => {
-      const keep = new Set(notes.map((n) => n.id));
-      for (const [id, mesh] of noteMeshes) {
-        if (keep.has(id)) continue;
-        deskNotesGroup.remove(mesh);
-        mesh.geometry.dispose();
-        if (mesh.material.map?.userData.own) mesh.material.map.dispose();
-        mesh.material.dispose();
-        noteMeshes.delete(id);
-      }
-      for (const n of notes) {
-        const sig = `${n.url}|${(n.photos ?? []).map((p) => (p ? p.length + p.slice(-24) : '-')).join(',')}`;
-        let mesh = noteMeshes.get(n.id);
-        if (mesh && dragItem?.mesh === mesh) continue;   // being carried: its place comes from the pointer
-        if (mesh) placeMesh(mesh, n);
-        if (mesh && mesh.userData.sig === sig) continue;
-        if (!mesh) {
-          const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
-          const geo = new THREE.PlaneGeometry(1, 1, 14, 14);
-          mesh = new THREE.Mesh(geo, mat) as DeskItemMesh;
-          mesh.userData = { deskItem: true, id: n.id, sig: '', layer: n.layer, bend: 0, bendDir: new THREE.Vector2(), baseZ: new Float32Array(geo.attributes.position.count) };
-          placeMesh(mesh, n);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          mesh.visible = false;
-          noteMeshes.set(n.id, mesh);
-          deskNotesGroup.add(mesh);
-        }
-        mesh.userData.sig = sig;
-        const target = mesh;
-        const texPromise = n.slots?.length && n.slotsUrl ? composeFrame(n) : loadNoteTex(n.url);
-        texPromise.then((tex) => {
-          if (noteMeshes.get(n.id) !== target || target.userData.sig !== sig) { if (n.slots?.length) tex.dispose(); return; }
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-          const img = tex.image as { width: number; height: number };
-          target.scale.set(n.width, (n.width * img.height) / img.width, 1);
-          const old = target.material.map;
-          target.material.map = tex;
-          target.material.needsUpdate = true;
-          if (old && old.userData.own && old !== tex) old.dispose();
-          target.visible = true;
-          requestRender();
-        });
-      }
-      requestRender();
-    };
-
-    // ---- carrying a desk item: it lifts a little off the desk, its trailing edge bends up with the speed of the
-    // hand like a sheet of paper, and it settles back flat where it is dropped
-    const _deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const _deskHit = new THREE.Vector3();
-    let dragItem: { mesh: DeskItemMesh; offX: number; offZ: number; lastX: number; lastZ: number; downX: number; downY: number; moved: boolean } | null = null;
-    let bendRaf = 0;
-    const pickDeskItem = (clientX: number, clientY: number): DeskItemMesh | null => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      _raycaster.setFromCamera(_ndc, camera);
-      const hits = _raycaster.intersectObjects(deskNotesGroup.children.filter((m) => m.visible), false);
-      for (const h of hits) {
-        const m = h.object as DeskItemMesh;
-        const uv = h.uv;
-        const map = m.material.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
-        if (!uv || !map) return m;
-        if (alphaAt(map, uv.x, uv.y) > 0.5) return m;   // a click on a clear part of the picture falls through
-      }
-      return null;
-    };
-    const alphaProbe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    alphaProbe.canvas.width = alphaProbe.canvas.height = 1;
-    const alphaAt = (img: CanvasImageSource & { width: number; height: number }, u: number, v: number) => {
-      alphaProbe.clearRect(0, 0, 1, 1);
-      alphaProbe.drawImage(img, Math.floor(u * img.width), Math.floor((1 - v) * img.height), 1, 1, 0, 0, 1, 1);
-      return alphaProbe.getImageData(0, 0, 1, 1).data[3] / 255;
-    };
-    const deskPoint = (clientX: number, clientY: number) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      _raycaster.setFromCamera(_ndc, camera);
-      return _raycaster.ray.intersectPlane(_deskPlane, _deskHit);
-    };
-    // bends the plane: vertices behind the direction of travel rise with the square of their distance from the middle
-    const applyBend = (mesh: DeskItemMesh) => {
-      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
-      const { bend, bendDir } = mesh.userData;
-      const sx = mesh.scale.x, sy = mesh.scale.y;
-      for (let i = 0; i < pos.count; i++) {
-        const lx = pos.getX(i) * sx, ly = pos.getY(i) * sy;
-        const back = Math.max(0, -(lx * bendDir.x + ly * bendDir.y));
-        pos.setZ(i, (bend * back * back) / Math.max(sx, sy));
-      }
-      pos.needsUpdate = true;
-      mesh.geometry.computeVertexNormals();
-    };
-    const settleBend = () => {
-      cancelAnimationFrame(bendRaf);
-      const step = () => {
-        let busy = false;
-        for (const m of noteMeshes.values()) {
-          if (m.userData.bend === 0 || dragItem?.mesh === m) continue;
-          m.userData.bend *= 0.82;
-          if (Math.abs(m.userData.bend) < 0.002) m.userData.bend = 0; else busy = true;
-          applyBend(m);
-          const restY = 0.003 + m.userData.layer * 0.0012;
-          m.position.y = restY + (m.position.y - restY) * 0.75;
-          if (m.position.y - restY > 0.0005) busy = true; else m.position.y = restY;
-        }
-        requestRender();
-        if (busy) bendRaf = requestAnimationFrame(step);
-      };
-      bendRaf = requestAnimationFrame(step);
-    };
-    const onItemPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      const mesh = pickDeskItem(e.clientX, e.clientY);
-      if (!mesh) return;
-      const pt = deskPoint(e.clientX, e.clientY);
-      if (!pt) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      controls.enabled = false;
-      dragItem = { mesh, offX: mesh.position.x - pt.x, offZ: mesh.position.z - pt.z, lastX: pt.x, lastZ: pt.z, downX: e.clientX, downY: e.clientY, moved: false };
-      window.addEventListener('pointermove', onItemPointerMove);
-      window.addEventListener('pointerup', onItemPointerUp);
-      window.addEventListener('pointercancel', onItemPointerUp);
-    };
-    const onItemPointerMove = (e: PointerEvent) => {
-      if (!dragItem) return;
-      if (!dragItem.moved && Math.hypot(e.clientX - dragItem.downX, e.clientY - dragItem.downY) < 6) return;
-      const pt = deskPoint(e.clientX, e.clientY);
-      if (!pt) return;
-      const m = dragItem.mesh;
-      if (!dragItem.moved) {
-        dragItem.moved = true;
-        renderer.domElement.style.cursor = 'grabbing';
-        m.position.y = 0.06 + m.userData.layer * 0.0012;   // lifted while carried
-      }
-      const nx = THREE.MathUtils.clamp(pt.x + dragItem.offX, -4.1, 4.1);
-      const nz = THREE.MathUtils.clamp(pt.z + dragItem.offZ, -1.35, 1.75);
-      const dx = nx - m.position.x, dz = nz - m.position.z;
-      m.position.x = nx; m.position.z = nz;
-      // direction of travel in the item's own plane (local x along the picture, local y up the picture)
-      const c = Math.cos(m.rotation.z), sn = Math.sin(m.rotation.z);
-      const lx = dx * c - dz * sn, ly = -(dx * sn + dz * c);
-      const speed = Math.hypot(lx, ly);
-      if (speed > 1e-5) m.userData.bendDir.set(lx / speed, ly / speed);
-      m.userData.bend = THREE.MathUtils.lerp(m.userData.bend, Math.min(0.5, speed * 9), 0.35);
-      applyBend(m);
-      requestRender();
-    };
-    const onItemPointerUp = () => {
-      window.removeEventListener('pointermove', onItemPointerMove);
-      window.removeEventListener('pointerup', onItemPointerUp);
-      window.removeEventListener('pointercancel', onItemPointerUp);
-      controls.enabled = true;
-      renderer.domElement.style.cursor = 'grab';
-      const d = dragItem;
-      dragItem = null;
-      if (!d) return;
-      if (d.moved) {
-        onDeskItemMovedRef.current?.(d.mesh.userData.id, d.mesh.position.x, d.mesh.position.z);
-        settleBend();
-      } else {
-        onDeskItemSelectRef.current?.(d.mesh.userData.id);
-      }
-    };
-    // a release over the canvas while carrying ends the carry here, so the scene's own click handling never sees it
-    const onItemPointerUpCapture = (e: PointerEvent) => {
-      if (!dragItem) return;
-      e.stopImmediatePropagation();
-      onItemPointerUp();
-    };
-    renderer.domElement.addEventListener('pointerdown', onItemPointerDown, { capture: true });
-    renderer.domElement.addEventListener('pointerup', onItemPointerUpCapture, { capture: true });
-
     let downX = 0;
     let downY = 0;
     let lastHoverCheck = 0;
@@ -955,6 +1260,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     let pendingDragTarget: 'binder' | string | null = null;
     let isDraggingBook = false;
     let dragHoveringBinder = false;
+    let pendingEphemeraId: string | null = null;
+    let isDraggingEphemera = false;
+    let lastEphemeraDragHit: EphemeraSurfaceHit | null = null;
+    let lastEphemeraUpdateMs = 0;
 
     const pickInteractiveHit = (
       clientX: number,
@@ -982,6 +1291,20 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       return _raycaster.ray.intersectPlane(_dragPlane, _dragHit);
     };
 
+    const pickEphemeraSurfaceAtClient = (
+      clientX: number,
+      clientY: number,
+      magneticSnap: boolean,
+      ignoreId?: string
+    ): EphemeraSurfaceHit | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      return studio.pickEphemeraSurface(_raycaster, magneticSnap, ignoreId);
+    };
+
     if (canvasBridgeRef) {
       canvasBridgeRef.current = {
         projectClientToDesk: (clientX: number, clientY: number) => {
@@ -991,16 +1314,81 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         setPendingBookDropPos: (bookId: string, worldX: number, worldZ: number) => {
           studio.setPendingBookDropPos(bookId, worldX, worldZ);
         },
-        toggleLightEditor: () => {
-          const show = lightStudio.panel.style.display === 'none';
-          lightStudio.panel.style.display = show ? '' : 'none';
-          return show;
+        pickEphemeraDropAtClient: (
+          clientX: number,
+          clientY: number,
+          magneticSnap: boolean
+        ) => pickEphemeraSurfaceAtClient(clientX, clientY, magneticSnap),
+        setMagneticPreviewAtClient: (
+          clientX: number,
+          clientY: number,
+          magneticSnap: boolean
+        ) => {
+          const surfHit = pickEphemeraSurfaceAtClient(clientX, clientY, magneticSnap);
+          studio.setMagneticPreview(surfHit);
+          requestRender();
+          return surfHit;
         },
-        setDeskNotes,
+        clearMagneticPreview: () => {
+          studio.setMagneticPreview(null);
+          requestRender();
+        },
+        getCurrentBinderSheet: () => studio.getCurrentBinderSheet(),
+        getBookCurrentSheet: (bookId: string) => studio.getBookCurrentSheet(bookId),
+        zoomBy: (factor: number) => {
+          if (isBoard2DRef.current) return;
+          const fromPos = cameraGoalRef.current.active
+            ? new THREE.Vector3(...cameraGoalRef.current.pos)
+            : camera.position.clone();
+          const fromTgt = cameraGoalRef.current.active
+            ? new THREE.Vector3(...cameraGoalRef.current.target)
+            : controls.target.clone();
+          const offset = fromPos.sub(fromTgt);
+          const curDist = Math.max(0.05, offset.length());
+          const nextDist = THREE.MathUtils.clamp(curDist * factor, controls.minDistance, 16.5);
+          offset.setLength(nextDist);
+          const nextPos = fromTgt.clone().add(offset);
+          cameraGoalRef.current = {
+            active: true,
+            pos: [nextPos.x, nextPos.y, nextPos.z],
+            target: [fromTgt.x, fromTgt.y, fromTgt.z],
+          };
+          requestRender();
+        },
       };
     }
 
     const onWindowDragMove = (e: PointerEvent) => {
+      if (isDraggingEphemera && pendingEphemeraId) {
+        const surfHit = pickEphemeraSurfaceAtClient(
+          e.clientX,
+          e.clientY,
+          magneticSnapRef.current,
+          pendingEphemeraId
+        );
+        lastEphemeraDragHit = surfHit;
+        studio.setMagneticPreview(surfHit);
+        if (surfHit) {
+          const nowMs = performance.now();
+          if (nowMs - lastEphemeraUpdateMs > 28) {
+            lastEphemeraUpdateMs = nowMs;
+            onUpdateEphemeraRef.current?.(pendingEphemeraId, {
+              hostType: surfHit.hostType,
+              hostBookId: surfHit.hostBookId,
+              pageSide: surfHit.pageSide,
+              sheetNumber: surfHit.sheetNumber,
+              u: surfHit.u,
+              v: surfHit.v,
+              ...(typeof surfHit.snappedRotation === 'number'
+                ? { rotation: surfHit.snappedRotation }
+                : {}),
+            });
+          }
+        }
+        requestRender();
+        return;
+      }
+
       if (!isDraggingBook) return;
       const pt = projectPointerToDesk(e.clientX, e.clientY);
       if (pt) {
@@ -1022,8 +1410,35 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       window.removeEventListener('pointerup', onWindowDragUp);
       window.removeEventListener('pointercancel', onWindowDragCancel);
 
+      if (isDraggingEphemera && pendingEphemeraId) {
+        if (lastEphemeraDragHit) {
+          onUpdateEphemeraRef.current?.(pendingEphemeraId, {
+            hostType: lastEphemeraDragHit.hostType,
+            hostBookId: lastEphemeraDragHit.hostBookId,
+            pageSide: lastEphemeraDragHit.pageSide,
+            sheetNumber: lastEphemeraDragHit.sheetNumber,
+            boardPage: lastEphemeraDragHit.boardPage,
+            u: lastEphemeraDragHit.u,
+            v: lastEphemeraDragHit.v,
+            ...(typeof lastEphemeraDragHit.snappedRotation === 'number'
+              ? { rotation: lastEphemeraDragHit.snappedRotation }
+              : {}),
+          });
+        }
+        studio.setEphemeraDragLift(pendingEphemeraId, false);
+        studio.setMagneticPreview(null);
+        isDraggingEphemera = false;
+        pendingEphemeraId = null;
+        lastEphemeraDragHit = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = 'grab';
+        requestRender();
+        return true;
+      }
+
       if (!isDraggingBook) {
         pendingDragTarget = null;
+        pendingEphemeraId = null;
         return false;
       }
 
@@ -1063,13 +1478,21 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       downX = e.clientX;
       downY = e.clientY;
       pendingDragTarget = null;
+      pendingEphemeraId = null;
       isDraggingBook = false;
+      isDraggingEphemera = false;
+      lastEphemeraDragHit = null;
       dragHoveringBinder = false;
 
       if (e.button !== 0) return;
       const hit = pickInteractiveHit(e.clientX, e.clientY);
       if (hit) {
-        if (hit.meta.type === 'book' && hit.meta.bookId) {
+        if (hit.meta.type === 'ephemera' && hit.meta.ephemeraId) {
+          const found = ephemeraItemsRef.current.find((it) => it.id === hit.meta.ephemeraId);
+          if (!found?.locked) {
+            pendingEphemeraId = hit.meta.ephemeraId;
+          }
+        } else if (hit.meta.type === 'book' && hit.meta.bookId) {
           pendingDragTarget = hit.meta.bookId;
         } else if (hit.meta.type === 'notebook') {
           pendingDragTarget = 'binder';
@@ -1078,6 +1501,23 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      // Active or pending 3D Ephemera drag across corkboard, book covers, open pages & desk!
+      if (pendingEphemeraId && (e.buttons & 1) !== 0) {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (!isDraggingEphemera && moved > 6) {
+          isDraggingEphemera = true;
+          controls.enabled = false;
+          studio.setEphemeraDragLift(pendingEphemeraId, true);
+          onSelectEphemeraRef.current?.(pendingEphemeraId);
+          renderer.domElement.style.cursor = 'grabbing';
+          window.addEventListener('pointermove', onWindowDragMove);
+          window.addEventListener('pointerup', onWindowDragUp);
+          window.addEventListener('pointercancel', onWindowDragCancel);
+          requestRender();
+        }
+        if (isDraggingEphemera) return;
+      }
+
       // Active or pending 3D book drag across the open desk (and seamlessly over DOM overlays!)
       if (pendingDragTarget && (e.buttons & 1) !== 0) {
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
@@ -1109,8 +1549,15 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       if (e.buttons !== 0) return;
 
       const hit = pickInteractiveHit(e.clientX, e.clientY);
+      if (hit && hit.meta.type === 'ephemera' && hit.meta.ephemeraId) {
+        // Tactile paper-corner physics flutter when brushing across a photo/note edge!
+        studio.triggerEphemeraCornerFlutter(hit.meta.ephemeraId, hit.point);
+        requestRender();
+      }
       const zone = hit ? studio.classifyClickZone(hit.meta, hit.point) : 'center';
-      const key = hit ? `${hit.meta.type}:${hit.meta.bookId || ''}:${zone}` : '';
+      const key = hit
+        ? `${hit.meta.type}:${hit.meta.bookId || hit.meta.ephemeraId || ''}:${zone}`
+        : '';
       if (key !== lastHoveredKey) {
         lastHoveredKey = key;
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
@@ -1129,16 +1576,33 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (isDraggingBook) {
+      if (isDraggingEphemera || isDraggingBook) {
         finishDrag(e.clientX, e.clientY);
         return;
       }
       pendingDragTarget = null;
+      pendingEphemeraId = null;
 
       const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (dist > 6) return;
       const hit = pickInteractiveHit(e.clientX, e.clientY);
       if (!hit) return;
+
+      // Clicking any 3D wooden board frame button drops down that board page from above!
+      if (hit.meta.type === 'board_button' && typeof hit.meta.boardPage === 'number') {
+        studio.setBoardPage(hit.meta.boardPage);
+        onSelectBoardPageRef.current?.(hit.meta.boardPage);
+        requestRender();
+        return;
+      }
+
+      // Clicking any 3D ephemera piece selects it to open the Photo-Screen / Note Inspector!
+      if (hit.meta.type === 'ephemera' && hit.meta.ephemeraId) {
+        studio.triggerEphemeraCornerFlutter(hit.meta.ephemeraId, hit.point);
+        onSelectEphemeraRef.current?.(hit.meta.ephemeraId);
+        requestRender();
+        return;
+      }
 
       const zone = studio.classifyClickZone(hit.meta, hit.point);
 
@@ -1155,6 +1619,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
       // Edge click on ANY book (soft-wrap leather journal OR brown binder) -> Open / Flip sequentially until book finishes!
       if (hit.meta.type === 'book' && hit.meta.bookId) {
+        if (pageFlipRef.current.active) {
+          studio.finishTargetBookPageTurn(pageFlipRef.current.target);
+          pageFlipRef.current.active = false;
+        }
         const res = studio.handleBookEdgeAction(hit.meta.bookId, zone);
         if (res) {
           if (res.action === 'flipped') {
@@ -1178,6 +1646,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
 
       if (hit.meta.type === 'notebook') {
+        if (pageFlipRef.current.active) {
+          studio.finishTargetBookPageTurn(pageFlipRef.current.target);
+          pageFlipRef.current.active = false;
+        }
         const res = studio.handleBookEdgeAction('binder', zone);
         if (res) {
           if (res.action === 'flipped') {
@@ -1204,13 +1676,15 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     };
 
     const onPointerLeave = () => {
-      // Do NOT cancel active 3D drag on pointerleave so user can drag books straight onto the «إضافة» popup!
-      if (!isDraggingBook) {
+      // Do NOT cancel active 3D drag on pointerleave so user can drag books/ephemera smoothly!
+      if (!isDraggingBook && !isDraggingEphemera) {
         pendingDragTarget = null;
+        pendingEphemeraId = null;
       }
       if (lastHoveredKey !== '') {
         lastHoveredKey = '';
-        renderer.domElement.style.cursor = isDraggingBook ? 'grabbing' : 'grab';
+        renderer.domElement.style.cursor =
+          isDraggingBook || isDraggingEphemera ? 'grabbing' : 'grab';
         onHoverRef.current(null);
       }
     };
@@ -1222,17 +1696,34 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
     const resizeObserver = new ResizeObserver((entries) => {
+      if (!isGlAlive()) return;
       const entry = entries[0];
       if (!entry) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       viewportW = w;
       viewportH = h;
+      const nextDpr = computeTargetDpr(currentQualityPreset, closeUpUncappedActive, w);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(nextDpr);
       renderer.setSize(w, h);
+      composer?.setPixelRatio(nextDpr);
       composer?.setSize(w, h);
+      gtaoPass?.setSize(w, h);
       lastTexelCheck = 0;
+      if (isBoard2DRef.current) {
+        const goal = computeExactBoard2DCamera(w, h);
+        camera.fov = BOARD_2D_FOV;
+        targetFovRef.current = BOARD_2D_FOV;
+        camera.updateProjectionMatrix();
+        camera.position.set(...goal.pos);
+        controls.target.set(...goal.target);
+        controls.update();
+        cameraGoalRef.current = { active: false, pos: goal.pos, target: goal.target };
+        lastBoard2DRect.left = -1;
+        emitBoard2DScreenRect();
+      }
       requestRender();
     });
     resizeObserver.observe(container);
@@ -1246,8 +1737,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       }
     };
     const onContextRestored = () => {
+      if (destroyed) return;
       contextLost = false;
-      requestRender();
+      // Cleanly remount the renderer, FBOs, and procedural textures onto the freshly restored WebGL context!
+      setGlEpoch((prev) => prev + 1);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
@@ -1257,11 +1750,12 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
     let fontsCancelled = false;
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        if (fontsCancelled || destroyed) return;
+        if (fontsCancelled || !isGlAlive()) return;
         studio.updateCalendar(state, viewYear, viewMonth, selectedDate);
         studio.updateHeroNotebook(activeBook, selectedDate);
         studio.updateBooksStack(latestDeskBooksRef.current, activeBook.id);
-        studio.updateWallBoard(state.wallCards, state.wallThreads);
+        studio.updateWallShelfBooks(state.books);
+        studio.updateWallBoard(state.wallCards, state.wallThreads, state.wallStrokes || []);
         requestRender();
       });
     }
@@ -1285,18 +1779,17 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
+      lightStudioRef.current?.dispose();
+      lightStudioRef.current = null;
+      sceneRef.current = null;
+      rendererRef.current = null;
+      defaultLightsRef.current = [];
       if (canvasBridgeRef) {
         canvasBridgeRef.current = null;
       }
-      lightStudio.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onItemPointerDown, { capture: true });
-      renderer.domElement.removeEventListener('pointerup', onItemPointerUpCapture, { capture: true });
-      window.removeEventListener('pointermove', onItemPointerMove);
-      window.removeEventListener('pointerup', onItemPointerUp);
-      cancelAnimationFrame(bendRaf);
-      for (const mesh of noteMeshes.values()) { mesh.geometry.dispose(); if (mesh.material.map?.userData.own) mesh.material.map.dispose(); mesh.material.dispose(); }
-      noteTexCache.forEach((p) => p.then((t) => t.dispose()));
+      gtaoPass?.dispose();
       composer?.dispose();
+      composerRT?.dispose();
       studio.dispose();
       envRT.dispose();
       renderer.dispose();
@@ -1304,17 +1797,98 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
         container.removeChild(renderer.domElement);
       }
       studioRef.current = null;
+      controlsRef.current = null;
+      board2DLockApiRef.current = null;
       lightingApiRef.current = null;
+      qualityApiRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [glEpoch]);
 
   useEffect(() => {
-    const preset = CAMERA_PRESETS[cameraPreset];
-    if (!preset) return;
-    cameraGoalRef.current = { active: true, pos: preset.pos, target: preset.target };
+    if (isFrontBoardEditCamera(cameraPreset, cameraProximity)) {
+      board2DLockApiRef.current?.(true);
+      return;
+    }
+
+    board2DLockApiRef.current?.(false);
+    targetFovRef.current = lensFov;
+
+    const isSharpFullscreen = lensFov <= 18;
+    const isLevel5EdgeFullscreen = cameraProximity === 5;
+    const isZoneHalfDesk = cameraPreset === 'deskRight' || cameraPreset === 'deskLeft';
+    const shouldFrameBox =
+      (cameraPreset === 'editorial' ||
+        isSharpFullscreen ||
+        (isLevel5EdgeFullscreen && !isZoneHalfDesk)) &&
+      studioRef.current &&
+      mountRef.current;
+
+    if (shouldFrameBox) {
+      const boxTarget =
+        cameraPreset === 'board'
+          ? 'board'
+          : cameraPreset === 'shelves'
+            ? 'shelves'
+            : cameraPreset === 'calendar'
+              ? 'calendar'
+              : cameraPreset === 'notebook'
+                ? 'binder'
+                : editorialFocusTarget;
+      const box = studioRef.current!.getEditorialFocusBox(boxTarget);
+      if (box) {
+        const center = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        box.getCenter(center);
+        box.getSize(size);
+
+        const vw = Math.max(320, mountRef.current!.clientWidth);
+        const vh = Math.max(320, mountRef.current!.clientHeight);
+        const aspect = vw / vh;
+        const fovRad = THREE.MathUtils.degToRad(lensFov || 38);
+        const halfTan = Math.tan(fovRad * 0.5);
+
+        // Level 5 Edge-to-Edge Full-Screen / Sharp Full-Screen: outer edges touch the screen edges (~0.992)!
+        // Editorial mode: preserves exact 10px margin from the top & edges.
+        const edgeFill = isSharpFullscreen || isLevel5EdgeFullscreen;
+        const usableHFrac = edgeFill ? 0.992 : Math.max(0.65, 1 - 20 / vh);
+        const usableWFrac = edgeFill ? 0.992 : Math.max(0.65, 1 - 20 / vw);
+
+        // Orientation-aware framing: wall-mounted board & shelves -> pure frontal (+Z); desk items -> pure vertical (+Y)!
+        const isFrontalWall = boxTarget === 'board' || boxTarget === 'shelves';
+
+        if (isFrontalWall) {
+          const distForY = (Math.max(0.45, size.y) / usableHFrac) / (2 * halfTan);
+          const distForX = (Math.max(0.45, size.x) / usableWFrac) / (2 * halfTan * aspect);
+          const camDist = Math.max(distForY, distForX);
+          const frontZ = box.max.z;
+          cameraGoalRef.current = {
+            active: true,
+            pos: [center.x, center.y, frontZ + camDist],
+            target: [center.x, center.y, frontZ],
+          };
+        } else {
+          const distForZ = (Math.max(0.45, size.z) / usableHFrac) / (2 * halfTan);
+          const distForX = (Math.max(0.45, size.x) / usableWFrac) / (2 * halfTan * aspect);
+          const camDist = Math.max(distForZ, distForX);
+          const topY = box.max.y;
+          cameraGoalRef.current = {
+            active: true,
+            pos: [center.x, topY + camDist, center.z + 0.002],
+            target: [center.x, topY, center.z],
+          };
+        }
+        requestRenderRef.current();
+        return;
+      }
+    }
+
+    const vw = Math.max(320, mountRef.current?.clientWidth || window.innerWidth || 1280);
+    const vh = Math.max(320, mountRef.current?.clientHeight || window.innerHeight || 720);
+    const resolved = resolveCameraWithProximity(cameraPreset, cameraProximity, lensFov || 38, vw / vh);
+    cameraGoalRef.current = { active: true, pos: resolved.pos, target: resolved.target };
     requestRenderRef.current();
-  }, [cameraPreset, cameraRequestNonce]);
+  }, [cameraPreset, cameraProximity, cameraRequestNonce, editorialFocusTarget, lensFov]);
 
   useEffect(() => {
     folioTargetAngleRef.current = folioOpen ? -Math.PI * 0.54 : 0;
@@ -1322,9 +1896,18 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   }, [folioOpen]);
 
   useEffect(() => {
+    if (isFrontBoardEditCamera(cameraPreset, cameraProximity)) return;
     targetFovRef.current = lensFov;
     requestRenderRef.current();
-  }, [lensFov]);
+  }, [lensFov, cameraPreset, cameraProximity]);
+
+  useEffect(() => {
+    const targetPage = state.preferences.activeBoardPage ?? 1;
+    if (studioRef.current && studioRef.current.getActiveBoardPage() !== targetPage) {
+      studioRef.current.setBoardPage(targetPage);
+      requestRenderRef.current();
+    }
+  }, [state.preferences.activeBoardPage]);
 
   useEffect(() => {
     studioRef.current?.setBinderFoldTarget(binderFolded);
@@ -1341,6 +1924,10 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
 
   useEffect(() => {
     if (pageFlipRequest.nonce === 0 || !studioRef.current) return;
+    if (pageFlipRef.current.active) {
+      studioRef.current.finishTargetBookPageTurn(pageFlipRef.current.target);
+      pageFlipRef.current.active = false;
+    }
     const edge = pageFlipRequest.direction === 1 ? 'right_edge' : 'left_edge';
     const res = studioRef.current.handleBookEdgeAction(pageFlipRequest.target, edge);
     if (res) {
@@ -1368,6 +1955,11 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
   }, [state.preferences.lightingPreset, state.preferences.lampOn]);
 
   useEffect(() => {
+    qualityApiRef.current?.(state.preferences.renderQuality || 'cinematic');
+    requestRenderRef.current();
+  }, [state.preferences.renderQuality]);
+
+  useEffect(() => {
     studioRef.current?.updateWoodTone(state.preferences.deskWoodTone);
     requestRenderRef.current();
   }, [state.preferences.deskWoodTone]);
@@ -1391,13 +1983,64 @@ export const Sahifa3DCanvas: React.FC<Sahifa3DCanvasProps> = ({
       .filter((b): b is SahifaBook => Boolean(b))
       .slice(0, MAX_DESK_BOOKS);
     studioRef.current?.updateBooksStack(deskBooks, activeBookIdRef.current);
+    studioRef.current?.updateWallShelfBooks(state.books);
     requestRenderRef.current();
   }, [state.books, state.deskBookIds]);
 
   useEffect(() => {
-    studioRef.current?.updateWallBoard(state.wallCards, state.wallThreads);
+    studioRef.current?.updateWallBoard(
+      state.wallCards,
+      state.wallThreads,
+      state.wallStrokes || []
+    );
     requestRenderRef.current();
-  }, [state.wallCards, state.wallThreads]);
+  }, [state.wallCards, state.wallThreads, state.wallStrokes]);
+
+  useEffect(() => {
+    studioRef.current?.updateEphemera(state.ephemeraItems || []);
+    requestRenderRef.current();
+  }, [state.ephemeraItems]);
+
+  useEffect(() => {
+    studioRef.current?.setSelectedEphemeraId(selectedEphemeraId);
+    requestRenderRef.current();
+  }, [selectedEphemeraId]);
+
+  // Toggleable Lama's Three.js Light Studio Panel («أداة إدارة الإضاءة»)
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const renderer = rendererRef.current;
+    if (!scene || !renderer) return;
+
+    if (lightStudioOpen) {
+      defaultLightsRef.current.forEach((l) => {
+        l.visible = false;
+      });
+      if (!lightStudioRef.current) {
+        lightStudioRef.current = createLightStudio({
+          scene,
+          renderer,
+          range: 10,
+          center: new THREE.Vector3(0, 0.1, 0),
+          onChange: () => requestRenderRef.current(),
+          onClose: () => onCloseLightStudioRef.current?.(),
+        });
+      }
+      requestRenderRef.current();
+    } else if (lightStudioRef.current) {
+      lightStudioRef.current.dispose();
+      lightStudioRef.current = null;
+      defaultLightsRef.current.forEach((l) => {
+        l.visible = true;
+      });
+      renderer.toneMapping = THREE.AgXToneMapping;
+      lightingApiRef.current?.(
+        lightingPresetRef.current.preset,
+        lightingPresetRef.current.lampOn
+      );
+      requestRenderRef.current();
+    }
+  }, [lightStudioOpen]);
 
   return <div ref={mountRef} className="w-full h-full select-none touch-none" />;
 };

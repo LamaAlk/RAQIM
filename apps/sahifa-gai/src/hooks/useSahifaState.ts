@@ -3,16 +3,26 @@ import type {
   BookPageEntry,
   DailyTimeBlock,
   DayQuickNote,
+  PaperFolioSection,
+  PaperFolioSheet,
   PlacedSticker,
   SahifaBook,
   SahifaPreferences,
   SahifaState,
+  StudioEphemeraItem,
   WallBoardCard,
+  WallBoardStroke,
+  WaraqFlowGroup,
+  WaraqFlowProject,
+  WaraqFlowTask,
+  WaraqLinkedItemRef,
 } from '../types/sahifa';
 import {
   MAX_DESK_BOOKS,
   addDaysIso,
   buildDefaultDailyBlocks,
+  createDefaultPaperFolioState,
+  createDefaultWaraqFlowState,
   createInitialSahifaState,
   getTodayIso,
 } from '../data/sahifaData';
@@ -51,6 +61,18 @@ function loadState(): SahifaState {
       }
     }
 
+    const mergedPrefs: SahifaPreferences = {
+      ...fallback.preferences,
+      ...(parsed.preferences || {}),
+    };
+    const NOIR_MIGRATION_KEY = 'raqim_noir_style_v1';
+    if (!localStorage.getItem(NOIR_MIGRATION_KEY)) {
+      localStorage.setItem(NOIR_MIGRATION_KEY, '1');
+      mergedPrefs.lightingPreset = 'noir';
+      mergedPrefs.theme = 'dark';
+      mergedPrefs.lampOn = true;
+    }
+
     return {
       ...fallback,
       ...parsed,
@@ -58,11 +80,29 @@ function loadState(): SahifaState {
       deskBookIds,
       stickers: Array.isArray(parsed.stickers) ? parsed.stickers : fallback.stickers,
       customStickerLibrary: Array.isArray(parsed.customStickerLibrary) ? parsed.customStickerLibrary : [],
+      ephemeraItems:
+        Array.isArray(parsed.ephemeraItems) && parsed.ephemeraItems.length > 0
+          ? parsed.ephemeraItems
+          : fallback.ephemeraItems,
       dayNotes: parsed.dayNotes && typeof parsed.dayNotes === 'object' ? parsed.dayNotes : fallback.dayNotes,
       dailyBlocks: parsed.dailyBlocks && typeof parsed.dailyBlocks === 'object' ? parsed.dailyBlocks : {},
       wallCards: Array.isArray(parsed.wallCards) ? parsed.wallCards : fallback.wallCards,
       wallThreads: Array.isArray(parsed.wallThreads) ? parsed.wallThreads : fallback.wallThreads,
-      preferences: { ...fallback.preferences, ...(parsed.preferences || {}) },
+      wallStrokes: Array.isArray(parsed.wallStrokes) ? parsed.wallStrokes : [],
+      paperFolio:
+        parsed.paperFolio &&
+        Array.isArray(parsed.paperFolio.sections) &&
+        parsed.paperFolio.sections.length > 0 &&
+        Array.isArray(parsed.paperFolio.sheets)
+          ? parsed.paperFolio
+          : fallback.paperFolio || createDefaultPaperFolioState(),
+      waraqFlow:
+        parsed.waraqFlow &&
+        Array.isArray(parsed.waraqFlow.projects) &&
+        parsed.waraqFlow.projects.length > 0
+          ? parsed.waraqFlow
+          : fallback.waraqFlow || createDefaultWaraqFlowState(),
+      preferences: mergedPrefs,
     };
   } catch {
     return fallback;
@@ -446,6 +486,632 @@ export function useSahifaState() {
     });
   }, []);
 
+  const addWallStroke = useCallback((stroke: Omit<WallBoardStroke, 'id'>) => {
+    const created: WallBoardStroke = {
+      ...stroke,
+      id: `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      wallStrokes: [...(prev.wallStrokes || []), created],
+    }));
+    return created;
+  }, []);
+
+  const deleteWallStroke = useCallback((strokeId: string) => {
+    setState((prev) => ({
+      ...prev,
+      wallStrokes: (prev.wallStrokes || []).filter((s) => s.id !== strokeId),
+    }));
+  }, []);
+
+  const undoWallStroke = useCallback((boardPage: number) => {
+    setState((prev) => {
+      const list = prev.wallStrokes || [];
+      let lastIdx = -1;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if ((list[i].boardPage ?? 1) === boardPage) {
+          lastIdx = i;
+          break;
+        }
+      }
+      if (lastIdx === -1) return prev;
+      return {
+        ...prev,
+        wallStrokes: [...list.slice(0, lastIdx), ...list.slice(lastIdx + 1)],
+      };
+    });
+  }, []);
+
+  const clearWallStrokesForPage = useCallback((boardPage: number) => {
+    setState((prev) => ({
+      ...prev,
+      wallStrokes: (prev.wallStrokes || []).filter((s) => (s.boardPage ?? 1) !== boardPage),
+    }));
+  }, []);
+
+  // 3D Spatial Ephemera (Photos, Polaroids, Notes, Papers, Stickers) CRUD
+  const addEphemeraItem = useCallback(
+    (input: Omit<StudioEphemeraItem, 'id'>): StudioEphemeraItem => {
+      const created: StudioEphemeraItem = {
+        ...input,
+        id: `eph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      };
+      setState((prev) => ({
+        ...prev,
+        ephemeraItems: [...prev.ephemeraItems, created],
+      }));
+      const hostLabel =
+        created.hostType === 'board'
+          ? 'السبورة'
+          : created.hostType === 'binder_page' || created.hostType === 'book_page'
+            ? 'الورق'
+            : created.hostType === 'binder_cover' || created.hostType === 'book_cover'
+              ? 'غلاف الدفتر'
+              : 'الطاولة';
+      showToast(`ثُبّت «${created.label}» على ${hostLabel}`);
+      return created;
+    },
+    [showToast]
+  );
+
+  const updateEphemeraItem = useCallback(
+    (itemId: string, patch: Partial<StudioEphemeraItem>) => {
+      setState((prev) => ({
+        ...prev,
+        ephemeraItems: prev.ephemeraItems.map((it) =>
+          it.id === itemId ? { ...it, ...patch } : it
+        ),
+      }));
+    },
+    []
+  );
+
+  const setEphemeraSlotPhoto = useCallback(
+    (itemId: string, screenIdx: number, photoDataUrl: string | null) => {
+      setState((prev) => ({
+        ...prev,
+        ephemeraItems: prev.ephemeraItems.map((it) => {
+          if (it.id !== itemId) return it;
+          const nextSlots = { ...(it.slotPhotos || {}) };
+          if (photoDataUrl) {
+            nextSlots[screenIdx] = photoDataUrl;
+          } else {
+            delete nextSlots[screenIdx];
+          }
+          return { ...it, slotPhotos: nextSlots };
+        }),
+      }));
+      showToast(
+        photoDataUrl
+          ? `أُدرجت الصورة داخل الشاشة ${screenIdx + 1}`
+          : `أُفرغت الشاشة ${screenIdx + 1} (خلفية سوداء)`
+      );
+    },
+    [showToast]
+  );
+
+  const deleteEphemeraItem = useCallback(
+    (itemId: string) => {
+      setState((prev) => ({
+        ...prev,
+        ephemeraItems: prev.ephemeraItems.filter((it) => it.id !== itemId),
+      }));
+      showToast('أُزيل العنصر من المشهد');
+    },
+    [showToast]
+  );
+
+  // Paper Folio 2D Flat-Lay Spread CRUD
+  const setPaperFolioSection = useCallback((sectionId: string) => {
+    setState((prev) => {
+      const current = prev.paperFolio || createDefaultPaperFolioState();
+      return {
+        ...prev,
+        paperFolio: { ...current, activeSectionId: sectionId },
+      };
+    });
+  }, []);
+
+  const updatePaperFolioSection = useCallback(
+    (sectionId: string, patch: Partial<PaperFolioSection>) => {
+      setState((prev) => {
+        const current = prev.paperFolio || createDefaultPaperFolioState();
+        return {
+          ...prev,
+          paperFolio: {
+            ...current,
+            sections: current.sections.map((s) => (s.id === sectionId ? { ...s, ...patch } : s)),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const addPaperFolioSheet = useCallback(
+    (sheet: Omit<PaperFolioSheet, 'id'>): PaperFolioSheet => {
+      const created: PaperFolioSheet = {
+        ...sheet,
+        id: `folio_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      };
+      setState((prev) => {
+        const current = prev.paperFolio || createDefaultPaperFolioState();
+        return {
+          ...prev,
+          paperFolio: {
+            ...current,
+            sheets: [...current.sheets, created],
+          },
+        };
+      });
+      showToast('أُضيفت ورقة جديدة إلى ملف الورق');
+      return created;
+    },
+    [showToast]
+  );
+
+  const updatePaperFolioSheet = useCallback(
+    (sheetId: string, patch: Partial<PaperFolioSheet>) => {
+      setState((prev) => {
+        const current = prev.paperFolio || createDefaultPaperFolioState();
+        return {
+          ...prev,
+          paperFolio: {
+            ...current,
+            sheets: current.sheets.map((sh) => (sh.id === sheetId ? { ...sh, ...patch } : sh)),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const deletePaperFolioSheet = useCallback(
+    (sheetId: string) => {
+      setState((prev) => {
+        const current = prev.paperFolio || createDefaultPaperFolioState();
+        return {
+          ...prev,
+          paperFolio: {
+            ...current,
+            sheets: current.sheets.filter((sh) => sh.id !== sheetId),
+          },
+        };
+      });
+      showToast('أُزيلت الورقة من الملف');
+    },
+    [showToast]
+  );
+
+  const resetPaperFolio = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      paperFolio: createDefaultPaperFolioState(),
+    }));
+    showToast('أُعيد ترتيب ملف الورق إلى التنسيق الأصلي');
+  }, [showToast]);
+
+  // Waraq Flow («ورق فلو») — 3-tier project/group/task hierarchy + paper/item linking
+  const setActiveWaraqProject = useCallback((projectId: string) => {
+    setState((prev) => {
+      const current = prev.waraqFlow || createDefaultWaraqFlowState();
+      return {
+        ...prev,
+        waraqFlow: { ...current, activeProjectId: projectId },
+      };
+    });
+  }, []);
+
+  const createWaraqProject = useCallback(
+    (input: Omit<WaraqFlowProject, 'id' | 'createdAt'>): WaraqFlowProject => {
+      const created: WaraqFlowProject = {
+        ...input,
+        id: `wf_proj_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        createdAt: getTodayIso(),
+      };
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            activeProjectId: created.id,
+            projects: [created, ...current.projects],
+          },
+        };
+      });
+      showToast(`أُنشئ مشروع «${created.title}» في ورق فلو`);
+      return created;
+    },
+    [showToast]
+  );
+
+  const updateWaraqProject = useCallback(
+    (projectId: string, patch: Partial<WaraqFlowProject>) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id === projectId ? { ...p, ...patch } : p
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const deleteWaraqProject = useCallback(
+    (projectId: string) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        const remaining = current.projects.filter((p) => p.id !== projectId);
+        return {
+          ...prev,
+          waraqFlow: {
+            activeProjectId:
+              current.activeProjectId === projectId
+                ? remaining[0]?.id || ''
+                : current.activeProjectId,
+            projects: remaining,
+          },
+        };
+      });
+      showToast('حُذف المشروع من ورق فلو');
+    },
+    [showToast]
+  );
+
+  const addWaraqGroup = useCallback(
+    (
+      projectId: string,
+      groupInput: Omit<WaraqFlowGroup, 'id' | 'tasks' | 'linkedItems'>,
+      createNewFolioSection?: boolean
+    ) => {
+      const newGroupId = `wf_grp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        let nextFolio = prev.paperFolio || createDefaultPaperFolioState();
+        let resolvedSectionId = groupInput.folioSectionId;
+
+        if (createNewFolioSection && !resolvedSectionId) {
+          const secNum = nextFolio.sections.length + 11;
+          const newSecId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 4)}`;
+          const palettes = [
+            { left: '#E6EBC8', right: '#52B467' },
+            { left: '#EAE6D3', right: '#4A9C7D' },
+            { left: '#E7E9D7', right: '#679F5B' },
+            { left: '#EDE4D3', right: '#8C6B43' },
+          ];
+          const pal = palettes[nextFolio.sections.length % palettes.length];
+          const newSec: PaperFolioSection = {
+            id: newSecId,
+            tabLabel: groupInput.title.slice(0, 18) || `القسم ${secNum}`,
+            sectionCode: `SECTION ${secNum}`,
+            verticalTitle: groupInput.title,
+            footerText: 'ملف الورق · ورق فلو',
+            leftBackingColor: pal.left,
+            rightBackingColor: pal.right,
+          };
+          nextFolio = {
+            ...nextFolio,
+            sections: [...nextFolio.sections, newSec],
+          };
+          resolvedSectionId = newSecId;
+        }
+
+        const newGroup: WaraqFlowGroup = {
+          ...groupInput,
+          id: newGroupId,
+          folioSectionId: resolvedSectionId,
+          tasks: [],
+          linkedItems: [],
+        };
+
+        return {
+          ...prev,
+          paperFolio: nextFolio,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id === projectId ? { ...p, groups: [...p.groups, newGroup] } : p
+            ),
+          },
+        };
+      });
+      showToast(`أُضيفت مجموعة «${groupInput.title}»`);
+      return newGroupId;
+    },
+    [showToast]
+  );
+
+  const updateWaraqGroup = useCallback(
+    (projectId: string, groupId: string, patch: Partial<WaraqFlowGroup>) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)),
+                  }
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const deleteWaraqGroup = useCallback(
+    (projectId: string, groupId: string) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.filter((g) => g.id !== groupId),
+                  }
+            ),
+          },
+        };
+      });
+      showToast('أُزيلت مجموعة المهام');
+    },
+    [showToast]
+  );
+
+  const addWaraqTask = useCallback(
+    (
+      projectId: string,
+      groupId: string,
+      taskInput: Omit<WaraqFlowTask, 'id' | 'completed' | 'linkedItems'>
+    ) => {
+      const newTask: WaraqFlowTask = {
+        ...taskInput,
+        id: `wf_tsk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        completed: false,
+        linkedItems: [],
+      };
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.map((g) =>
+                      g.id !== groupId ? g : { ...g, tasks: [...g.tasks, newTask] }
+                    ),
+                  }
+            ),
+          },
+        };
+      });
+      showToast(`أُضيفت «${taskInput.title}»`);
+      return newTask.id;
+    },
+    [showToast]
+  );
+
+  const updateWaraqTask = useCallback(
+    (
+      projectId: string,
+      groupId: string,
+      taskId: string,
+      patch: Partial<WaraqFlowTask>
+    ) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.map((g) =>
+                      g.id !== groupId
+                        ? g
+                        : {
+                            ...g,
+                            tasks: g.tasks.map((t) =>
+                              t.id === taskId ? { ...t, ...patch } : t
+                            ),
+                          }
+                    ),
+                  }
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const toggleWaraqTask = useCallback(
+    (projectId: string, groupId: string, taskId: string) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.map((g) =>
+                      g.id !== groupId
+                        ? g
+                        : {
+                            ...g,
+                            tasks: g.tasks.map((t) =>
+                              t.id === taskId ? { ...t, completed: !t.completed } : t
+                            ),
+                          }
+                    ),
+                  }
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const deleteWaraqTask = useCallback(
+    (projectId: string, groupId: string, taskId: string) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) =>
+              p.id !== projectId
+                ? p
+                : {
+                    ...p,
+                    groups: p.groups.map((g) =>
+                      g.id !== groupId
+                        ? g
+                        : { ...g, tasks: g.tasks.filter((t) => t.id !== taskId) }
+                    ),
+                  }
+            ),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const linkItemToWaraqNode = useCallback(
+    (
+      target:
+        | { level: 'project'; projectId: string }
+        | { level: 'group'; projectId: string; groupId: string }
+        | { level: 'task'; projectId: string; groupId: string; taskId: string },
+      itemInput: Omit<WaraqLinkedItemRef, 'id'>
+    ) => {
+      const ref: WaraqLinkedItemRef = {
+        ...itemInput,
+        id: `wl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      };
+      const isDuplicate = (list: WaraqLinkedItemRef[]) =>
+        list.some(
+          (x) =>
+            x.kind === ref.kind &&
+            x.refId === ref.refId &&
+            (x.sheetNumber ?? null) === (ref.sheetNumber ?? null) &&
+            (x.pageSide ?? null) === (ref.pageSide ?? null)
+        );
+
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) => {
+              if (p.id !== target.projectId) return p;
+              if (target.level === 'project') {
+                if (isDuplicate(p.linkedItems)) return p;
+                return { ...p, linkedItems: [...p.linkedItems, ref] };
+              }
+              return {
+                ...p,
+                groups: p.groups.map((g) => {
+                  if (g.id !== target.groupId) return g;
+                  if (target.level === 'group') {
+                    if (isDuplicate(g.linkedItems)) return g;
+                    return { ...g, linkedItems: [...g.linkedItems, ref] };
+                  }
+                  return {
+                    ...g,
+                    tasks: g.tasks.map((t) => {
+                      if (t.id !== target.taskId) return t;
+                      if (isDuplicate(t.linkedItems)) return t;
+                      return { ...t, linkedItems: [...t.linkedItems, ref] };
+                    }),
+                  };
+                }),
+              };
+            }),
+          },
+        };
+      });
+      showToast('تم ربط الورقة / العنصر بالمشروع في ورق فلو');
+    },
+    [showToast]
+  );
+
+  const unlinkItemFromWaraqNode = useCallback(
+    (
+      target:
+        | { level: 'project'; projectId: string }
+        | { level: 'group'; projectId: string; groupId: string }
+        | { level: 'task'; projectId: string; groupId: string; taskId: string },
+      linkId: string
+    ) => {
+      setState((prev) => {
+        const current = prev.waraqFlow || createDefaultWaraqFlowState();
+        return {
+          ...prev,
+          waraqFlow: {
+            ...current,
+            projects: current.projects.map((p) => {
+              if (p.id !== target.projectId) return p;
+              if (target.level === 'project') {
+                return { ...p, linkedItems: p.linkedItems.filter((x) => x.id !== linkId) };
+              }
+              return {
+                ...p,
+                groups: p.groups.map((g) => {
+                  if (g.id !== target.groupId) return g;
+                  if (target.level === 'group') {
+                    return { ...g, linkedItems: g.linkedItems.filter((x) => x.id !== linkId) };
+                  }
+                  return {
+                    ...g,
+                    tasks: g.tasks.map((t) =>
+                      t.id !== target.taskId
+                        ? t
+                        : { ...t, linkedItems: t.linkedItems.filter((x) => x.id !== linkId) }
+                    ),
+                  };
+                }),
+              };
+            }),
+          },
+        };
+      });
+    },
+    []
+  );
+
   return {
     state,
     toast,
@@ -462,6 +1128,10 @@ export function useSahifaState() {
     updateSticker,
     deleteSticker,
     addCustomStickerToLibrary,
+    addEphemeraItem,
+    updateEphemeraItem,
+    setEphemeraSlotPhoto,
+    deleteEphemeraItem,
     updateDayNote,
     toggleDailyBlockComplete,
     addDailyTimeBlock,
@@ -470,6 +1140,29 @@ export function useSahifaState() {
     updateWallCard,
     deleteWallCard,
     toggleWallThread,
+    addWallStroke,
+    deleteWallStroke,
+    undoWallStroke,
+    clearWallStrokesForPage,
+    setPaperFolioSection,
+    updatePaperFolioSection,
+    addPaperFolioSheet,
+    updatePaperFolioSheet,
+    deletePaperFolioSheet,
+    resetPaperFolio,
+    setActiveWaraqProject,
+    createWaraqProject,
+    updateWaraqProject,
+    deleteWaraqProject,
+    addWaraqGroup,
+    updateWaraqGroup,
+    deleteWaraqGroup,
+    addWaraqTask,
+    updateWaraqTask,
+    toggleWaraqTask,
+    deleteWaraqTask,
+    linkItemToWaraqNode,
+    unlinkItemFromWaraqNode,
     exportSahifaBackup,
     importSahifaBackup,
   };

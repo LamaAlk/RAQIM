@@ -6,7 +6,7 @@ import {
   type SoftLeatherJournalSkin,
 } from './sahifaTextures';
 
-import type { JournalLayoutType, LiteBookDesign } from '../types/sahifa';
+import type { JournalLayoutType } from '../types/sahifa';
 
 export interface SoftLeatherJournalSpec {
   bookId: string;
@@ -22,18 +22,22 @@ export interface SoftLeatherJournalSpec {
   hasBinderClipPhoto?: boolean;
   hasTwistedBookmark?: boolean;
   pageStackTex: THREE.Texture;
+  pageStackNormalMap?: THREE.Texture;
+  contactShadowTex?: THREE.Texture;
   polaroidTex?: THREE.Texture;
   vintageCardTex?: THREE.Texture;
   kraftPaperTex?: THREE.Texture;
   anisotropy: number;
   onTextureReady: () => void;
-  /** مولد الكتب اللايت: the visitor's cover, paper, type and sections */
-  design?: LiteBookDesign;
 }
 
 export interface SoftLeatherJournalHandle {
   bookId: string;
   group: THREE.Group;
+  rigRoot: THREE.Group;
+  shellMesh: THREE.Mesh;
+  rightSpreadMesh: THREE.Mesh;
+  leftSpreadMesh: THREE.Mesh;
   pbrBinding: PhotoPBRMaterialBinding;
   width: number;
   depth: number;
@@ -44,6 +48,23 @@ export interface SoftLeatherJournalHandle {
   setOpenAmount: (open: number) => void;
   setCurrentSheet: (sheet: number) => void;
   setPageTurn: (theta: number, bend: number, visible: boolean) => void;
+  evalCoverAnchor: (
+    uNorm: number,
+    vNorm: number,
+    outPos: THREE.Vector3,
+    outQuat: THREE.Quaternion
+  ) => boolean;
+  evalPageAnchor: (
+    side: 'left' | 'right',
+    uNorm: number,
+    vNorm: number,
+    outPos: THREE.Vector3,
+    outQuat: THREE.Quaternion
+  ) => boolean;
+  projectWorldToCoverUV: (worldPt: THREE.Vector3) => { u: number; v: number };
+  projectWorldToPageUV: (
+    worldPt: THREE.Vector3
+  ) => { side: 'left' | 'right'; u: number; v: number };
 }
 
 interface ShellSurfaceEvaluator {
@@ -78,9 +99,10 @@ function createArticulatedSoftWrapEvaluator(
     const zNorm = v * 2 - 1; // -1 (top) to +1 (bottom)
     const z = zNorm * (d * 0.5);
 
-    // Crisp taut CONVEX cover arch (zero concave cinch dip so light/shadow roll cleanly over a convex crown & pages never poke through!)
-    const edgeRoundPull = Math.pow(Math.max(0, (Math.abs(zNorm) - 0.8) / 0.2), 2.0) * 0.036;
-    const zConvexCrown = Math.cos(zNorm * Math.PI * 0.5) * 0.0042 * closedWeight;
+    // Re-engineered clean smooth corner rounding & convex cover arch (zero pinched notches or sharp corners!)
+    const cornerZone = THREE.MathUtils.clamp((Math.abs(zNorm) - 0.72) / 0.28, 0, 1);
+    const edgeRoundPull = (1 - Math.sqrt(Math.max(0, 1 - cornerZone * cornerZone))) * 0.048;
+    const zConvexCrown = Math.cos(zNorm * Math.PI * 0.5) * 0.0046 * closedWeight;
     const midFlex = Math.sin(o * Math.PI); // Smooth elastic flex only during mid-turn
 
     // Spine center shifts gently rightward as U-spine flattens onto desk
@@ -110,11 +132,12 @@ function createArticulatedSoftWrapEvaluator(
         return target.set(x, y, z);
       }
       const theta = -Math.PI * 0.5 - t * totalSweep;
+      // Clean, smooth continuous curved spine (zero raised ribs or bumps!)
       const rx = arcRadius * 1.02;
       const ry = arcRadius;
       // Anchor circle bottom tangent at (spineStartX, shellThick * 0.5)
       const cx = spineStartX;
-      const cy = shellThick * 0.5 + ry;
+      const cy = shellThick * 0.5 + arcRadius;
       const x = cx + Math.cos(theta) * rx;
       const y = cy + Math.sin(theta) * ry;
       return target.set(x, y, z);
@@ -196,8 +219,10 @@ function createArticulatedSoftWrapEvaluator(
 }
 
 /**
- * Builds and updates in-place a watertight, thick 2-material parametric leather wrap BufferGeometry
- * (Group 0 = outer full-grain / croc leather; Group 1 = inner suede lining + 4 sealed burnished edges).
+ * Builds and updates in-place a watertight, thick 3-material parametric leather wrap BufferGeometry:
+ * - Group 0: outer full-grain / croc aniline leather
+ * - Group 1: inner velvety suede lining
+ * - Group 2: hand-waxed dark burnished leather edge paint (zero bright jagged edge aliasing!)
  */
 function createMorphableWrapShellGeometry(
   surf: ShellSurfaceEvaluator,
@@ -214,7 +239,8 @@ function createMorphableWrapShellGeometry(
   const positions = new Float32Array(totalVerts * 3);
   const uvs = new Float32Array(totalVerts * 2);
   const outerIndices: number[] = [];
-  const innerAndRimIndices: number[] = [];
+  const innerIndices: number[] = [];
+  const rimIndices: number[] = [];
 
   for (let j = 0; j <= nv; j++) {
     const v = j / nv;
@@ -240,11 +266,11 @@ function createMorphableWrapShellGeometry(
       const ib = gridVerts + b;
       const ic = gridVerts + c;
       const id = gridVerts + d;
-      innerAndRimIndices.push(ia, ib, ic, ib, id, ic);
+      innerIndices.push(ia, ib, ic, ib, id, ic);
     }
   }
 
-  // Pre-build rim index topology & UV coordinates once
+  // Pre-build burnished rim index topology & UV coordinates once (dedicated Group 2!)
   let rimVertexCursor = gridVerts * 2;
   const pushRimQuadTopology = () => {
     const base = rimVertexCursor;
@@ -256,22 +282,28 @@ function createMorphableWrapShellGeometry(
     uvs[(base + 2) * 2 + 1] = 1;
     uvs[(base + 3) * 2] = 0;
     uvs[(base + 3) * 2 + 1] = 1;
-    innerAndRimIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    rimIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     rimVertexCursor += 4;
   };
   for (let k = 0; k < rimQuads; k++) pushRimQuadTopology();
 
-  const allIndices = new Uint32Array(outerIndices.length + innerAndRimIndices.length);
+  const allIndices = new Uint32Array(
+    outerIndices.length + innerIndices.length + rimIndices.length
+  );
   allIndices.set(outerIndices, 0);
-  allIndices.set(innerAndRimIndices, outerIndices.length);
+  allIndices.set(innerIndices, outerIndices.length);
+  allIndices.set(rimIndices, outerIndices.length + innerIndices.length);
 
   const geo = new THREE.BufferGeometry();
   const posAttr = new THREE.BufferAttribute(positions, 3);
+  const uvAttr = new THREE.BufferAttribute(uvs, 2);
   geo.setAttribute('position', posAttr);
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setAttribute('uv', uvAttr);
+  geo.setAttribute('uv2', uvAttr);
   geo.setIndex(new THREE.BufferAttribute(allIndices, 1));
   geo.addGroup(0, outerIndices.length, 0);
-  geo.addGroup(outerIndices.length, innerAndRimIndices.length, 1);
+  geo.addGroup(outerIndices.length, innerIndices.length, 1);
+  geo.addGroup(outerIndices.length + innerIndices.length, rimIndices.length, 2);
 
   const p = new THREE.Vector3();
   const n = new THREE.Vector3();
@@ -289,15 +321,20 @@ function createMorphableWrapShellGeometry(
         const u = i / nu;
         surf.evalPoint(u, v, open, p);
         surf.evalNormal(u, v, open, n);
+        // Smooth 2-ring hand-burnished cosine edge roll so grazing highlights glide continuously around silhouettes!
+        const distFromEdge = Math.min(i, nu - i, j, nv - j);
+        const edgeFactor =
+          distFromEdge === 0 ? 0.62 : distFromEdge === 1 ? 0.86 : distFromEdge === 2 ? 0.96 : 1.0;
+        const localHalfT = halfT * edgeFactor;
         const q = j * cols + i;
-        positions[q * 3] = p.x + n.x * halfT;
-        positions[q * 3 + 1] = p.y + n.y * halfT;
-        positions[q * 3 + 2] = p.z + n.z * halfT;
+        positions[q * 3] = p.x + n.x * localHalfT;
+        positions[q * 3 + 1] = p.y + n.y * localHalfT;
+        positions[q * 3 + 2] = p.z + n.z * localHalfT;
 
         const iq = gridVerts + q;
-        positions[iq * 3] = p.x - n.x * halfT;
-        positions[iq * 3 + 1] = p.y - n.y * halfT;
-        positions[iq * 3 + 2] = p.z - n.z * halfT;
+        positions[iq * 3] = p.x - n.x * localHalfT;
+        positions[iq * 3 + 1] = p.y - n.y * localHalfT;
+        positions[iq * 3 + 2] = p.z - n.z * localHalfT;
       }
     }
 
@@ -339,176 +376,298 @@ function createMorphableWrapShellGeometry(
 }
 
 /**
- * Generates a realistic 100-sheet micro-striated page block edge texture + crisp 3-layer cotton spread texture
+ * Builds a rounded-corner, softly beveled leather panel (ExtrudeGeometry) for trifold flaps & snap tabs,
+ * mapped onto the front-cover leather UV region so full-grain pores & patina match seamlessly.
  */
-const LITE_PAPER: Record<LiteBookDesign['paperBase'], { base: string; grain: [string, string]; specks: number }> = {
-  cream: { base: '#F4EFE4', grain: ['rgba(148,134,110,0.045)', 'rgba(186,174,152,0.035)'], specks: 0 },
-  white: { base: '#FBFAF7', grain: ['rgba(150,150,150,0.03)', 'rgba(190,190,190,0.025)'], specks: 0 },
-  cotton: { base: '#F1EDE4', grain: ['rgba(140,128,108,0.06)', 'rgba(200,190,170,0.05)'], specks: 160 },
-  kraft: { base: '#C9AE86', grain: ['rgba(90,66,40,0.09)', 'rgba(235,215,180,0.07)'], specks: 420 },
-  parchment: { base: '#EFE2C6', grain: ['rgba(150,120,80,0.06)', 'rgba(220,200,160,0.05)'], specks: 60 },
-};
+function createBeveledLeatherPanelGeo(
+  lenX: number,
+  thickY: number,
+  depthZ: number,
+  cornerRad: number
+): THREE.BufferGeometry {
+  const bevel = Math.min(0.0024, thickY * 0.24);
+  const w = Math.max(0.02, lenX - bevel * 2);
+  const d = Math.max(0.02, depthZ - bevel * 2);
+  const r = Math.min(cornerRad, w * 0.45, d * 0.45);
+  const hd = d * 0.5;
 
-/** مولد الكتب اللايت: one page of a visitor-designed notebook — layer 1 the paper, layer 2 the vector layout, then
- *  the type in her chosen face and size, and the tab of the section the sheet belongs to. Drawn on a 512 × 700 page. */
-export function drawLiteJournalPage(
-  ctx: CanvasRenderingContext2D,
-  design: LiteBookDesign,
-  title: string,
-  sheetNum: number,
-  totalSheets: number,
-  side: 'left' | 'right'
-) {
-  const w = 512, h = 700;
-  const paper = LITE_PAPER[design.paperBase] || LITE_PAPER.cream;
-  // layer 1: the paper
-  ctx.fillStyle = paper.base;
-  ctx.fillRect(0, 0, w, h);
-  let seed = (sheetNum * 131 + (side === 'right' ? 17 : 73)) >>> 0;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? paper.grain[0] : paper.grain[1];
-    ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.0, 1 + rnd() * 1.1);
-  }
-  for (let i = 0; i < paper.specks; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(70,52,34,0.22)' : 'rgba(255,250,240,0.35)';
-    ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 0.5 + rnd() * 1.3, 0, Math.PI * 2); ctx.fill();
-  }
-  if (design.paperBase === 'parchment') {
-    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.75);
-    g.addColorStop(0, 'rgba(255,250,240,0)'); g.addColorStop(1, 'rgba(150,115,70,0.22)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  }
-  const gutterGrad = side === 'right' ? ctx.createLinearGradient(0, 0, 48, 0) : ctx.createLinearGradient(w, 0, w - 48, 0);
-  gutterGrad.addColorStop(0, 'rgba(38, 28, 18, 0.22)');
-  gutterGrad.addColorStop(0.45, 'rgba(38, 28, 18, 0.05)');
-  gutterGrad.addColorStop(1, 'rgba(38, 28, 18, 0)');
-  ctx.fillStyle = gutterGrad;
-  ctx.fillRect(side === 'right' ? 0 : w - 48, 0, 48, h);
+  // Shape in XY where X goes 0..w (panel length) and Y goes -hd..+hd (panel depth)
+  const s = new THREE.Shape();
+  s.moveTo(0, -hd);
+  s.lineTo(w - r, -hd);
+  s.quadraticCurveTo(w, -hd, w, -hd + r);
+  s.lineTo(w, hd - r);
+  s.quadraticCurveTo(w, hd, w - r, hd);
+  s.lineTo(0, hd);
+  s.closePath();
 
-  // layer 2: the vector layout
-  const marginX = 46, topY = 74, bottomY = h - 62, ink = design.paperBase === 'kraft' ? 'rgba(80,58,36,0.45)' : 'rgba(155,145,128,0.42)';
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  if (design.paperPattern === 'ruled') {
-    ctx.strokeStyle = ink; ctx.lineWidth = 1;
-    for (let y = topY; y <= bottomY; y += 24) { ctx.beginPath(); ctx.moveTo(marginX, y + 0.5); ctx.lineTo(w - marginX, y + 0.5); ctx.stroke(); }
-  } else if (design.paperPattern === 'dotted') {
-    ctx.fillStyle = ink;
-    for (let y = topY; y <= bottomY; y += 24) for (let x = marginX; x <= w - marginX; x += 24) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill(); }
-  } else if (design.paperPattern === 'grid') {
-    ctx.strokeStyle = ink; ctx.lineWidth = 0.8;
-    for (let y = topY; y <= bottomY; y += 24) { ctx.beginPath(); ctx.moveTo(marginX, y); ctx.lineTo(w - marginX, y); ctx.stroke(); }
-    for (let x = marginX; x <= w - marginX; x += 24) { ctx.beginPath(); ctx.moveTo(x, topY); ctx.lineTo(x, bottomY); ctx.stroke(); }
-  } else if (design.paperPattern === 'parchment') {
-    ctx.strokeStyle = 'rgba(154,118,66,0.4)'; ctx.lineWidth = 1.8; ctx.strokeRect(28, 28, w - 56, h - 56);
-  }
-  ctx.restore();
+  const extrudeDepth = Math.max(0.001, thickY - bevel * 2);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: extrudeDepth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 6,
+    curveSegments: 24,
+  });
 
-  // the section this sheet belongs to, and its tab at the outer edge
-  const sections = [...(design.sections || [])].sort((a, b) => a.fromSheet - b.fromSheet);
-  const current = [...sections].reverse().find((sec) => sec.fromSheet <= sheetNum);
-  const fs = Math.max(0.7, Math.min(1.5, design.fontScale || 1));
-  const face = `${design.font || 'Alexandria'}, Tajawal, sans-serif`;
-  if (current) {
-    const idx = sections.indexOf(current), tabH = 92, tabW = 24, ty = 60 + (idx % 6) * (tabH + 6);
-    const tx = side === 'right' ? w - tabW : 0;
-    ctx.fillStyle = current.color;
-    ctx.beginPath();
-    ctx.roundRect(tx, ty, tabW, tabH, side === 'right' ? [8, 0, 0, 8] : [0, 8, 8, 0]);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(tx + tabW / 2, ty + tabH / 2);
-    ctx.rotate(side === 'right' ? Math.PI / 2 : -Math.PI / 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = `600 ${Math.round(12 * fs)}px ${face}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
-    ctx.fillText(current.name, 0, 0, tabH - 10);
-    ctx.restore();
-  }
+  // Rotate so shape XY maps onto XZ plane (X = 0..lenX, Z = -depthZ/2..+depthZ/2, Y centered at 0)
+  geo.rotateX(Math.PI / 2);
+  geo.translate(bevel, extrudeDepth * 0.5, 0);
 
-  // the type
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(72, 60, 48, 0.78)';
-  ctx.font = `600 ${Math.round(17 * fs)}px ${face}`;
-  ctx.fillText(current ? `${title} · ${current.name}` : title, w - marginX - (side === 'right' && current ? 18 : 0), 46);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(122, 108, 90, 0.8)';
-  ctx.font = `500 ${Math.round(13 * fs)}px ${face}`;
-  const counterLabel = side === 'right'
-    ? (sheetNum >= totalSheets ? `الورقة الأخيرة · ${sheetNum} / ${totalSheets}` : `ورقة ${sheetNum} / ${totalSheets}`)
-    : (sheetNum > 1 ? `ورقة ${sheetNum - 1} / ${totalSheets}` : 'بداية الدفتر');
-  ctx.fillText(counterLabel, marginX + (side === 'left' && current ? 18 : 0), 46);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(132, 118, 100, 0.78)';
-  const pageNum = side === 'right' ? sheetNum * 2 - 1 : Math.max(0, (sheetNum - 1) * 2);
-  if (pageNum > 0) ctx.fillText(`${pageNum}`, w * 0.5, h - 26);
-  ctx.restore();
+  // Normalize planar UVs onto the clean central front-cover leather texture region (u: 0.72..0.93, v: 0.14..0.86)
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const pz = pos.getZ(i);
+    const uNorm = THREE.MathUtils.clamp(px / Math.max(0.05, lenX), 0, 1);
+    const vNorm = THREE.MathUtils.clamp((pz + depthZ * 0.5) / Math.max(0.05, depthZ), 0, 1);
+    uv.setXY(i, THREE.MathUtils.lerp(0.73, 0.92, uNorm), THREE.MathUtils.lerp(0.14, 0.86, vNorm));
+  }
+  uv.needsUpdate = true;
+  geo.setAttribute('uv2', uv);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
+/**
+ * Generates a fine striped woven silk-and-cotton bookbinding headband (endband) texture
+ * tucked into the top & bottom spine throat of classic sewn books.
+ */
+function createHeadbandSilkTexture(
+  primaryHex: string,
+  stripeHex: string,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(0, 0, 128, 32);
+
+  // Diagonal woven silk threads (classic alternating burgundy/gold or cream/espresso endband stripes!)
+  ctx.strokeStyle = stripeHex;
+  ctx.lineWidth = 4;
+  for (let x = -32; x < 160; x += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 14, 32);
+    ctx.stroke();
+  }
+  // Micro-weave cross grain
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+  for (let y = 0; y < 32; y += 3) {
+    ctx.fillRect(0, y, 128, 1);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = Math.max(1, anisotropy);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a woven grosgrain satin bookmark ribbon texture with delicate twill ribs & stitched selvedge edges.
+ */
+function createSatinRibbonTexture(
+  ribbonHex: string,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  const baseGrad = ctx.createLinearGradient(0, 0, 64, 0);
+  const c = new THREE.Color(ribbonHex);
+  const edge = c.clone().offsetHSL(0, 0.04, -0.09);
+  const mid = c.clone().offsetHSL(0, -0.02, 0.06);
+  baseGrad.addColorStop(0, `#${edge.getHexString()}`);
+  baseGrad.addColorStop(0.14, `#${c.getHexString()}`);
+  baseGrad.addColorStop(0.5, `#${mid.getHexString()}`);
+  baseGrad.addColorStop(0.86, `#${c.getHexString()}`);
+  baseGrad.addColorStop(1, `#${edge.getHexString()}`);
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 64, 256);
+
+  // Fine horizontal grosgrain silk ribs
+  for (let y = 0; y < 256; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255, 240, 228, 0.09)' : 'rgba(18, 4, 4, 0.11)';
+    ctx.fillRect(0, y, 64, 1);
+  }
+  // Delicate woven selvedge border shimmer
+  ctx.fillStyle = 'rgba(245, 214, 154, 0.22)';
+  ctx.fillRect(3, 0, 1.5, 256);
+  ctx.fillRect(59.5, 0, 1.5, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = Math.max(1, anisotropy);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Builds a flat, softly twisting silk bookmark ribbon along a 3D curve ending in a classic V-notch swallowtail cut!
+ */
+function createDrapedRibbonGeometry(
+  curve: THREE.CatmullRomCurve3,
+  ribbonWidth: number,
+  segments = 32
+): THREE.BufferGeometry {
+  const halfW = ribbonWidth * 0.5;
+  const cols = 3; // Left edge, Center seam (recessed at tip for V-cut!), Right edge
+  const vertCount = (segments + 1) * cols;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices: number[] = [];
+
+  const pt = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const side = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    curve.getPointAt(t, pt);
+    curve.getTangentAt(t, tan).normalize();
+
+    side.crossVectors(up, tan);
+    if (side.lengthSq() < 1e-5) side.set(1, 0, 0);
+    side.normalize();
+    norm.crossVectors(tan, side).normalize();
+
+    // Gentle natural silk ribbon twist & micro-curl
+    const twist = Math.sin(t * Math.PI * 1.45) * 0.18;
+    const cosT = Math.cos(twist);
+    const sinT = Math.sin(twist);
+    const rx = side.x * cosT + norm.x * sinT;
+    const ry = side.y * cosT + norm.y * sinT;
+    const rz = side.z * cosT + norm.z * sinT;
+
+    // Classic tailor V-notch swallowtail cut on the final segment!
+    const isTip = i === segments;
+    const notchBack = isTip ? ribbonWidth * 0.55 : 0;
+
+    const base = i * cols;
+    // Left edge (col 0)
+    positions[base * 3] = pt.x - rx * halfW;
+    positions[base * 3 + 1] = pt.y - ry * halfW;
+    positions[base * 3 + 2] = pt.z - rz * halfW;
+    uvs[base * 2] = 0;
+    uvs[base * 2 + 1] = t;
+
+    // Center spine (col 1 — pulled back at tip for crisp V-notch!)
+    positions[(base + 1) * 3] = pt.x - tan.x * notchBack;
+    positions[(base + 1) * 3 + 1] = pt.y - tan.y * notchBack + 0.0006;
+    positions[(base + 1) * 3 + 2] = pt.z - tan.z * notchBack;
+    uvs[(base + 1) * 2] = 0.5;
+    uvs[(base + 1) * 2 + 1] = t;
+
+    // Right edge (col 2)
+    positions[(base + 2) * 3] = pt.x + rx * halfW;
+    positions[(base + 2) * 3 + 1] = pt.y + ry * halfW;
+    positions[(base + 2) * 3 + 2] = pt.z + rz * halfW;
+    uvs[(base + 2) * 2] = 1;
+    uvs[(base + 2) * 2 + 1] = t;
+  }
+
+  for (let i = 0; i < segments; i++) {
+    const r0 = i * cols;
+    const r1 = (i + 1) * cols;
+    // Left half strip
+    indices.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+    // Right half strip
+    indices.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * Generates a print-grade 1024x1400 tactile cotton-rag archival spread texture
+ * with authentic deep central spine gutter ambient occlusion & subtle edge patina.
+ */
 function createJournalSpreadCanvasTexture(
   title: string,
   sheetNum: number,
   totalSheets: number,
   side: 'left' | 'right',
-  anisotropy: number,
-  design?: LiteBookDesign
+  anisotropy: number
 ): THREE.CanvasTexture {
-  if (design) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 700;
-    drawLiteJournalPage(canvas.getContext('2d')!, design, title, sheetNum, totalSheets, side);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.anisotropy = Math.max(1, anisotropy);
-    tex.needsUpdate = true;
-    return tex;
-  }
-  const w = 512;
-  const h = 700;
+  const w = 1024;
+  const h = 1400;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Layer 1: Serene warm archival cream paper base matching user reference (#F4EFE4)
-  ctx.fillStyle = '#F4EFE4';
+  // Layer 1: Warm handmade cotton-rag cream paper base (#F5F0E5)
+  ctx.fillStyle = '#F5F0E5';
   ctx.fillRect(0, 0, w, h);
 
-  // Whisper-light organic handmade paper micro-grain
+  // Subtle radial warm edge patina (mimics real sunlit archival cotton sheet)
+  const edgePatina = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.28, w * 0.5, h * 0.5, w * 0.85);
+  edgePatina.addColorStop(0, 'rgba(255, 253, 248, 0.14)');
+  edgePatina.addColorStop(0.75, 'rgba(220, 206, 182, 0.04)');
+  edgePatina.addColorStop(1, 'rgba(176, 156, 128, 0.16)');
+  ctx.fillStyle = edgePatina;
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine organic cotton-rag paper fibers & micro-flecks
   let seed = (sheetNum * 131 + (side === 'right' ? 17 : 73)) >>> 0;
   const rnd = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(148, 134, 110, 0.045)' : 'rgba(186, 174, 152, 0.035)';
-    ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.0, 1 + rnd() * 1.1);
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(142, 126, 102, 0.055)' : 'rgba(186, 174, 150, 0.04)';
+    ctx.fillRect(rnd() * w, rnd() * h, 1.5 + rnd() * 3.5, 1 + rnd() * 1.6);
   }
 
-  // Soft natural spine crease shading
+  // Deep photorealistic spine gutter ambient occlusion (key visual cue of real open sewn books!)
+  const gutterW = 135;
   const gutterGrad =
     side === 'right'
-      ? ctx.createLinearGradient(0, 0, 48, 0)
-      : ctx.createLinearGradient(w, 0, w - 48, 0);
-  gutterGrad.addColorStop(0, 'rgba(38, 28, 18, 0.22)');
-  gutterGrad.addColorStop(0.45, 'rgba(38, 28, 18, 0.05)');
-  gutterGrad.addColorStop(1, 'rgba(38, 28, 18, 0)');
+      ? ctx.createLinearGradient(0, 0, gutterW, 0)
+      : ctx.createLinearGradient(w, 0, w - gutterW, 0);
+  gutterGrad.addColorStop(0, 'rgba(26, 18, 10, 0.42)');
+  gutterGrad.addColorStop(0.18, 'rgba(34, 24, 14, 0.24)');
+  gutterGrad.addColorStop(0.46, 'rgba(42, 30, 18, 0.08)');
+  gutterGrad.addColorStop(1, 'rgba(42, 30, 18, 0)');
   ctx.fillStyle = gutterGrad;
-  ctx.fillRect(side === 'right' ? 0 : w - 48, 0, 48, h);
+  ctx.fillRect(side === 'right' ? 0 : w - gutterW, 0, gutterW, h);
 
-  // Layer 2: Ultra-clean minimalist horizontal vector ruling lines with generous calm margins
-  const marginX = 46;
-  const topY = 74;
-  const bottomY = h - 62;
-  const lineStep = 24;
-  ctx.strokeStyle = 'rgba(155, 145, 128, 0.42)';
-  ctx.lineWidth = 1.0;
+  // Layer 2: Ultra-crisp editorial hairline ruling + delicate gilded header divider
+  const marginX = 96;
+  const topY = 160;
+  const bottomY = h - 124;
+  const lineStep = 48;
+
+  ctx.strokeStyle = 'rgba(138, 114, 78, 0.45)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(marginX, 114);
+  ctx.lineTo(w - marginX, 114);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(155, 144, 126, 0.36)';
+  ctx.lineWidth = 1.4;
   for (let y = topY; y <= bottomY; y += lineStep) {
     ctx.beginPath();
     ctx.moveTo(marginX, y + 0.5);
@@ -516,18 +675,18 @@ function createJournalSpreadCanvasTexture(
     ctx.stroke();
   }
 
-  // Layer 3: Subtle multiply-blended Arabic header & live sheet counter (1..100)
+  // Layer 3: Multiply-blended ink Arabic typography & live sheet counter (absorbs naturally into paper grain!)
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(72, 60, 48, 0.72)';
-  ctx.font = '600 17px Alexandria, Tajawal, sans-serif';
-  ctx.fillText(title, w - marginX, 46);
+  ctx.fillStyle = 'rgba(54, 44, 34, 0.84)';
+  ctx.font = '700 34px Alexandria, Tajawal, sans-serif';
+  ctx.fillText(title, w - marginX, 92);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(122, 108, 90, 0.78)';
-  ctx.font = '500 13px Tajawal, sans-serif';
+  ctx.fillStyle = 'rgba(116, 100, 80, 0.82)';
+  ctx.font = '500 25px Tajawal, sans-serif';
   const counterLabel =
     side === 'right'
       ? sheetNum >= totalSheets
@@ -536,15 +695,15 @@ function createJournalSpreadCanvasTexture(
       : sheetNum > 1
         ? `ورقة ${sheetNum - 1} / ${totalSheets}`
         : 'بداية الدفتر';
-  ctx.fillText(counterLabel, marginX, 46);
+  ctx.fillText(counterLabel, marginX, 92);
 
-  // Clean delicate page numeral at bottom margin
+  // Refined bottom folio numeral with subtle ornament
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(132, 118, 100, 0.75)';
-  ctx.font = '500 13px Alexandria, sans-serif';
+  ctx.fillStyle = 'rgba(122, 106, 86, 0.78)';
+  ctx.font = '600 24px Alexandria, sans-serif';
   const pageNum = side === 'right' ? sheetNum * 2 - 1 : Math.max(0, (sheetNum - 1) * 2);
   if (pageNum > 0) {
-    ctx.fillText(`${pageNum}`, w * 0.5, h - 26);
+    ctx.fillText(`— ${pageNum} —`, w * 0.5, h - 52);
   }
   ctx.restore();
 
@@ -568,7 +727,7 @@ export interface SewnProfileSample {
   shingleTopX: number; // Inward pull of top sheets along the arch (arc-length conservation)
 }
 
-function evalSewnBookProfile(
+export function evalSewnBookProfile(
   u: number,
   stackH: number,
   totalH: number,
@@ -1078,18 +1237,29 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   group.add(rigRoot);
 
   const surf = createArticulatedSoftWrapEvaluator(bW, bD, bH, shellThick);
-  const { geo: shellGeo, updateMorph } = createMorphableWrapShellGeometry(surf, 52, 20);
+  const { geo: shellGeo, updateMorph } = createMorphableWrapShellGeometry(surf, 116, 48);
 
   const fallbackColor: Record<SoftLeatherJournalSkin, number> = {
-    croc_oxblood: 0x4b1018,
-    espresso_supple: 0x33211a,
-    hornback_cognac: 0x6c361a,
-    croc_forest: 0x1a3e2c,
-    obsidian_wrinkled: 0x22201e,
+    croc_oxblood: 0x5e1b24,
+    espresso_supple: 0x482d21,
+    hornback_cognac: 0x7d4524,
+    croc_forest: 0x214a35,
+    obsidian_wrinkled: 0x312e2b,
     pony_cowhide: 0xede6d9,
     pony_zebra: 0xeae3d5,
     pony_dalmatian: 0xf0eae0,
-    croc_cowhide_split: 0x4d3428,
+    croc_cowhide_split: 0x56392c,
+  };
+  const edgePaintColor: Record<SoftLeatherJournalSkin, number> = {
+    croc_oxblood: 0x2a0b10,
+    espresso_supple: 0x1e110c,
+    hornback_cognac: 0x3a1d0d,
+    croc_forest: 0x10251a,
+    obsidian_wrinkled: 0x141312,
+    pony_cowhide: 0x3d2e24,
+    pony_zebra: 0x1f1d1b,
+    pony_dalmatian: 0x22201e,
+    croc_cowhide_split: 0x251610,
   };
   const suedeColor: Record<SoftLeatherJournalSkin, number> = {
     croc_oxblood: 0x69343b,
@@ -1116,46 +1286,87 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
 
   const outerLeatherMat = new THREE.MeshPhysicalMaterial({
     color: fallbackColor[spec.skin],
-    roughness: 0.48,
+    roughness: 0.54,
     metalness: 0.02,
-    ior: 1.46,
-    specularIntensity: 0.54,
+    ior: 1.48,
+    specularIntensity: 0.62,
+    envMapIntensity: 1.35,
   });
-  const pbrBinding = bindSculptedLeatherJournalPBR(outerLeatherMat, {
+
+  // Interior leather: exact same grain/hide texture as exterior, slightly lighter & cleanly desaturated!
+  const innerSuedeMat = new THREE.MeshPhysicalMaterial({
+    color: suedeColor[spec.skin],
+    roughness: 0.92,
+    metalness: 0.0,
+    sheen: 0.48,
+    sheenColor: new THREE.Color(suedeColor[spec.skin]).offsetHSL(0, -0.12, 0.14),
+    sheenRoughness: 0.82,
+  });
+
+  const extraOwnedTextures: THREE.Texture[] = [];
+  const pbrBindingRaw = bindSculptedLeatherJournalPBR(outerLeatherMat, {
     skin: spec.skin,
-    monogram: spec.monogram,
+    monogram: undefined,
     anisotropy: spec.anisotropy,
-    custom: spec.design
-      ? { color: spec.design.coverColor, image: spec.design.coverImage, relief: spec.design.coverRelief, reliefTile: spec.design.reliefTile }
-      : undefined,
+    innerMaterial: innerSuedeMat,
     onReady: () => {
       outerLeatherMat.color.setHex(0xffffff);
       spec.onTextureReady();
     },
   });
+  const pbrBinding: PhotoPBRMaterialBinding = {
+    dispose() {
+      pbrBindingRaw.dispose();
+      extraOwnedTextures.forEach((t) => t.dispose());
+    },
+  };
 
-  // Authentic velvety unlined suede underside (soft grazing nap sheen matching raw leather reverse!)
-  const innerSuedeMat = new THREE.MeshPhysicalMaterial({
-    color: suedeColor[spec.skin],
-    roughness: 0.94,
+  // Re-engineered smooth hand-waxed burnished leather edge (silky micro-specular contour visible even from afar!)
+  const edgeBurnishMat = new THREE.MeshPhysicalMaterial({
+    color: edgePaintColor[spec.skin],
+    roughness: 0.36,
     metalness: 0.0,
-    sheen: 0.64,
-    sheenColor: new THREE.Color(suedeColor[spec.skin]).offsetHSL(0, -0.05, 0.14),
-    sheenRoughness: 0.8,
+    clearcoat: 0.34,
+    clearcoatRoughness: 0.28,
+    sheen: 0.25,
+    sheenColor: new THREE.Color(edgePaintColor[spec.skin]).offsetHSL(0, -0.05, 0.22),
+    sheenRoughness: 0.58,
+    envMapIntensity: 1.15,
   });
 
-  const shellMesh = new THREE.Mesh(shellGeo, [outerLeatherMat, innerSuedeMat]);
+  const shellMesh = new THREE.Mesh(shellGeo, [outerLeatherMat, innerSuedeMat, edgeBurnishMat]);
   shellMesh.castShadow = true;
   shellMesh.receiveShadow = true;
   shellMesh.frustumCulled = false;
   rigRoot.add(shellMesh);
 
+  // Grounded dynamic contact shadow plane traveling smoothly with every book (expands as book opens flat!)
+  let bookContactShadow: THREE.Mesh | null = null;
+  if (spec.contactShadowTex) {
+    const shGeo = new THREE.PlaneGeometry(1, 1);
+    shGeo.rotateX(-Math.PI / 2);
+    bookContactShadow = new THREE.Mesh(
+      shGeo,
+      new THREE.MeshBasicMaterial({
+        map: spec.contactShadowTex,
+        transparent: true,
+        opacity: 0.46,
+        depthWrite: false,
+      })
+    );
+    bookContactShadow.position.set(0, 0.0016, 0);
+    bookContactShadow.renderOrder = 0;
+    group.add(bookContactShadow);
+  }
+
   const goldHardwareMat = new THREE.MeshPhysicalMaterial({
     color: 0xe6c474,
-    metalness: 0.95,
-    roughness: 0.19,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
+    metalness: 0.96,
+    roughness: 0.16,
+    anisotropy: 0.72,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 1.45,
   });
 
   // -------------------------------------------------------------------------
@@ -1174,8 +1385,11 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         : 0xd9ccb6;
   const insertCoverMat = new THREE.MeshStandardMaterial({ color: insertCoverHex, roughness: 0.84 });
   const pageEdgeMat = new THREE.MeshStandardMaterial({
+    color: 0xfffcf6,
     map: spec.pageStackTex,
-    roughness: 0.9,
+    normalMap: spec.pageStackNormalMap ?? null,
+    normalScale: new THREE.Vector2(0.84, 0.84),
+    roughness: 0.84,
     metalness: 0.0,
   });
   const creamPaperMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.9 });
@@ -1188,7 +1402,7 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   });
 
   // Right curved Smyth-sewn book block (morphs from neat closed slab to curved gull-wing saddle arch with spine throw-up hollow!)
-  const rightBlock = createCurvedBookBlockGeometry(pageW, pageD, 1, 28, 4);
+  const rightBlock = createCurvedBookBlockGeometry(pageW, pageD, 1, 48, 12);
   const rightStackMesh = new THREE.Mesh(rightBlock.geo, [
     pageEdgeMat,
     spineLinerMat,
@@ -1199,6 +1413,27 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   rightStackMesh.receiveShadow = true;
   rightStackMesh.frustumCulled = false;
   rigRoot.add(rightStackMesh);
+
+  // Authentic woven silk bookbinding headbands (endbands) tucked cleanly at top & bottom spine throat!
+  const headbandTex = createHeadbandSilkTexture(
+    spec.skin === 'croc_forest' ? '#1E4631' : '#7D1E26',
+    '#E8CFA0',
+    spec.anisotropy
+  );
+  extraOwnedTextures.push(headbandTex);
+  const headbandMat = new THREE.MeshPhysicalMaterial({
+    map: headbandTex,
+    roughness: 0.72,
+    sheen: 0.65,
+    sheenColor: new THREE.Color(0xf5e2bc),
+    sheenRoughness: 0.55,
+  });
+  const headbandGeo = new THREE.CylinderGeometry(0.011, 0.011, maxBlockH * 0.96, 24);
+  const topHeadband = new THREE.Mesh(headbandGeo, headbandMat);
+  const botHeadband = new THREE.Mesh(headbandGeo, headbandMat);
+  topHeadband.position.set(spineHingeX - 0.008, shellThick + maxBlockH * 0.5 + 0.004, -pageD * 0.5 + 0.004);
+  botHeadband.position.set(spineHingeX - 0.008, shellThick + maxBlockH * 0.5 + 0.004, pageD * 0.5 - 0.004);
+  rigRoot.add(topHeadband, botHeadband);
 
   // Subtle divider band visible on fore-edge when closed showing 2 bound 50-sheet signatures (= 100 sheets total!)
   const midCardSheet = new THREE.Mesh(
@@ -1212,7 +1447,7 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   rigRoot.add(leftPageGroup);
 
   // Left curved Smyth-sewn book block (rises smoothly as you open & flip through all 100 sheets!)
-  const leftBlock = createCurvedBookBlockGeometry(pageW, pageD, -1, 28, 4);
+  const leftBlock = createCurvedBookBlockGeometry(pageW, pageD, -1, 48, 12);
   const leftStackMesh = new THREE.Mesh(leftBlock.geo, [
     pageEdgeMat,
     spineLinerMat,
@@ -1225,8 +1460,8 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   leftPageGroup.add(leftStackMesh);
 
   // Woven "cotton super" spine arch bridge spanning the hollow throw-up tunnel underneath the gutter!
-  const bridgeNu = 16;
-  const spineBridgeGeo = createJournalCurvedSheetGeo(bridgeNu, 1);
+  const bridgeNu = 28;
+  const spineBridgeGeo = createJournalCurvedSheetGeo(bridgeNu, 2);
   const spineBridgeMesh = new THREE.Mesh(spineBridgeGeo, spineLinerMat);
   spineBridgeMesh.receiveShadow = true;
   spineBridgeMesh.frustumCulled = false;
@@ -1247,24 +1482,22 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   rigRoot.add(looseSlip);
 
   // Open Arched Left & Right Cotton Spreads + 2 Fanned Upper Loose Drape Sheets per side + Live 3D Turning Page!
-  const sheetNu = 22;
-  const sheetNv = 8;
+  const sheetNu = 36;
+  const sheetNv = 14;
   let currentSheet = 18; // Opens naturally around sheet 18 of 100 so both left & right curved stacks show rich thickness!
   let rightTex = createJournalSpreadCanvasTexture(
     spec.bookTitle,
     currentSheet,
     totalSheets,
     'right',
-    spec.anisotropy,
-    spec.design
+    spec.anisotropy
   );
   let leftTex = createJournalSpreadCanvasTexture(
     spec.bookTitle,
     currentSheet,
     totalSheets,
     'left',
-    spec.anisotropy,
-    spec.design
+    spec.anisotropy
   );
 
   const rightSpreadMat = new THREE.MeshStandardMaterial({
@@ -1283,47 +1516,55 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     roughness: 0.88,
     side: THREE.BackSide,
   });
-  const drapeSheetMat = new THREE.MeshStandardMaterial({
-    color: 0xf2ece0,
-    roughness: 0.9,
+  const drapeSheetMatLight = new THREE.MeshStandardMaterial({
+    color: 0xf4eee2,
+    roughness: 0.89,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const drapeSheetMatShade = new THREE.MeshStandardMaterial({
+    color: 0xe6dccb,
+    roughness: 0.92,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
 
-  // 2 delicate splayed loose upper sheets per side beneath the top spread (just like sewn-book cross-sections!)
-  const rightDrape1Geo = createJournalCurvedSheetGeo(sheetNu, 4);
-  const rightDrape1Mesh = new THREE.Mesh(rightDrape1Geo, drapeSheetMat);
-  rightDrape1Mesh.receiveShadow = true;
-  rightDrape1Mesh.frustumCulled = false;
-  rigRoot.add(rightDrape1Mesh);
+  // Count-accurate fanned paper sheet pools: up to 5 right sheets (thinning as you read) & 10 left turned sheets (growing 1-by-1 per turn!)
+  const MAX_RIGHT_LAYERS = 5;
+  const MAX_LEFT_LAYERS = 10;
+  const rightSheetLayers: { geo: THREE.BufferGeometry; mesh: THREE.Mesh }[] = [];
+  for (let k = 0; k < MAX_RIGHT_LAYERS; k++) {
+    const geo = createJournalCurvedSheetGeo(sheetNu, 8);
+    const mesh = new THREE.Mesh(geo, k % 2 === 0 ? drapeSheetMatShade : drapeSheetMatLight);
+    mesh.receiveShadow = true;
+    mesh.castShadow = k === MAX_RIGHT_LAYERS - 1;
+    mesh.frustumCulled = false;
+    rigRoot.add(mesh);
+    rightSheetLayers.push({ geo, mesh });
+  }
 
-  const rightDrape2Geo = createJournalCurvedSheetGeo(sheetNu, 4);
-  const rightDrape2Mesh = new THREE.Mesh(rightDrape2Geo, drapeSheetMat);
-  rightDrape2Mesh.receiveShadow = true;
-  rightDrape2Mesh.frustumCulled = false;
-  rigRoot.add(rightDrape2Mesh);
-
-  const leftDrape1Geo = createJournalCurvedSheetGeo(sheetNu, 4);
-  const leftDrape1Mesh = new THREE.Mesh(leftDrape1Geo, drapeSheetMat);
-  leftDrape1Mesh.receiveShadow = true;
-  leftDrape1Mesh.frustumCulled = false;
-  leftPageGroup.add(leftDrape1Mesh);
-
-  const leftDrape2Geo = createJournalCurvedSheetGeo(sheetNu, 4);
-  const leftDrape2Mesh = new THREE.Mesh(leftDrape2Geo, drapeSheetMat);
-  leftDrape2Mesh.receiveShadow = true;
-  leftDrape2Mesh.frustumCulled = false;
-  leftPageGroup.add(leftDrape2Mesh);
+  const leftSheetLayers: { geo: THREE.BufferGeometry; mesh: THREE.Mesh }[] = [];
+  for (let k = 0; k < MAX_LEFT_LAYERS; k++) {
+    const geo = createJournalCurvedSheetGeo(sheetNu, 8);
+    const mesh = new THREE.Mesh(geo, k % 2 === 0 ? drapeSheetMatShade : drapeSheetMatLight);
+    mesh.receiveShadow = true;
+    mesh.castShadow = k === MAX_LEFT_LAYERS - 1;
+    mesh.frustumCulled = false;
+    leftPageGroup.add(mesh);
+    leftSheetLayers.push({ geo, mesh });
+  }
 
   const rightSpreadGeo = createJournalCurvedSheetGeo(sheetNu, sheetNv);
   const rightSpreadMesh = new THREE.Mesh(rightSpreadGeo, rightSpreadMat);
   rightSpreadMesh.receiveShadow = true;
+  rightSpreadMesh.castShadow = true;
   rightSpreadMesh.frustumCulled = false;
   rigRoot.add(rightSpreadMesh);
 
   const leftSpreadGeo = createJournalCurvedSheetGeo(sheetNu, sheetNv);
   const leftSpreadMesh = new THREE.Mesh(leftSpreadGeo, leftSpreadMat);
   leftSpreadMesh.receiveShadow = true;
+  leftSpreadMesh.castShadow = true;
   leftSpreadMesh.frustumCulled = false;
   leftPageGroup.add(leftSpreadMesh);
 
@@ -1347,77 +1588,189 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
   rigRoot.add(turningMesh);
 
   // -------------------------------------------------------------------------
-  // 3. TAUT ELASTIC CLOSURE CORD (Physically flush against cover & smoothly hugging fore-edge!)
+  // 3. ARTISAN TIED DOUBLE-WRAP BINDING CORD + SCULPTED KNOT & DRAPED TAILS
+  //    (Physically ties EVERY closed journal cleanly — zero gold squares/eyelets/studs!)
   // -------------------------------------------------------------------------
-  const cordRadius = spec.skin === 'espresso_supple' ? 0.0048 : 0.0052;
-  const cordPts: THREE.Vector3[] = [];
+  const cordRadius = 0.0056;
+  const hasFlap = layout === 'trifold_wrap' || layout === 'tab_buckle';
+  const flapThickForCord = hasFlap ? shellThick * 0.96 : 0;
   const tmpP = new THREE.Vector3();
   const tmpN = new THREE.Vector3();
   const cordV = 0.5;
-  const cordOffset = shellThick * 0.5 + cordRadius * 0.42; // Seated snugly into the leather surface (zero air gap!)
-  const samples = 64;
-  for (let i = 0; i <= samples; i++) {
-    const u = i / samples;
-    surf.evalPoint(u, cordV, 0, tmpP);
-    surf.evalNormal(u, cordV, 0, tmpN);
-    cordPts.push(
-      new THREE.Vector3(
-        tmpP.x + tmpN.x * cordOffset,
-        tmpP.y + tmpN.y * cordOffset,
-        tmpP.z + tmpN.z * cordOffset
-      )
-    );
-  }
 
-  // Smooth taut arc around the right fore-edge lip & vertical page block (zero kink, zero floating loop!)
-  const topLip = cordPts[cordPts.length - 1];
-  const botLip = cordPts[0];
-  const lipRadius = Math.max(0.008, shellThick * 0.5 + cordRadius * 0.45);
-  const edgeX = Math.max(topLip.x, botLip.x);
-  const foreSteps = 8;
-  for (let k = 1; k < foreSteps; k++) {
-    const t = k / foreSteps; // 0 = top front cover lip -> 1 = bottom back cover lip
-    const y = THREE.MathUtils.lerp(topLip.y, botLip.y, t);
-    // Subtle taut elastic hug: wraps smoothly around the top & bottom leather lips, pulls taut along the pages!
-    const bulge = Math.sin(t * Math.PI) * lipRadius * 0.35 + (1 - Math.abs(t * 2 - 1)) * 0.002;
-    cordPts.push(new THREE.Vector3(edgeX + lipRadius * 0.42 + bulge * 0.3, y, 0));
+  // Fine braided waxed-cord bump texture so macro close-ups reveal real twisted cord fibers
+  const cordTexCanvas = document.createElement('canvas');
+  cordTexCanvas.width = 256;
+  cordTexCanvas.height = 64;
+  const ctCtx = cordTexCanvas.getContext('2d')!;
+  ctCtx.fillStyle = '#9e968c';
+  ctCtx.fillRect(0, 0, 256, 64);
+  for (let x = -64; x < 320; x += 10) {
+    ctCtx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctCtx.lineWidth = 3.2;
+    ctCtx.beginPath();
+    ctCtx.moveTo(x, 0);
+    ctCtx.lineTo(x + 28, 64);
+    ctCtx.stroke();
+    ctCtx.strokeStyle = 'rgba(20,14,10,0.34)';
+    ctCtx.lineWidth = 2.0;
+    ctCtx.beginPath();
+    ctCtx.moveTo(x + 4, 0);
+    ctCtx.lineTo(x + 32, 64);
+    ctCtx.stroke();
   }
+  const cordBumpTex = new THREE.CanvasTexture(cordTexCanvas);
+  cordBumpTex.wrapS = THREE.RepeatWrapping;
+  cordBumpTex.wrapT = THREE.RepeatWrapping;
+  cordBumpTex.repeat.set(18, 2);
+  cordBumpTex.anisotropy = Math.max(1, spec.anisotropy);
+  cordBumpTex.needsUpdate = true;
+  extraOwnedTextures.push(cordBumpTex);
 
-  const cordCurve = new THREE.CatmullRomCurve3(cordPts, true, 'centripetal', 0.5);
-  const cordMat = new THREE.MeshStandardMaterial({
+  const cordMat = new THREE.MeshPhysicalMaterial({
     color: cordColor[spec.skin],
-    roughness: spec.skin === 'espresso_supple' ? 0.42 : 0.76,
-    metalness: spec.skin === 'espresso_supple' ? 0.38 : 0.04,
+    bumpMap: cordBumpTex,
+    bumpScale: 0.0032,
+    roughness: 0.78,
+    metalness: 0.02,
+    sheen: 0.36,
+    sheenColor: new THREE.Color(cordColor[spec.skin]).offsetHSL(0, -0.08, 0.2),
+    sheenRoughness: 0.72,
   });
-  const elasticCordMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(cordCurve, 112, cordRadius, 12, true),
+
+  const tiedCordGroup = new THREE.Group();
+  rigRoot.add(tiedCordGroup);
+
+  const buildWrapCordLoop = (vCenter: number, zWobble: number, extraRadial: number) => {
+    const pts: THREE.Vector3[] = [];
+    const baseOffset = shellThick * 0.5 + cordRadius * 0.65 + extraRadial;
+    const samples = 96;
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      // Gently cross slightly across the front cover so the two wraps look hand-tied
+      const vLocal = THREE.MathUtils.clamp(
+        vCenter + Math.sin(u * Math.PI * 2) * zWobble,
+        0.18,
+        0.82
+      );
+      surf.evalPoint(u, vLocal, 0, tmpP);
+      surf.evalNormal(u, vLocal, 0, tmpN);
+      // Clear the folded front flap smoothly on trifold_wrap / tab_buckle covers!
+      const flapLift = hasFlap && u > 0.76 ? flapThickForCord + 0.004 : 0;
+      const off = baseOffset + flapLift;
+      pts.push(
+        new THREE.Vector3(
+          tmpP.x + tmpN.x * off,
+          tmpP.y + tmpN.y * off,
+          tmpP.z + tmpN.z * off
+        )
+      );
+    }
+
+    const topLip = pts[pts.length - 1];
+    const botLip = pts[0];
+    const lipRadius = Math.max(0.01, shellThick * 0.5 + cordRadius * 0.6 + flapThickForCord);
+    const edgeX = Math.max(topLip.x, botLip.x) + (hasFlap ? flapThickForCord * 0.92 : 0);
+    const foreSteps = 12;
+    for (let k = 1; k < foreSteps; k++) {
+      const t = k / foreSteps;
+      const y = THREE.MathUtils.lerp(topLip.y, botLip.y, t);
+      const zFore = THREE.MathUtils.lerp(topLip.z, botLip.z, t);
+      const bulge = Math.sin(t * Math.PI) * lipRadius * 0.32;
+      pts.push(new THREE.Vector3(edgeX + lipRadius * 0.36 + bulge * 0.25, y, zFore));
+    }
+
+    const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, cordRadius, 16, true), cordMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  // Two snugly tied parallel/crossed cord wraps around the notebook waist
+  tiedCordGroup.add(buildWrapCordLoop(0.486, 0.012, 0.0005));
+  tiedCordGroup.add(buildWrapCordLoop(0.514, -0.012, 0.002));
+
+  // Sleek low-profile flat tied cord crossover + resting tails (zero bulky protruding knot bump!)
+  const knotU = hasFlap ? 0.74 : 0.82;
+  surf.evalPoint(knotU, cordV, 0, tmpP);
+  surf.evalNormal(knotU, cordV, 0, tmpN);
+  const knotLift = shellThick * 0.5 + cordRadius * 0.62 + (hasFlap ? flapThickForCord * 0.45 : 0);
+  const knotGroup = new THREE.Group();
+  knotGroup.position.copy(tmpP).addScaledVector(tmpN, knotLift);
+  knotGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmpN);
+
+  const flatTieWrap = new THREE.Mesh(
+    new THREE.TorusGeometry(cordRadius * 1.45, cordRadius * 0.62, 16, 32),
     cordMat
   );
-  elasticCordMesh.castShadow = false;
-  elasticCordMesh.receiveShadow = true;
-  elasticCordMesh.visible = layout === 'band_wrap';
-  rigRoot.add(elasticCordMesh);
+  flatTieWrap.rotation.x = Math.PI * 0.5;
+  flatTieWrap.scale.set(1.0, 1.0, 0.38);
+  flatTieWrap.castShadow = true;
+  knotGroup.add(flatTieWrap);
+
+  // Two natural resting cord tails flowing softly out of the tied knot
+  const tailACurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.002, 0.002, 0.004),
+    new THREE.Vector3(-0.022, 0.005, 0.036),
+    new THREE.Vector3(-0.048, -0.001, 0.082),
+    new THREE.Vector3(-0.068, -0.003, 0.125),
+  ]);
+  const tailAMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(tailACurve, 32, cordRadius * 0.88, 12, false),
+    cordMat
+  );
+  tailAMesh.castShadow = true;
+  knotGroup.add(tailAMesh);
+
+  const tailBCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.002, 0.002, -0.004),
+    new THREE.Vector3(-0.026, 0.004, -0.038),
+    new THREE.Vector3(-0.014, -0.001, -0.088),
+    new THREE.Vector3(-0.032, -0.003, -0.132),
+  ]);
+  const tailBMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(tailBCurve, 32, cordRadius * 0.88, 12, false),
+    cordMat
+  );
+  tailBMesh.castShadow = true;
+  knotGroup.add(tailBMesh);
+
+  tiedCordGroup.add(knotGroup);
 
   // -------------------------------------------------------------------------
-  // 3B. DIE-CUT CLOSURE FLAPS FOR 'trifold_wrap' (Full-Height Flap!) & 'tab_buckle' (Side Snap Tab!)
+  // 3B. SCULPTED BEVELED CLOSURE FLAPS ('trifold_wrap' & 'tab_buckle') — CLEAN LEATHER, ZERO GOLD STUDS!
   // -------------------------------------------------------------------------
   let flapRiserPivot: THREE.Group | null = null;
   let flapTonguePivot: THREE.Group | null = null;
   if (layout === 'trifold_wrap' || layout === 'tab_buckle') {
     const isFullHeight = layout === 'trifold_wrap';
-    const flapDepth = isFullHeight ? bD * 0.99 : Math.min(0.24, bD * 0.24);
-    const flapRiserLen = bH - shellThick * 0.4; // Exact height of the closed journal!
-    const flapTongueLen = isFullHeight ? bW * 0.34 : bW * 0.28;
+    // Match the softly rounded fore-edge depth cleanly so zero sharp corners stick out past the cover!
+    const flapDepth = isFullHeight ? bD * 0.935 : Math.min(0.24, bD * 0.24);
+    const flapThick = shellThick * 0.92;
+    // Exact clearance above the convex front-cover crown so the tongue rests flush atop the leather with zero clipping!
+    const flapRiserLen = bH * 1.02 + 0.017;
+    const flapTongueLen = isFullHeight ? bW * 0.31 : bW * 0.26;
 
     flapRiserPivot = new THREE.Group();
-    flapRiserPivot.position.set(bW, shellThick * 0.5, 0);
+    flapRiserPivot.position.set(bW - 0.004, shellThick * 0.5, 0);
     rigRoot.add(flapRiserPivot);
 
-    const riserMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(flapRiserLen, shellThick * 0.92, flapDepth),
-      outerLeatherMat
+    // Continuous curved leather fold-gusset along the lower fore-edge bend (eliminates corner gap!)
+    const foldRollGeo = new THREE.CylinderGeometry(
+      flapThick * 0.52,
+      flapThick * 0.52,
+      flapDepth - 0.016,
+      28
     );
-    riserMesh.position.set(flapRiserLen * 0.5, 0, 0);
+    foldRollGeo.rotateX(Math.PI / 2);
+    const bottomBendRoll = new THREE.Mesh(foldRollGeo, outerLeatherMat);
+    bottomBendRoll.castShadow = true;
+    bottomBendRoll.receiveShadow = true;
+    flapRiserPivot.add(bottomBendRoll);
+
+    const riserGeo = createBeveledLeatherPanelGeo(flapRiserLen, flapThick, flapDepth, 0.022);
+    const riserMesh = new THREE.Mesh(riserGeo, [outerLeatherMat, edgeBurnishMat]);
     riserMesh.castShadow = true;
     riserMesh.receiveShadow = true;
     flapRiserPivot.add(riserMesh);
@@ -1426,91 +1779,59 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     flapTonguePivot.position.set(flapRiserLen, 0, 0);
     flapRiserPivot.add(flapTonguePivot);
 
-    const tongueMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(flapTongueLen, shellThick * 0.92, flapDepth),
-      outerLeatherMat
+    const topBendRoll = new THREE.Mesh(foldRollGeo, outerLeatherMat);
+    topBendRoll.castShadow = true;
+    topBendRoll.receiveShadow = true;
+    flapTonguePivot.add(topBendRoll);
+
+    const tongueGeo = createBeveledLeatherPanelGeo(
+      flapTongueLen,
+      flapThick,
+      flapDepth,
+      isFullHeight ? 0.056 : 0.06
     );
-    tongueMesh.position.set(flapTongueLen * 0.5, 0, 0);
+    const tongueMesh = new THREE.Mesh(tongueGeo, [outerLeatherMat, edgeBurnishMat]);
     tongueMesh.castShadow = true;
     tongueMesh.receiveShadow = true;
     flapTonguePivot.add(tongueMesh);
-
-    // Polished brass snap studs (dual snap on full-height trifold like m5双扣 / a6half; single snap on side tab!)
-    const studZs = isFullHeight ? [-flapDepth * 0.32, flapDepth * 0.32] : [0];
-    for (const sz of studZs) {
-      const stud = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.018, 0.02, 0.01, 16),
-        goldHardwareMat
-      );
-      stud.position.set(flapTongueLen * 0.72, -shellThick * 0.52, sz);
-      flapTonguePivot.add(stud);
-    }
   }
 
   // -------------------------------------------------------------------------
-  // 4. 6 BRASS SPINE EYELETS + HANGING MINI PADLOCK (Follow live spine morph!)
-  // -------------------------------------------------------------------------
-  const eyeletGeo = new THREE.TorusGeometry(0.0135, 0.0042, 10, 20);
-  const holeDotGeo = new THREE.CircleGeometry(0.0095, 12);
-  const holeDotMat = new THREE.MeshStandardMaterial({ color: 0x0d0604, roughness: 0.95 });
-  const spineUs = [0.435, 0.5, 0.565];
-  const spineVs = [0.068, 0.932];
-  const eyeletRefs: { u: number; v: number; grommet: THREE.Mesh; dot: THREE.Mesh }[] = [];
-
-  for (const ev of spineVs) {
-    for (const eu of spineUs) {
-      const grommet = new THREE.Mesh(eyeletGeo, goldHardwareMat);
-      const dot = new THREE.Mesh(holeDotGeo, holeDotMat);
-      rigRoot.add(grommet);
-      rigRoot.add(dot);
-      eyeletRefs.push({ u: eu, v: ev, grommet, dot });
-    }
-  }
-
-  const padlock = createMiniPadlockCharm(goldHardwareMat);
-  rigRoot.add(padlock);
-
-  // -------------------------------------------------------------------------
-  // 5. FRONT ELASTIC CORD CHARM (4-Point Gold Star OR Scalloped Shell & Fish)
-  // -------------------------------------------------------------------------
-  const charmAnchor = new THREE.Group();
-  if (spec.charmType === 'star') {
-    const star = createFourPointStarCharm(goldHardwareMat, 1.05);
-    star.rotation.x = -Math.PI / 2;
-    star.rotation.z = 0.14;
-    charmAnchor.add(star);
-  } else if (spec.charmType === 'shell') {
-    const shellGroup = createShellAndFishCharms(goldHardwareMat);
-    shellGroup.rotation.x = -Math.PI / 2;
-    charmAnchor.add(shellGroup);
-  }
-  rigRoot.add(charmAnchor);
-
-  // -------------------------------------------------------------------------
-  // 6. OPTIONAL TWISTED BOOKMARK CORD & GOLD BINDER CLIP + POLAROID
+  // 6. SUPPLE DRAPED WOVEN SILK RIBBON BOOKMARK (V-NOTCH SWALLOWTAIL CUT!) & BINDER CLIP
   // -------------------------------------------------------------------------
   let bmGroup: THREE.Group | null = null;
   if (spec.hasTwistedBookmark) {
     bmGroup = new THREE.Group();
+    const ribbonColorHex =
+      spec.skin === 'croc_forest'
+        ? '#B89756'
+        : spec.skin === 'croc_oxblood'
+          ? '#C49F5E'
+          : '#8D232B';
+    const ribbonTex = createSatinRibbonTexture(ribbonColorHex, spec.anisotropy);
+    extraOwnedTextures.push(ribbonTex);
+    const ribbonMat = new THREE.MeshPhysicalMaterial({
+      map: ribbonTex,
+      roughness: 0.54,
+      metalness: 0.04,
+      sheen: 0.84,
+      sheenColor: new THREE.Color(ribbonColorHex).offsetHSL(0, -0.05, 0.25),
+      sheenRoughness: 0.45,
+      side: THREE.DoubleSide,
+    });
+    // Natural gravity-draped ribbon emerging from between the pages at the spine throat & resting gently on the desk
     const bmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(spineHingeX + 0.04, bH * 0.54, -bD * 0.36),
-      new THREE.Vector3(spineHingeX + 0.08, bH * 0.58, -bD * 0.52),
-      new THREE.Vector3(spineHingeX + 0.14, bH * 0.55, -bD * 0.63),
-      new THREE.Vector3(spineHingeX + 0.18, bH * 0.44, -bD * 0.69),
+      new THREE.Vector3(spineHingeX + 0.03, bH * 0.44, -bD * 0.36),
+      new THREE.Vector3(spineHingeX + 0.055, bH * 0.38, -bD * 0.5),
+      new THREE.Vector3(spineHingeX + 0.095, bH * 0.16, -bD * 0.58),
+      new THREE.Vector3(spineHingeX + 0.145, 0.011, -bD * 0.65),
+      new THREE.Vector3(spineHingeX + 0.22, 0.0055, -bD * 0.72),
     ]);
-    const bmMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(bmCurve, 20, 0.008, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0x9b242c, roughness: 0.72 })
-    );
+    const ribbonGeo = createDrapedRibbonGeometry(bmCurve, 0.034, 56);
+    const bmMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
     bmMesh.castShadow = true;
+    bmMesh.receiveShadow = true;
     bmGroup.add(bmMesh);
-
-    const knot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.0125, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf4eee4, roughness: 0.78 })
-    );
-    knot.position.set(spineHingeX + 0.18, bH * 0.44, -bD * 0.69);
-    bmGroup.add(knot);
     rigRoot.add(bmGroup);
   }
 
@@ -1548,7 +1869,7 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
       new THREE.Vector3(0.036, 0.026, -0.072),
     ]);
     const handleWire = new THREE.Mesh(
-      new THREE.TubeGeometry(handleCurve, 22, 0.0042, 8, false),
+      new THREE.TubeGeometry(handleCurve, 32, 0.0042, 12, false),
       goldHardwareMat
     );
     clipAnchor.add(handleWire);
@@ -1568,24 +1889,26 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
 
   const syncPaperStacks = () => {
     const o = curOpen;
-    const sheetFrac = THREE.MathUtils.clamp((currentSheet - 1) / Math.max(1, totalSheets - 1), 0.04, 0.96);
+    const turnedCount = Math.max(0, currentSheet - 1);
+    const remainingCount = Math.max(0, totalSheets - currentSheet);
+    const sheetFrac = THREE.MathUtils.clamp(turnedCount / Math.max(1, totalSheets - 1), 0, 0.985);
 
     // Smooth open-arch ramp (0 when closed inside U-cover -> 1 full Smyth-sewn saddle & spine throw-up when open!)
     const openArch = THREE.MathUtils.smoothstep(o, 0.18, 0.96);
     const sharedThrowUpH = computeSharedThrowUp(openArch);
 
-    // When closed (o=0), all 100 sheets sit stacked on the right inside the U-cover.
-    // As book opens (o->1), sheets split cleanly into left stack (sheetFrac) & right stack (1 - sheetFrac)!
-    const rightFrac = 1 - sheetFrac * o;
+    // True proportional stack heights: right stack thins smoothly as pages turn, left stack grows from sheet 1 upward!
+    const rightFrac = Math.max(0.015, 1 - sheetFrac * o);
     const leftFrac = sheetFrac * o;
-    const rightH = Math.max(0.006, maxBlockH * rightFrac);
-    const leftH = Math.max(0.004, maxBlockH * leftFrac);
+    const rightH = Math.max(0.0022, maxBlockH * rightFrac);
+    const leftH = turnedCount === 0 ? 0.0018 : Math.max(0.0022, maxBlockH * leftFrac);
 
     const spineCenterNow = bH * 0.51 * (1 - o) + Math.PI * (bH * 0.51 - shellThick * 0.5) * 0.5 * o;
     const stackBaseY = shellThick + 0.004;
     const spineGutterX = spineCenterNow - 0.012;
 
     // Update curved right book-block
+    rightStackMesh.visible = remainingCount > 0 || o < 0.25;
     rightBlock.updateBlock(rightH, maxBlockH, openArch, sharedThrowUpH);
     rightStackMesh.position.set(spineGutterX + 0.002, stackBaseY, 0);
 
@@ -1595,9 +1918,10 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     looseSlip.visible = o < 0.28;
     looseSlip.position.set(spineCenterNow + pageW * 0.52, stackBaseY + rightH * 0.42, -0.14);
 
-    // Update curved left book-block + left pages pivoting cleanly together from the shared sewn spine hinge
+    // Update curved left book-block + left turned sheet layers pivoting together from the shared sewn spine hinge
     leftPageGroup.visible = o > 0.14;
     if (leftPageGroup.visible) {
+      leftStackMesh.visible = turnedCount >= 2;
       leftBlock.updateBlock(leftH, maxBlockH, openArch, sharedThrowUpH);
       const leftAngle = (1 - o) * Math.PI * 0.84;
       leftPageGroup.rotation.z = -leftAngle;
@@ -1626,50 +1950,49 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
       spineBridgeMesh.position.set(spineGutterX, 0, 0);
     }
 
-    // Open arched cotton spreads + 2 fanned loose drape sheets per side appear smoothly as soon as cover lifts past 22%!
+    // Count-accurate fanned individual paper sheets per side!
     const showSpreads = o > 0.22;
     rightSpreadMesh.visible = showSpreads;
     leftSpreadMesh.visible = showSpreads;
-    rightDrape1Mesh.visible = showSpreads;
-    rightDrape2Mesh.visible = showSpreads;
-    leftDrape1Mesh.visible = showSpreads;
-    leftDrape2Mesh.visible = showSpreads;
+
+    const visibleRightLayers = showSpreads ? Math.min(MAX_RIGHT_LAYERS, remainingCount) : 0;
+    const visibleLeftLayers = showSpreads ? Math.min(MAX_LEFT_LAYERS, Math.max(0, turnedCount - 1)) : 0;
+
+    for (let k = 0; k < MAX_RIGHT_LAYERS; k++) {
+      rightSheetLayers[k].mesh.visible = k < visibleRightLayers;
+    }
+    for (let k = 0; k < MAX_LEFT_LAYERS; k++) {
+      leftSheetLayers[k].mesh.visible = k < visibleLeftLayers;
+    }
 
     if (showSpreads) {
       const spreadFade = THREE.MathUtils.smoothstep(o, 0.22, 0.82);
-      // Right side: 2 subtly fanned loose drape sheets beneath the crisp readable spread
-      rightDrape1Mesh.position.set(spineGutterX + 0.002, 0, 0);
-      shapeRestingSewnSheet(
-        rightDrape1Geo,
-        sheetNu,
-        4,
-        pageW,
-        pageD,
-        1,
-        stackBaseY,
-        rightH,
-        maxBlockH,
-        openArch,
-        sharedThrowUpH,
-        0.0022 * spreadFade,
-        0.0036 * spreadFade
-      );
-      rightDrape2Mesh.position.set(spineGutterX + 0.002, 0, 0);
-      shapeRestingSewnSheet(
-        rightDrape2Geo,
-        sheetNu,
-        4,
-        pageW,
-        pageD,
-        1,
-        stackBaseY,
-        rightH,
-        maxBlockH,
-        openArch,
-        sharedThrowUpH,
-        0.0046 * spreadFade,
-        0.0072 * spreadFade
-      );
+
+      // Right side: visible remaining fanned sheets beneath top spread
+      const rightStepLift = 0.0018 * spreadFade;
+      for (let k = 0; k < visibleRightLayers; k++) {
+        const layer = rightSheetLayers[k];
+        const frac = (k + 1) / (visibleRightLayers + 1);
+        const edgeStagger = (visibleRightLayers - k) * 0.0016;
+        layer.mesh.position.set(spineGutterX + 0.002, 0, 0);
+        shapeRestingSewnSheet(
+          layer.geo,
+          sheetNu,
+          4,
+          pageW + edgeStagger,
+          pageD,
+          1,
+          stackBaseY,
+          rightH,
+          maxBlockH,
+          openArch,
+          sharedThrowUpH,
+          rightStepLift * (k + 1),
+          (0.0024 + frac * 0.0068) * spreadFade
+        );
+      }
+
+      const rightTopLift = (0.0022 + visibleRightLayers * 0.0018) * spreadFade;
       rightSpreadMesh.position.set(spineGutterX + 0.002, 0, 0);
       shapeRestingSewnSheet(
         rightSpreadGeo,
@@ -1683,43 +2006,37 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         maxBlockH,
         openArch,
         sharedThrowUpH,
-        0.0074 * spreadFade,
-        0.0108 * spreadFade
+        rightTopLift,
+        (0.0048 + Math.min(1, remainingCount / 8) * 0.0064) * spreadFade
       );
 
-      // Left side (children of leftPageGroup -> local origin at spineGutterX - 0.002, stackBaseY!)
-      leftDrape1Mesh.position.set(0, 0, 0);
-      shapeRestingSewnSheet(
-        leftDrape1Geo,
-        sheetNu,
-        4,
-        pageW,
-        pageD,
-        -1,
-        0,
-        leftH,
-        maxBlockH,
-        openArch,
-        sharedThrowUpH,
-        0.0022 * spreadFade,
-        0.0038 * spreadFade
-      );
-      leftDrape2Mesh.position.set(0, 0, 0);
-      shapeRestingSewnSheet(
-        leftDrape2Geo,
-        sheetNu,
-        4,
-        pageW,
-        pageD,
-        -1,
-        0,
-        leftH,
-        maxBlockH,
-        openArch,
-        sharedThrowUpH,
-        0.0046 * spreadFade,
-        0.0074 * spreadFade
-      );
+      // Left side: EVERY turned page up to 10 adds a distinct visible fanned sheet layer with natural edge stagger!
+      const leftStepLift = 0.0017 * spreadFade;
+      for (let k = 0; k < visibleLeftLayers; k++) {
+        const layer = leftSheetLayers[k];
+        const frac = (k + 1) / (visibleLeftLayers + 1);
+        // Subtle organic stair-stepped paper fore-edge stagger so each individual turned sheet is countable!
+        const edgeStagger =
+          (visibleLeftLayers - k) * 0.0024 + Math.sin(k * 2.1) * 0.0012;
+        layer.mesh.position.set(0, 0, 0);
+        shapeRestingSewnSheet(
+          layer.geo,
+          sheetNu,
+          4,
+          pageW + edgeStagger,
+          pageD,
+          -1,
+          0,
+          leftH,
+          maxBlockH,
+          openArch,
+          sharedThrowUpH,
+          leftStepLift * (k + 1),
+          (0.0022 + frac * 0.0078) * spreadFade
+        );
+      }
+
+      const leftTopLift = (0.0018 + visibleLeftLayers * 0.0017) * spreadFade;
       leftSpreadMesh.position.set(0, 0, 0);
       shapeRestingSewnSheet(
         leftSpreadGeo,
@@ -1733,8 +2050,8 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         maxBlockH,
         openArch,
         sharedThrowUpH,
-        0.0074 * spreadFade,
-        0.0112 * spreadFade
+        leftTopLift,
+        (0.0036 + Math.min(1, turnedCount / 10) * 0.0082) * spreadFade
       );
     }
   };
@@ -1746,48 +2063,40 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     // Recenter rigRoot smoothly: when closed, center on [-w/2..+w/2]; when open, center on spine (x=0)
     rigRoot.position.x = -bW * 0.5 * (1 - curOpen);
 
-    // Slip elastic closure cord smoothly off once opening begins (only on band_wrap layout!)
-    elasticCordMesh.visible = layout === 'band_wrap' && curOpen < 0.18;
-    elasticCordMesh.scale.setScalar(1 + curOpen * 0.14);
+    // Grounded contact shadow widens smoothly from closed cover width to full 2-page spread width!
+    if (bookContactShadow) {
+      const shW = THREE.MathUtils.lerp(bW + 0.24, bW * 2.08 + 0.3, curOpen);
+      const shD = bD + 0.24;
+      bookContactShadow.scale.set(shW, 1, shD);
+      bookContactShadow.position.set(-0.02, 0.0016, 0.014);
+    }
 
-    // Animate die-cut trifold full-height flap / side snap tab:
-    // When closed (curOpen=0), riser stands upright at full journal height (+90°) & tongue folds inward (+90°);
-    // When opening (curOpen->1), tongue unlatches first, then riser lays flat out to the right!
+    // Slip tied double-wrap binding cord smoothly off once opening begins (active on ALL closed journals!)
+    tiedCordGroup.visible = curOpen < 0.18;
+    tiedCordGroup.scale.setScalar(1 + curOpen * 0.14);
+
+    // Animate sculpted beveled trifold flap / side snap tab cleanly with zero corner gap
     if (flapRiserPivot && flapTonguePivot) {
       const closeFactor = 1 - curOpen;
       const riserT = THREE.MathUtils.clamp(closeFactor / 0.6, 0, 1);
       const tongueT = THREE.MathUtils.clamp((closeFactor - 0.35) / 0.65, 0, 1);
       const spineHalfFlat = Math.PI * (bH * 0.51 - shellThick * 0.5) * 0.5;
       const rightEdgeX =
-        bH * 0.51 * (1 - curOpen) + spineHalfFlat * curOpen + (bW - bH * 0.51);
+        bH * 0.51 * (1 - curOpen) + spineHalfFlat * curOpen + (bW - bH * 0.51) - 0.004;
       flapRiserPivot.position.set(rightEdgeX, shellThick * 0.5, 0);
       flapRiserPivot.rotation.z = riserT * (Math.PI * 0.5);
       flapTonguePivot.rotation.z = tongueT * (Math.PI * 0.5);
     }
 
-    // Update all 6 brass eyelets & mini padlock along live spine surface
-    for (const ref of eyeletRefs) {
-      surf.evalPoint(ref.u, ref.v, curOpen, tmpP);
-      surf.evalNormal(ref.u, ref.v, curOpen, tmpN);
-      quat.setFromUnitVectors(upZ, tmpN);
-      ref.grommet.position.copy(tmpP).addScaledVector(tmpN, shellThick * 0.5 + 0.0022);
-      ref.grommet.quaternion.copy(quat);
-      ref.dot.position.copy(tmpP).addScaledVector(tmpN, shellThick * 0.5 + 0.0012);
-      ref.dot.quaternion.copy(quat);
-    }
-
-    surf.evalPoint(0.5, 0.068, curOpen, tmpP);
-    surf.evalNormal(0.5, 0.068, curOpen, tmpN);
-    padlock.position.copy(tmpP).addScaledVector(tmpN, shellThick * 0.5 + 0.012);
-    padlock.rotation.set(0.35, -Math.PI * 0.5, 0.4 + curOpen * 1.1);
-
-    // Front cord charm rests on front cover when closed on band_wrap journals
-    charmAnchor.visible = layout === 'band_wrap' && curOpen < 0.22;
-    if (charmAnchor.visible) {
-      surf.evalPoint(0.785, cordV, curOpen, tmpP);
-      surf.evalNormal(0.785, cordV, curOpen, tmpN);
-      charmAnchor.position.copy(tmpP).addScaledVector(tmpN, shellThick * 0.5 + cordRadius * 1.45);
-      charmAnchor.quaternion.setFromUnitVectors(upY, tmpN);
+    // Keep woven silk headbands tucked inside the closed/opening spine throat
+    const hbVisible = curOpen < 0.48;
+    topHeadband.visible = hbVisible;
+    botHeadband.visible = hbVisible;
+    if (hbVisible) {
+      const spineCenterNow =
+        bH * 0.51 * (1 - curOpen) + Math.PI * (bH * 0.51 - shellThick * 0.5) * 0.5 * curOpen;
+      topHeadband.position.x = spineCenterNow - 0.012;
+      botHeadband.position.x = spineCenterNow - 0.012;
     }
 
     // Optional binder clip + Polaroid travels right along with the opening front cover!
@@ -1800,7 +2109,7 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
     }
 
     if (bmGroup) {
-      bmGroup.position.y = -curOpen * 0.04;
+      bmGroup.position.y = -curOpen * 0.004;
     }
 
     syncPaperStacks();
@@ -1808,9 +2117,26 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
 
   applyOpenState(0);
 
+  const _ancP0 = new THREE.Vector3();
+  const _ancP1 = new THREE.Vector3();
+  const _ancN = new THREE.Vector3();
+  const _ancX = new THREE.Vector3();
+  const _ancY = new THREE.Vector3();
+  const _ancZ = new THREE.Vector3();
+  const _ancMat = new THREE.Matrix4();
+  const _ancSample: SewnProfileSample = { bottomY: 0, topY: 0, shingleTopX: 0 };
+  const _ancSample2: SewnProfileSample = { bottomY: 0, topY: 0, shingleTopX: 0 };
+  const _projLocal = new THREE.Vector3();
+  const _leftRotQuat = new THREE.Quaternion();
+  const _zAxisVec = new THREE.Vector3(0, 0, 1);
+
   const handle: SoftLeatherJournalHandle = {
     bookId: spec.bookId,
     group,
+    rigRoot,
+    shellMesh,
+    rightSpreadMesh,
+    leftSpreadMesh,
     pbrBinding,
     width: bW,
     depth: bD,
@@ -1835,16 +2161,14 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         currentSheet,
         totalSheets,
         'right',
-        spec.anisotropy,
-        spec.design
+        spec.anisotropy
       );
       const nextLeft = createJournalSpreadCanvasTexture(
         spec.bookTitle,
         currentSheet,
         totalSheets,
         'left',
-        spec.anisotropy,
-        spec.design
+        spec.anisotropy
       );
       rightSpreadMat.map = nextRight;
       rightSpreadMat.needsUpdate = true;
@@ -1883,6 +2207,135 @@ export function buildSoftWrapLeatherJournal(spec: SoftLeatherJournalSpec): SoftL
         theta,
         bend
       );
+    },
+
+    evalCoverAnchor(
+      uNorm: number,
+      vNorm: number,
+      outPos: THREE.Vector3,
+      outQuat: THREE.Quaternion
+    ): boolean {
+      const uSurf = THREE.MathUtils.lerp(0.69, 0.955, THREE.MathUtils.clamp((uNorm + 1) * 0.5, 0, 1));
+      const vSurf = THREE.MathUtils.lerp(0.11, 0.89, THREE.MathUtils.clamp((vNorm + 1) * 0.5, 0, 1));
+
+      surf.evalPoint(uSurf, vSurf, curOpen, _ancP0);
+      surf.evalNormal(uSurf, vSurf, curOpen, _ancN);
+
+      const du = 0.006;
+      surf.evalPoint(Math.min(0.995, uSurf + du), vSurf, curOpen, _ancP1);
+      _ancX.subVectors(_ancP1, _ancP0).normalize();
+      _ancZ.copy(_ancN).normalize();
+      _ancY.crossVectors(_ancZ, _ancX).normalize();
+      _ancX.crossVectors(_ancY, _ancZ).normalize();
+
+      _ancMat.makeBasis(_ancX, _ancY, _ancZ);
+      outQuat.setFromRotationMatrix(_ancMat);
+      outPos.copy(_ancP0).addScaledVector(_ancZ, shellThick * 0.5 + 0.0085);
+
+      // Stays visibly glued onto the cover throughout the entire opening arc, tucking cleanly beneath when flat on desk
+      return curOpen < 0.84;
+    },
+
+    evalPageAnchor(
+      side: 'left' | 'right',
+      uNorm: number,
+      vNorm: number,
+      outPos: THREE.Vector3,
+      outQuat: THREE.Quaternion
+    ): boolean {
+      if (curOpen < 0.34) return false;
+      const o = curOpen;
+      const openArch = THREE.MathUtils.smoothstep(o, 0.14, 0.96);
+      const spreadFade = THREE.MathUtils.smoothstep(o, 0.22, 0.82);
+      const sharedThrowUpH = computeSharedThrowUp(o);
+      const sheetFrac = THREE.MathUtils.clamp((currentSheet - 1) / Math.max(1, totalSheets - 1), 0.04, 0.96);
+      const rightH = Math.max(0.006, maxBlockH * (1 - sheetFrac * o));
+      const leftH = Math.max(0.004, maxBlockH * (sheetFrac * o));
+      const spineCenterNow = bH * 0.51 * (1 - o) + Math.PI * (bH * 0.51 - shellThick * 0.5) * 0.5 * o;
+      const stackBaseY = shellThick + 0.004;
+      const spineGutterX = spineCenterNow - 0.012;
+
+      const zNorm = THREE.MathUtils.clamp(vNorm, -0.84, 0.84);
+      const z = zNorm * (pageD * 0.46);
+      const sideSign: 1 | -1 = side === 'right' ? 1 : -1;
+      const stackH = side === 'right' ? rightH : leftH;
+      const uRadial =
+        side === 'right'
+          ? THREE.MathUtils.clamp((uNorm + 1) * 0.5, 0.09, 0.91)
+          : THREE.MathUtils.clamp((1 - uNorm) * 0.5, 0.09, 0.91);
+
+      const layerLift = 0.0074 * spreadFade;
+      const foreCurl = (side === 'right' ? 0.0108 : 0.0112) * spreadFade;
+
+      const evalPageY = (uR: number, sample: SewnProfileSample) => {
+        evalSewnBookProfile(uR, stackH, maxBlockH, openArch, sharedThrowUpH, sample);
+        const archBreath = Math.sin(uR * Math.PI) * layerLift * 0.55;
+        const outerFan = Math.pow(uR, 2.35) * foreCurl;
+        const cornerWave = Math.pow(uR, 2.4) * Math.pow(Math.abs(zNorm), 2.0) * foreCurl * 0.42;
+        return sample.topY + 0.0012 + layerLift * (0.2 + 0.8 * uR) + archBreath + outerFan + cornerWave;
+      };
+
+      const y0 = evalPageY(uRadial, _ancSample);
+      const x0 = sideSign * (uRadial * pageW + _ancSample.shingleTopX);
+
+      const du = 0.012;
+      const uNext = Math.min(0.98, uRadial + du);
+      const y1 = evalPageY(uNext, _ancSample2);
+      const x1 = sideSign * (uNext * pageW + _ancSample2.shingleTopX);
+
+      // Compute rightward tangent (+X on page)
+      if (side === 'right') {
+        _ancX.set(x1 - x0, y1 - y0, 0).normalize();
+      } else {
+        _ancX.set(x0 - x1, y0 - y1, 0).normalize();
+      }
+      _ancY.set(0, 0, -1); // Top of page
+      _ancZ.crossVectors(_ancX, _ancY).normalize();
+      _ancY.crossVectors(_ancZ, _ancX).normalize();
+      _ancMat.makeBasis(_ancX, _ancY, _ancZ);
+      outQuat.setFromRotationMatrix(_ancMat);
+
+      if (side === 'right') {
+        outPos.set(spineGutterX + 0.002 + x0, stackBaseY + y0, z).addScaledVector(_ancZ, 0.0085);
+      } else {
+        const leftAngle = (1 - o) * Math.PI * 0.84;
+        _ancP0.set(x0, y0, z).addScaledVector(_ancZ, 0.0085);
+        _leftRotQuat.setFromAxisAngle(_zAxisVec, -leftAngle);
+        _ancP0.applyQuaternion(_leftRotQuat);
+        outPos.set(spineGutterX - 0.002 + _ancP0.x, stackBaseY + _ancP0.y, _ancP0.z);
+        outQuat.premultiply(_leftRotQuat);
+      }
+      return true;
+    },
+
+    projectWorldToCoverUV(worldPt: THREE.Vector3): { u: number; v: number } {
+      rigRoot.updateWorldMatrix(true, false);
+      _projLocal.copy(worldPt);
+      rigRoot.worldToLocal(_projLocal);
+      const spineX = bH * 0.51;
+      const uFrac = (_projLocal.x - spineX) / Math.max(0.15, bW - spineX);
+      const u = THREE.MathUtils.clamp(uFrac * 2 - 1, -0.84, 0.84);
+      const v = THREE.MathUtils.clamp(_projLocal.z / (bD * 0.44), -0.84, 0.84);
+      return { u, v };
+    },
+
+    projectWorldToPageUV(
+      worldPt: THREE.Vector3
+    ): { side: 'left' | 'right'; u: number; v: number } {
+      rigRoot.updateWorldMatrix(true, false);
+      _projLocal.copy(worldPt);
+      rigRoot.worldToLocal(_projLocal);
+      const o = curOpen;
+      const spineCenterNow = bH * 0.51 * (1 - o) + Math.PI * (bH * 0.51 - shellThick * 0.5) * 0.5 * o;
+      const spineGutterX = spineCenterNow - 0.012;
+      const side: 'left' | 'right' = _projLocal.x >= spineGutterX ? 'right' : 'left';
+      const uRadial = Math.abs(_projLocal.x - spineGutterX) / Math.max(0.15, pageW);
+      const u =
+        side === 'right'
+          ? THREE.MathUtils.clamp(uRadial * 2 - 1, -0.82, 0.82)
+          : THREE.MathUtils.clamp(1 - uRadial * 2, -0.82, 0.82);
+      const v = THREE.MathUtils.clamp(_projLocal.z / (pageD * 0.44), -0.82, 0.82);
+      return { side, u, v };
     },
   };
 

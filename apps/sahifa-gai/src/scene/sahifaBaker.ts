@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { StudioLightingPreset } from '../types/sahifa';
 
 // =========================================================================
-// 1. CUSTOM STUDIO SOFTBOX HDRI ENVIRONMENT (For Photographic Brass, Chrome & Wood Reflections)
+// 1. CINEMATIC MULTI-SOFTBOX HDRI ENVIRONMENT (AAA Metallic, Glass & Leather Reflections)
 // =========================================================================
 export function createStudioHDRIEnvironment(
   renderer: THREE.WebGLRenderer,
@@ -10,22 +10,23 @@ export function createStudioHDRIEnvironment(
 ): THREE.WebGLRenderTarget {
   const envScene = new THREE.Scene();
 
+  const isNoir = preset === 'noir';
   const isEvening = preset === 'evening';
   const isGolden = preset === 'golden';
 
-  // Warm natural interior study room cyclorama base (soft room shade without crushed blacks!)
+  // Deep architectural study cyclorama (authentic dark-room vs softly-lit tonal rolloff, zero blown glare!)
   const domeMat = new THREE.MeshBasicMaterial({
-    color: isEvening ? 0x161311 : isGolden ? 0x42352a : 0x4a4540,
+    color: isNoir ? 0x030304 : isEvening ? 0x080706 : isGolden ? 0x1a1612 : 0x262421,
     side: THREE.BackSide,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(18, 24, 16), domeMat);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(18, 28, 18), domeMat);
   envScene.add(dome);
 
-  // Studio Floor Bounce Card (warm wood bounce lifting book undersides softly)
+  // Subtle Desk Floor Bounce
   const floorBounce = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 24),
     new THREE.MeshBasicMaterial({
-      color: isEvening ? 0x261e17 : 0x8a725a,
+      color: isNoir ? 0x050506 : isEvening ? 0x0e0b08 : isGolden ? 0x2d241c : 0x42382e,
       side: THREE.DoubleSide,
     })
   );
@@ -33,76 +34,109 @@ export function createStudioHDRIEnvironment(
   floorBounce.position.y = -4;
   envScene.add(floorBounce);
 
-  // Soft Right-Side Bedroom Window Softbox (natural directional light + gentle satin highlights)
-  const windowSoftbox = new THREE.Mesh(
-    new THREE.PlaneGeometry(11.5, 8.2),
-    new THREE.MeshBasicMaterial({
-      color: isEvening
-        ? new THREE.Color(2.2, 1.4, 0.72)
-        : isGolden
-          ? new THREE.Color(5.0, 3.3, 1.75)
-          : new THREE.Color(5.2, 4.7, 3.95),
-      side: THREE.DoubleSide,
-    })
-  );
-  windowSoftbox.position.set(8.6, 4.8, 2.2);
-  windowSoftbox.lookAt(0, 0, 0);
-  envScene.add(windowSoftbox);
+  // Restrained Studio Window Softbox (calibrated for crisp specular catchlights without washing out paper/boards)
+  const windowColor = isNoir
+    ? new THREE.Color(0.75, 0.82, 0.96)
+    : isEvening
+      ? new THREE.Color(1.05, 0.72, 0.42)
+      : isGolden
+        ? new THREE.Color(2.15, 1.58, 1.02)
+        : new THREE.Color(2.45, 2.32, 2.12);
 
-  // Gentle Overhead Diffused Ceiling Fill (keeps metal & leather highlights smooth and balanced)
+  const windowGroup = new THREE.Group();
+  windowGroup.position.set(8.4, 5.0, 2.0);
+  windowGroup.lookAt(0, 0, 0);
+  const paneMat = new THREE.MeshBasicMaterial({ color: windowColor, side: THREE.DoubleSide });
+  if (isNoir) {
+    for (let s = -3; s <= 3; s++) {
+      const slat = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 0.34), paneMat);
+      slat.position.set(0, s * 1.16, 0);
+      windowGroup.add(slat);
+    }
+  } else {
+    for (const [px, py] of [
+      [-2.75, 2.05],
+      [2.75, 2.05],
+      [-2.75, -2.05],
+      [2.75, -2.05],
+    ]) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 3.6), paneMat);
+      pane.position.set(px, py, 0);
+      windowGroup.add(pane);
+    }
+  }
+  envScene.add(windowGroup);
+
+  // Overhead Softbox Diffuser Strip
   const topStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(9.5, 3.5),
+    new THREE.PlaneGeometry(10.5, 3.2),
     new THREE.MeshBasicMaterial({
-      color: isEvening
-        ? new THREE.Color(0.95, 0.72, 0.48)
-        : new THREE.Color(2.4, 2.28, 2.1),
+      color: isNoir
+        ? new THREE.Color(0.11, 0.12, 0.15)
+        : isEvening
+          ? new THREE.Color(0.28, 0.22, 0.16)
+          : isGolden
+            ? new THREE.Color(0.68, 0.62, 0.54)
+            : new THREE.Color(0.95, 0.92, 0.88),
       side: THREE.DoubleSide,
     })
   );
-  topStrip.position.set(1.4, 9.6, 1.2);
+  topStrip.position.set(0.8, 9.8, 0.8);
   topStrip.lookAt(0, 0, 0);
   envScene.add(topStrip);
 
-  // Soft Cool-Warm Room Bounce on Left (prevents dark black shadows on left-side books!)
+  // Cool Architectural Skylight Fill on Left
   const coolFill = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 7.5),
+    new THREE.PlaneGeometry(10.5, 7.8),
     new THREE.MeshBasicMaterial({
-      color: isEvening
-        ? new THREE.Color(0.32, 0.36, 0.48)
-        : new THREE.Color(1.15, 1.22, 1.32),
+      color: isNoir
+        ? new THREE.Color(0.08, 0.1, 0.14)
+        : isEvening
+          ? new THREE.Color(0.16, 0.21, 0.3)
+          : isGolden
+            ? new THREE.Color(0.38, 0.46, 0.58)
+            : new THREE.Color(0.55, 0.64, 0.76),
       side: THREE.DoubleSide,
     })
   );
-  coolFill.position.set(-9.2, 4.2, 2.5);
+  coolFill.position.set(-9.4, 4.4, 2.6);
   coolFill.lookAt(0, 0, 0);
   envScene.add(coolFill);
 
-  // Warm Golden Low Reflector near Brass Lamp
-  const goldBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 4.5),
+  // Subtle Warm Tungsten Lamp Specular Disc
+  const tungstenDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(2.4, 28),
     new THREE.MeshBasicMaterial({
-      color: isEvening
-        ? new THREE.Color(3.4, 2.05, 0.95)
-        : new THREE.Color(2.6, 2.0, 1.25),
+      color: isNoir
+        ? new THREE.Color(1.45, 0.78, 0.28)
+        : isEvening
+          ? new THREE.Color(2.1, 1.25, 0.52)
+          : new THREE.Color(1.85, 1.32, 0.72),
       side: THREE.DoubleSide,
     })
   );
-  goldBounce.position.set(7.4, 1.4, -2.0);
-  goldBounce.lookAt(0, 0, 0);
-  envScene.add(goldBounce);
+  tungstenDisc.position.set(6.8, 1.85, -1.6);
+  tungstenDisc.lookAt(0, 0, 0);
+  envScene.add(tungstenDisc);
 
-  // Soft Neutral Room Wall behind camera (gentle contrast, NEVER pitch black!)
-  const negFill = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 10),
-    new THREE.MeshBasicMaterial({ color: isEvening ? 0x141210 : 0x3b352f, side: THREE.DoubleSide })
-  );
-  negFill.position.set(-3.5, 2.5, 9.2);
-  negFill.lookAt(0, 0, 0);
-  envScene.add(negFill);
+  // Deep Studio Negative-Fill Baffles (gives polished metals, brass bevels & optical glass razor-sharp specular contrast!)
+  const negFillMat = new THREE.MeshBasicMaterial({
+    color: isEvening ? 0x090808 : 0x1c1916,
+    side: THREE.DoubleSide,
+  });
+  const negFillFront = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), negFillMat);
+  negFillFront.position.set(-2.5, 2.2, 9.5);
+  negFillFront.lookAt(0, 0, 0);
+  envScene.add(negFillFront);
+
+  const negFillBack = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), negFillMat);
+  negFillBack.position.set(-4.5, 5.8, -8.5);
+  negFillBack.lookAt(0, 0, 0);
+  envScene.add(negFillBack);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
-  const envRT = pmrem.fromScene(envScene, 0.035);
+  const envRT = pmrem.fromScene(envScene, 0.025);
   pmrem.dispose();
 
   envScene.traverse((obj) => {
@@ -144,9 +178,9 @@ export function bakeDeskLightingMaps(
   occluders: DeskOccluderSpec[],
   anisotropy: number
 ): BakedDeskMaps {
-  const cw = 1024;
-  const ch = 512;
-  const isEvening = preset === 'evening';
+  const cw = 1536;
+  const ch = 768;
+  const isEvening = preset === 'evening' || preset === 'noir';
   const isGolden = preset === 'golden';
 
   const toU = (wx: number) => ((wx + deskW / 2) / deskW) * cw;
@@ -154,7 +188,7 @@ export function bakeDeskLightingMaps(
   const scaleX = cw / deskW;
   const scaleZ = ch / deskD;
 
-  // --- MAP A: BAKED AMBIENT OCCLUSION + MULTI-LAYER SOFT DIRECTIONAL CAST SHADOWS ---
+  // --- MAP A: BAKED AMBIENT OCCLUSION + MULTI-LAYER GROUNDED CONTACT SHADOWS ---
   const aoCanvas = document.createElement('canvas');
   aoCanvas.width = cw;
   aoCanvas.height = ch;
@@ -163,31 +197,31 @@ export function bakeDeskLightingMaps(
   aoCtx.fillStyle = '#FFFFFF';
   aoCtx.fillRect(0, 0, cw, ch);
 
-  // Soft translucent bedroom room gradient (natural daylight falloff, NEVER pitch black!)
+  // Cinematic architectural room falloff (rich tonal gradient across desk depth & flanks)
   const roomFalloff = aoCtx.createLinearGradient(0, ch * 0.12, cw * 0.78, ch * 0.78);
-  roomFalloff.addColorStop(0, isEvening ? 'rgba(32, 28, 26, 0.44)' : 'rgba(64, 58, 52, 0.24)');
-  roomFalloff.addColorStop(0.38, isEvening ? 'rgba(34, 30, 28, 0.26)' : 'rgba(66, 60, 54, 0.12)');
-  roomFalloff.addColorStop(0.72, 'rgba(60, 54, 48, 0.03)');
-  roomFalloff.addColorStop(1, 'rgba(60, 54, 48, 0)');
+  roomFalloff.addColorStop(0, isEvening ? 'rgba(22, 18, 16, 0.56)' : 'rgba(54, 46, 40, 0.3)');
+  roomFalloff.addColorStop(0.38, isEvening ? 'rgba(26, 22, 20, 0.32)' : 'rgba(58, 50, 44, 0.14)');
+  roomFalloff.addColorStop(0.72, 'rgba(54, 46, 40, 0.03)');
+  roomFalloff.addColorStop(1, 'rgba(54, 46, 40, 0)');
   aoCtx.fillStyle = roomFalloff;
   aoCtx.fillRect(0, 0, cw, ch);
 
-  // Soft rear wall & overhanging walnut-ledge ambient shadow along back of desk
+  // Grounded rear wall & overhanging walnut-ledge ambient occlusion band
   const rearAO = aoCtx.createLinearGradient(0, 0, 0, ch * 0.34);
-  rearAO.addColorStop(0, 'rgba(56, 46, 38, 0.36)');
-  rearAO.addColorStop(0.45, 'rgba(58, 48, 40, 0.14)');
-  rearAO.addColorStop(1, 'rgba(58, 48, 40, 0)');
+  rearAO.addColorStop(0, 'rgba(38, 28, 20, 0.48)');
+  rearAO.addColorStop(0.42, 'rgba(46, 36, 28, 0.18)');
+  rearAO.addColorStop(1, 'rgba(46, 36, 28, 0)');
   aoCtx.fillStyle = rearAO;
   aoCtx.fillRect(0, 0, cw, ch * 0.34);
 
-  // Gentle front edge depth falloff
+  // Subtle front bevel edge vignette
   const frontAO = aoCtx.createLinearGradient(0, ch * 0.86, 0, ch);
-  frontAO.addColorStop(0, 'rgba(52, 42, 34, 0)');
-  frontAO.addColorStop(1, 'rgba(52, 42, 34, 0.18)');
+  frontAO.addColorStop(0, 'rgba(36, 26, 18, 0)');
+  frontAO.addColorStop(1, 'rgba(36, 26, 18, 0.24)');
   aoCtx.fillStyle = frontAO;
   aoCtx.fillRect(0, ch * 0.86, cw, ch * 0.14);
 
-  // Translucent soft ambient contact shadows under desk objects (NEVER solid black!)
+  // Multi-layer grounded contact AO beneath every desk object (wide soft bounce shadow + crisp dark contact rim)
   for (const occ of occluders) {
     const cx = toU(occ.x);
     const cy = toV(occ.z);
@@ -195,36 +229,36 @@ export function bakeDeskLightingMaps(
     const rd = occ.d * scaleZ;
     const elev = occ.elevation ?? 0.1;
 
-    // Soft feathered translucent directional penumbra
+    // Layer 1: Feathered directional penumbra shadow
     aoCtx.save();
-    aoCtx.translate(cx - elev * 95, cy + elev * 24);
+    aoCtx.translate(cx - elev * 135, cy + elev * 34);
     aoCtx.rotate(-(occ.rotY || 0));
-    aoCtx.filter = `blur(${Math.round(18 + elev * 40)}px)`;
-    aoCtx.fillStyle = 'rgba(62, 50, 40, 0.18)';
+    aoCtx.filter = `blur(${Math.round(24 + elev * 52)}px)`;
+    aoCtx.fillStyle = 'rgba(44, 32, 22, 0.24)';
     if (occ.shape === 'circle') {
       aoCtx.beginPath();
       aoCtx.ellipse(0, 0, rw * 0.56, rd * 0.54, 0, 0, Math.PI * 2);
       aoCtx.fill();
     } else {
       aoCtx.beginPath();
-      aoCtx.roundRect(-rw / 2, -rd / 2, rw, rd, 12);
+      aoCtx.roundRect(-rw / 2, -rd / 2, rw, rd, 16);
       aoCtx.fill();
     }
     aoCtx.restore();
 
-    // Delicate semi-transparent contact occlusion directly beneath object edge
+    // Layer 2: Tight AAA contact crease occlusion directly hugging object footprint
     aoCtx.save();
-    aoCtx.translate(cx - elev * 16, cy + elev * 5);
+    aoCtx.translate(cx - elev * 18, cy + elev * 6);
     aoCtx.rotate(-(occ.rotY || 0));
-    aoCtx.filter = 'blur(7px)';
-    aoCtx.fillStyle = 'rgba(54, 42, 34, 0.28)';
+    aoCtx.filter = 'blur(8px)';
+    aoCtx.fillStyle = 'rgba(30, 20, 13, 0.44)';
     if (occ.shape === 'circle') {
       aoCtx.beginPath();
-      aoCtx.ellipse(0, 0, rw * 0.49, rd * 0.49, 0, 0, Math.PI * 2);
+      aoCtx.ellipse(0, 0, rw * 0.495, rd * 0.495, 0, 0, Math.PI * 2);
       aoCtx.fill();
     } else {
       aoCtx.beginPath();
-      aoCtx.roundRect(-rw / 2, -rd / 2, rw, rd, 8);
+      aoCtx.roundRect(-rw / 2, -rd / 2, rw, rd, 10);
       aoCtx.fill();
     }
     aoCtx.restore();
@@ -241,65 +275,71 @@ export function bakeDeskLightingMaps(
   lmCanvas.height = ch;
   const lmCtx = lmCanvas.getContext('2d')!;
 
-  // Rich interior shadow-to-light gradient (even morning has cool bedroom shade on the left!)
+  const isNoir = preset === 'noir';
+  // Rich interior shadow-to-light gradient (authentic dark room vs gentle soft light)
   const baseGrad = lmCtx.createLinearGradient(0, 0, cw, ch * 0.65);
-  if (isEvening) {
-    baseGrad.addColorStop(0, '#090808');
-    baseGrad.addColorStop(0.55, '#16110C');
-    baseGrad.addColorStop(1, '#3E2A17');
+  if (isNoir) {
+    baseGrad.addColorStop(0, '#030304');
+    baseGrad.addColorStop(0.55, '#070606');
+    baseGrad.addColorStop(1, lampOn ? '#18110A' : '#090808');
+  } else if (isEvening) {
+    baseGrad.addColorStop(0, '#070606');
+    baseGrad.addColorStop(0.55, '#120E0A');
+    baseGrad.addColorStop(1, lampOn ? '#2B1D10' : '#14100C');
   } else if (isGolden) {
-    baseGrad.addColorStop(0, '#1B1613');
-    baseGrad.addColorStop(0.48, '#3D2C1D');
-    baseGrad.addColorStop(0.82, '#8A5E35');
-    baseGrad.addColorStop(1, '#BA844E');
+    baseGrad.addColorStop(0, '#13100D');
+    baseGrad.addColorStop(0.48, '#281F17');
+    baseGrad.addColorStop(0.82, '#4E3B28');
+    baseGrad.addColorStop(1, '#684E35');
   } else {
-    baseGrad.addColorStop(0, '#1C1E23');
-    baseGrad.addColorStop(0.45, '#353433');
-    baseGrad.addColorStop(0.78, '#7A7062');
-    baseGrad.addColorStop(1, '#B3A28A');
+    baseGrad.addColorStop(0, '#1C1E22');
+    baseGrad.addColorStop(0.45, '#333230');
+    baseGrad.addColorStop(0.78, '#5E584E');
+    baseGrad.addColorStop(1, '#7D7466');
   }
   lmCtx.fillStyle = baseGrad;
   lmCtx.fillRect(0, 0, cw, ch);
 
-  // Diagonal Bedroom Window Sunbeam Shafts with Soft Window-Mullion Shadow Bands!
-  if (!isEvening) {
+  // Subtle Diagonal Window Light Shafts (restrained so wood & paper never wash out)
+  if (!isEvening && !isNoir) {
     lmCtx.save();
     lmCtx.globalCompositeOperation = 'screen';
     lmCtx.translate(cw * 0.72, ch * 0.48);
     lmCtx.rotate(-0.32);
-    lmCtx.filter = 'blur(26px)';
+    lmCtx.filter = 'blur(30px)';
 
-    // Primary diagonal sunbeam pane across right wood, ribbed folio & center-right binder
     const pane1 = lmCtx.createLinearGradient(-220, -240, 260, 240);
-    pane1.addColorStop(0, 'rgba(255, 244, 222, 0)');
-    pane1.addColorStop(0.28, isGolden ? 'rgba(255, 206, 138, 0.58)' : 'rgba(255, 244, 224, 0.68)');
-    pane1.addColorStop(0.62, isGolden ? 'rgba(255, 214, 152, 0.76)' : 'rgba(255, 248, 232, 0.82)');
-    pane1.addColorStop(1, 'rgba(255, 244, 222, 0.14)');
+    pane1.addColorStop(0, 'rgba(255, 240, 214, 0)');
+    pane1.addColorStop(0.32, isGolden ? 'rgba(240, 194, 134, 0.22)' : 'rgba(248, 240, 224, 0.28)');
+    pane1.addColorStop(0.64, isGolden ? 'rgba(244, 202, 146, 0.3)' : 'rgba(250, 244, 232, 0.34)');
+    pane1.addColorStop(1, 'rgba(255, 240, 214, 0.05)');
     lmCtx.fillStyle = pane1;
     lmCtx.fillRect(-160, -220, 460, 210);
-
-    // Secondary lower window pane separated by soft window-mullion shadow gap!
     lmCtx.fillRect(-110, 42, 430, 195);
     lmCtx.restore();
   }
 
-  // Warm right-side studio window & brass dome lamp focused sunlight pool
+  // Restrained Desk Lamp Pool (only brightens when lampOn is actually enabled!)
   const sunX = toU(2.85);
   const sunY = toV(0.42);
-  const sunRad = cw * 0.38;
-  const sunBloom = lmCtx.createRadialGradient(sunX, sunY, cw * 0.015, sunX, sunY, sunRad);
-  if (isEvening) {
-    sunBloom.addColorStop(0, lampOn ? 'rgba(255, 196, 118, 0.96)' : 'rgba(255, 185, 110, 0.22)');
-    sunBloom.addColorStop(0.42, lampOn ? 'rgba(255, 162, 78, 0.42)' : 'rgba(255, 165, 85, 0.06)');
-    sunBloom.addColorStop(1, 'rgba(255, 160, 80, 0)');
+  const sunRad = cw * 0.34;
+  const sunBloom = lmCtx.createRadialGradient(sunX, sunY, cw * 0.012, sunX, sunY, sunRad);
+  if (isNoir) {
+    sunBloom.addColorStop(0, lampOn ? 'rgba(235, 168, 96, 0.42)' : 'rgba(0, 0, 0, 0)');
+    sunBloom.addColorStop(0.45, lampOn ? 'rgba(195, 122, 60, 0.16)' : 'rgba(0, 0, 0, 0)');
+    sunBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  } else if (isEvening) {
+    sunBloom.addColorStop(0, lampOn ? 'rgba(245, 184, 112, 0.54)' : 'rgba(160, 115, 70, 0.04)');
+    sunBloom.addColorStop(0.45, lampOn ? 'rgba(210, 138, 72, 0.2)' : 'rgba(0, 0, 0, 0)');
+    sunBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
   } else if (isGolden) {
-    sunBloom.addColorStop(0, 'rgba(255, 216, 154, 0.88)');
-    sunBloom.addColorStop(0.48, 'rgba(255, 190, 120, 0.34)');
-    sunBloom.addColorStop(1, 'rgba(255, 185, 115, 0)');
+    sunBloom.addColorStop(0, lampOn ? 'rgba(245, 204, 148, 0.42)' : 'rgba(240, 198, 144, 0.22)');
+    sunBloom.addColorStop(0.48, 'rgba(220, 174, 118, 0.12)');
+    sunBloom.addColorStop(1, 'rgba(220, 174, 118, 0)');
   } else {
-    sunBloom.addColorStop(0, 'rgba(255, 246, 226, 0.86)');
-    sunBloom.addColorStop(0.46, 'rgba(255, 238, 210, 0.36)');
-    sunBloom.addColorStop(1, 'rgba(255, 232, 200, 0)');
+    sunBloom.addColorStop(0, lampOn ? 'rgba(248, 238, 218, 0.38)' : 'rgba(246, 236, 218, 0.24)');
+    sunBloom.addColorStop(0.46, 'rgba(238, 226, 206, 0.14)');
+    sunBloom.addColorStop(1, 'rgba(238, 226, 206, 0)');
   }
   lmCtx.save();
   lmCtx.globalCompositeOperation = 'screen';
@@ -349,12 +389,14 @@ export function bakeDeskLightingMaps(
 }
 
 // =========================================================================
-// 3. BAKED STUDIO PLASTER WALL LIGHTMAP (Casts Soft Corkboard & Walnut Ledge Shadow!)
+// 3. MATTE WHITE PAINTED PLASTER WALL («جدار بوهيه بيضا») + ROLLER STIPPLE BUMP
 // =========================================================================
 export function bakePlasterWallTexture(
-  isEvening: boolean,
+  presetOrEvening: StudioLightingPreset | boolean,
   anisotropy: number
 ): THREE.CanvasTexture {
+  const isNoir = presetOrEvening === 'noir';
+  const isEvening = presetOrEvening === true || presetOrEvening === 'evening';
   const w = 1024;
   const h = 512;
   const canvas = document.createElement('canvas');
@@ -362,38 +404,121 @@ export function bakePlasterWallTexture(
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Clean luminous architectural white plaster wall (soft warm-white studio gradient)
-  const wallGrad = ctx.createLinearGradient(0, 0, w, h * 0.72);
-  if (isEvening) {
-    wallGrad.addColorStop(0, '#2C2A28');
-    wallGrad.addColorStop(0.55, '#3E3B38');
-    wallGrad.addColorStop(1, '#585046');
+  const isGolden = presetOrEvening === 'golden';
+  // Authentic dark-room plaster wall in noir/evening vs soft warm-stone matte paint in golden/morning
+  const wallGrad = ctx.createLinearGradient(0, 0, w, h * 0.78);
+  if (isNoir) {
+    wallGrad.addColorStop(0, '#0D0E10');
+    wallGrad.addColorStop(0.5, '#131417');
+    wallGrad.addColorStop(1, '#0F1012');
+  } else if (isEvening) {
+    wallGrad.addColorStop(0, '#231F1C');
+    wallGrad.addColorStop(0.52, '#2C2723');
+    wallGrad.addColorStop(1, '#26221E');
+  } else if (isGolden) {
+    wallGrad.addColorStop(0, '#8A8276');
+    wallGrad.addColorStop(0.45, '#999083');
+    wallGrad.addColorStop(1, '#A49A8D');
   } else {
-    wallGrad.addColorStop(0, '#EFEFEF');
-    wallGrad.addColorStop(0.35, '#F6F6F4');
-    wallGrad.addColorStop(0.72, '#FCFCFA');
-    wallGrad.addColorStop(1, '#FFFFFF');
+    wallGrad.addColorStop(0, '#C7C3BB');
+    wallGrad.addColorStop(0.45, '#D2CEC7');
+    wallGrad.addColorStop(1, '#DCD8D1');
   }
   ctx.fillStyle = wallGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle soft translucent shadow beneath corkboard & walnut ledge (never dark or muddy!)
+  // Subtle vertical matte paint-roller pass variation
   ctx.save();
-  ctx.filter = 'blur(24px)';
-  ctx.fillStyle = isEvening ? 'rgba(18, 15, 12, 0.42)' : 'rgba(120, 114, 108, 0.14)';
-  ctx.fillRect(w * 0.24, h * 0.4, w * 0.47, h * 0.27);
+  for (let rx = 0; rx < w; rx += 58) {
+    const rollerAlpha = ((rx * 17) % 10) * 0.0012 + 0.004;
+    ctx.fillStyle =
+      isNoir || isEvening
+        ? rx % 116 === 0
+          ? `rgba(4, 4, 6, ${(rollerAlpha * 2.2).toFixed(4)})`
+          : `rgba(180, 174, 166, ${(rollerAlpha * 0.8).toFixed(4)})`
+        : rx % 116 === 0
+          ? `rgba(120, 114, 106, ${rollerAlpha.toFixed(4)})`
+          : `rgba(255, 255, 255, ${(rollerAlpha * 0.9).toFixed(4)})`;
+    ctx.fillRect(rx, 0, 34, h);
+  }
   ctx.restore();
 
-  // Gentle crisp morning daylight wash across the right side of the white wall
-  if (!isEvening) {
+  // Micro-stipple paint grain baked softly into the wall albedo
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  let seed = 41927;
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const grainAmp = isNoir ? 5.5 : 3.6;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (nextRand() - 0.5) * grainAmp;
+    d[i] = Math.max(0, Math.min(255, d[i] + n));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  // Whisper-subtle diagonal moonlight louvers on noir wall (restrained so wall stays deeply dark)
+  if (isNoir) {
     ctx.save();
-    ctx.translate(w * 0.8, h * 0.36);
+    ctx.translate(w * 0.66, h * 0.32);
+    ctx.rotate(-0.24);
+    ctx.filter = 'blur(7px)';
+    for (let s = -5; s <= 5; s++) {
+      const sy = s * 40;
+      const shaftGrad = ctx.createLinearGradient(-320, sy, 320, sy);
+      shaftGrad.addColorStop(0, 'rgba(200, 198, 190, 0.0)');
+      shaftGrad.addColorStop(0.5, 'rgba(200, 198, 190, 0.065)');
+      shaftGrad.addColorStop(1, 'rgba(200, 198, 190, 0.0)');
+      ctx.fillStyle = shaftGrad;
+      ctx.fillRect(-320, sy, 640, 12);
+    }
+    ctx.restore();
+
+    // Subtle warning-amber tungsten bounce glow from the brass detective lamp on lower-right wall
+    ctx.save();
+    const lampBounce = ctx.createRadialGradient(w * 0.78, h * 0.74, 16, w * 0.78, h * 0.74, 290);
+    lampBounce.addColorStop(0, 'rgba(229, 99, 32, 0.26)');
+    lampBounce.addColorStop(0.5, 'rgba(180, 78, 24, 0.10)');
+    lampBounce.addColorStop(1, 'rgba(11, 11, 12, 0)');
+    ctx.fillStyle = lampBounce;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
+    // Heavy chiaroscuro top & edge shadow falloff
+    ctx.save();
+    const edgeVig = ctx.createRadialGradient(w * 0.56, h * 0.56, 120, w * 0.52, h * 0.5, w * 0.64);
+    edgeVig.addColorStop(0, 'rgba(0,0,0,0)');
+    edgeVig.addColorStop(0.68, 'rgba(8,8,10,0.34)');
+    edgeVig.addColorStop(1, 'rgba(5,5,7,0.78)');
+    ctx.fillStyle = edgeVig;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // Soft architectural contact shadow behind wooden wall board & walnut ledge
+  ctx.save();
+  ctx.filter = 'blur(26px)';
+  ctx.fillStyle = isNoir
+    ? 'rgba(5, 5, 7, 0.58)'
+    : isEvening
+      ? 'rgba(42, 38, 34, 0.24)'
+      : 'rgba(135, 132, 128, 0.14)';
+  ctx.fillRect(w * 0.24, h * 0.4, w * 0.48, h * 0.28);
+  ctx.restore();
+
+  // Gentle crisp daylight sheen across the right flank of the white painted wall
+  if (!isEvening && !isNoir) {
+    ctx.save();
+    ctx.translate(w * 0.82, h * 0.36);
     ctx.rotate(-0.34);
-    ctx.filter = 'blur(22px)';
+    ctx.filter = 'blur(24px)';
     const streak = ctx.createLinearGradient(-140, 0, 180, 0);
     streak.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    streak.addColorStop(0.45, 'rgba(255, 254, 250, 0.55)');
-    streak.addColorStop(1, 'rgba(255, 253, 246, 0.18)');
+    streak.addColorStop(0.45, 'rgba(255, 255, 255, 0.48)');
+    streak.addColorStop(1, 'rgba(255, 254, 250, 0.14)');
     ctx.fillStyle = streak;
     ctx.fillRect(-140, -240, 320, 480);
     ctx.restore();
@@ -401,6 +526,59 @@ export function bakePlasterWallTexture(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.max(1, anisotropy);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Tileable fine matte paint-roller stipple bump map («ملمس بوية جدار مطفية»)
+ * Linear data texture (NoColorSpace) for realistic micro-pebble light scatter.
+ */
+export function createWhitePaintBumpTexture(anisotropy: number): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+
+  // Deterministic two-octave tileable roller-stipple noise
+  const hash2 = (x: number, y: number) => {
+    const xi = ((x % size) + size) % size;
+    const yi = ((y % size) + size) % size;
+    let h = (xi * 374761393 + yi * 668265263) ^ 0x5bf03635;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Coarse roller dimples (4px cell) + fine emulsion grain (1px cell)
+      const cx = Math.floor(x / 3);
+      const cy = Math.floor(y / 3);
+      const coarse =
+        (hash2(cx, cy) +
+          hash2(cx + 1, cy) +
+          hash2(cx, cy + 1) +
+          hash2(cx + 1, cy + 1)) *
+        0.25;
+      const fine = hash2(x, y);
+      const v = Math.round(128 + (coarse - 0.5) * 72 + (fine - 0.5) * 44);
+      const idx = (y * size + x) * 4;
+      data[idx] = v;
+      data[idx + 1] = v;
+      data[idx + 2] = v;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 7);
   tex.anisotropy = Math.max(1, anisotropy);
   tex.needsUpdate = true;
   return tex;
@@ -452,44 +630,113 @@ export function bakeCorkboardAOTexture(anisotropy: number): THREE.CanvasTexture 
 }
 
 // =========================================================================
-// 5. MICRO-STRIATED REAL PAPER PAGE-STACK EDGE TEXTURE (For Books & Notepads)
+// 5. MICRO-STRIATED REAL PAPER PAGE-STACK EDGE TEXTURE + NORMAL MAP (100-Sheet Relief!)
 // =========================================================================
 export function createPageStackEdgeTexture(anisotropy: number): THREE.CanvasTexture {
-  const w = 256;
-  const h = 256;
+  const w = 512;
+  const h = 512;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#F3EEE3';
+  // Warm archival cotton-rag ivory base (stays bright and readable even under cover overhang shadow!)
+  ctx.fillStyle = '#FBF6EC';
   ctx.fillRect(0, 0, w, h);
 
-  // Fine horizontal layered paper sheet edges with micro-shadows between signatures
-  for (let y = 0; y < h; y += 3) {
-    const shade = (y % 18 === 0) ? 0.14 : (y % 6 === 0) ? 0.08 : 0.035;
-    ctx.fillStyle = `rgba(98, 82, 62, ${shade})`;
-    ctx.fillRect(0, y, w, 1);
+  // Crisp layered 100-sheet paper edge striations + authentic Smyth-sewn signature micro-grooves
+  let seed = 8821;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < h; y += 2) {
+    const isSigGap = y % 42 === 0;
+    const isSubGroup = y % 14 === 0;
+    const isLeafLine = y % 4 === 0;
+    const shade = isSigGap
+      ? 0.34
+      : isSubGroup
+        ? 0.17
+        : isLeafLine
+          ? 0.1 + rnd() * 0.05
+          : 0.045 + rnd() * 0.045;
+    ctx.fillStyle = `rgba(92, 72, 48, ${shade})`;
+    ctx.fillRect(0, y, w, isSigGap ? 2 : 1);
+    if (!isSigGap) {
+      ctx.fillStyle = `rgba(255, 253, 247, ${0.32 + rnd() * 0.24})`;
+      ctx.fillRect(0, y + 1, w, 1);
+    }
   }
 
-  // Subtle top & bottom cover overhang shadow on the page block
-  const topAO = ctx.createLinearGradient(0, 0, 0, 26);
-  topAO.addColorStop(0, 'rgba(42, 30, 18, 0.34)');
-  topAO.addColorStop(1, 'rgba(42, 30, 18, 0)');
-  ctx.fillStyle = topAO;
-  ctx.fillRect(0, 0, w, 26);
+  // Subtle horizontal deckle & paper-fiber tonal modulation so the block feels hand-cut
+  for (let i = 0; i < 820; i++) {
+    ctx.fillStyle = rnd() > 0.48 ? 'rgba(138, 115, 86, 0.055)' : 'rgba(255, 252, 244, 0.08)';
+    ctx.fillRect(rnd() * w, rnd() * h, 14 + rnd() * 48, 1.5);
+  }
 
-  const botAO = ctx.createLinearGradient(0, h - 22, 0, h);
-  botAO.addColorStop(0, 'rgba(42, 30, 18, 0)');
-  botAO.addColorStop(1, 'rgba(42, 30, 18, 0.28)');
+  // Soft calibrated top & bottom cover overhang AO (keeps paper edge unmistakably ivory!)
+  const topAO = ctx.createLinearGradient(0, 0, 0, 34);
+  topAO.addColorStop(0, 'rgba(38, 24, 12, 0.28)');
+  topAO.addColorStop(0.5, 'rgba(38, 24, 12, 0.08)');
+  topAO.addColorStop(1, 'rgba(38, 24, 12, 0)');
+  ctx.fillStyle = topAO;
+  ctx.fillRect(0, 0, w, 34);
+
+  const botAO = ctx.createLinearGradient(0, h - 28, 0, h);
+  botAO.addColorStop(0, 'rgba(38, 24, 12, 0)');
+  botAO.addColorStop(0.55, 'rgba(38, 24, 12, 0.07)');
+  botAO.addColorStop(1, 'rgba(38, 24, 12, 0.22)');
   ctx.fillStyle = botAO;
-  ctx.fillRect(0, h - 22, w, 22);
+  ctx.fillRect(0, h - 28, w, 28);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = Math.max(1, anisotropy);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createPageStackEdgeNormalMap(anisotropy: number): THREE.DataTexture {
+  const w = 128;
+  const h = 256;
+  const data = new Uint8Array(w * h * 4);
+  let seed = 4129;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const rowSlope = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    const phase = (y % 4) / 4;
+    const sigBoost = y % 21 === 0 ? 2.1 : 1.0;
+    rowSlope[y] = Math.sin(phase * Math.PI * 2) * 0.62 * sigBoost + (rnd() - 0.5) * 0.16;
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (rnd() - 0.5) * 0.09;
+      const dy = rowSlope[y];
+      const dz = 1.0;
+      const inv = 1 / Math.hypot(dx, dy, dz);
+      const o = (y * w + x) * 4;
+      data[o] = Math.round((dx * inv * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((dz * inv * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.max(1, anisotropy);
   tex.needsUpdate = true;
   return tex;
 }
