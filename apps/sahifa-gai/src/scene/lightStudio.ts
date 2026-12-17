@@ -28,6 +28,8 @@ const POINT_SLOTS: { key: PointLightSlotKey; label: string; numeral: string }[] 
   { key: 'pt4', label: 'نقطي ٤', numeral: '4' },
 ];
 
+const _spotAim = new THREE.Vector3();
+const _spotEuler = new THREE.Euler();
 const LIGHT_KEYS = ['amb', 'hemi', 'dir', 'pt', 'pt2', 'pt3', 'pt4', 'spot', 'rect'] as const;
 
 export interface PointLightConfig {
@@ -85,6 +87,10 @@ export interface LightStudioSettings {
     z: number;
     tx: number;
     tz: number;
+    /** turning the beam, in degrees, around X, Y and Z, on top of its aim at the target */
+    rotX: number;
+    rotY: number;
+    rotZ: number;
     angle: number;
     penumbra: number;
     distance: number;
@@ -193,6 +199,9 @@ export const LIGHT_STUDIO_DEFAULTS: LightStudioSettings = {
     z: 2.0,
     tx: 0,
     tz: 0,
+    rotX: 0,
+    rotY: 0,
+    rotZ: 0,
     angle: 34,
     penumbra: 0.5,
     distance: 0,
@@ -357,6 +366,9 @@ function buildSchema(
         ['z', 'rng', 'Z', -P, P, 0.1],
         ['tx', 'rng', 'هدف X', -P, P, 0.1],
         ['tz', 'rng', 'هدف Z', -P, P, 0.1],
+        ['rotX', 'rng', 'دوران X°', -180, 180, 1],
+        ['rotY', 'rng', 'دوران Y°', -180, 180, 1],
+        ['rotZ', 'rng', 'دوران Z°', -180, 180, 1],
         ['angle', 'rng', 'زاوية المخروط°', 1, 90, 0.5],
         ['penumbra', 'rng', 'نعومة الحافة', 0, 1, 0.01],
         ['distance', 'rng', 'المسافة', 0, P * 3, 0.1],
@@ -771,7 +783,10 @@ export function createLightStudio(opts: {
     L.spot.color.set(k.color);
     L.spot.intensity = k.intensity;
     L.spot.position.set(k.x, k.y, k.z);
-    L.spot.target.position.set(k.tx, center.y, k.tz);
+    // the beam aims at its target, then turns by دوران X / Y / Z around the lamp itself
+    _spotAim.set(k.tx - k.x, center.y - k.y, k.tz - k.z);
+    _spotAim.applyEuler(_spotEuler.set(rad(k.rotX ?? 0), rad(k.rotY ?? 0), rad(k.rotZ ?? 0), 'XYZ'));
+    L.spot.target.position.set(k.x + _spotAim.x, k.y + _spotAim.y, k.z + _spotAim.z);
     L.spot.angle = rad(k.angle);
     L.spot.penumbra = k.penumbra;
     L.spot.distance = k.distance;
@@ -832,7 +847,7 @@ export function createLightStudio(opts: {
     });
     if (s.spot.on) {
       const k = s.spot;
-      o.push('', `const spot = new THREE.SpotLight(${c(k.color)}, ${r4(k.intensity)}, ${r4(k.distance)}, THREE.MathUtils.degToRad(${k.angle}), ${r4(k.penumbra)}, ${r4(k.decay)});`, `spot.position.set(${k.x}, ${k.y}, ${k.z});`, `spot.target.position.set(${k.tx}, ${r4(center.y)}, ${k.tz});`, 'scene.add(spot, spot.target);');
+      o.push('', `const spot = new THREE.SpotLight(${c(k.color)}, ${r4(k.intensity)}, ${r4(k.distance)}, THREE.MathUtils.degToRad(${k.angle}), ${r4(k.penumbra)}, ${r4(k.decay)});`, `spot.position.set(${k.x}, ${k.y}, ${k.z});`, `spot.target.position.set(${r4(L.spot.target.position.x)}, ${r4(L.spot.target.position.y)}, ${r4(L.spot.target.position.z)});`, 'scene.add(spot, spot.target);');
     }
     if (s.rect.on) {
       const r = s.rect;
