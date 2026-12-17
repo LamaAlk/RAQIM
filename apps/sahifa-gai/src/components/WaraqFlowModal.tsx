@@ -44,6 +44,7 @@ import {
   WARAQ_QURAN_TASK_UNITS,
   WARAQ_TRACK_META,
 } from '../data/sahifaData';
+import { WaraqFreeBoard } from './WaraqFreeBoard';
 
 export type WaraqLinkTarget =
   | { level: 'project'; projectId: string; title: string }
@@ -98,7 +99,7 @@ interface WaraqFlowModalProps {
   onJumpToEphemera: (itemId: string) => void;
 }
 
-type WaraqTab = 'flow' | 'matrix' | 'create';
+type WaraqTab = 'flow' | 'free' | 'matrix' | 'create';
 type LinkerTab = 'ephemera' | 'folio' | 'wall' | 'book_page';
 
 /** Bespoke schematic icons faithful to the user's paper-hierarchy diagram */
@@ -632,6 +633,7 @@ export const WaraqFlowModal: React.FC<WaraqFlowModalProps> = ({
                 {(
                   [
                     { id: 'flow', label: 'تدفق المشروع', icon: Workflow },
+                    { id: 'free', label: 'لوحة حرة', icon: Link2 },
                     { id: 'matrix', label: 'هيكل الترابط', icon: Layers },
                     { id: 'create', label: 'مشروع جديد', icon: Plus },
                   ] as const
@@ -1537,6 +1539,23 @@ export const WaraqFlowModal: React.FC<WaraqFlowModalProps> = ({
             )}
 
             {/* TAB 2: EXACT HIERARCHY MATRIX FROM USER'S REFERENCE DIAGRAM */}
+            {activeTab === 'free' && (
+              <WaraqFreeBoard
+                books={books}
+                isNoir={isNoir}
+                tokens={{ panelBg, subtleBg, mutedText, accentText, accentSolid, btnRadius }}
+                onCreateProject={onCreateProject}
+                onAddGroup={onAddGroup}
+                onAddTask={onAddTask}
+                onToggleTask={onToggleTask}
+                onAdopted={(projectId) => {
+                  onSelectProject(projectId);
+                  setSelectedGroupId(null);
+                  setActiveTab('flow');
+                }}
+              />
+            )}
+
             {activeTab === 'matrix' && (
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
                 <div className={`p-4 border flex flex-wrap items-center justify-between gap-3 ${btnRadius} ${panelBg}`}>
