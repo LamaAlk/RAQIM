@@ -365,7 +365,7 @@ export function EditToolsLayer({ getRect, onSave, onOpenPhotos, onOpenStickers, 
     const sc = strokeRef.current!;
     sc.getContext('2d')!.clearRect(0, 0, sc.width, sc.height);
     sc.style.opacity = String(set.opacity / 100);
-    sc.style.mixBlendMode = set.blend === 'destination-out' ? 'normal' : (set.blend.replace('source-over', 'normal') as React.CSSProperties['mixBlendMode'] & string);
+    sc.style.setProperty('mix-blend-mode', set.blend === 'destination-out' || set.blend === 'source-over' ? 'normal' : set.blend);
     const pr = pressureOf(e);
     setPressure(pr);
     stamp(p, p, pr);
