@@ -910,12 +910,13 @@ export function buildSahifaStudioScene(
   wallBoardGroup.position.set(-0.04, 1.62, -1.52);
   root.add(wallBoardGroup);
 
-  // Exact 9:6 width-to-height aspect ratio (3.45 / 2.30 = 9 / 6 = 1.5)
-  const boardW = 3.45;
+  // 10% wider than the old 9:6 board (3.45 → 3.795), same height
+  const boardW = 3.795;
   const boardH = 2.30;
 
   const walnutLedgeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
+    // a little darker than the walnut photo itself
+    color: 0xc2b9b0,
     roughness: 0.42,
     metalness: 0.02,
     normalScale: new THREE.Vector2(0.58, 0.58),
@@ -954,9 +955,10 @@ export function buildSahifaStudioScene(
   wallBoardGroup.add(corkSurface);
 
   // Solid Beveled Wood Frame (Left/Right/Bottom rails + Top Wooden Roller-Housing Cornice!)
-  const ft = 0.092;
+  // the frame a little slimmer: side rails 0.092 → 0.074, top cornice 0.21 → 0.185, bottom sill 0.112 → 0.096
+  const ft = 0.074;
   const fd = 0.156;
-  const topHousingH = 0.21;
+  const topHousingH = 0.185;
   const topHousingD = 0.196;
 
   const topWoodHousing = new THREE.Mesh(
@@ -1023,10 +1025,10 @@ export function buildSahifaStudioScene(
 
   // Unified Bottom Wooden Sill & Beveled American Walnut Shelf Ledge
   const walnutLedge = new THREE.Mesh(
-    new RoundedBoxGeometry(boardW + ft * 2 + 0.04, 0.112, 0.34, 3, 0.016),
+    new RoundedBoxGeometry(boardW + ft * 2 + 0.04, 0.096, 0.34, 3, 0.016),
     walnutLedgeMat
   );
-  walnutLedge.position.set(0, -boardH / 2 - 0.056, 0.165);
+  walnutLedge.position.set(0, -boardH / 2 - 0.048, 0.165);
   walnutLedge.castShadow = true;
   walnutLedge.receiveShadow = true;
   wallBoardGroup.add(walnutLedge);

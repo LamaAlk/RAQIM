@@ -911,7 +911,8 @@ export function bindCorkPhotoPBR(
     roughMax: 0.97,
     invertRoughness: true,
     // 2.2x finer micro-cork granules (removes chunky bark look on close-up!)
-    repeatX: 3.4,
+    // the board is 10% wider: the grain is repeated 10% more across it, so it is not stretched
+    repeatX: 3.74,
     repeatY: 2.2,
     anisotropy,
     postDraw: (ctx, w, h) => {
