@@ -4303,7 +4303,7 @@ let f2LayHome = null;
 function f2Mode(on) {
   if (on === F2.on) return; F2.on = on; try { localStorage.setItem('kitab-mode', on ? '2d' : '3d'); } catch (e) {}
   $$('#m3d2d button').forEach(b => b.classList.toggle('on', (b.dataset.m === '2d') === on)); document.body.classList.toggle('m2d', on);
-  if (on) { for (const s of ['#sBunya', '#sPage', '#sZina', '#sNote']) $(s).hidden = true; $('#s2D').hidden = false; f2Fonts(); f2LayIn(); F2.view = null; f2Draw(); f2Panel(); histBtns(); }
+  if (on) { for (const s of ['#sBunya', '#sPage', '#sZina', '#sNote']) $(s).hidden = true; $('#s2D').hidden = false; f2Fonts(); f2LayIn(); F2.view = null; f2Draw(); f2Panel(); histBtns(); F2.last = JSON.stringify(FLAT().items); Promise.all(FLAT().items.map(f2Load)).then(() => { f2Draw(); f2Panel(); }); }
   else { f2LayOut(); $('#s2D').hidden = true; showSection('#sBunya'); if (F2.dirty3) { F2.dirty3 = false; rebuild(); } dispatchEvent(new Event('resize')); histBtns(); }
 }
 function f2LayIn() { const p = $('#pLay'); if (!p) return; f2LayHome = [p.parentNode, p.nextSibling]; $('#f2Lay').appendChild(p); }
