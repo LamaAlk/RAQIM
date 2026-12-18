@@ -1837,6 +1837,7 @@ function alphaSample(I, x, y, isFront) {   // the same placement as the base pic
 function boxBlur(a, W, H, r) { if (r < 1) return a.slice(); let s = a.slice(), t = new Float32Array(a.length); for (let pass = 0; pass < 3; pass++) {
   for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += s[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += s[o + clamp(x + r + 1, 0, W - 1)] - s[o + clamp(x - r, 0, W - 1)]; } }
   for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += t[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { s[y * W + x] = acc / (2 * r + 1); acc += t[clamp(y + r + 1, 0, H - 1) * W + x] - t[clamp(y - r, 0, H - 1) * W + x]; } } } return s; }
+var SMART_LAST = null;
 function smartShade() {
   const rf = reliefFn(); if (!rf) return null; const b = SHAPE.bb, st = Math.max(0.4, Math.min(1, ST.res)), W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1;
   return [true, false].map(front => { const h = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) h[j * W + i] = rf(b[0] + i * st, b[1] + j * st, front);
@@ -1889,7 +1890,7 @@ function rebuild() {
   try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
-  const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0;
+  const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0; SMART_LAST = SM;
   if ((ST.bake?.on || ST.web?.on) && reliefFn()) {   // the same light build without relief: its edge profile is taken back out of the baked heights
     let flatB = null; try { flatB = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, Math.max(resEff, 2), triangulate, { fill: true, grid: true, triangulateHoles, section: sectionMM(), adapt: 0.02 }); } catch (e) {}
     bakeNormals(B, flatB); setBakeMat(true); } else setBakeMat(false);
@@ -4033,7 +4034,11 @@ function cardMount() {
   const st = document.createElement('style'); st.textContent = `.cbtns{display:inline-flex;gap:2px;margin-inline-start:auto;flex:none}.tcard>h4,#bSide section.pn>h2{display:flex;align-items:center;gap:6px}
 .cbtn{background:none;border:0;color:#bbb;cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:6px}.cbtn:hover:not(:disabled){background:#ffffff14;color:#fff}.cbtn:disabled{opacity:.3;cursor:default}
 .tpane>.cbtns{align-self:flex-end;margin-bottom:-4px}`; document.head.appendChild(st);
-  for (const C of CARDS) { const el = cEl(C); if (!el) continue; const head = el.querySelector(':scope > h4, :scope > h2');
+  for (const C of CARDS) cardAttach(C);
+  cardBtns();
+}
+function cardAttach(C) {
+  { const el = cEl(C); if (!el) return; const head = el.querySelector(':scope > h4, :scope > h2');
     const box = document.createElement('span'); box.className = 'cbtns'; box.innerHTML = `<button class="cbtn" data-cu title="خطوة ورا في «${C.name}» بس">↶</button><button class="cbtn" data-cz title="«${C.name}» يرجع للصفر">🗑</button>`;
     if (head) head.appendChild(box); else el.prepend(box);
     box.querySelector('[data-cu]').onclick = e => { e.preventDefault(); e.stopPropagation(); cardUndo(C); };
@@ -4043,9 +4048,86 @@ function cardMount() {
     const start = e => { if (e.target.closest('.cbtns')) return; if (pend == null) pend = JSON.stringify(C.get() ?? null); clearTimeout(T); T = setTimeout(function fin() { if (C.sel === '#tcZero' && document.querySelector('#reliefCv:active')) { T = setTimeout(fin, 300); return; } const now = JSON.stringify(C.get() ?? null); if (pend != null && now !== pend) cardPush(C, JSON.parse(pend)); pend = null; }, 700); };
     for (const ev of ['pointerdown', 'keydown', 'input', 'change']) el.addEventListener(ev, start, true);
     if (C.sel === '#tcZero') $('#reliefCv')?.addEventListener('pointerdown', e => { if (ST.zb?.on) start(e); }, true); }
-  cardBtns();
 }
 cardMount();
+
+
+// ══ «اللون» › «طبقة التظليل الذكي»: the smart shading taken out as a picture layer of its own, laid over the cover picture,
+//    with its own colours — the dark side in the shadow colour, the raised side in the light colour. Black/white = the original look. ══
+const SL = { raw: null, tex: null, T: 0, W: 0, H: 0, bb: null, cv: null };
+const SLU = { uSh: { value: null }, uShOn: { value: 0 }, uShBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
+SLU.uSh.value = CIU.uImg.value;
+const SL_DEF = () => ({ on: true, sc: '#000000', lc: '#ffffff', str: 1, con: 1, res: 3 });
+{ const ob = coverMat.onBeforeCompile, ok = coverMat.customProgramCacheKey;
+  coverMat.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, SLU);
+    sh.fragmentShader = 'uniform sampler2D uSh; uniform float uShOn; uniform vec4 uShBB;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= mix(1.0, vSh, uSmart);',
+      `if (uShOn > 0.5 && abs(vFace) > 0.5) { vec2 suv = (vXY - uShBB.xy) / (uShBB.zw - uShBB.xy); suv.x = clamp(suv.x, 0.0, 1.0) * 0.5 + (vFace < 0.0 ? 0.5 : 0.0); suv.y = clamp(suv.y, 0.0, 1.0);
+        vec4 s = texture2D(uSh, suv); diffuseColor.rgb = mix(diffuseColor.rgb, s.rgb, s.a); }
+      diffuseColor.rgb *= mix(1.0, vSh, uSmart * (1.0 - uShOn));`); };
+  coverMat.customProgramCacheKey = () => ok() + 'shl'; coverMat.needsUpdate = true; }
+
+// the raw shading of both faces on a grid over the sheet (front left half, back right half)
+function slExtract() {
+  if (!SHAPE) return false; let SM = SMART_LAST; if (!SM) { try { SM = smartShade(); } catch (e) { SM = null; } } if (!SM) return false;
+  const L = ST.shl, b = SHAPE.bb, k = Math.min(L.res, 4096 / (b[2] - b[0]), 4096 / (b[3] - b[1])), W = Math.max(8, Math.round((b[2] - b[0]) * k)), H = Math.max(8, Math.round((b[3] - b[1]) * k));
+  const raw = new Float32Array(2 * W * H);
+  for (let f = 0; f < 2; f++) for (let j = 0; j < H; j++) { const y = b[3] - (j + 0.5) / k; for (let i = 0; i < W; i++) raw[f * W * H + j * W + i] = SM[f](b[0] + (i + 0.5) / k, y); }   // row 0 is the top
+  Object.assign(SL, { raw, W, H, bb: b.slice() }); return true;
+}
+// colour it: below 1 the shadow colour comes in by (1 − v), above 1 the light colour by (v − 1)/0.25 — strength and contrast on top
+function slPaint() {
+  const L = ST.shl; if (!SL.raw) return null; const { W, H } = SL, c = SL.cv || (SL.cv = document.createElement('canvas')); c.width = 2 * W; c.height = H;
+  const g = c.getContext('2d'), im = g.createImageData(2 * W, H), d = im.data, hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), S = hx(L.sc), Lc = hx(L.lc);
+  for (let f = 0; f < 2; f++) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const v = 1 + (SL.raw[f * W * H + j * W + i] - 1) * L.con, q = (j * 2 * W + f * W + i) * 4;
+    const dark = Math.min(1, Math.max(0, (1 - v) * L.str)), lite = Math.min(1, Math.max(0, (v - 1) / 0.25 * L.str * 0.35));
+    const C = dark > 0 ? S : Lc, a = dark > 0 ? dark : lite; d[q] = C[0]; d[q + 1] = C[1]; d[q + 2] = C[2]; d[q + 3] = Math.round(a * 255); }
+  g.putImageData(im, 0, 0); return c;
+}
+function slApply() {
+  const L = ST.shl, on = !!(L && L.on && SL.raw); SLU.uShOn.value = on ? 1 : 0; if (!on) return;
+  const c = slPaint(); if (!SL.tex) { SL.tex = new THREE.CanvasTexture(c); SL.tex.colorSpace = THREE.SRGBColorSpace; SL.tex.anisotropy = 8; } else { SL.tex.image = c; SL.tex.needsUpdate = true; }
+  SLU.uSh.value = SL.tex; SLU.uShBB.value.set(SL.bb[0], SL.bb[1], SL.bb[2], SL.bb[3]); slThumb(c);
+}
+function slThumb(c) { const t = $('#shImg'); if (!t) return; const m = document.createElement('canvas'), k = 56 / Math.max(c.width / 2, c.height); m.width = Math.round(c.width / 2 * k); m.height = Math.round(c.height * k); const g = m.getContext('2d'); g.fillStyle = '#d9d2c4'; g.fillRect(0, 0, m.width, m.height); g.drawImage(c, 0, 0, c.width / 2, c.height, 0, 0, m.width, m.height); t.style.backgroundImage = `url(${m.toDataURL()})`; }
+function slFace(f) { const c = slPaint(); if (!c) return null; const o = document.createElement('canvas'); o.width = SL.W; o.height = SL.H; o.getContext('2d').drawImage(c, f * SL.W, 0, SL.W, SL.H, 0, 0, SL.W, SL.H); return o; }
+const slSoon = () => { clearTimeout(SL.T); SL.T = setTimeout(() => { if (ST.shl?.on && slExtract()) slApply(); }, 250); };
+
+function slRender() {
+  const box = $('#tcShl .slBody'); if (!box) return; const L = ST.shl;
+  $('#shOn').checked = !!(L && L.on);
+  if (!L) { box.innerHTML = '<p class="hint">ياخذ التظليل الذكي (الغامق في المنخفضات والفاتح على البروز) ويحطه صورة طبقة فوق صورة الغلاف. تقدرين تلوّنينه وتنزّلينه PNG أو ترسلينه للثنائي.</p>'; $('#shImg').style.backgroundImage = ''; return; }
+  box.innerHTML = `<div class="trow"><label>لون الظل <input type="color" id="shSc" value="${L.sc}"></label><label>لون النور <input type="color" id="shLc" value="${L.lc}"></label><button class="b" id="shBW" title="أسود وأبيض = نفس التظليل الأصلي">أصلي</button></div>
+  <div class="trow"><label>القوة <input type="range" id="shStr" min="0" max="2" step="0.05" value="${L.str}"><output>${Math.round(L.str * 100)}%</output></label></div>
+  <div class="trow"><label>التباين <input type="range" id="shCon" min="0.2" max="3" step="0.05" value="${L.con}"><output>${Math.round(L.con * 100)}%</output></label></div>
+  <div class="trow"><label>الدقة <select id="shRes">${[2, 3, 4, 6].map(v => `<option value="${v}"${L.res === v ? ' selected' : ''}>${v} بكسل/مم</option>`).join('')}</select></label></div>
+  <div class="trow"><button class="b" id="shRe" title="يعيد القراءة بعد تغيير التضاريس">استخراج من جديد</button><button class="b" id="shPng">PNG</button><button class="b" id="sh2d" title="يضيفه طبقة فوق تصميمك في الثنائي">للثنائي</button></div><div class="hint" id="shMsg"></div>`;
+  const ch = (re) => { if (re) slSoon(); else slApply(); clearTimeout(SL.S); SL.S = setTimeout(save, 400); };
+  $('#shSc').oninput = e => { L.sc = e.target.value; ch(); }; $('#shLc').oninput = e => { L.lc = e.target.value; ch(); };
+  $('#shBW').onclick = () => { L.sc = '#000000'; L.lc = '#ffffff'; L.str = 1; L.con = 1; ch(); slRender(); };
+  for (const [id, k] of [['#shStr', 'str'], ['#shCon', 'con']]) $(id).oninput = e => { L[k] = +e.target.value; e.target.nextElementSibling.textContent = Math.round(L[k] * 100) + '%'; ch(); };
+  $('#shRes').onchange = e => { L.res = +e.target.value; ch(true); };
+  $('#shRe').onclick = () => { $('#shMsg').textContent = slExtract() ? '' : 'ما فيه تضاريس يطلع منها تظليل'; slApply(); };
+  $('#shPng').onclick = async () => { for (const [f, n] of [[0, 'الخارجي'], [1, 'الداخلي']]) { const c = slFace(f); if (!c) continue; give(`التظليل-${n}.png`, await new Promise(r => c.toBlob(r, 'image/png'))); } };
+  $('#sh2d').onclick = async () => { const b = SL.bb; if (!b) return;
+    for (const [f, side] of [[0, 'out'], [1, 'in']]) { let c = slFace(f); if (!c) continue;
+      if (side === 'in') { const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); c = m; }   // the inside is seen turned over
+      const key = 'flat-' + uid() + uid(), bl = await new Promise(r => c.toBlob(r, 'image/png')); await idbSet(key, bl);
+      const F = FLAT(), it = { id: uid(), type: 'img', src: key, iw: c.width, ih: c.height, name: 'التظليل الذكي', side, x: (side === 'in' ? -1 : 1) * (b[0] + b[2]) / 2, y: -(b[1] + b[3]) / 2, w: b[2] - b[0], h: b[3] - b[1], rot: 0, op: 1, blend: 'normal', clip: 'all', tw: 40 };
+      F.items.push(it); }
+    save(); $('#shMsg').textContent = 'انضاف طبقة فوق التصميم في «ثنائي الأبعاد» (الوجهين).'; };
+}
+function slMount() {
+  const after = $('#tcImg') || $('#cCol')?.closest('.tcard'); if (!after) return;
+  const c = document.createElement('div'); c.className = 'tcard'; c.id = 'tcShl';
+  c.innerHTML = `<h4>طبقة التظليل الذكي <label class="ton"><input type="checkbox" id="shOn"> تفعيل</label></h4><div class="trow"><span class="timg" id="shImg"></span><span class="hint">فوق صورة الغلاف، تحت الضوء</span></div><div class="slBody"></div>`;
+  after.after(c);
+  $('#shOn').onchange = e => { if (e.target.checked) { ST.shl = Object.assign(SL_DEF(), ST.shl || {}, { on: true }); if (!slExtract()) { $('#shOn').checked = false; ST.shl.on = false; slRender(); $('#shMsg') && ($('#shMsg').textContent = 'ما فيه تضاريس يطلع منها تظليل'); return; } } else if (ST.shl) ST.shl.on = false;
+    save(); slApply(); slRender(); };
+}
+slMount(); if (ST.shl) ST.shl = Object.assign(SL_DEF(), ST.shl); slRender();
+{ const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); if (ST.shl?.on) slSoon(); return out; }; }
+{ const C = { sel: '#tcShl', name: 'التظليل', get: () => ST.shl, set: v => { ST.shl = deep(v); }, zero: () => undefined, done: () => { if (!ST.shl) delete ST.shl; save(); if (ST.shl?.on) slExtract(); slApply(); slRender(); } }; CARDS.push(C); cardAttach(C); cardBtns(); }
 
 
 // ══ «ثنائي الأبعاد»: the book as a flat, unfolded sheet designed with vectors, pictures and colours.
