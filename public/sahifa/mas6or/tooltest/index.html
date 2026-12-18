@@ -3623,10 +3623,12 @@ function curveG(g, c) {
 }
 const CURVES = [['lin', 'خطي'], ['smooth', 'ناعم'], ['sharp', 'حاد'], ['steps', 'مدرّج'], ['soft', 'منتفخ']];
 // «الشبكة — شكل البروز»: 0 = a sharp square step; more = the edge of every bump spreads over that many mm
+/* «الشبكة› المدى»: from a hair to 6 cm (mm inside); the slider is squared so the small values stay fine */
+function tToSoft(t) { return +(0.1 + (60 - 0.1) * t * t).toFixed(2); } function softToT(v) { return Math.sqrt(Math.max(0, Math.min(1, (v - 0.1) / (60 - 0.1)))); }
 function bumpSoft() { const B = ST.bump || {}; return B.mode === 'grad' ? Math.max(0, B.soft ?? 1) : 0; }
 var SOFTC = new Map();
 function softImg(I, rpx) {   // the picture blurred by rpx pixels (box blur ×3 ≈ gaussian), kept until it changes
-  if (!I || !(rpx >= 0.5)) return I; const r = Math.min(64, Math.round(rpx)), key = r; let m = SOFTC.get(I); if (!m) SOFTC.set(I, m = new Map()); if (m.has(key)) return m.get(key);
+  if (!I || !(rpx >= 0.5)) return I; const r = Math.max(1, Math.min(Math.round(rpx), Math.floor(Math.min(I.w, I.h) / 2))), key = r;   /* a running sum: any radius costs the same */ let m = SOFTC.get(I); if (!m) SOFTC.set(I, m = new Map()); if (m.has(key)) return m.get(key);
   const W = I.w, H = I.h; let a = Float32Array.from(I.data), t = new Float32Array(a.length);
   for (let pass = 0; pass < 3; pass++) {
     for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += a[o + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += a[o + clamp(x + r + 1, 0, W - 1)] - a[o + clamp(x - r, 0, W - 1)]; } }
@@ -3712,7 +3714,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <div class="trow"><label>البعد عن الحافة <input id="eInset" inputmode="decimal"> سم</label><label>عرض الخيط <input id="eW" inputmode="decimal"> سم</label></div>
       <div class="trow"><label>طول التكرار <input id="ePer" inputmode="decimal"> سم</label><select id="eFaces"><option value="front">الخارجي</option><option value="all">الوجهين</option></select></div><div class="tvals" data-for="emb"></div></div>
     <div class="tcard" id="tcSpec"><h4>طبقة الملمس الخاص <small>صورة على اللوح</small></h4><div class="trow"><span class="timg" id="sImg"></span><button class="b" id="sPick">صورة…</button><button class="b" id="sAdv">الإعدادات الكاملة</button></div><div class="tvals" data-for="spec"></div></div>
-    <div class="tcard" id="tcGrid"><h4>الشبكة <small>شكل البروز</small></h4><div class="trow"><button class="b chip" data-bm="sharp">مربع حاد</button><button class="b chip" data-bm="grad">متدرج</button><label>المدى <input type="range" id="bSoft" min="0.1" max="6" step="0.1"><output></output></label></div></div>
+    <div class="tcard" id="tcGrid"><h4>الشبكة <small>شكل البروز</small></h4><div class="trow"><button class="b chip" data-bm="sharp">مربع حاد</button><button class="b chip" data-bm="grad">متدرج</button><label>المدى <input type="range" id="bSoft" min="0" max="1000" step="1"></label><input id="bSoftN" inputmode="decimal" style="width:46px;direction:ltr;text-align:center"> سم</div></div>
     <div class="tcard" id="tcZero"><h4>فرشاة الرجوع للصفر <small>ترسمين على المعاينة تحت</small><label class="ton"><input type="checkbox" id="zOn"> ارسمي</label></h4>
       <div class="trow"><label>الحجم <input type="range" id="zSize" min="2" max="80" step="1"><output></output></label></div>
       <div class="trow"><label>القوة <input type="range" id="zStr" min="5" max="100" step="5"><output></output></label></div>
@@ -3773,7 +3775,7 @@ function texRender() {
   $('#eOn').checked = E.on; $('#eImg').style.backgroundImage = E.img ? `url(${E.img})` : ''; $('#eInset').value = fU(E.inset, 2); $('#eW').value = fU(E.width, 2); $('#ePer').value = fU(E.period, 2); $('#eFaces').value = E.faces;
   $('[data-for=emb]').innerHTML = valsHTML('emb', E.white, E.black, E.curve);
   $('#sImg').style.backgroundImage = R.img ? `url(${R.img})` : ''; $('[data-for=spec]').innerHTML = R.img ? valsHTML('spec', R.white, R.black > 0 ? -R.black : R.black, R.curve) : '<span></span><span class="hint">اختاري صورة الواجهة</span>';
-  $$('[data-bm]').forEach(b => b.classList.toggle('on', b.dataset.bm === B.mode)); { const s = $('#bSoft'); s.value = B.soft; s.nextElementSibling.textContent = fU(B.soft, 2) + ' سم'; s.disabled = B.mode !== 'grad'; }
+  $$('[data-bm]').forEach(b => b.classList.toggle('on', b.dataset.bm === B.mode)); { const s = $('#bSoft'), n = $('#bSoftN'); s.value = Math.round(softToT(B.soft) * 1000); n.value = fU(B.soft, 2); s.disabled = n.disabled = B.mode !== 'grad'; }
   const Z = ST.zb; $('#zOn').checked = Z.on; $('#reliefCv').classList.toggle('zb', Z.on);
   for (const [id, k, f] of [['#zSize', 'size', v => fU(v, 1) + ' سم'], ['#zStr', 'str', v => Math.round(v * 100) + '%'], ['#zFall', 'fall', v => Math.round(v * 100) + '%']]) { const el = $(id); el.value = k === 'size' ? Z[k] : Z[k] * 100; el.nextElementSibling.textContent = f(Z[k]); }
   $$('[data-tv]').forEach(el => el.onchange = () => { const [key, w] = el.dataset.tv.split(':'), v = clamp(inU(el.value), -ALPHA_LIMIT, ALPHA_LIMIT); if (!isFinite(v)) return;
@@ -3796,7 +3798,8 @@ $('#eFaces').onchange = e => { ST.emb.faces = e.target.value; texChanged(); };
 $('#sPick').onclick = () => $('#rIn').click();
 $('#sAdv').onclick = () => { const d = $('#advRel'); d.open = true; d.scrollIntoView({ block: 'start' }); };
 $$('[data-bm]').forEach(b => b.onclick = () => { ST.bump.mode = b.dataset.bm; texChanged(); });
-$('#bSoft').oninput = e => { ST.bump.soft = +e.target.value * UNIT / UNIT; e.target.nextElementSibling.textContent = fU(ST.bump.soft, 2) + ' سم'; };
+$('#bSoft').oninput = e => { ST.bump.soft = tToSoft(+e.target.value / 1000); $('#bSoftN').value = fU(ST.bump.soft, 2); };
+$('#bSoftN').onchange = e => { const v = inU(e.target.value); if (!(v > 0)) return; ST.bump.soft = Math.min(120, v); texChanged(); };
 $('#bSoft').onchange = () => texChanged();
 $('#zOn').onchange = e => { ST.zb.on = e.target.checked; save(); texRender(); if (ST.zb.on) { const d = $('#advRel'); d.open = true; } };
 for (const [id, k] of [['#zSize', 'size'], ['#zStr', 'str'], ['#zFall', 'fall']]) $(id).oninput = e => { ST.zb[k] = k === 'size' ? +e.target.value : +e.target.value / 100; texRender(); save(); };
