@@ -13,7 +13,8 @@
   function tx(db, st, mode, fn) { return new Promise(function (res) { var t = db.transaction(st, mode), out = fn(t.objectStore(st)); t.oncomplete = function () { res(out && 'result' in out ? out.result : out); }; t.onerror = function () { res(null); }; }); }
   var mw = function () { return op('mawalid', 1, function (d) { if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); }); };
   var kf = function () { return op('kitab-files', 1, function (d) { d.createObjectStore('f'); }); };
-  var lsKeys = function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('kitab-') === 0 && k !== 'kitab-project'; }); };
+  var OWN = ['kitab-paths-v1', 'kitab-paths-zero', 'kitab-notes-v1', 'kitab-motion-v1'];   /* this generator's own keys: the older «مولّد الكتب» shares the origin and keeps its own */
+  var lsKeys = function () { return OWN.filter(function (k) { return localStorage.getItem(k) != null; }); };
   async function snap() { var ls = {}; lsKeys().forEach(function (k) { ls[k] = localStorage.getItem(k); }); var d = await kf(), keys = await tx(d, 'f', 'readonly', function (s) { return s.getAllKeys(); }), vals = await tx(d, 'f', 'readonly', function (s) { return s.getAll(); }); return { ls: ls, files: (keys || []).map(function (k, i) { return [k, vals[i]]; }) }; }
   async function go() {
     var db = await mw();
@@ -22,14 +23,14 @@
       var saved = ptr && await tx(db, 'projects', 'readonly', function (s) { return s.get(ptr.id); });
       var same = saved && saved.data && saved.data.ls && saved.data.ls['kitab-paths-v1'] === cur.ls['kitab-paths-v1'];
       if (cur.ls['kitab-paths-v1'] && !same) await tx(db, 'projects', 'readwrite', function (s) { s.put({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), kind: 'book', name: 'مسودة ' + new Date().toLocaleString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), updated: Date.now(), thumb: null, data: cur }); });
-      lsKeys().forEach(function (k) { if (k !== 'kitab-mode') localStorage.removeItem(k); }); localStorage.removeItem('kitab-project');
-      var d0 = await kf(); await tx(d0, 'f', 'readwrite', function (s) { s.clear(); });
+      lsKeys().forEach(function (k) { localStorage.removeItem(k); }); localStorage.removeItem('kitab-project');
+      var d0 = await kf(); await tx(d0, 'f', 'readwrite', function (s) { s.put(null, 'ornament'); });   /* the pictures stay (another tool may use them); a fresh book points at none */
     } else {
       var p = await tx(db, 'projects', 'readonly', function (s) { return s.get(id); });
       if (p && p.kind === 'book' && p.data) {
         lsKeys().forEach(function (k) { localStorage.removeItem(k); });
         Object.keys(p.data.ls || {}).forEach(function (k) { localStorage.setItem(k, p.data.ls[k]); });
-        var d1 = await kf(); await tx(d1, 'f', 'readwrite', function (s) { s.clear(); (p.data.files || []).forEach(function (e) { s.put(e[1], e[0]); }); });
+        var d1 = await kf(); await tx(d1, 'f', 'readwrite', function (s) { s.put(null, 'ornament'); (p.data.files || []).forEach(function (e) { s.put(e[1], e[0]); }); });
         localStorage.setItem('kitab-project', JSON.stringify({ id: p.id, name: p.name }));
       }
     }
@@ -7121,7 +7122,7 @@ const mwCur = () => { try { return JSON.parse(localStorage.getItem('kitab-projec
 async function mwSnapshot() {
   try { localStorage.setItem('kitab-paths-v1', JSON.stringify(ST)); } catch (e) {}
   try { if (ZN.srcURL) await idbSet('ornament', JSON.stringify(zProject())); } catch (e) {}
-  const ls = {}; for (const k of Object.keys(localStorage)) if (k.startsWith('kitab-') && k !== 'kitab-project') ls[k] = localStorage.getItem(k);
+  const ls = {}; for (const k of ['kitab-paths-v1', 'kitab-paths-zero', 'kitab-notes-v1', 'kitab-motion-v1']) { const v = localStorage.getItem(k); if (v != null) ls[k] = v; }
   const d = await idb(), get = m => new Promise(r => { const q = d.transaction('f').objectStore('f')[m](); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); });
   const keys = await get('getAllKeys'), vals = await get('getAll');
   return { ls, files: keys.map((k, i) => [k, vals[i]]) };
