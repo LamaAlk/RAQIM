@@ -49,6 +49,14 @@ jobs:
           # pictures under the site's sub-folder (a root '/' on GitHub Pages is outside /RAQIM/)
           grep -rlZ "'/assets/aistudio/" src | xargs -0 -r sed -i "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#g"
           npx vite build --base=/RAQIM/sahifa-gai/ --outDir ../../dist/sahifa-gai --emptyOutDir
+      - name: Build «مولّد الميداليات» (Lama's AI Studio medal app) into /sahifa/mas6or/medal/
+        run: |
+          cd apps/medal
+          bun install
+          # as with sahifa-gai: only this build's copy points her root-relative pictures under the site's sub-folder
+          grep -rlZ -e "'/assets/aistudio/" -e "'/src/assets/" src | xargs -0 -r sed -i -e "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#g" -e "s#'/src/assets/#import.meta.env.BASE_URL + 'src/assets/#g"
+          npx vite build --base=/RAQIM/sahifa/mas6or/medal/ --outDir ../../dist/sahifa/mas6or/medal --emptyOutDir
+          mkdir -p ../../dist/sahifa/mas6or/medal/src && cp -r src/assets ../../dist/sahifa/mas6or/medal/src/
       - name: Tag this publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المولّدات | الكتب والميداليات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* a dark start screen in the manner of Illustrator's home: a side rail, quick-start tiles, then the recent work as a grid */
+:root{--bg:#1e1e1e;--rail:#252525;--pn:#2b2b2b;--pn2:#323232;--hi:#3a3a3a;--ink:#e8e8e8;--mut:#9a9a9a;--dim:#6e6e6e;--blue:#378ef0;--book:#4f8fb0;--medal:#c9788a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:13px}
+body{display:grid;grid-template-columns:210px minmax(0,1fr);overflow:hidden}
+button,input{font:inherit;color:inherit}
+/* side rail */
+.rail{background:var(--rail);display:flex;flex-direction:column;padding:18px 12px;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px 18px}
+.brand i{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--book),var(--medal));display:grid;place-items:center;font:700 16px Amiri,serif;font-style:normal;color:#fff}
+.brand b{font:700 19px Amiri,serif}
+.rail .newb{background:var(--blue);border:0;border-radius:18px;padding:8px 14px;font-weight:600;cursor:pointer;margin:0 4px 14px;color:#fff}
+.rail .newb:hover{background:#4b9cf5}
+.nav{border:0;background:none;text-align:start;padding:8px 12px;border-radius:6px;cursor:pointer;color:var(--mut);display:flex;align-items:center;gap:10px}
+.nav:hover{background:var(--pn);color:var(--ink)}.nav.on{background:var(--hi);color:#fff}
+.nav svg{width:16px;height:16px;flex:none}
+.nav .n{margin-inline-start:auto;font-size:11px;color:var(--dim)}
+.rail .foot{margin-top:auto;color:var(--dim);font-size:11px;padding:6px}
+/* main */
+main{display:flex;flex-direction:column;min-height:0;padding:22px 30px 18px;gap:18px;overflow:hidden}
+h1{margin:0;font-size:22px;font-weight:600}
+h1 small{display:block;font-size:12.5px;color:var(--mut);font-weight:400;margin-top:3px}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:var(--pn);border:0;border-radius:8px;padding:0;cursor:pointer;text-align:start;overflow:hidden;display:flex;flex-direction:column;transition:background .12s}
+.tile:hover{background:var(--hi)}
+.tile .art{height:92px;display:grid;place-items:center;position:relative}
+.tile .art svg{width:46px;height:46px}
+.tile .tx{padding:9px 12px 11px}.tile b{display:block;font-size:13px;font-weight:600}.tile small{color:var(--mut);font-size:11px}
+.ab{background:linear-gradient(135deg,#21384a,#2f5870)}.am{background:linear-gradient(135deg,#4a2730,#7c4250)}
+.ao{background:#262626}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h2{margin:0;font-size:15px;font-weight:600;margin-inline-end:8px}
+.seg{display:flex;background:var(--pn);border-radius:6px;padding:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:5px;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--hi);color:#fff}
+.search{margin-inline-start:auto;background:var(--pn);border:0;border-radius:6px;padding:6px 10px;width:220px;outline:none}
+.search:focus{background:var(--pn2)}
+.view{display:flex;gap:2px}.view button{border:0;background:none;color:var(--mut);cursor:pointer;padding:5px;border-radius:5px}.view button.on{background:var(--pn);color:#fff}
+.view svg{width:16px;height:16px;display:block}
+.files{flex:1;min-height:0;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px;align-content:start;padding-bottom:10px}
+.card{cursor:pointer;border-radius:8px;padding:6px;transition:background .12s}
+.card:hover,.card:focus-visible{background:var(--pn);outline:none}
+.card .t{aspect-ratio:4/3;border-radius:6px;background:#2a2a2a center/cover no-repeat;display:grid;place-items:center;position:relative}
+.card .t .ic{width:38px;height:38px;opacity:.35}
+.card .k{position:absolute;inset:6px auto auto 6px;font-size:10px;padding:1px 7px;border-radius:10px;background:#000a;color:#ddd}
+.card .m{padding:7px 2px 2px;display:flex;align-items:flex-start;gap:6px}
+.card .m div{flex:1;min-width:0}
+.card b{display:block;font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--dim);font-size:11px}
+.more{border:0;background:none;color:var(--mut);cursor:pointer;border-radius:5px;padding:2px 6px;font-size:15px;line-height:1}
+.more:hover{background:var(--hi);color:#fff}
+.list .row{display:grid;grid-template-columns:54px minmax(0,1fr) 110px 150px 36px;align-items:center;gap:12px;padding:6px 8px;border-radius:6px;cursor:pointer}
+.list .row:hover{background:var(--pn)}
+.list .row .t{width:54px;height:40px;border-radius:4px;background:#2a2a2a center/cover}
+.list .row span{color:var(--mut);font-size:12px}
+.list .head{cursor:default;color:var(--dim);font-size:11px}.list .head:hover{background:none}
+.empty{color:var(--mut);padding:40px 10px;text-align:center;line-height:2}
+.pop{position:fixed;z-index:9;background:var(--pn2);border-radius:8px;padding:4px;box-shadow:0 10px 30px #000a;min-width:150px}
+.pop button{display:block;width:100%;border:0;background:none;text-align:start;padding:7px 10px;border-radius:5px;cursor:pointer}
+.pop button:hover{background:var(--hi)}.pop .del{color:#ff8a80}
+@media (max-width:900px){body{grid-template-columns:1fr}.rail{display:none}.quick{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<aside class="rail">
+  <div class="brand"><i>م</i><b>المولّدات</b></div>
+  <button class="newb" id="newBook">+ كتاب جديد</button>
+  <button class="nav on" data-f="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية<span class="n" id="nAll"></span></button>
+  <button class="nav" data-f="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6c-2-1.6-5.5-1.6-8-.8v13.6c2.5-.8 6-.8 8 .8 2-1.6 5.5-1.6 8-.8V5.2c-2.5-.8-6-.8-8 .8zM12 6v13.6"/></svg>الكتب<span class="n" id="nBook"></span></button>
+  <button class="nav" data-f="medal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5C5.5 16 3.5 12.3 4.4 9c.9-3.3 5-4.2 7.6-1 2.6-3.2 6.7-2.3 7.6 1 .9 3.3-1.1 7-7.6 11.5z"/></svg>الميداليات<span class="n" id="nMedal"></span></button>
+  <div class="foot">المشاريع محفوظة في هذا المتصفح</div>
+</aside>
+<main>
+  <h1 id="hello">أهلاً لمى<small>ابدئي تصميم جديد، أو كمّلي على شي من شغلك</small></h1>
+  <section class="quick">
+    <button class="tile" data-go="masarat.html?new=1"><div class="art ab"><svg viewBox="0 0 24 24" fill="none" stroke="#cfe6f3" stroke-width="1.4"><path d="M12 6c-2-1.6-5.5-1.6-8-.8v13.6c2.5-.8 6-.8 8 .8 2-1.6 5.5-1.6 8-.8V5.2c-2.5-.8-6-.8-8 .8zM12 6v13.6"/></svg></div><div class="tx"><b>كتاب جديد</b><small>غلاف بالمسارات · ثلاثي وثنائي</small></div></button>
+    <button class="tile" data-go="medal/"><div class="art am"><svg viewBox="0 0 24 24" fill="none" stroke="#f5d3da" stroke-width="1.4"><path d="M12 20.5C5.5 16 3.5 12.3 4.4 9c.9-3.3 5-4.2 7.6-1 2.6-3.2 6.7-2.3 7.6 1 .9 3.3-1.1 7-7.6 11.5z"/><circle cx="12" cy="3" r="1.4"/></svg></div><div class="tx"><b>ميدالية جديدة</b><small>ميدالية البلد الأمين · جلد ومعادن</small></div></button>
+    <button class="tile" data-go="masarat.html"><div class="art ao"><svg viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="1.4"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/></svg></div><div class="tx"><b>آخر كتاب مفتوح</b><small>يفتح المولّد على شغلك الحالي</small></div></button>
+    <button class="tile" data-go="medal/?studio=1"><div class="art ao"><svg viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="1.4"><path d="M12 3 3 8l9 5 9-5zM3 16l9 5 9-5M3 12l9 5 9-5"/></svg></div><div class="tx"><b>استوديو الميدالية</b><small>المجسم التفاعلي مباشرة</small></div></button>
+  </section>
+  <div class="bar"><h2>الأخيرة</h2>
+    <div class="seg" id="seg"><button data-f="all" class="on">الكل</button><button data-f="book">الكتب</button><button data-f="medal">الميداليات</button></div>
+    <input class="search" id="q" type="search" placeholder="بحث بالاسم…" aria-label="بحث في المشاريع">
+    <div class="view"><button id="vGrid" class="on" title="شبكة"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg></button><button id="vList" title="قائمة"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="3" rx="1"/><rect x="3" y="10.5" width="18" height="3" rx="1"/><rect x="3" y="17" width="18" height="3" rx="1"/></svg></button></div>
+  </div>
+  <div class="files" id="files"></div>
+</main>
+<script>
+// «مشاريعي»: the IndexedDB the two generators save into (same site, same browser)
+const DB = 'mawalid', ST = 'projects';
+const open = () => new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(ST)) q.result.createObjectStore(ST, { keyPath: 'id' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const tx = async (mode, fn) => { const d = await open(); return new Promise(r => { const t = d.transaction(ST, mode), o = fn(t.objectStore(ST)); t.oncomplete = () => r(o && 'result' in o ? o.result : o); t.onerror = () => r(null); }); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const when = t => { const d = new Date(t), m = (Date.now() - t) / 6e4; if (m < 1) return 'الحين'; if (m < 60) return `قبل ${Math.round(m)} دقيقة`; if (m < 1440) return `قبل ${Math.round(m / 60)} ساعة`; return d.toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); };
+const url = p => (p.kind === 'book' ? 'masarat.html' : 'medal/') + '?project=' + encodeURIComponent(p.id);
+const ICON = { book: '<path d="M12 6c-2-1.6-5.5-1.6-8-.8v13.6c2.5-.8 6-.8 8 .8 2-1.6 5.5-1.6 8-.8V5.2c-2.5-.8-6-.8-8 .8zM12 6v13.6"/>', medal: '<path d="M12 20.5C5.5 16 3.5 12.3 4.4 9c.9-3.3 5-4.2 7.6-1 2.6-3.2 6.7-2.3 7.6 1 .9 3.3-1.1 7-7.6 11.5z"/>' };
+const KIND = { book: 'كتاب', medal: 'ميدالية' };
+let PS = [], F = 'all', VIEW = localStorage.getItem('mawalid-view') || 'grid';
+const ico = k => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.4">${ICON[k]}</svg>`;
+function draw() {
+  const q = document.getElementById('q').value.trim(), ps = PS.filter(p => (F === 'all' || p.kind === F) && (!q || p.name.includes(q)));
+  document.getElementById('nAll').textContent = PS.length || ''; document.getElementById('nBook').textContent = PS.filter(p => p.kind === 'book').length || ''; document.getElementById('nMedal').textContent = PS.filter(p => p.kind === 'medal').length || '';
+  document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === F));
+  document.getElementById('vGrid').classList.toggle('on', VIEW === 'grid'); document.getElementById('vList').classList.toggle('on', VIEW === 'list');
+  const box = document.getElementById('files');
+  if (!ps.length) { box.innerHTML = `<div class="empty">${PS.length ? 'ما فيه شي يطابق البحث' : 'ما فيه مشاريع محفوظة بعد.<br>في مولّد الكتب: File › حفظ في «مشاريعي» (Ctrl+S) · في الميدالية: لوح «المشروع» › حفظ المشروع'}</div>`; return; }
+  box.innerHTML = VIEW === 'grid'
+    ? `<div class="grid">${ps.map(p => `<div class="card" tabindex="0" data-id="${esc(p.id)}"><div class="t" style="${p.thumb ? `background-image:url(${p.thumb})` : ''}">${p.thumb ? '' : ico(p.kind)}<span class="k">${KIND[p.kind]}</span></div><div class="m"><div><b title="${esc(p.name)}">${esc(p.name)}</b><small>${when(p.updated)}</small></div><button class="more" data-more title="خيارات">⋯</button></div></div>`).join('')}</div>`
+    : `<div class="list"><div class="row head"><span></span><span>الاسم</span><span>النوع</span><span>آخر تعديل</span><span></span></div>${ps.map(p => `<div class="row" tabindex="0" data-id="${esc(p.id)}"><div class="t" style="${p.thumb ? `background-image:url(${p.thumb})` : ''}"></div><b>${esc(p.name)}</b><span>${KIND[p.kind]}</span><span>${when(p.updated)}</span><button class="more" data-more title="خيارات">⋯</button></div>`).join('')}</div>`;
+  box.querySelectorAll('[data-id]').forEach(c => { const p = PS.find(x => x.id === c.dataset.id);
+    c.onclick = e => { if (e.target.closest('[data-more]')) return menu(e, p); location.href = url(p); };
+    c.onkeydown = e => { if (e.key === 'Enter') location.href = url(p); }; });
+}
+function menu(e, p) {
+  document.querySelector('.pop')?.remove(); const m = document.createElement('div'); m.className = 'pop';
+  m.innerHTML = `<button data-a="open">فتح</button><button data-a="ren">إعادة تسمية</button><button data-a="dup">تكرار</button><button class="del" data-a="del">حذف</button>`;
+  document.body.appendChild(m); const r = e.target.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 8, r.bottom + 4) + 'px'; m.style.left = Math.max(8, r.left - m.offsetWidth + r.width) + 'px';
+  const close = () => { m.remove(); removeEventListener('pointerdown', out, true); }, out = ev => { if (!m.contains(ev.target)) close(); }; setTimeout(() => addEventListener('pointerdown', out, true));
+  m.onclick = async ev => { const a = ev.target.dataset.a; if (!a) return;
+    if (a === 'open') location.href = url(p);
+    if (a === 'ren') { close(); const row = document.querySelector(`[data-id="${CSS.escape(p.id)}"] b`); const i = document.createElement('input'); i.value = p.name; i.className = 'search'; i.style.width = '100%'; row.replaceWith(i); i.select(); i.focus();
+      const done = async ok => { if (ok && i.value.trim()) { p.name = i.value.trim(); await tx('readwrite', s => s.put(p)); } load(); }; i.onkeydown = k => { if (k.key === 'Enter') done(true); if (k.key === 'Escape') done(false); }; i.onblur = () => done(true); i.onclick = k => k.stopPropagation(); return; }
+    if (a === 'dup') { const c = Object.assign({}, p, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: p.name + ' (نسخة)', updated: Date.now() }); await tx('readwrite', s => s.put(c)); }
+    if (a === 'del') { if (ev.target.dataset.sure) await tx('readwrite', s => s.delete(p.id)); else { ev.target.dataset.sure = 1; ev.target.textContent = 'متأكدة؟ اضغطي مرة ثانية'; return; } }
+    close(); load(); };
+}
+async function load() { try { PS = (await tx('readonly', s => s.getAll())) || []; } catch (e) { PS = []; } PS.sort((a, b) => b.updated - a.updated); draw(); }
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.href = b.dataset.go);
+document.getElementById('newBook').onclick = () => location.href = 'masarat.html?new=1';
+document.getElementById('q').oninput = draw;
+document.getElementById('vGrid').onclick = () => { VIEW = 'grid'; localStorage.setItem('mawalid-view', VIEW); draw(); };
+document.getElementById('vList').onclick = () => { VIEW = 'list'; localStorage.setItem('mawalid-view', VIEW); draw(); };
+load(); addEventListener('pageshow', load);
+</script>
+</body>
+</html>
