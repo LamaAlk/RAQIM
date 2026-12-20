@@ -1927,7 +1927,7 @@ function rebuild() {
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const VA = !ST.web?.on && !ST.bake?.on ? vecAdapt() : null;   /* «تقليل بالفيكتور»: the finest grid allowed, thinned inside the vector shapes */
-  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resCap = Math.sqrt(8.4 * bw * bh / MAX_TRIS), resEff = VA ? Math.max(0.12, resCap) : Math.max(ST.res, resCap);   // never past a million triangles
+  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resCap = Math.sqrt(8.4 * bw * bh / MAX_TRIS), resEff = Math.max(ST.res, resCap);   /* the vector thinning starts from the grid of «عدد البوليقونات» */   // never past a million triangles
   try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: VA ? VA.tol : ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: VA ? VA.at : foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
