@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المولّدات | الكتب والميداليات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F3EF;--ink:#1C1917;--mut:#78716C;--card:#fff;--soft:#ECE8E0;--acc:#9E5A68;--book:#2e4a5a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:baseline;gap:14px;padding:22px 36px 6px}
+header h1{margin:0;font:700 30px/1.2 Amiri,serif}
+header p{margin:0;color:var(--mut);font-size:13px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:14px 36px 26px}
+.gen{background:var(--card);border-radius:22px;box-shadow:0 1px 2px #0000000d,0 10px 30px #1c19170f;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.hero{position:relative;display:flex;align-items:flex-end;gap:16px;padding:22px 24px;min-height:170px;color:#fff;text-decoration:none;overflow:hidden;cursor:pointer}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,#0008,#0000 70%)}
+.hero>*{position:relative;z-index:1}
+.hero h2{margin:0;font:700 32px/1.1 Amiri,serif}
+.hero p{margin:4px 0 0;font-size:12.5px;opacity:.9}
+.hero .go{margin-inline-start:auto;background:#ffffffe6;color:var(--ink);border-radius:12px;padding:9px 16px;font:600 13px 'IBM Plex Sans Arabic';white-space:nowrap}
+.hero:hover .go{background:#fff}
+.hb{background:radial-gradient(120% 120% at 80% 0%,#5d7f90 0,#2e4a5a 45%,#1d2d36 100%)}
+.hm{background:radial-gradient(120% 120% at 80% 0%,#d59aa5 0,#9E5A68 45%,#5e2f3a 100%)}
+.hero svg{position:absolute;inset-inline-end:18px;top:14px;width:120px;height:120px;opacity:.22;z-index:0}
+.list{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-content:start}
+.lh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--mut);padding:2px 4px}
+.p{background:var(--bg);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.p:hover{transform:translateY(-2px);box-shadow:0 8px 20px #1c191714}
+.p .t{aspect-ratio:4/3;background:#e4dfd5 center/cover no-repeat;display:grid;place-items:center;color:#a8a29e;font-size:28px}
+.p .m{padding:7px 9px 8px;display:flex;flex-direction:column;gap:1px}
+.p b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p small{font-size:10.5px;color:var(--mut)}
+.p .row{display:flex;gap:4px;margin-top:5px}
+.p button{flex:1;border:0;border-radius:8px;padding:4px 0;font:500 11px 'IBM Plex Sans Arabic';cursor:pointer;background:var(--soft);color:var(--ink)}
+.p button.del{flex:0 0 30px;color:#a33}
+.p button:hover{background:#e2ddd3}
+.empty{grid-column:1/-1;color:var(--mut);font-size:12.5px;padding:18px 6px;line-height:1.8}
+@media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>المولّدات</h1><p>اختاري وش تبين تصممين، أو كمّلي على مشروع محفوظ</p></header>
+<main>
+  <section class="gen">
+    <a class="hero hb" href="masarat.html" data-new="book">
+      <svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 22c-10-8-26-8-36-4v62c10-4 26-4 36 4 10-8 26-8 36-4V18c-10-4-26-4-36 4z"/><path d="M50 22v62"/></svg>
+      <div><h2>الكتب</h2><p>أغلفة بالمسارات · تضاريس وطيّات · ثنائي وثلاثي الأبعاد</p></div>
+      <span class="go">كتاب جديد ←</span>
+    </a>
+    <div class="list" id="lbook"></div>
+  </section>
+  <section class="gen">
+    <a class="hero hm" href="medal/" data-new="medal">
+      <svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="3"><path d="M50 86C22 66 14 50 18 36c4-14 22-18 32-4 10-14 28-10 32 4 4 14-4 30-32 50z"/><circle cx="50" cy="12" r="6"/><path d="M50 18v14"/></svg>
+      <div><h2>الميداليات</h2><p>ميدالية البلد الأمين · جلد ومعادن · من صورة لمجسم</p></div>
+      <span class="go">ميدالية جديدة ←</span>
+    </a>
+    <div class="list" id="lmedal"></div>
+  </section>
+</main>
+<script>
+// «مشاريعي»: the same IndexedDB the two generators save into
+const DB = 'mawalid', ST = 'projects';
+const open = () => new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(ST)) q.result.createObjectStore(ST, { keyPath: 'id' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const all = async () => { const d = await open(); return new Promise(r => { const q = d.transaction(ST).objectStore(ST).getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); };
+const del = async id => { const d = await open(); return new Promise(r => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).delete(id); t.oncomplete = r; t.onerror = r; }); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const when = t => { const d = new Date(t); return d.toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long' }) + ' · ' + d.toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }); };
+const url = p => (p.kind === 'book' ? 'masarat.html' : 'medal/') + '?project=' + encodeURIComponent(p.id);
+async function draw() {
+  let ps = []; try { ps = await all(); } catch (e) {}
+  ps.sort((a, b) => b.updated - a.updated);
+  for (const [k, el, icon] of [['book', '#lbook', '📖'], ['medal', '#lmedal', '♡']]) {
+    const mine = ps.filter(p => p.kind === k), box = document.querySelector(el);
+    box.innerHTML = `<div class="lh">مشاريعي <span>(${mine.length})</span></div>` + (mine.length ? mine.map(p => `<div class="p" data-open="${esc(p.id)}" data-kind="${k}">
+      <div class="t" style="${p.thumb ? `background-image:url(${p.thumb})` : ''}">${p.thumb ? '' : icon}</div>
+      <div class="m"><b title="${esc(p.name)}">${esc(p.name)}</b><small>${when(p.updated)}</small>
+      <div class="row"><button data-o>فتح</button><button class="del" data-d title="حذف المشروع">🗑</button></div></div></div>`).join('')
+      : `<div class="empty">ما فيه مشاريع محفوظة بعد. افتحي ${k === 'book' ? '«كتاب جديد»' : '«ميدالية جديدة»'}، وإذا خلصتي احفظي من ${k === 'book' ? 'قائمة File › حفظ في «مشاريعي»' : 'لوح «المشروع» › حفظ المشروع'}، ويطلع هنا ترجعين له متى ما بغيتي.</div>`);
+  }
+  document.querySelectorAll('[data-open]').forEach(c => {
+    const p = ps.find(x => x.id === c.dataset.open);
+    c.onclick = e => { if (e.target.closest('[data-d]')) return; location.href = url(p); };
+    const d = c.querySelector('[data-d]');
+    d.onclick = async e => { e.stopPropagation(); if (d.dataset.sure) { await del(p.id); draw(); } else { d.dataset.sure = 1; d.textContent = 'متأكدة؟'; d.style.flex = '0 0 64px'; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = '🗑'; d.style.flex = ''; } }, 3000); } };
+  });
+}
+// a new book starts clean in the generator (its own «جديد»), a new medal opens the studio as it ships
+document.querySelector('[data-new=book]').addEventListener('click', e => { e.preventDefault(); location.href = 'masarat.html?new=1'; });
+draw(); addEventListener('pageshow', draw);
+</script>
+</body>
+</html>

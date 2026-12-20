@@ -1,0 +1,30 @@
+# temporary: builds the medal app on the «mawalid» branch and checks it in a real browser (results in the log). Removed before publishing.
+name: mawalid check
+on:
+  push:
+    branches: ["mawalid"]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: oven-sh/setup-bun@v2
+      - name: Type-check the medal app
+        run: cd apps/medal && bun install && npx tsc --noEmit
+      - name: Build like the deploy does
+        run: |
+          mkdir -p site/RAQIM/sahifa/mas6or
+          cp public/sahifa/mas6or/mawalid.html site/RAQIM/sahifa/mas6or/
+          cd apps/medal
+          grep -rlZ -e "'/assets/aistudio/" -e "'/src/assets/" src | xargs -0 -r sed -i -e "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#g" -e "s#'/src/assets/#import.meta.env.BASE_URL + 'src/assets/#g"
+          npx vite build --base=/RAQIM/sahifa/mas6or/medal/ --outDir ../../site/RAQIM/sahifa/mas6or/medal --emptyOutDir
+          mkdir -p ../../site/RAQIM/sahifa/mas6or/medal/src && cp -r src/assets ../../site/RAQIM/sahifa/mas6or/medal/src/
+          ls -la ../../site/RAQIM/sahifa/mas6or/medal ../../site/RAQIM/sahifa/mas6or/medal/assets | head -30
+      - name: Browser check
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          node scripts/mawalid-check.mjs
