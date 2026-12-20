@@ -1,6 +1,44 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script>
+/* «مشاريعي»: opening a saved book (?project=…) or a fresh one (?new=1) from the start screen happens here, before the generator reads
+   its state: the files and settings are swapped in the browser's storage, then the page reloads clean. The generator waits meanwhile. */
+(function () {
+  var q = new URLSearchParams(location.search), id = q.get('project'), fresh = q.has('new');
+  if (!id && !fresh) return;
+  window.__MW_HOLD = new Promise(function () {});
+  document.documentElement.style.visibility = 'hidden';
+  function op(name, ver, up) { return new Promise(function (res, rej) { var r = indexedDB.open(name, ver); r.onupgradeneeded = function () { up(r.result); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function tx(db, st, mode, fn) { return new Promise(function (res) { var t = db.transaction(st, mode), out = fn(t.objectStore(st)); t.oncomplete = function () { res(out && 'result' in out ? out.result : out); }; t.onerror = function () { res(null); }; }); }
+  var mw = function () { return op('mawalid', 1, function (d) { if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); }); };
+  var kf = function () { return op('kitab-files', 1, function (d) { d.createObjectStore('f'); }); };
+  var lsKeys = function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('kitab-') === 0 && k !== 'kitab-project'; }); };
+  async function snap() { var ls = {}; lsKeys().forEach(function (k) { ls[k] = localStorage.getItem(k); }); var d = await kf(), keys = await tx(d, 'f', 'readonly', function (s) { return s.getAllKeys(); }), vals = await tx(d, 'f', 'readonly', function (s) { return s.getAll(); }); return { ls: ls, files: (keys || []).map(function (k, i) { return [k, vals[i]]; }) }; }
+  async function go() {
+    var db = await mw();
+    if (fresh) {   // the open work is kept first as a draft in «مشاريعي», unless it is exactly a saved project
+      var cur = await snap(), ptr = null; try { ptr = JSON.parse(localStorage.getItem('kitab-project') || 'null'); } catch (e) {}
+      var saved = ptr && await tx(db, 'projects', 'readonly', function (s) { return s.get(ptr.id); });
+      var same = saved && saved.data && saved.data.ls && saved.data.ls['kitab-paths-v1'] === cur.ls['kitab-paths-v1'];
+      if (cur.ls['kitab-paths-v1'] && !same) await tx(db, 'projects', 'readwrite', function (s) { s.put({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), kind: 'book', name: 'مسودة ' + new Date().toLocaleString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), updated: Date.now(), thumb: null, data: cur }); });
+      lsKeys().forEach(function (k) { if (k !== 'kitab-mode') localStorage.removeItem(k); }); localStorage.removeItem('kitab-project');
+      var d0 = await kf(); await tx(d0, 'f', 'readwrite', function (s) { s.clear(); });
+    } else {
+      var p = await tx(db, 'projects', 'readonly', function (s) { return s.get(id); });
+      if (p && p.kind === 'book' && p.data) {
+        lsKeys().forEach(function (k) { localStorage.removeItem(k); });
+        Object.keys(p.data.ls || {}).forEach(function (k) { localStorage.setItem(k, p.data.ls[k]); });
+        var d1 = await kf(); await tx(d1, 'f', 'readwrite', function (s) { s.clear(); (p.data.files || []).forEach(function (e) { s.put(e[1], e[0]); }); });
+        localStorage.setItem('kitab-project', JSON.stringify({ id: p.id, name: p.name }));
+      }
+    }
+    Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('kitab-') === 0) sessionStorage.removeItem(k); });   /* the steps back belong to the old work */
+    location.replace(location.pathname + location.hash);
+  }
+  go().catch(function () { location.replace(location.pathname + location.hash); });
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مولّد الأغلفة بالمسارات</title>
@@ -1512,6 +1550,7 @@ function cornerize(V, type, r, chamfer) {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+if (window.__MW_HOLD) await window.__MW_HOLD;   /* a saved project is being swapped in: the page reloads, so nothing runs */
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -7069,6 +7108,68 @@ function mvInit() {
   new ResizeObserver(() => { if (MV.on && mvKind() === 'css' && MV.fb) { const t = MV.t; mvBuildCSS(); MV.t = t; mvApply(true); } }).observe($('#mvStage'));
 }
 mvInit();
+
+
+// ══ «مشاريعي»: save the whole book (settings + its pictures) into the site's shared store, so the start screen lists it and it opens again
+//    to keep editing; plus the way back to the start screen. Opening happens in the page head (shell.html), before anything runs. ══
+const MWP = { db: null };
+const mwOpen = () => MWP.db || (MWP.db = new Promise((res, rej) => { const q = indexedDB.open('mawalid', 1); q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains('projects')) q.result.createObjectStore('projects', { keyPath: 'id' }); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+const mwTx = async (mode, fn) => { const d = await mwOpen(); return new Promise(r => { const t = d.transaction('projects', mode), o = fn(t.objectStore('projects')); t.oncomplete = () => r(o && 'result' in o ? o.result : o); t.onerror = () => r(null); }); };
+const ON_SITE = /\/sahifa\/mas6or\//.test(location.pathname) && /github\.io$/.test(location.hostname);
+const START_URL = ON_SITE ? 'mawalid.html' : 'https://lamaalk.github.io/RAQIM/sahifa/mas6or/mawalid.html';
+const mwCur = () => { try { return JSON.parse(localStorage.getItem('kitab-project') || 'null'); } catch (e) { return null; } };
+async function mwSnapshot() {
+  try { localStorage.setItem('kitab-paths-v1', JSON.stringify(ST)); } catch (e) {}
+  try { if (ZN.srcURL) await idbSet('ornament', JSON.stringify(zProject())); } catch (e) {}
+  const ls = {}; for (const k of Object.keys(localStorage)) if (k.startsWith('kitab-') && k !== 'kitab-project') ls[k] = localStorage.getItem(k);
+  const d = await idb(), get = m => new Promise(r => { const q = d.transaction('f').objectStore('f')[m](); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); });
+  const keys = await get('getAllKeys'), vals = await get('getAll');
+  return { ls, files: keys.map((k, i) => [k, vals[i]]) };
+}
+async function mwThumb() {
+  try {
+    if (!F2.on && renderer.domElement.width > 8) { renderer.render(scene, camera); const c = renderer.domElement, t = document.createElement('canvas'), k = 320 / Math.max(c.width, c.height); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.82); }
+    if (F2.on) { const { svg, bb } = await f2Export(true), u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image(); im.src = u; await im.decode(); const k = 320 / Math.max(bb[2] - bb[0], bb[3] - bb[1]), t = document.createElement('canvas'); t.width = Math.round((bb[2] - bb[0]) * k); t.height = Math.round((bb[3] - bb[1]) * k); const g = t.getContext('2d'); g.fillStyle = '#5b5b5b'; g.fillRect(0, 0, t.width, t.height); g.drawImage(im, 0, 0, t.width, t.height); URL.revokeObjectURL(u); return t.toDataURL('image/jpeg', 0.82); }
+  } catch (e) {} return null;
+}
+async function mwSave(asNew, name) {
+  const cur = mwCur(), id = asNew || !cur ? Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : cur.id, nm = (name || cur?.name || 'كتاب').trim() || 'كتاب';
+  $('#stat').textContent = 'أحفظ المشروع…';
+  const data = await mwSnapshot(), thumb = await mwThumb();
+  await mwTx('readwrite', s => s.put({ id, kind: 'book', name: nm, updated: Date.now(), thumb, data }));
+  localStorage.setItem('kitab-project', JSON.stringify({ id, name: nm })); mwBadge();
+  $('#stat').textContent = asNew || !cur ? `انحفظ «${nm}» في مشاريعي` : `انحفظت التعديلات في «${nm}»`;
+}
+function mwAsk(title, value, ok) {   // a small name box (no browser dialogs)
+  const w = document.createElement('div'); w.className = 'mwAsk';
+  w.innerHTML = `<div><b>${title}</b><input type="text" value="${esc(value)}" aria-label="اسم المشروع"><span><button class="b" data-ok>حفظ</button><button class="b" data-no>إلغاء</button></span></div>`;
+  document.body.appendChild(w); const i = w.querySelector('input'); i.select(); i.focus();
+  const done = v => { w.remove(); if (v != null) ok(v); };
+  w.querySelector('[data-ok]').onclick = () => done(i.value); w.querySelector('[data-no]').onclick = () => done(null);
+  i.onkeydown = e => { if (e.key === 'Enter') done(i.value); if (e.key === 'Escape') done(null); }; w.onclick = e => { if (e.target === w) done(null); };
+}
+function mwBadge() { const c = mwCur(), b = $('#mwName'); if (b) { b.textContent = c ? c.name : 'غير محفوظ'; b.title = c ? 'المشروع المفتوح من «مشاريعي»' : 'هذا العمل ما انحفظ في «مشاريعي» بعد'; } }
+function mwMount() {
+  const st = document.createElement('style'); st.textContent = `
+#mwHome{display:flex;align-items:center;gap:6px;margin-inline-end:6px;align-self:stretch}
+#mwHome a{display:flex;align-items:center;gap:4px;background:var(--pn2);color:#eee;text-decoration:none;font-size:11px;font-weight:600;padding:3px 10px;border-radius:9px 9px 0 0}
+#mwHome a:hover{background:#3a3a3a}#mwName{font-size:10px;color:var(--mut);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center}
+.mwAsk{position:fixed;inset:0;z-index:90;background:#0007;display:grid;place-items:center}
+.mwAsk>div{background:#262626;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:300px;box-shadow:0 10px 40px #000a}
+.mwAsk input{background:#1a1a1a;color:#fff;border:0;border-radius:8px;padding:8px;font:13px inherit}.mwAsk span{display:flex;gap:6px;justify-content:flex-end}`;
+  document.head.appendChild(st);
+  const h = document.createElement('div'); h.id = 'mwHome';
+  h.innerHTML = `<a href="${START_URL}" ${ON_SITE ? '' : 'target="_blank" rel="noopener"'} title="شاشة البداية: الكتب والميداليات ومشاريعك"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>المولّدات</a><span id="mwName"></span>`;
+  $('.topbar').prepend(h); mwBadge();
+  const menu = $('#fileMenu'), first = menu.querySelector('[data-act=save]');
+  const add = (txt, fn, title) => { const b = document.createElement('button'); b.textContent = txt; if (title) b.title = title; b.onclick = () => { menu.hidden = true; $('#fileBtn').setAttribute('aria-expanded', 'false'); fn(); }; first.before(b); return b; };
+  add('حفظ في «مشاريعي»', () => { const c = mwCur(); c ? mwSave(false) : mwAsk('اسم المشروع', `كتاب ${new Date().toLocaleDateString('ar-SA-u-nu-latn')}`, v => mwSave(true, v)); }, 'يحفظ الكتاب كامل (الإعدادات والصور) ويطلع في شاشة البداية · Ctrl+S');
+  add('حفظ كمشروع جديد…', () => mwAsk('اسم النسخة الجديدة', (mwCur()?.name || 'كتاب') + ' (نسخة)', v => mwSave(true, v)));
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); const c = mwCur(); c ? mwSave(false) : mwAsk('اسم المشروع', `كتاب ${new Date().toLocaleDateString('ar-SA-u-nu-latn')}`, v => mwSave(true, v)); } });
+  // «جديد» and «إعادة كل شيء للصفر» start a new piece of work: it no longer is the saved project
+  $('#hReset').addEventListener('click', () => { if ($('#hReset').textContent.includes('متأكدة')) localStorage.removeItem('kitab-project'); }, true);
+}
+mwMount();
 
 </script>
 </body>
