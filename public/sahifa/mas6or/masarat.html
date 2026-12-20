@@ -35,9 +35,9 @@
       }
     }
     Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('kitab-') === 0) sessionStorage.removeItem(k); });   /* the steps back belong to the old work */
-    location.replace(location.pathname + location.hash);
+    location.replace(location.pathname + (q.has('embed') ? '?embed=1' : '') + location.hash);
   }
-  go().catch(function () { location.replace(location.pathname + location.hash); });
+  go().catch(function () { location.replace(location.pathname + (q.has('embed') ? '?embed=1' : '') + location.hash); });
 })();
 </script>
 <meta charset="utf-8">
@@ -7285,6 +7285,39 @@ function vecMount() {
 }
 vecMount();
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); VEC.fill?.(); return out; }; }
+
+
+// ══ inside «استديو الكتب»: when this generator is opened in the studio's window (same site, ?embed=1), a small bar sends the book back —
+//    it is kept in «مشاريعي» (so the studio can bring it back here for editing) and handed over as a GLB the studio adds as a pattern ══
+const EMBED = window.parent !== window && new URLSearchParams(location.search).has('embed');
+async function embedSend() {
+  const btn = $('#embSend'), msg = $('#embMsg'), withP = $('#embPaper').checked; btn.disabled = true;
+  try {
+    if (F2.on) { msg.textContent = 'أبني المجسم…'; f2Mode(false); await new Promise(r => setTimeout(r, 400)); }
+    msg.textContent = 'أحفظ في «مشاريعي»…';
+    const cur = mwCur(); if (cur) await mwSave(false); else await mwSave(true, `كتاب ${new Date().toLocaleDateString('ar-SA-u-nu-latn')}`);
+    msg.textContent = 'أجهّز المجسم…';
+    const make = async () => { const root = new THREE.Group(); root.name = 'kitab'; root.rotation.x = -Math.PI / 2; root.scale.setScalar(MM);
+      root.add(rigCover().rig); if (withP) { const P = rigPaper(); if (P) root.add(P.rig); } root.updateMatrixWorld(true);
+      return new GLTFExporter().parseAsync(root, { binary: true }); };
+    const glb = withP ? await (async () => { PAPER_EXPORT = true; buildPaper(); try { return await make(); } finally { PAPER_EXPORT = false; buildPaper(); } })() : await make();
+    const p = mwCur(), thumb = await mwThumb();
+    window.parent.postMessage({ type: 'kitab-to-studio', name: p?.name || 'كتاب', projectId: p?.id || null, thumb, glb }, location.origin, [glb]);
+    msg.textContent = 'انرسل ✓';
+  } catch (e) { msg.textContent = 'تعذّر الإرسال: ' + (e?.message || e); }
+  finally { btn.disabled = false; }
+}
+if (EMBED) {
+  const st = document.createElement('style'); st.textContent = `#mwHome a{display:none}
+#embBar{position:fixed;z-index:70;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;background:#7D3F4B;color:#fff;border-radius:12px;padding:7px 10px;box-shadow:0 8px 28px #000a;font-size:11px}
+#embBar button{background:#fff;color:#1C1917;border:0;border-radius:8px;padding:6px 12px;font:700 12px inherit;cursor:pointer}#embBar button:disabled{opacity:.6}
+#embBar label{display:flex;align-items:center;gap:4px;cursor:pointer}#embMsg{opacity:.9;min-width:0}`;
+  document.head.appendChild(st);
+  const b = document.createElement('div'); b.id = 'embBar';
+  b.innerHTML = `<button id="embSend" title="يحفظ الكتاب في «مشاريعي» ويضيفه نمطاً في استديو الكتب">إرسال لاستديو الكتب ←</button><label><input type="checkbox" id="embPaper"> مع الورق</label><span id="embMsg"></span>`;
+  document.body.appendChild(b); $('#embSend').onclick = embedSend;
+  window.parent.postMessage({ type: 'kitab-ready' }, location.origin);
+}
 
 </script>
 </body>
