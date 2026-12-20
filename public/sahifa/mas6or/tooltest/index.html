@@ -1926,8 +1926,9 @@ function rebuild() {
   const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
-  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resEff = Math.max(ST.res, Math.sqrt(8.4 * bw * bh / MAX_TRIS));   // never past a million triangles
-  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
+  const VA = !ST.web?.on && !ST.bake?.on ? vecAdapt() : null;   /* «تقليل بالفيكتور»: the finest grid allowed, thinned inside the vector shapes */
+  const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resCap = Math.sqrt(8.4 * bw * bh / MAX_TRIS), resEff = VA ? Math.max(0.12, resCap) : Math.max(ST.res, resCap);   // never past a million triangles
+  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: VA ? VA.tol : ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: VA ? VA.at : foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0; SMART_LAST = SM;
@@ -1940,7 +1941,7 @@ function rebuild() {
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
   foldLift(coverG.children); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
-  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.adapt ? ' · مختصرة بلا فقد' : '');
+  $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.vec?.on ? ' · مقلّلة بالفيكتور' : ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
   $('#busy').hidden = true; if (firstFit) { fit(); firstFit = false; }
   drawDie(); drawFlex(); drawRelief(); drawPaperPanels();
@@ -7171,6 +7172,115 @@ function mwMount() {
   $('#hReset').addEventListener('click', () => { if ($('#hReset').textContent.includes('متأكدة')) localStorage.removeItem('kitab-project'); }, true);
 }
 mwMount();
+
+
+// ══ «تقليل بالفيكتور»: the cover is built at the finest grid the tool allows, then thinned — but the thinning follows a vector layer
+//    traced from the relief picture: the outlines of its shapes (iso-lines between posterized levels, simplified) keep their full density
+//    in a guard band, and inside each shape the triangles merge freely within «تسامح المناطق». ══
+var VEC = { key: '', F: null, info: '' };
+const VEC_DEF = () => ({ on: false, levels: 6, guard: 0.6, tol: 0.15, smooth: 1 });
+const vecS = () => (ST.vec = Object.assign(VEC_DEF(), ST.vec || {}));
+
+// the height of one face on a grid → posterized iso-lines → polylines (simplified) + a summed band mask for fast box tests
+function vecFace(rf, front, b, st, V) {
+  const W = Math.ceil((b[2] - b[0]) / st) + 1, H = Math.ceil((b[3] - b[1]) / st) + 1, h = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) h[j * W + i] = rf(b[0] + i * st, b[1] + j * st, front);
+  const g = V.smooth > 0 ? boxBlur(h, W, H, Math.max(1, Math.round(V.smooth))) : h;
+  let lo = Infinity, hi = -Infinity; for (const v of g) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const segs = [];
+  if (hi - lo > 1e-4) for (let k = 1; k < V.levels; k++) {   // marching squares at each level boundary
+    const t = lo + (hi - lo) * k / V.levels, at = (a, c) => (t - a) / (c - a);
+    for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+      const a = g[j * W + i], c = g[j * W + i + 1], d = g[(j + 1) * W + i + 1], e = g[(j + 1) * W + i];
+      const m = (a > t) | (c > t) << 1 | (d > t) << 2 | (e > t) << 3; if (m === 0 || m === 15) continue;
+      const P = { b: [i + at(a, c), j], r: [i + 1, j + at(c, d)], t: [i + at(e, d), j + 1], l: [i, j + at(a, e)] };
+      const E = [[], [['l', 'b']], [['b', 'r']], [['l', 'r']], [['r', 't']], [['l', 'b'], ['r', 't']], [['b', 't']], [['l', 't']], [['t', 'l']], [['t', 'b']], [['b', 'r'], ['t', 'l']], [['t', 'r']], [['r', 'l']], [['r', 'b']], [['b', 'l']], []][m];
+      for (const [p, q] of E) segs.push([P[p][0], P[p][1], P[q][0], P[q][1]]);
+    }
+  }
+  // band mask: every cell a segment passes through, grown by the guard
+  const M = new Uint8Array(W * H), gr = Math.max(0, Math.round(V.guard / st));
+  for (const [x1, y1, x2, y2] of segs) { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2)); for (let s = 0; s <= n; s++) { const x = Math.round(x1 + (x2 - x1) * s / n), y = Math.round(y1 + (y2 - y1) * s / n); M[y * W + x] = 1; } }
+  if (gr > 0) { const T = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (M[j * W + i]) for (let dj = -gr; dj <= gr; dj++) { const y = j + dj; if (y < 0 || y >= H) continue; for (let di = -gr; di <= gr; di++) { const x = i + di; if (x >= 0 && x < W && di * di + dj * dj <= gr * gr) T[y * W + x] = 1; } } M.set(T); }
+  const S = new Int32Array((W + 1) * (H + 1));
+  for (let j = 0; j < H; j++) { let row = 0; for (let i = 0; i < W; i++) { row += M[j * W + i]; S[(j + 1) * (W + 1) + i + 1] = S[j * (W + 1) + i + 1] + row; } }
+  return { W, H, st, b, segs, S, g, lo, hi, lines: vecJoin(segs).map(l => vecRDP(l, 0.3 / st)) };
+}
+function vecJoin(segs) {   // segments → polylines by meeting ends
+  const key = (x, y) => Math.round(x * 64) + ',' + Math.round(y * 64), ends = new Map(), used = new Uint8Array(segs.length), out = [];
+  segs.forEach((s, i) => { for (const k of [key(s[0], s[1]), key(s[2], s[3])]) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); } });
+  for (let i = 0; i < segs.length; i++) { if (used[i]) continue; used[i] = 1; const L = [[segs[i][0], segs[i][1]], [segs[i][2], segs[i][3]]];
+    for (const dir of [1, 0]) { for (;;) { const p = dir ? L[L.length - 1] : L[0], cand = (ends.get(key(p[0], p[1])) || []).find(j => !used[j]); if (cand == null) break; used[cand] = 1; const s = segs[cand], a = [s[0], s[1]], c = [s[2], s[3]], nx = key(a[0], a[1]) === key(p[0], p[1]) ? c : a; dir ? L.push(nx) : L.unshift(nx); } }
+    out.push(L); }
+  return out;
+}
+function vecRDP(P, eps) {
+  if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
+  while (st.length) { const [a, c] = st.pop(); let m = -1, dm = eps; const [x1, y1] = P[a], [x2, y2] = P[c], L = Math.hypot(x2 - x1, y2 - y1) || 1;
+    for (let i = a + 1; i < c; i++) { const d = Math.abs((x2 - x1) * (y1 - P[i][1]) - (x1 - P[i][0]) * (y2 - y1)) / L; if (d > dm) { dm = d; m = i; } }
+    if (m > 0) { keep[m] = 1; st.push([a, m], [m, c]); } }
+  return P.filter((_, i) => keep[i]);
+}
+function vecReady() {
+  const V = vecS(); if (!V.on || !SHAPE) return null; const rf = reliefFn(); if (!rf) { VEC.info = 'ما فيه تضاريس يُستخرج منها فيكتور'; return null; }
+  const key = JSON.stringify([ST.relief, ST.emb, ST.bump, ST.zb, SHAPE.bb, V.levels, V.guard, V.smooth, ZMASK?.any]);
+  if (VEC.key === key && VEC.F) return VEC.F;
+  const b = SHAPE.bb, st = Math.max(0.4, Math.sqrt((b[2] - b[0]) * (b[3] - b[1]) / 9e5));   // ≈ 900k samples a face at most
+  VEC.F = [vecFace(rf, true, b, st, V), vecFace(rf, false, b, st, V)]; VEC.key = key;
+  VEC.info = `${VEC.F[0].lines.length} شكل · ${VEC.F[0].lines.reduce((a, l) => a + l.length, 0)} نقطة`; return VEC.F;
+}
+// for Core.build: a leaf box that touches a vector outline (in its guard band) is never merged
+function vecBlocks(F, front, x0, x1, y0, y1) {
+  const f = F[front ? 0 : 1], { W, H, st, b, S } = f, i0 = clamp(Math.floor((x0 - b[0]) / st), 0, W - 1), i1 = clamp(Math.ceil((x1 - b[0]) / st), 0, W - 1), j0 = clamp(Math.floor((y0 - b[1]) / st), 0, H - 1), j1 = clamp(Math.ceil((y1 - b[1]) / st), 0, H - 1);
+  return S[(j1 + 1) * (W + 1) + i1 + 1] - S[j0 * (W + 1) + i1 + 1] - S[(j1 + 1) * (W + 1) + i0] + S[j0 * (W + 1) + i0] > 0;
+}
+/* what the main build uses: { tol, at(x, y, top, x0, x1, y0, y1) } or null */
+function vecAdapt() {
+  const F = vecReady(); if (!F) return null; const V = vecS();
+  return { tol: V.tol, at: (x, y, top, x0, x1, y0, y1) => (foldInfo() && foldBlocks(x0, x1, y0, y1)) || vecBlocks(F, top, x0, x1, y0, y1) ? -1 : V.tol };
+}
+
+// ── the vector layer: a preview (height in grey, outlines in colour) and an SVG ──
+function vecPreview() {
+  const c = $('#vecCv'); if (!c) return; const F = VEC.F, g = c.getContext('2d'); g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, c.width, c.height); if (!F) return;
+  const f = F[0], k = Math.min(c.width / f.W, c.height / f.H), ox = (c.width - f.W * k) / 2, oy = (c.height - f.H * k) / 2, im = g.createImageData(f.W, f.H);
+  for (let j = 0; j < f.H; j++) for (let i = 0; i < f.W; i++) { const v = Math.round(255 * (f.g[j * f.W + i] - f.lo) / ((f.hi - f.lo) || 1)), q = ((f.H - 1 - j) * f.W + i) * 4; im.data[q] = im.data[q + 1] = im.data[q + 2] = 40 + v * 0.55; im.data[q + 3] = 255; }
+  const t = document.createElement('canvas'); t.width = f.W; t.height = f.H; t.getContext('2d').putImageData(im, 0, 0); g.drawImage(t, ox, oy, f.W * k, f.H * k);
+  g.strokeStyle = '#ffb347'; g.lineWidth = 1; g.beginPath(); for (const L of f.lines) L.forEach(([x, y], i) => { const X = ox + x * k, Y = oy + (f.H - 1 - y) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+}
+function vecSVG() {
+  const F = vecReady(); if (!F) return null; const f = F[0], b = f.b, w = b[2] - b[0], h = b[3] - b[1];
+  const d = f.lines.map(L => 'M' + L.map(([x, y]) => `${(x * f.st).toFixed(2)} ${(h - y * f.st).toFixed(2)}`).join('L')).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(2)}mm" height="${h.toFixed(2)}mm" viewBox="0 0 ${w.toFixed(2)} ${h.toFixed(2)}"><path d="${pathD(SHAPE.pts.map(p => [p[0] - b[0], h - (p[1] - b[1])]))}" fill="none" stroke="#e53935" stroke-width="0.2"/><path d="${d}" fill="none" stroke="#111" stroke-width="0.15" stroke-linejoin="round"/></svg>`;
+}
+function vecMount() {
+  const row = $('#webOn')?.closest('.row'); if (!row) return;
+  const st = document.createElement('style'); st.textContent = `#vecPop{position:fixed;z-index:60;background:#262626;border-radius:12px;padding:8px;box-shadow:0 10px 34px #000b;width:300px;display:flex;flex-direction:column;gap:5px;font-size:10.5px}
+#vecPop[hidden]{display:none}#vecPop .r{display:flex;align-items:center;gap:6px}#vecPop .r>span:first-child{flex:0 0 92px;color:var(--mut)}#vecPop input[type=range]{flex:1;min-width:0}#vecPop output{min-width:44px;text-align:center;direction:ltr}#vecCv{width:284px;height:170px;border-radius:8px;background:#1b1b1b}`;
+  document.head.appendChild(st);
+  const b = document.createElement('button'); b.className = 'b chip'; b.id = 'vecOn'; b.title = 'يبني بأعلى دقة، بعدين يقلّل المثلثات داخل الأشكال ويحافظ على حدودها حسب طبقة فيكتور من صورة التضاريس'; b.textContent = 'تقليل بالفيكتور';
+  const s = document.createElement('button'); s.className = 'b'; s.id = 'vecSet'; s.textContent = '⚙'; s.title = 'إعدادات طبقة الفيكتور';
+  row.prepend(b, s);
+  const p = document.createElement('div'); p.id = 'vecPop'; p.hidden = true;
+  p.innerHTML = `<b>طبقة الفيكتور من الصورة</b><canvas id="vecCv" width="568" height="340"></canvas><div class="hint" id="vecInfo"></div>
+  <div class="r"><span>عدد المستويات</span><input type="range" id="vecLv" min="2" max="16" step="1"><output></output></div>
+  <div class="r"><span>تنعيم قبل الرسم</span><input type="range" id="vecSm" min="0" max="6" step="1"><output></output></div>
+  <div class="r"><span>حماية الحواف</span><input type="range" id="vecGd" min="0" max="3" step="0.1"><output></output></div>
+  <div class="r"><span>تسامح المناطق</span><input type="range" id="vecTl" min="0.02" max="1.5" step="0.01"><output></output></div>
+  <div class="r"><button class="b" id="vecSvg">تنزيل الفيكتور SVG</button><span style="flex:1"></span><button class="b" id="vecX">إغلاق</button></div>`;
+  document.body.appendChild(p);
+  const V = vecS(), out = (id, f) => { const i = $(id); i.nextElementSibling.textContent = f(+i.value); };
+  const fill = () => { const V = vecS(); $('#vecLv').value = V.levels; $('#vecSm').value = V.smooth; $('#vecGd').value = V.guard; $('#vecTl').value = V.tol;
+    out('#vecLv', v => v); out('#vecSm', v => v); out('#vecGd', v => fU(v, 2) + ' سم'); out('#vecTl', v => fU(v, 3) + ' سم'); $('#vecOn').classList.toggle('on', V.on); $('#vecInfo').textContent = V.on ? VEC.info : 'فعّلي «تقليل بالفيكتور» عشان تنبني الطبقة'; vecPreview(); };
+  for (const [id, k] of [['#vecLv', 'levels'], ['#vecSm', 'smooth'], ['#vecGd', 'guard'], ['#vecTl', 'tol']]) { $(id).oninput = () => { vecS()[k] = +$(id).value; fill(); }; $(id).onchange = () => { save(); rebuildSoon(); }; }
+  b.onclick = () => { const V = vecS(); V.on = !V.on; if (V.on) { ST.bake && (ST.bake.on = false); ST.web && (ST.web.on = false); } save(); fill(); rebuildSoon(); };
+  s.onclick = () => { const r = s.getBoundingClientRect(); p.hidden = !p.hidden; p.style.left = Math.max(8, r.left - 150) + 'px'; p.style.top = Math.max(8, r.top - 320) + 'px'; fill(); };
+  $('#vecX').onclick = () => p.hidden = true;
+  $('#vecSvg').onclick = () => { const t = vecSVG(); if (t) give('طبقة-الفيكتور.svg', new Blob([t], { type: 'image/svg+xml' })); };
+  VEC.fill = fill; fill(); void V;
+}
+vecMount();
+{ const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); VEC.fill?.(); return out; }; }
 
 </script>
 </body>
