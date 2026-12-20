@@ -7178,7 +7178,7 @@ mwMount();
 //    traced from the relief picture: the outlines of its shapes (iso-lines between posterized levels, simplified) keep their full density
 //    in a guard band, and inside each shape the triangles merge freely within «تسامح المناطق». ══
 var VEC = { key: '', F: null, info: '' };
-const VEC_DEF = () => ({ on: false, levels: 6, guard: 0.6, tol: 0.15, smooth: 1 });
+const VEC_DEF = () => ({ on: false, levels: 6, guard: 0.6, tol: 0.15, smooth: 3, min: 6 });
 const vecS = () => (ST.vec = Object.assign(VEC_DEF(), ST.vec || {}));
 
 // the height of one face on a grid → posterized iso-lines → polylines (simplified) + a summed band mask for fast box tests
@@ -7198,13 +7198,16 @@ function vecFace(rf, front, b, st, V) {
       for (const [p, q] of E) segs.push([P[p][0], P[p][1], P[q][0], P[q][1]]);
     }
   }
-  // band mask: every cell a segment passes through, grown by the guard
+  // the shapes: joined, the small ones (grain, noise) dropped by «أصغر شكل», then simplified
+  const lines = vecJoin(segs).filter(L => { let len = 0; for (let i = 1; i < L.length; i++) len += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); return len * st >= V.min; }).map(l => vecRDP(l, 0.3 / st));
+  const kept = []; for (const L of lines) for (let i = 1; i < L.length; i++) kept.push([L[i - 1][0], L[i - 1][1], L[i][0], L[i][1]]);
+  // band mask: every cell a kept outline passes through, grown by the guard
   const M = new Uint8Array(W * H), gr = Math.max(0, Math.round(V.guard / st));
-  for (const [x1, y1, x2, y2] of segs) { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2)); for (let s = 0; s <= n; s++) { const x = Math.round(x1 + (x2 - x1) * s / n), y = Math.round(y1 + (y2 - y1) * s / n); M[y * W + x] = 1; } }
+  for (const [x1, y1, x2, y2] of kept) { const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 2)); for (let s = 0; s <= n; s++) { const x = Math.round(x1 + (x2 - x1) * s / n), y = Math.round(y1 + (y2 - y1) * s / n); M[y * W + x] = 1; } }
   if (gr > 0) { const T = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (M[j * W + i]) for (let dj = -gr; dj <= gr; dj++) { const y = j + dj; if (y < 0 || y >= H) continue; for (let di = -gr; di <= gr; di++) { const x = i + di; if (x >= 0 && x < W && di * di + dj * dj <= gr * gr) T[y * W + x] = 1; } } M.set(T); }
   const S = new Int32Array((W + 1) * (H + 1));
   for (let j = 0; j < H; j++) { let row = 0; for (let i = 0; i < W; i++) { row += M[j * W + i]; S[(j + 1) * (W + 1) + i + 1] = S[j * (W + 1) + i + 1] + row; } }
-  return { W, H, st, b, segs, S, g, lo, hi, lines: vecJoin(segs).map(l => vecRDP(l, 0.3 / st)) };
+  return { W, H, st, b, S, g, lo, hi, lines };
 }
 function vecJoin(segs) {   // segments → polylines by meeting ends
   const key = (x, y) => Math.round(x * 64) + ',' + Math.round(y * 64), ends = new Map(), used = new Uint8Array(segs.length), out = [];
@@ -7223,7 +7226,7 @@ function vecRDP(P, eps) {
 }
 function vecReady() {
   const V = vecS(); if (!V.on || !SHAPE) return null; const rf = reliefFn(); if (!rf) { VEC.info = 'ما فيه تضاريس يُستخرج منها فيكتور'; return null; }
-  const key = JSON.stringify([ST.relief, ST.emb, ST.bump, ST.zb, SHAPE.bb, V.levels, V.guard, V.smooth, ZMASK?.any]);
+  const key = JSON.stringify([ST.relief, ST.emb, ST.bump, ST.zb, SHAPE.bb, V.levels, V.guard, V.smooth, V.min, ZMASK?.any]);
   if (VEC.key === key && VEC.F) return VEC.F;
   const b = SHAPE.bb, st = Math.max(0.4, Math.sqrt((b[2] - b[0]) * (b[3] - b[1]) / 9e5));   // ≈ 900k samples a face at most
   VEC.F = [vecFace(rf, true, b, st, V), vecFace(rf, false, b, st, V)]; VEC.key = key;
@@ -7265,16 +7268,17 @@ function vecMount() {
   p.innerHTML = `<b>طبقة الفيكتور من الصورة</b><canvas id="vecCv" width="568" height="340"></canvas><div class="hint" id="vecInfo"></div>
   <div class="r"><span>عدد المستويات</span><input type="range" id="vecLv" min="2" max="16" step="1"><output></output></div>
   <div class="r"><span>تنعيم قبل الرسم</span><input type="range" id="vecSm" min="0" max="6" step="1"><output></output></div>
+  <div class="r"><span>أصغر شكل</span><input type="range" id="vecMn" min="0" max="60" step="1"><output></output></div>
   <div class="r"><span>حماية الحواف</span><input type="range" id="vecGd" min="0" max="3" step="0.1"><output></output></div>
   <div class="r"><span>تسامح المناطق</span><input type="range" id="vecTl" min="0.02" max="1.5" step="0.01"><output></output></div>
   <div class="r"><button class="b" id="vecSvg">تنزيل الفيكتور SVG</button><span style="flex:1"></span><button class="b" id="vecX">إغلاق</button></div>`;
   document.body.appendChild(p);
   const V = vecS(), out = (id, f) => { const i = $(id); i.nextElementSibling.textContent = f(+i.value); };
-  const fill = () => { const V = vecS(); $('#vecLv').value = V.levels; $('#vecSm').value = V.smooth; $('#vecGd').value = V.guard; $('#vecTl').value = V.tol;
+  const fill = () => { const V = vecS(); $('#vecLv').value = V.levels; $('#vecSm').value = V.smooth; $('#vecGd').value = V.guard; $('#vecTl').value = V.tol; $('#vecMn').value = V.min; out('#vecMn', v => fU(v, 1) + ' سم');
     out('#vecLv', v => v); out('#vecSm', v => v); out('#vecGd', v => fU(v, 2) + ' سم'); out('#vecTl', v => fU(v, 3) + ' سم'); $('#vecOn').classList.toggle('on', V.on); $('#vecInfo').textContent = V.on ? VEC.info : 'فعّلي «تقليل بالفيكتور» عشان تنبني الطبقة'; vecPreview(); };
-  for (const [id, k] of [['#vecLv', 'levels'], ['#vecSm', 'smooth'], ['#vecGd', 'guard'], ['#vecTl', 'tol']]) { $(id).oninput = () => { vecS()[k] = +$(id).value; fill(); }; $(id).onchange = () => { save(); rebuildSoon(); }; }
+  for (const [id, k] of [['#vecLv', 'levels'], ['#vecSm', 'smooth'], ['#vecGd', 'guard'], ['#vecTl', 'tol'], ['#vecMn', 'min']]) { $(id).oninput = () => { vecS()[k] = +$(id).value; fill(); }; $(id).onchange = () => { save(); rebuildSoon(); }; }
   b.onclick = () => { const V = vecS(); V.on = !V.on; if (V.on) { ST.bake && (ST.bake.on = false); ST.web && (ST.web.on = false); } save(); fill(); rebuildSoon(); };
-  s.onclick = () => { const r = s.getBoundingClientRect(); p.hidden = !p.hidden; p.style.left = Math.max(8, r.left - 150) + 'px'; p.style.top = Math.max(8, r.top - 320) + 'px'; fill(); };
+  s.onclick = () => { const r = s.getBoundingClientRect(); p.hidden = !p.hidden; p.style.left = Math.max(8, Math.min(innerWidth - 316, r.left - 150)) + 'px'; p.style.top = Math.max(8, r.top - 370) + 'px'; fill(); };
   $('#vecX').onclick = () => p.hidden = true;
   $('#vecSvg').onclick = () => { const t = vecSVG(); if (t) give('طبقة-الفيكتور.svg', new Blob([t], { type: 'image/svg+xml' })); };
   VEC.fill = fill; fill(); void V;
