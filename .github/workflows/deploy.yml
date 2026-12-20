@@ -52,8 +52,6 @@ jobs:
       - name: Build «مولّد الميداليات» (Lama's AI Studio medal app) into /sahifa/mas6or/medal/
         run: |
           cd apps/medal
-          # her index.html is kept as index.src.html so the site's own dev server (the WebGL test) does not scan this app
-          cp index.src.html index.html
           bun install
           # as with sahifa-gai: only this build's copy points her root-relative pictures under the site's sub-folder
           grep -rlZ -e "'/assets/aistudio/" -e "'/src/assets/" src | xargs -0 -r sed -i -e "s#'/assets/aistudio/#import.meta.env.BASE_URL + 'assets/aistudio/#g" -e "s#'/src/assets/#import.meta.env.BASE_URL + 'src/assets/#g"

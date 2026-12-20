@@ -16,10 +16,11 @@ try {
   const manager=new SceneManager(host);
   const canvas=manager.renderer.domElement;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  await wait(200);
-  const initial=manager.camera.aspect;
-  host.style.width='800px';await wait(200);
-  const resized=manager.camera.aspect;
+  // the camera follows the host through a ResizeObserver: wait until it has (up to 3 s), not a fixed 200 ms — a slower runner was missing it
+  const settle=async want=>{for(let t=0;t<3000;t+=50){if(Math.abs(manager.camera.aspect-want)<.01)break;await wait(50);}return manager.camera.aspect;};
+  const initial=await settle(640/480);
+  host.style.width='800px';
+  const resized=await settle(800/480);
   const gl=manager.renderer.getContext();
   const ext=gl.getExtension('WEBGL_lose_context');
   if(!ext)throw Error('Context recovery extension unavailable');
