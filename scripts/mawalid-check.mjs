@@ -18,6 +18,7 @@ try {
   await pg.getByRole('button', { name: 'المجسم التفاعلي' }).first().click();
   await pg.waitForTimeout(6000);
   const save = pg.locator('[data-testid=save-project]'); ok(await save.count(), 'save button present');
+  await pg.locator('[aria-label="لون الجلد: جملي طبيعي"]').click(); await pg.waitForTimeout(800);
   await pg.locator('input[aria-label="اسم المشروع"]').fill('ميدالية اختبار');
   await save.click(); await pg.waitForTimeout(2500);
   const projects = await pg.evaluate(() => new Promise(res => { const q = indexedDB.open('mawalid', 1); q.onsuccess = () => { const g = q.result.transaction('projects').objectStore('projects').getAll(); g.onsuccess = () => res(g.result.map(p => ({ id: p.id, kind: p.kind, name: p.name, thumb: (p.thumb || '').length, keys: Object.keys(p.data).length, strap: p.data.strapStyle }))); }; q.onerror = () => res('dberr'); }));
@@ -26,11 +27,15 @@ try {
   // change something, then open the saved project and check it comes back
   const id = projects[0].id;
   await pg.goto(B + 'mawalid.html', { waitUntil: 'networkidle' }); await pg.waitForTimeout(800);
-  const cards = await pg.locator('#lmedal [data-open]').count(); ok(cards === 1, 'start screen lists the medal project'); console.log('start screen text:', (await pg.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 300));
-  await pg.locator('#lmedal [data-open] [data-o]').click(); await pg.waitForTimeout(9000);
+  const cards = await pg.locator('.card[data-id]').count(); ok(cards === 1, 'start screen lists the medal project'); console.log('start screen text:', (await pg.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 400));
+  await pg.locator('[data-f=medal]').first().click(); ok(await pg.locator('.card[data-id]').count() === 1, 'medal filter'); await pg.locator('[data-f=book]').first().click(); ok(await pg.locator('.card[data-id]').count() === 0, 'book filter empty');
+  await pg.locator('[data-f=all]').first().click(); await pg.locator('#vList').click(); ok(await pg.locator('.list .row[data-id]').count() === 1, 'list view'); await pg.locator('#vGrid').click();
+  await pg.locator('.card[data-id]').click(); await pg.waitForTimeout(9000);
   console.log('opened url', pg.url());
   const status = await pg.locator('body').innerText(); ok(/انفتح المشروع/.test(status) || /حفظ التعديلات/.test(status), 'project reopened into the studio');
   ok(await pg.locator('input[aria-label="اسم المشروع"]').inputValue() === 'ميدالية اختبار', 'project name restored');
+  ok(await pg.locator('[aria-label="لون الجلد: جملي طبيعي"]').evaluate(b => b.className.includes('bg-[#1C1917]')), 'leather colour restored (جملي طبيعي)');
+  await pg.goto(B + 'medal/?studio=1', { waitUntil: 'networkidle' }); await pg.waitForTimeout(3000); ok(await pg.locator('[data-testid=save-project]').count(), 'studio=1 opens the 3D studio');
   await pg.locator('[data-testid=save-project]').click(); await pg.waitForTimeout(2000);
   const n2 = await pg.evaluate(() => new Promise(res => { const q = indexedDB.open('mawalid', 1); q.onsuccess = () => { const g = q.result.transaction('projects').objectStore('projects').count(); g.onsuccess = () => res(g.result); }; }));
   ok(n2 === 1, 'saving again updates the same project (count ' + n2 + ')');

@@ -23,8 +23,11 @@ export default function App() {
 
   // opened from «مشاريعي» on the start screen: ?project=<id> → its palette and metal first, then the studio restores the rest
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('project');
-    if (!id) return;
+    const q = new URLSearchParams(window.location.search), id = q.get('project');
+    if (!id) {
+      if (q.has('studio')) setViewMode('interactive');   // «استوديو الميدالية» on the start screen
+      return;
+    }
     getProject<MedalProjectData>(id).then((p) => {
       if (!p || p.kind !== 'medal') return;
       const pal = LEATHER_PALETTES.find((x) => x.id === p.data.paletteId);
