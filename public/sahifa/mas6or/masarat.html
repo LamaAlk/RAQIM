@@ -1938,7 +1938,7 @@ function rebuild() {
   let B;
   const VA = !ST.web?.on && !ST.bake?.on ? vecAdapt() : null;   /* «تقليل بالفيكتور»: the finest grid allowed, thinned inside the vector shapes */
   const bw = SHAPE.bb[2] - SHAPE.bb[0], bh = SHAPE.bb[3] - SHAPE.bb[1], resCap = Math.sqrt(8.4 * bw * bh / MAX_TRIS), resEff = Math.max(ST.res, resCap);   /* the vector thinning starts from the grid of «عدد البوليقونات» */   // never past a million triangles
-  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: VA ? VA.tol : ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: VA ? VA.at : foldInfo() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
+  try { if (ST.web?.on) { B = webBuild(); if (!B) throw new Error('web'); } else B = Core.build({ layout: 'custom', pts: SHAPE.pts, width: 1, height: 1, radius: 0, thickness: Math.max(0.3, ST.edge.T) }, [], {}, resEff, triangulate, { fill: true, grid: true, triangulateHoles, gridX: SHAPE.folds.filter(f => Math.abs(f.x1 - f.x2) < 1e-6).map(f => f.x1).concat(SHAPE.parts.flatMap(p => [p.x0, p.x1])), gridY: SHAPE.folds.filter(f => Math.abs(f.y1 - f.y2) < 1e-6).map(f => f.y1).concat(SHAPE.parts.flatMap(p => [p.y0, p.y1])), relief: reliefFn(), section: sectionMM(), adapt: VA ? VA.tol : ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ST.adapt ? ADAPT_TOL : 0, ...(foldExtra() || {}), adaptAt: VA ? VA.at : foldInfo() || domeOn() ? ((tolV) => (x, y, top, x0, x1, y0, y1) => foldBlocks(x0, x1, y0, y1) ? -1 : tolV)(ST.bake?.on ? Math.max(ADAPT_TOL, ST.bake.tol || 0.3) : ADAPT_TOL) : null }); }
   catch (e) { console.error(e); $('#stat').textContent = 'تعذّر البناء: ' + e.message; $('#busy').hidden = true; return; }
   lastTris = 0;
   const SM = ST.smart ? smartShade() : null; PU.uSmart.value = SM ? 1 : 0; SMART_LAST = SM;
@@ -3637,7 +3637,7 @@ function puffGeo(g, Fi) {
 }
 function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turned normal for the baked map
   const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
-  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
+  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); domeGeo(g); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
   puffGeo(g, Fi);
   const N = new Float32Array(n * 2), out = new Float32Array(n * 2); let lo = 1e9;
   for (let i = 0; i < n; i++) { const r = foldPoint(Fi, Fi.vert ? P.getY(i) : P.getX(i), P.getZ(i)); out[i * 2] = r[0]; out[i * 2 + 1] = r[1]; N[i * 2] = r[2]; N[i * 2 + 1] = r[3]; lo = Math.min(lo, r[1]); }
@@ -3651,13 +3651,13 @@ function foldLift(meshes) {   // after all the parts are bent: onto the table
 }
 // the light builds: extra grid lines on every fold, and across every dome; no merging over a bend
 function foldExtra() {
-  const Fi = foldInfo(); if (!Fi) return null; const xs = [];
+  const Fi = foldInfo(), D = domeLines(); if (!Fi) return D; const xs = D ? (D.extraX || D.extraY).slice() : [];
   for (const L of Fi.left.concat(Fi.right)) { xs.push(L.at); if (L.round) { const w = Math.max(0.5, L.w), k = Math.max(4, Math.min(24, Math.ceil(L.a / 12))); for (let i = 0; i <= k; i++) xs.push(L.at - w / 2 + w * i / k); } }
   const ys = [];
   if (puffMM() > 0) for (const p of SHAPE.parts) for (let i = 1; i < 24; i++) { const X = p.x0 + (p.x1 - p.x0) * i / 24, Y = p.y0 + (p.y1 - p.y0) * i / 24; xs.push(Fi.vert ? Y : X); ys.push(Fi.vert ? X : Y); }
   return Fi.vert ? { extraY: xs, extraX: ys } : { extraX: xs, extraY: ys };
 }
-function foldBlocks(x0, x1, y0, y1) { const Fi = foldInfo(); if (!Fi) return false; if (puffMM() > 0) return true; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
+function foldBlocks(x0, x1, y0, y1) { if (domeOn()) return true; const Fi = foldInfo(); if (!Fi) return false; if (puffMM() > 0) return true; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
 // the panel: one row per fold line
 function renderFold() {
   const box = $('#foldList'); if (!box) return; const lines = foldLines();
@@ -4139,6 +4139,72 @@ for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', L
 }
 { const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}`; document.head.appendChild(st); }
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); lamaColors(); return out; }; }
+
+// ══ «قبة الغلاف»: the cover's side profile drawn as a graph across its width.
+//    Blue points: how it bends always, even lying still.  Red points: how it bends only while it moves (grows as it closes).
+//    Points close together = a sharp turn (a crease); far apart = a soft dome. Up = towards the outside face. ══
+const DOME_DEF = () => ({ on: true, amp: 10, rest: [], move: [], pick: 'rest' });
+const domeS = () => ST.dome;
+function domeOn() { const D = domeS(); return !!(D && D.on && (D.rest.length || D.move.length)); }
+function domeAxis() { const I = boardsInfo(), b = SHAPE.bb; return I.vert ? [b[1], b[3], true] : [b[0], b[2], false]; }
+function domeCurve(P) {   // Catmull-Rom through her points (u 0…1 across, v −1…1); flat (0) with no points; level beyond the end points
+  const Q = P.slice().sort((a, b) => a[0] - b[0]); if (!Q.length) return () => 0; if (Q.length === 1) return () => Q[0][1];
+  return u => { if (u <= Q[0][0]) return Q[0][1]; const n = Q.length; if (u >= Q[n - 1][0]) return Q[n - 1][1];
+    let i = 0; while (i < n - 2 && u > Q[i + 1][0]) i++; const p0 = Q[Math.max(0, i - 1)], p1 = Q[i], p2 = Q[i + 1], p3 = Q[Math.min(n - 1, i + 2)], t = (u - p1[0]) / ((p2[0] - p1[0]) || 1e-6);
+    const m1 = (p2[1] - p0[1]) / ((p2[0] - p0[0]) || 1e-6) * (p2[0] - p1[0]), m2 = (p3[1] - p1[1]) / ((p3[0] - p1[0]) || 1e-6) * (p2[0] - p1[0]), t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p1[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[1] + (t3 - t2) * m2; };
+}
+function domeClose() { const Fi = foldInfo(); return Fi ? Math.min(1, Math.max(0, ...Fi.left.concat(Fi.right).map(L => L.a)) / 90) : 0; }
+function domeGeo(g) {
+  if (!domeOn()) return; const D = domeS(), [a0, a1, vert] = domeAxis(), R = domeCurve(D.rest), M = domeCurve(D.move), k = domeClose(), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const u = ((vert ? P.getY(i) : P.getX(i)) - a0) / (a1 - a0); P.setZ(i, P.getZ(i) + D.amp * (R(u) + k * M(u))); }
+  P.needsUpdate = true;
+}
+function domeLines() {   // dense grid lines across, so the light builds carry the profile
+  if (!domeOn()) return null; const [a0, a1, vert] = domeAxis(), n = Math.min(400, Math.ceil((a1 - a0) / 1.5)), xs = []; for (let i = 1; i < n; i++) xs.push(a0 + (a1 - a0) * i / n);
+  return vert ? { extraY: xs } : { extraX: xs };
+}
+function domeMount() {
+  const after = $('#tcGrid'); if (!after) return; const c = document.createElement('div'); c.className = 'tcard'; c.id = 'tcDome';
+  c.innerHTML = `<h4>قبة الغلاف <label class="ton"><input type="checkbox" id="dOn"> تفعيل</label></h4>
+  <div class="trow"><button class="b chip" data-dp="rest" title="انحناء الشكل حتى وهو ثابت"><i class="dd" style="background:#4aa3ff"></i>ثابت</button><button class="b chip" data-dp="move" title="انحناء وقت الحركة بس، يكبر كل ما انسكّر"><i class="dd" style="background:#ff4d4d"></i>حركة</button>
+    <span style="flex:1"></span><label>أقصى ارتفاع <input id="dAmp" inputmode="decimal" style="width:40px;text-align:center"> ${UL}</label><button class="b" id="dClr" title="يمسح نقاط اللون المختار">مسح</button></div>
+  <div class="cvbox fixed" style="height:130px"><canvas id="domeCv" aria-label="رسم قبة الغلاف"></canvas></div>
+  <p class="hint" style="margin:0">نقرة: نقطة · سحب: تحريك · نقرتين: حذف</p>`;
+  after.after(c);
+  const st = document.createElement('style'); st.textContent = '.dd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px;vertical-align:middle}'; document.head.appendChild(st);
+  const cv = $('#domeCv'); let drag = null, G = null;
+  const ensure = () => (ST.dome = Object.assign(DOME_DEF(), ST.dome || {}));
+  const toPx = (u, v) => [G.x0 + u * G.w, G.ym - v * G.h];
+  const fromPx = (x, y) => [clamp((x - G.x0) / G.w, 0, 1), clamp((G.ym - y) / G.h, -1, 1)];
+  function draw() {
+    const d = devicePixelRatio, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return; cv.width = W * d; cv.height = H * d; const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+    G = { x0: 6, w: W - 12, ym: H / 2, h: H / 2 - 8 }; if (!SHAPE) return; const D = domeS() || DOME_DEF(), [a0, a1, vert] = domeAxis(), U = a => (a - a0) / (a1 - a0);
+    g.fillStyle = '#1f5f80'; g.fillRect(G.x0, 4, G.w, H - 8);   // the open cover, parts and fold lines
+    g.strokeStyle = '#0d2a38'; g.lineWidth = 1;
+    for (const p of SHAPE.parts) { const u0 = U(vert ? p.y0 : p.x0), u1 = U(vert ? p.y1 : p.x1); g.strokeRect(G.x0 + u0 * G.w + .5, 4.5, (u1 - u0) * G.w - 1, H - 9); }
+    for (const L of foldLines()) { const x = G.x0 + U(L.at) * G.w; const gr = g.createLinearGradient(x - 6, 0, x + 6, 0); gr.addColorStop(0, '#0000'); gr.addColorStop(.5, '#0006'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(x - 6, 4, 12, H - 8); }
+    g.strokeStyle = '#ffffff30'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(G.x0, G.ym); g.lineTo(G.x0 + G.w, G.ym); g.stroke(); g.setLineDash([]);
+    for (const [key, col] of [['move', '#ff4d4d'], ['rest', '#4aa3ff']]) { const f = domeCurve(D[key]); if (!D[key].length) continue;
+      g.strokeStyle = col; g.lineWidth = key === D.pick ? 2 : 1.3; g.globalAlpha = key === D.pick ? 1 : .55; g.beginPath(); for (let i = 0; i <= 200; i++) { const [x, y] = toPx(i / 200, f(i / 200)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+      g.fillStyle = col; for (const p of D[key]) { const [x, y] = toPx(p[0], p[1]); g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); } g.globalAlpha = 1; }
+    g.fillStyle = '#ffffffa0'; g.font = '9px sans-serif'; g.fillText('+' + fU(D.amp, 1), G.x0 + 3, 14); g.fillText('−' + fU(D.amp, 1), G.x0 + 3, H - 9);
+  }
+  const hit = (x, y) => { const D = domeS(); if (!D) return null; for (const key of [D.pick, D.pick === 'rest' ? 'move' : 'rest']) { const i = D[key].findIndex(p => { const [px, py] = toPx(p[0], p[1]); return Math.hypot(px - x, py - y) < 8; }); if (i >= 0) return { key, i }; } return null; };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { const [x, y] = pos(e), D = ensure(); let h = hit(x, y); if (!h) { D[D.pick].push(fromPx(x, y)); h = { key: D.pick, i: D[D.pick].length - 1 }; D.on = true; } else D.pick = h.key; drag = h; cv.setPointerCapture(e.pointerId); render(); rebuildSoon(); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = pos(e); domeS()[drag.key][drag.i] = fromPx(x, y); draw(); rebuildSoon(); });
+  cv.addEventListener('pointerup', () => { if (drag) { drag = null; save(); } });
+  cv.addEventListener('dblclick', e => { const [x, y] = pos(e), h = hit(x, y); if (!h) return; domeS()[h.key].splice(h.i, 1); save(); render(); rebuildSoon(); });
+  $('#dOn').onchange = e => { ensure().on = e.target.checked; save(); render(); rebuildSoon(); };
+  $$('[data-dp]').forEach(b => b.onclick = () => { ensure().pick = b.dataset.dp; save(); render(); });
+  $('#dAmp').onchange = e => { const v = inU(e.target.value); if (isFinite(v) && v >= 0) ensure().amp = clamp(v, 0, 100); save(); render(); rebuildSoon(); };
+  $('#dClr').onclick = () => { const D = ensure(); D[D.pick] = []; save(); render(); rebuildSoon(); };
+  function render() { const D = domeS() || DOME_DEF(); $('#dOn').checked = !!(domeS() && D.on); $('#dAmp').value = fU(D.amp, 2); $$('[data-dp]').forEach(b => b.classList.toggle('on', b.dataset.dp === D.pick)); draw(); }
+  new ResizeObserver(draw).observe(cv); domeMount.draw = draw; render();
+}
+domeMount();
+{ const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); domeMount.draw?.(); return out; }; }
 
 const ciS = () => ST.img;
 function ciArea() { const I = ciS(), q = I && I.area !== 'all' ? SHAPE?.parts[+I.area] : null, b = SHAPE?.bb || [-100, -100, 100, 100]; return q ? [q.x0, q.y0, q.x1, q.y1] : [b[0], b[1], b[2], b[3]]; }
