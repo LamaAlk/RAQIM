@@ -3754,7 +3754,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
 {
   const main = $('#sBunya'), p3d = $('#p3d'), pLay = $('#pLay'), pEdge = $('#pEdge'), pRel = $('#pRelief');
   const side = document.createElement('aside'); side.id = 'bSide'; side.className = 'pn';
-  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spTex">الملمس</button><button class="stab" data-sp="spCol">اللون</button></div>
+  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spTex">الملمس</button><button class="stab" data-sp="spCol">اللون</button><button class="stab" data-sp="spLib">مكتبة لمى</button></div>
   <div class="spane" id="spTex">
     <div class="tcard" id="tcGen"><h4>طبقة الملمس العام <small>تتكرر على كل الأوجه</small></h4><div class="trow"><span class="timg" id="gImg"></span><label class="b">صورة…<input type="file" id="gIn" accept="image/*" hidden></label><label>تكرار <input id="gTile" inputmode="decimal"> سم</label></div><div class="tvals" data-for="gen"></div></div>
     <div class="tcard" id="tcEmb"><h4>طبقة التطريز <small>خيط بارز على إطار الهيكل</small><label class="ton"><input type="checkbox" id="eOn"> تفعيل</label></h4>
@@ -3768,6 +3768,13 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <div class="trow"><label>القوة <input type="range" id="zStr" min="5" max="100" step="5"><output></output></label></div>
       <div class="trow"><label>تضاؤل الحواف <input type="range" id="zFall" min="0" max="100" step="5"><output></output></label><button class="b" id="zClr">امسحي الفرشاة</button></div></div>
     <details id="advRel"><summary>المعاينة وطبقات Alpha المتقدمة</summary></details>
+  </div>
+  <div class="spane" id="spLib" hidden>
+    <div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div>
+    <div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
+    <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
+    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>
+    <p class="hint" id="libMsg"></p>
   </div>
   <div class="spane" id="spCol" hidden>
     <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
@@ -3783,10 +3790,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   // الشريط اليمين: كل ما يخص الحجم والمسافات — التخطيط · الحجم والحواف · الحركة
   const dim = document.createElement('aside'); dim.id = 'dSide'; dim.className = 'pn';
   dim.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spLay">التخطيط</button><button class="stab" data-sp="spDim">الحجم والحواف</button><button class="stab" data-sp="spMov">الحركة</button></div>
-  <div class="spane" id="spLay"><div class="tcard" id="tcLama"><h4>مجموعة لما</h4><div class="lamaRow">
-    <button class="lm" id="lmTpl"><b>القالب</b><small>٢٦ سم · ٢٠ + ٤ + ٢٠ + ١٤</small></button>
-    <button class="lm" data-lm="naam"><img src="lama/naam.jpg" alt=""><b>تضاريس النعام</b></button>
-    <button class="lm" data-lm="timsah"><img src="lama/timsah.jpg" alt=""><b>تضاريس التمساح</b></button></div></div></div>
+  <div class="spane" id="spLay"></div>
   <div class="spane" id="spDim" hidden></div>
   <div class="spane" id="spMov" hidden></div>`;
   // the old windows' contents move into the strips, ids and handlers untouched
@@ -3816,26 +3820,65 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
 #reliefCv.zb{cursor:crosshair}
 #szBox>.ptop{margin:0}
-.lamaRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.lm{background:#3a3a3a;border:0;border-radius:8px;padding:4px;color:#eee;font:inherit;cursor:pointer;display:grid;gap:2px;justify-items:center;align-content:center;text-align:center}
-.lm img{width:100%;height:34px;object-fit:cover;border-radius:5px}.lm b{font-size:9.5px}.lm small{font-size:8.5px;color:#bbb}
-.lm:hover,.lm.on{background:#46412f}
+.libTabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.ltab{background:#333;border:0;border-radius:8px;color:#ccc;font:600 10.5px inherit;padding:3px 0;cursor:pointer}.ltab.on{background:#46412f;color:#fff}
+.lpane{display:flex;flex-direction:column;gap:6px}.lpane[hidden]{display:none!important}
+.libGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}#g3d{grid-template-columns:minmax(0,1fr)}
+.lit{background:var(--pn2);border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px}
+.lit .use{background:none;border:0;padding:0;color:#eee;font:inherit;cursor:pointer;display:grid;gap:3px}
+.lit img{width:100%;height:56px;object-fit:cover;border-radius:6px}#g3d .lit img{height:auto;object-fit:contain}
+.lit .sw{width:100%;height:36px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:18px;padding:1px 6px;border:0}
 @media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);height:auto}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
 }
 
-// ── «مجموعة لما»: القالب، وتضريسيها (الخريطة صورة للغلاف المفتوح كامل) ──
-async function lamaApply(map) {
+// ── «مكتبة لمى»: مجسمات (قالب لما + ألفا) · ألفا · خامات. المدمج ثابت، وإضافاتها محفوظة في المتصفح ──
+const LIB_BASE = {
+  d3: [{ id: 'm-naam', name: 'قالب لما · نعام', map: 'lama/naam.jpg', thumb: 'lama/model-naam.png' }, { id: 'm-timsah', name: 'قالب لما · تمساح', map: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }],
+  a: [{ id: 'a-naam', name: 'نعام', img: 'lama/naam.jpg' }, { id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg' }] };
+let LIB = { d3: [], a: [], m: [] };
+const libSave = () => idbSet('lama-lib', JSON.stringify(LIB));
+const libFail = () => { $('#libMsg').textContent = 'تعذّر تحميل الصورة'; };
+async function lamaTemplate() {
   ST.pat = 'lama'; Object.assign(ST.P, { W: 200, S: 40, H: 260, FL: 140 }); ST.rot = 0; ST.edge.corner = 'round'; ST.edge.r = 12; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true;
-  if (map) { Object.assign(ST.relief, { img: `lama/${map}.jpg`, on: true, fit: 'all', boards: 'both', face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, rot: 0, invert: false, contrast: 0, white: 1, mid: 0, black: -1, curve: 'lin' });
-    for (const l of ST.relief.layers || []) l.on = false; if (ST.emb) ST.emb.on = false; await loadRelief(ST.relief.img); }
-  $$('#tcLama [data-lm]').forEach(b => b.classList.toggle('on', b.dataset.lm === map));
-  save(); renderLayout(); renderEdge(); drawEdge(); renderRelief(); renderLayers(); texRender(); rebuildSoon();
 }
-$('#lmTpl').onclick = () => lamaApply();
-$$('#tcLama [data-lm]').forEach(b => b.onclick = () => lamaApply(b.dataset.lm));
+function lamaAlpha(img) {   // the alpha over the whole open cover; her other layers are switched off, not removed
+  Object.assign(ST.relief, { img, on: true, fit: 'all', boards: 'both', face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, rot: 0, invert: false, contrast: 0, white: 1, mid: 0, black: -1, curve: 'lin' });
+  for (const l of ST.relief.layers || []) l.on = false; if (ST.emb) ST.emb.on = false;
+}
+async function libApply() {
+  await loadRelief(ST.relief.img); RLAY.clear(); await loadLayers(); save(); renderLayout(); renderEdge(); drawEdge(); renderRelief(); renderLayers(); texRender(); setPartColors(); rebuild();
+  if (!RELIEF && ST.relief.img) libFail();
+}
+async function use3d(it) {
+  $('#libMsg').textContent = '';
+  if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); lamaAlpha(it.map); }
+  await libApply();
+}
+function libItem(it, pic, extra, mine, use, del) {
+  const d = document.createElement('div'); d.className = 'lit';
+  const u = document.createElement('button'); u.className = 'use'; u.innerHTML = pic; const n = document.createElement('b'); n.textContent = it.name; u.append(n); u.onclick = () => use(it);
+  const row = document.createElement('div'); row.className = 'row'; for (const [t, f] of extra) { const x = document.createElement('button'); x.className = 'b'; x.textContent = t; x.onclick = () => f(it); row.append(x); }
+  if (mine) { const x = document.createElement('button'); x.className = 'b'; x.textContent = 'حذف'; x.onclick = () => { if (x.textContent === 'حذف') { x.textContent = 'متأكدة؟'; return; } del(); libSave(); libRender(); }; row.append(x); }
+  d.append(u); if (row.childElementCount) d.append(row); return d;
+}
+function libRender() {
+  const fill = (box, base, mine, make) => { box.innerHTML = ''; for (const it of base) box.append(make(it, false)); mine.forEach((it, i) => box.append(make(it, true, i))); };
+  fill($('#g3d'), LIB_BASE.d3, LIB.d3, (it, mine, i) => libItem(it, it.thumb ? `<img src="${it.thumb}" alt="">` : '', [['تنزيل GLB', async x => { await use3d(x); $('#xCover').click(); }]], mine, use3d, () => LIB.d3.splice(i, 1)));
+  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.img}" alt="">`, [], mine, async x => { lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
+  fill($('#gM'), [], LIB.m, (it, mine, i) => libItem(it, `<span class="sw" style="display:block;background:${/^#[0-9a-f]{6}$/i.test(it.col) ? it.col : '#f2ebdd'}"></span>`, [], mine, async x => {
+    ST.col = x.col; ST.milk = x.milk; ST.relief.layers = [...JSON.parse(x.gen), ...(ST.relief.layers || []).filter(l => l.role !== 'gen')]; await libApply(); colRender(); }, () => LIB.m.splice(i, 1)));
+  if (!LIB.m.length) $('#gM').innerHTML = '<p class="hint">اختاري اللون والملمس ثم احفظيها هنا.</p>';
+}
+$$('#bSide .ltab').forEach(b => b.onclick = () => { $$('#bSide .ltab').forEach(o => o.classList.toggle('on', o === b)); $$('#bSide .lpane').forEach(p => p.hidden = p.id !== b.dataset.lt); });
+$('#add3d').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = 520; c.height = Math.round(520 * renderer.domElement.height / renderer.domElement.width); c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
+  LIB.d3.push({ id: uid(), name: 'تصميم ' + (LIB.d3.length + 3), st: JSON.stringify(ST), thumb: c.toDataURL('image/png') }); libSave(); libRender(); };
+$('#addA').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); const I = await loadGray(url); if (!I) return libFail();
+  LIB.a.push({ id: uid(), name: f.name.replace(/\.[^.]+$/, ''), img: I.url }); libSave(); libRender(); };
+$('#addM').onclick = () => { LIB.m.push({ id: uid(), name: 'خامة ' + (LIB.m.length + 1), col: ST.col || '#f2ebdd', milk: ST.milk, gen: JSON.stringify((ST.relief.layers || []).filter(l => l.role === 'gen')) }); libSave(); libRender(); };
+idbGet('lama-lib').then(j => { try { LIB = Object.assign(LIB, JSON.parse(j || '{}')); } catch (e) {} libRender(); });
 
 // ── «الملمس» controls ──
 const layGen = () => (ST.relief.layers || []).find(l => l.role === 'gen') || (ST.relief.layers || []).find(l => l.tile > 0);
