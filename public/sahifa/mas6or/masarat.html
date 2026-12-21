@@ -3623,9 +3623,19 @@ function foldPoint(Fi, a, z) {   // → [a', z', normal across, normal up]
   if (a > Fi.p1) { const [x, zz, psi] = foldWalk(Fi.right.map(L => Object.assign({}, L, { d: L.at - Fi.p1 })), a - Fi.p1, z); return [Fi.p1 + x, zz, -Math.sin(psi), Math.cos(psi)]; }
   const [x, zz, psi] = foldWalk(Fi.left.slice().reverse().map(L => Object.assign({}, L, { d: Fi.p0 - L.at })), Fi.p0 - a, z); return [Fi.p0 - x, zz, Math.sin(psi), Math.cos(psi)];
 }
+// «نفخة الجلد»: a closed soft cover swells — each part rises like padded leather, pinned at its creases and edges, more the further it closes
+const puffMM = () => ST.puff ?? (ST.pat === 'lama' ? 3 : 0);
+function puffGeo(g, Fi) {
+  const k = Math.min(1, Math.max(0, ...Fi.left.concat(Fi.right).map(L => L.a)) / 90), amp = puffMM() * k; if (!(amp > 0)) return;
+  const P = g.attributes.position, T = Math.max(0.3, ST.edge.T);
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), q = SHAPE.parts.find(p => x >= p.x0 - 0.01 && x <= p.x1 + 0.01 && y >= p.y0 - 0.01 && y <= p.y1 + 0.01); if (!q) continue;
+    const u = clamp((x - q.x0) / (q.x1 - q.x0), 0, 1) * 2 - 1, v = clamp((y - q.y0) / (q.y1 - q.y0), 0, 1) * 2 - 1;
+    P.setZ(i, z + amp * (1 - u ** 4) * (1 - v ** 6) * (0.35 + 0.65 * clamp(z / T, 0, 1))); }   // the outside swells more than the lining
+}
 function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turned normal for the baked map
   const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
   g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
+  puffGeo(g, Fi);
   const N = new Float32Array(n * 2), out = new Float32Array(n * 2); let lo = 1e9;
   for (let i = 0; i < n; i++) { const r = foldPoint(Fi, Fi.vert ? P.getY(i) : P.getX(i), P.getZ(i)); out[i * 2] = r[0]; out[i * 2 + 1] = r[1]; N[i * 2] = r[2]; N[i * 2 + 1] = r[3]; lo = Math.min(lo, r[1]); }
   g.userData.foldLo = lo;
@@ -3640,14 +3650,17 @@ function foldLift(meshes) {   // after all the parts are bent: onto the table
 function foldExtra() {
   const Fi = foldInfo(); if (!Fi) return null; const xs = [];
   for (const L of Fi.left.concat(Fi.right)) { xs.push(L.at); if (L.round) { const w = Math.max(0.5, L.w), k = Math.max(4, Math.min(24, Math.ceil(L.a / 12))); for (let i = 0; i <= k; i++) xs.push(L.at - w / 2 + w * i / k); } }
-  return Fi.vert ? { extraY: xs } : { extraX: xs };
+  const ys = [];
+  if (puffMM() > 0) for (const p of SHAPE.parts) for (let i = 1; i < 24; i++) { const X = p.x0 + (p.x1 - p.x0) * i / 24, Y = p.y0 + (p.y1 - p.y0) * i / 24; xs.push(Fi.vert ? Y : X); ys.push(Fi.vert ? X : Y); }
+  return Fi.vert ? { extraY: xs, extraX: ys } : { extraX: xs, extraY: ys };
 }
-function foldBlocks(x0, x1, y0, y1) { const Fi = foldInfo(); if (!Fi) return false; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
+function foldBlocks(x0, x1, y0, y1) { const Fi = foldInfo(); if (!Fi) return false; if (puffMM() > 0) return true; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
 // the panel: one row per fold line
 function renderFold() {
   const box = $('#foldList'); if (!box) return; const lines = foldLines();
-  box.innerHTML = lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
-    <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>';
+  box.innerHTML = `<div class="frow"><span class="fnm">نفخة الجلد</span><input type="range" id="puff" min="0" max="8" step="0.5" value="${puffMM()}"><output>${fU(puffMM(), 2)} ${UL}</output></div>` + (lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
+    <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>');
+  $('#puff').oninput = e => { ST.puff = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.puff, 2)} ${UL}`; rebuildSoon(); }; $('#puff').onchange = () => save();
   const set = (k, o) => { ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; ST.fold.lines[k] = Object.assign(foldCfg({ key: k }), o); };
   box.querySelectorAll('[data-fa]').forEach(el => { el.oninput = () => { set(el.dataset.fa, { a: +el.value }); el.nextElementSibling.textContent = el.value + '°'; rebuildSoon(); }; el.onchange = () => save(); });
   box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.fr.split(':'); set(k, { round: r === '1' }); save(); renderFold(); rebuildSoon(); });
