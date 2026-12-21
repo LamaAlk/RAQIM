@@ -370,16 +370,18 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <p class="hint">مقطع الحافة بنسبه الحقيقية. اسحبي النقاط، وانقري مرتين على الخط لإضافة نقطة.</p>
 </div>
 <div>
-<div class="lhead">حافة زاوية السمك</div>
+<div class="lhead">حافة السماكة (Y·Z)</div>
 <div id="profs"></div>
-<div class="lhead">حواف مخطط الهيكل من منظور رأسي</div>
+<div class="lhead">حافة القالب (X·Y)</div>
 <div id="corners">
 <button data-c="concave" aria-label="مقعّرة"><svg viewBox="0 0 60 60"><path d="M14 6H46A8 8 0 0 0 54 14V46A8 8 0 0 0 46 54H14A8 8 0 0 0 6 46V14A8 8 0 0 0 14 6Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 <button data-c="chamfer" aria-label="مشطوفة"><svg viewBox="0 0 60 60"><path d="M15 6H45L54 15V45L45 54H15L6 45V15Z" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 <button data-c="square" aria-label="حادّة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 <button data-c="round" aria-label="مدوّرة"><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="9" fill="none" stroke="#eee" stroke-width="2"/></svg></button>
 </div>
-<label class="ef"><span>نصف قطر الزاوية</span><input id="eR" inputmode="decimal"><i>سم</i></label>
+<label class="ef"><span>مقدار حافة القالب</span><input id="eR" inputmode="decimal"><i>سم</i></label>
+<input type="range" id="eRs" min="0" max="80" step="0.5" aria-label="مقدار حافة القالب" style="width:100%">
+<div class="lhead">حافة السماكة (Y·Z)</div>
 <label class="ef"><span>ارتفاع السماكة</span><input id="eT" inputmode="decimal"><i>سم</i></label>
 <label class="ef"><span>عمق المقطع</span><input id="eD" inputmode="decimal"><i>سم</i></label>
 <button class="b" id="eDel" style="margin-top:4px">حذف نقطة من المقطع</button>
@@ -2309,6 +2311,7 @@ function renderEdge() {
   for (const [id, k] of [['#eT', 'T'], ['#eR', 'r']]) { const el = $(id); el.value = fU(E[k]); el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v >= 0) E[k] = v; el.value = fU(E[k]); save(); renderEdge(); drawEdge(); rebuildSoon(); if (k === 'T') renderLayout(); }; }
   { const el = $('#eD'), nat = secMax(E.sec) * E.T; el.value = fU(nat * (E.sx || 1)); el.disabled = nat <= 0;   // depth = how far the section reaches out (mm); changing it widens/narrows only
     el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v > 0 && nat > 0) E.sx = v / nat; el.value = fU(nat * (E.sx || 1)); save(); drawEdge(); rebuildSoon(); }; }
+  { const sl = $('#eRs'); sl.value = Math.min(80, E.r); sl.oninput = () => { E.r = +sl.value; $('#eR').value = fU(E.r); ST.flex.items = null; rebuildSoon(); }; sl.onchange = () => { save(); renderEdge(); }; }
   $('#eDel').onclick = () => { if (E.sec.length > 3) { E.sec.splice(Math.floor(E.sec.length / 2), 1); E.prof = 'custom'; save(); drawEdge(); rebuildSoon(); } };
 }
 
@@ -3809,10 +3812,10 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); dim.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
   const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); const dock = document.createElement('section'); dock.id = 'libDock'; dock.className = 'pn';
   dock.innerHTML = `<div class="libHead"><b>مكتبة لمى</b><div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div><p class="hint" id="libMsg"></p></div>
-    <div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
+    <div class="libBody"><div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
     <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
     <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>
-    <div id="libStrips" hidden><div class="lstrip"><b>الألوان</b><div data-ls="lamaCol"></div></div><div class="lstrip"><b>البطانة</b><div data-ls="lamaLin"></div></div></div>`;
+    <div id="libStrips" hidden><div class="lstrip"><b>الألوان</b><div data-ls="lamaCol"></div></div><div class="lstrip"><b>البطانة</b><div data-ls="lamaLin"></div></div></div></div>`;
   main.append(pop, dim, p3d, side, dock);
   const st = document.createElement('style'); st.textContent = `
 main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 150px}
@@ -3849,11 +3852,12 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .lstrip>div{display:flex;gap:4px;overflow-x:auto;min-width:0;padding-bottom:2px}
 .lstrip button{flex:0 0 auto;display:flex;align-items:center;gap:5px;background:var(--pn2);border:0;border-radius:8px;padding:2px 8px;color:#ddd;font:600 10px inherit;cursor:pointer}.lstrip button.on{background:#46412f;color:#fff}
 .lstrip img{width:52px;height:24px;object-fit:cover;border-radius:4px}
-main.two.lsOpen{grid-template-rows:minmax(0,1fr) 222px}
+.libBody{flex:1 1 0;min-height:0;display:flex;gap:12px}.libBody>.lpane{flex:0 1 auto;min-width:0}
+#libStrips{flex:1 1 0;min-width:0;align-self:center;align-content:center}
 #libStrips{display:grid;gap:3px}#libStrips[hidden]{display:none}
 .lit img{width:100%;height:66px;object-fit:contain;border-radius:5px}
 .lit .sw{width:160px;height:56px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:16px;padding:0 6px;border:0}
-@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two.lsOpen #libDock{height:232px}main.two #view{min-height:55vh}}`;
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
@@ -4084,7 +4088,8 @@ const CI_DEF = () => ({ on: true, src: null, iw: 1, ih: 1, sc: 100, dx: 0, dy: 0
   coverMat.customProgramCacheKey = () => ok() + 'img'; coverMat.needsUpdate = true; }
 
 // ── ألوان «لما»: صورها كما هي، ممدودة على الفرخ كامل؛ الخارجي على الوجه الأمامي والبطانة على الداخلي ──
-const LAMA_COL = [['c-black', 'أسود', '#303031'], ['c-burgundy', 'برغندي', '#421e25'], ['c-mahogany', 'ماهوجني', '#57211f'], ['c-rosewood', 'روزوود', '#915a53'], ['c-pink', 'وردي', '#de95a3'], ['c-pale', 'وردي فاتح', '#f4c4cb']];
+// the leather colour and the colour of its quill dots, read from her pictures; the dots are drawn from the alpha itself, so they sit exactly on the relief
+const LAMA_COL = [['c-black', 'أسود', '#2f2f30', '#0a0a0a'], ['c-burgundy', 'برغندي', '#411e24', '#180708'], ['c-mahogany', 'ماهوجني', '#56201e', '#1f0705'], ['c-rosewood', 'روزوود', '#8f5851', '#3e1712'], ['c-pink', 'وردي', '#dc93a1', '#74252c'], ['c-pale', 'وردي فاتح', '#f3c3ca', '#8c3632']];
 const LAMA_LIN = [['l-brown', 'بني', '#59412e'], ['l-lilac', 'وردي رمادي', '#b59395'], ['l-rose', 'وردي غامق', '#906366']];
 const LAMA_BLANK = CIU.uImg.value, LAMA_TEX = {};
 const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: { value: 0 }, uLinOn: { value: 0 }, uLamaBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
@@ -4096,7 +4101,19 @@ const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: 
         if (uLinOn > 0.5 && vFace < -0.5) diffuseColor.rgb = texture2D(uLin, luv).rgb; }
       if (uImgOn > 0.5`); };
   coverMat.customProgramCacheKey = () => ok() + 'lama'; coverMat.needsUpdate = true; }
+function lamaPaint(base, dot) {   // colour from the alpha: leather tone, darker in the crackle, the dot colour on every raised quill
+  const R = RELIEF; if (!R) return null; const { w, h, data } = R, r = Math.max(3, Math.round(w / 170)), t = new Float32Array(w * h), m = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { let a = 0; const o = y * w; for (let x = -r; x <= r; x++) a += data[o + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { t[o + x] = a / (2 * r + 1); a += data[o + clamp(x + r + 1, 0, w - 1)] - data[o + clamp(x - r, 0, w - 1)]; } }
+  for (let x = 0; x < w; x++) { let a = 0; for (let y = -r; y <= r; y++) a += t[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { m[y * w + x] = a / (2 * r + 1); a += t[clamp(y + r + 1, 0, h - 1) * w + x] - t[clamp(y - r, 0, h - 1) * w + x]; } }
+  const B = new THREE.Color(base), D = new THREE.Color(dot), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), px = im.data;
+  const inv = ST.relief.invert ? -1 : 1;
+  for (let i = 0; i < w * h; i++) { const d = inv * (data[i] - m[i]), k = clamp((d - 0.03) / 0.09, 0, 1) * 0.8, sh = 1 + clamp(d, -0.08, 0) * 2.2;
+    px[i * 4] = 255 * (B.r * sh + (D.r - B.r * sh) * k); px[i * 4 + 1] = 255 * (B.g * sh + (D.g - B.g * sh) * k); px[i * 4 + 2] = 255 * (B.b * sh + (D.b - B.b * sh) * k); px[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; return T;
+}
 function lamaTex(id, set) {
+  const col = LAMA_COL.find(c => c[0] === id);
+  if (col) { const key = id + '|' + ST.relief.img + '|' + (RELIEF && RELIEF.w) + '|' + !!ST.relief.invert; if (LAMA_TEX[id]?.key !== key) { LAMA_TEX[id]?.tex?.dispose(); const tex = lamaPaint(col[2], col[3]); if (!tex) return; LAMA_TEX[id] = { key, tex }; } return set(LAMA_TEX[id].tex); }
   if (LAMA_TEX[id]) return set(LAMA_TEX[id]);
   new THREE.TextureLoader().load(`lama/${id}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; set(LAMA_TEX[id] = t); });
 }
@@ -4108,13 +4125,13 @@ function lamaColors() {
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
   for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
     const cur = list.find(c => c[0] === ST[key]);
-    const fits = () => ST.pat === 'lama' && (key === 'lamaLin' || ST.relief.img === 'lama/naam.jpg');   // the colour pictures carry ostrich dots
-    flag.value = cur && fits() && uni.value !== LAMA_BLANK ? 1 : 0;
+    const fits = () => ST.pat === 'lama' && (key === 'lamaLin' || !!RELIEF);
+    flag.value = 0;
     if (cur && fits()) lamaTex(cur[0], t => { if (ST[key] !== cur[0]) return; uni.value = t; flag.value = fits() ? 1 : 0; });
     $$(`${box} button, [data-ls="${key}"] button`).forEach(b => b.classList.toggle('on', b.dataset.c === ST[key]));
   }
 }
-for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex] of list) {
+for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex, dotHex] of list) {
   const b = document.createElement('button'); b.dataset.c = id; b.title = name; b.innerHTML = `<img src="lama/${id}-s.jpg" alt=""><span>${name}</span>`;
   b.onclick = () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } } save(); lamaColors(); };
   $(box).append(b);
