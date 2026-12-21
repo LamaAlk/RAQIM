@@ -168,7 +168,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <h2>معاينة سريعة ثري دي</h2>
 <div id="view"><div class="tools"><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
-<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span><span class="row"><button class="b" id="webOn" title="الغلاف كله داخل عدد محدد للمواقع، والتركيز على الواجهة، والتفاصيل في صورة النورمال">للويب</button><label class="hint" style="margin:0">حد <input id="webBudget" inputmode="numeric" style="width:54px"> بوليقون</label><select id="webFocus" title="وين يتركز التفصيل"><option value="front">الواجهة الأمامية</option><option value="outer">الوجه الخارجي كله</option></select><span class="hint" id="webInfo" style="margin:0" hidden></span></span></div>
+<span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="reRelief" title="بعد زيادة البوليقونات: يقرأ التضاريس من جديد ويطبّقها على الدقة الحالية">تفعيل التضاريس على الدقة الجديدة</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span><span class="row"><button class="b" id="webOn" title="الغلاف كله داخل عدد محدد للمواقع، والتركيز على الواجهة، والتفاصيل في صورة النورمال">للويب</button><label class="hint" style="margin:0">حد <input id="webBudget" inputmode="numeric" style="width:54px"> بوليقون</label><select id="webFocus" title="وين يتركز التفصيل"><option value="front">الواجهة الأمامية</option><option value="outer">الوجه الخارجي كله</option></select><span class="hint" id="webInfo" style="margin:0" hidden></span></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
 <p id="stat">—</p>
 </section>
@@ -2378,6 +2378,9 @@ $('#tDiv').onclick = () => { ST.showDiv = !ST.showDiv; save(); buildDiv(); $('#t
 $('#res').oninput = e => { ST.res = +e.target.value; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 $('#reAct').onclick = () => {   // re-activate: same squares, then every flat stretch merged into bigger squares — fewest triangles, the shape kept within 0.02 mm; every Alpha layer re-read
   ST.adapt = true; save(); RLAY.clear(); loadRelief(ST.relief.img).then(loadLayers).then(() => { renderLayers(); rebuild(); }); };
+$('#reRelief').onclick = async () => {   // read every alpha again and lay it on the current grid, the shading layer too
+  $('#busy').hidden = false; ST.adapt = false; save(); RLAY.clear(); await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); rebuild();
+  if (ST.shl?.on && slExtract()) slApply(); };
 $('#more').onclick = () => { ST.adapt = false; ST.res = Math.max(0.12, ST.res / Math.SQRT2); $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL; save(); rebuildSoon(); };
 let DL = null; try { window.claude?.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
 async function give(name, blob) {
@@ -3771,6 +3774,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   </div>
   <div class="spane" id="spCol" hidden>
     <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
+    <div class="tcard" id="tcLama" hidden><h4>ألوان لما · نعام</h4><div class="trow lsw" id="lamaOut"></div><h4>لون البطانة</h4><div class="trow lsw" id="lamaIn"></div></div>
     <div class="tcard"><h4>نموذج توزيع الضوء <label class="ton"><input type="checkbox" id="lOn"> تفعيل</label></h4>
       <canvas id="lGraph" aria-label="الضوء حسب الزاوية"></canvas>
       <div class="trow"><label>يبدأ الظل <input type="range" id="lA1" min="0" max="179" step="1"><output></output></label></div>
@@ -4058,6 +4062,42 @@ const CI_DEF = () => ({ on: true, src: null, iw: 1, ih: 1, sc: 100, dx: 0, dy: 0
           diffuseColor.rgb = mix(diffuseColor.rgb, b, t.a * uImgOp); } }
       diffuseColor.rgb *= mix(1.0, vSh, uSmart);`); };
   coverMat.customProgramCacheKey = () => ok() + 'img'; coverMat.needsUpdate = true; }
+
+// ── ألوان «لما»: صورها كما هي، ممدودة على الفرخ كامل؛ الخارجي على الوجه الأمامي والبطانة على الداخلي ──
+const LAMA_COL = [['c-black', 'أسود', '#303031'], ['c-burgundy', 'برغندي', '#421e25'], ['c-mahogany', 'ماهوجني', '#57211f'], ['c-rosewood', 'روزوود', '#915a53'], ['c-pink', 'وردي', '#de95a3'], ['c-pale', 'وردي فاتح', '#f4c4cb']];
+const LAMA_LIN = [['l-brown', 'بني', '#59412e'], ['l-lilac', 'وردي رمادي', '#b59395'], ['l-rose', 'وردي غامق', '#906366']];
+const LAMA_BLANK = CIU.uImg.value, LAMA_TEX = {};
+const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: { value: 0 }, uLinOn: { value: 0 }, uLamaBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
+{ const ob = coverMat.onBeforeCompile, ok = coverMat.customProgramCacheKey;
+  coverMat.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, LMU);
+    sh.fragmentShader = 'uniform sampler2D uOut, uLin; uniform float uOutOn, uLinOn; uniform vec4 uLamaBB;\n' + sh.fragmentShader.replace('if (uImgOn > 0.5',
+      `{ vec2 luv = (vXY - uLamaBB.xy) / (uLamaBB.zw - uLamaBB.xy);
+        if (uOutOn > 0.5 && vFace > 0.5) diffuseColor.rgb = texture2D(uOut, luv).rgb;
+        if (uLinOn > 0.5 && vFace < -0.5) diffuseColor.rgb = texture2D(uLin, luv).rgb; }
+      if (uImgOn > 0.5`); };
+  coverMat.customProgramCacheKey = () => ok() + 'lama'; coverMat.needsUpdate = true; }
+function lamaTex(id, set) {
+  if (LAMA_TEX[id]) return set(LAMA_TEX[id]);
+  new THREE.TextureLoader().load(`lama/${id}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; set(LAMA_TEX[id] = t); });
+}
+function lamaColors() {
+  const on = ST.pat === 'lama', card = $('#tcLama');
+  if (card) card.hidden = !on;
+  if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
+  for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
+    const cur = list.find(c => c[0] === ST[key]);
+    flag.value = on && cur && uni.value !== LAMA_BLANK ? 1 : 0;
+    if (on && cur) lamaTex(cur[0], t => { if (ST[key] !== cur[0]) return; uni.value = t; flag.value = ST.pat === 'lama' ? 1 : 0; });
+    $$(box + ' button').forEach(b => b.classList.toggle('on', b.dataset.c === ST[key]));
+  }
+}
+for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex] of list) {
+  const b = document.createElement('button'); b.dataset.c = id; b.title = name; b.innerHTML = `<img src="lama/${id}-s.jpg" alt=""><span>${name}</span>`;
+  b.onclick = () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } } save(); lamaColors(); };
+  $(box).append(b);
+}
+{ const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}`; document.head.appendChild(st); }
+{ const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); lamaColors(); return out; }; }
 
 const ciS = () => ST.img;
 function ciArea() { const I = ciS(), q = I && I.area !== 'all' ? SHAPE?.parts[+I.area] : null, b = SHAPE?.bb || [-100, -100, 100, 100]; return q ? [q.x0, q.y0, q.x1, q.y1] : [b[0], b[1], b[2], b[3]]; }
