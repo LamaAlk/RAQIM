@@ -3832,7 +3832,7 @@ async function lamaApply(map) {
   if (map) { Object.assign(ST.relief, { img: `lama/${map}.jpg`, on: true, fit: 'all', boards: 'both', face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, rot: 0, invert: false, contrast: 0, white: 1, mid: 0, black: -1, curve: 'lin' });
     for (const l of ST.relief.layers || []) l.on = false; if (ST.emb) ST.emb.on = false; await loadRelief(ST.relief.img); }
   $$('#tcLama [data-lm]').forEach(b => b.classList.toggle('on', b.dataset.lm === map));
-  save(); renderLayout(); renderRelief(); renderLayers(); texRender(); rebuildSoon();
+  save(); renderLayout(); renderEdge(); drawEdge(); renderRelief(); renderLayers(); texRender(); rebuildSoon();
 }
 $('#lmTpl').onclick = () => lamaApply();
 $$('#tcLama [data-lm]').forEach(b => b.onclick = () => lamaApply(b.dataset.lm));
