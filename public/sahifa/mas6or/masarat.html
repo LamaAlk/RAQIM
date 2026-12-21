@@ -1420,6 +1420,7 @@ const Core = (() => {
 // Each returns { V: [[x, y, kind]] (kind 1 = outer corner, 2 = a soft junction, 0 = sharp), parts, folds, holes,
 // layers: { name: [{ pts, closed, dash }] } }. Corners get her corner type afterwards (cornerize).
 const PATTERNS = [
+  { id: 'lama', name: 'قالب لما', mat: 'جلد' },
   { id: 'tn', name: 'دفتر المسافر', mat: 'جلد' },
   { id: 'lap', name: 'بقلّاب إضافي', mat: 'جلد' },
   { id: 'tri', name: 'ثلاثي الطيّات', mat: 'جلد' },
@@ -1444,6 +1445,13 @@ function pattern(id, P) {
   const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const box = (x0, x1, k = 1) => [[x0, -h, k], [x1, -h, k], [x1, h, k], [x0, h, k]];
   switch (id) {
+    case 'lama': {   // «مجموعة لما»: لوح ٢٠ · كعب ٤ بأربعة خروم · لوح ٢٠ · قلّاب ١٤ (ارتفاع ٢٦ سم) — من صور التضاريس
+      const F = P.FL, X = 2 * W + S + F; out.V = box(0, X);
+      part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, 2 * W + S); part('closure', 'القلّاب', 2 * W + S, X);
+      vfold(W); vfold(W + S); vfold(2 * W + S);
+      for (const x of [-9.7, 9.7]) for (const sy of [1, -1]) hole(W + S / 2 + x, sy * (h - 23), 5);
+      break;
+    }
     case 'tn': case 'hooks': {
       const X = 2 * W + S; out.V = box(0, X);
       part('back', 'الخلفي', 0, W); part('spine', 'الكعب', W, W + S); part('front', 'الأمامي', W + S, X); vfold(W); vfold(W + S);
@@ -2306,7 +2314,7 @@ function renderEdge() {
 
 // layout panel: the eleven patterns, sizes, opened SVG, the empty lines and frame lines
 const FIELDS = { W: 'عرض اللوح', H: 'الطول', S: 'عرض الكعب (سماكة الدفتر)', L: 'عرض القلّاب', Y: 'حافة ياب', E: 'طول ذيل الحزام', G: 'فراغ المفصل', T: 'منطقة اللفّ', Q: 'جلد الكعب على اللوح', K: 'ساق الزاوية', FL: 'عرض القلّاب الداخلي', hooks: 'خطاطيف في الصف', hookGap: 'المسافة بين الخطاطيف', hookEdge: 'بُعد الصف عن الحافة', hookLen: 'بين رجلي الخطاف' };
-const USES = { tn: 'WHS', lap: 'WHSL', tri: 'WHS', long: 'WHS', yapp: 'WHSY', girdle: 'WHSE', limp: 'WHS', case: 'WHSGT', quarter: 'WHSGTQK', flaps: 'WHSG', hooks: 'WHS' };
+const USES = { lama: 'WHS', tn: 'WHS', lap: 'WHSL', tri: 'WHS', long: 'WHS', yapp: 'WHSY', girdle: 'WHSE', limp: 'WHS', case: 'WHSGT', quarter: 'WHSGTQK', flaps: 'WHSG', hooks: 'WHS' };
 function renderLayout() {
   $('#pats').innerHTML = PATTERNS.map(p => { const o = pattern(p.id, PDEF), pts = Core.roundedPolygon(cornerize(o.V, 'round', 5, o.chamfer)), b = bbOf(pts);
     const d = 'M' + pts.map(q => `${(q[0] - b[0]).toFixed(1)},${(b[3] - q[1]).toFixed(1)}`).join('L') + 'Z', fl = o.folds.map(f => `<line x1="${(f.x1 - b[0]).toFixed(1)}" y1="${(b[3] - f.y1).toFixed(1)}" x2="${(f.x2 - b[0]).toFixed(1)}" y2="${(b[3] - f.y2).toFixed(1)}"/>`).join('');
@@ -2316,7 +2324,7 @@ function renderLayout() {
   $('#svgOpen').onclick = () => $('#svgIn').click();
   const f = $('#pfields'); f.innerHTML = ''; const top1 = $('#pTop1'), top2 = $('#pTop2'); top1.innerHTML = top2.innerHTML = '';   // above the shapes: the flap row, then width and height
   if (ST.pat !== 'svg') {
-    const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' ? ['FL'] : []);
+    const keys = [...USES[ST.pat]].concat(ST.pat === 'hooks' ? ['hooks', 'hookGap', 'hookEdge', 'hookLen'] : []).concat(ST.pat === 'flaps' || ST.pat === 'lama' ? ['FL'] : []);
     for (const k of keys) { const l = document.createElement('label'); const dest = k === 'W' || k === 'H' ? top2 : f; l.innerHTML = `<span>${FIELDS[k]}</span><input inputmode="decimal" value="${k === 'hooks' ? fmt(ST.P[k], 0) : fU(ST.P[k])}"><i>${k === 'hooks' ? '' : UL}</i>`;
       l.querySelector('input').onchange = e => { const v = k === 'hooks' ? num(e.target.value) : inU(e.target.value); if (isFinite(v) && v >= 0) ST.P[k] = v; e.target.value = k === 'hooks' ? fmt(ST.P[k], 0) : fU(ST.P[k]); ST.flex.items = null; save(); rebuildSoon(); }; dest.append(l); }
     { const l = document.createElement('label'); l.innerHTML = `<span>سماكة الغلاف</span><input inputmode="decimal" value="${fU(ST.edge.T)}"><i>${UL}</i>`;   // same value as «ارتفاع السماكة» in the edge panel
@@ -3746,9 +3754,8 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
 {
   const main = $('#sBunya'), p3d = $('#p3d'), pLay = $('#pLay'), pEdge = $('#pEdge'), pRel = $('#pRelief');
   const side = document.createElement('aside'); side.id = 'bSide'; side.className = 'pn';
-  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spLay">التخطيط</button><button class="stab" data-sp="spTex">الملمس</button><button class="stab" data-sp="spMov">الحركة</button><button class="stab" data-sp="spCol">اللون</button></div>
-  <div class="spane" id="spLay"></div>
-  <div class="spane" id="spTex" hidden>
+  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spTex">الملمس</button><button class="stab" data-sp="spCol">اللون</button></div>
+  <div class="spane" id="spTex">
     <div class="tcard" id="tcGen"><h4>طبقة الملمس العام <small>تتكرر على كل الأوجه</small></h4><div class="trow"><span class="timg" id="gImg"></span><label class="b">صورة…<input type="file" id="gIn" accept="image/*" hidden></label><label>تكرار <input id="gTile" inputmode="decimal"> سم</label></div><div class="tvals" data-for="gen"></div></div>
     <div class="tcard" id="tcEmb"><h4>طبقة التطريز <small>خيط بارز على إطار الهيكل</small><label class="ton"><input type="checkbox" id="eOn"> تفعيل</label></h4>
       <div class="trow"><span class="timg" id="eImg"></span><label class="b">صورة الخيط…<input type="file" id="eIn" accept="image/*" hidden></label><button class="b" id="eDef" title="الخيط المجدول الافتراضي">مجدول</button></div>
@@ -3762,7 +3769,6 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <div class="trow"><label>تضاؤل الحواف <input type="range" id="zFall" min="0" max="100" step="5"><output></output></label><button class="b" id="zClr">امسحي الفرشاة</button></div></div>
     <details id="advRel"><summary>المعاينة وطبقات Alpha المتقدمة</summary></details>
   </div>
-  <div class="spane" id="spMov" hidden></div>
   <div class="spane" id="spCol" hidden>
     <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
     <div class="tcard"><h4>نموذج توزيع الضوء <label class="ton"><input type="checkbox" id="lOn"> تفعيل</label></h4>
@@ -3774,20 +3780,30 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <canvas id="lBall" aria-label="كرة المعاينة"></canvas>
       <p class="hint">الزاوية بين وجه السطح والضوء: ٠° يواجه الضوء (الجهة البيضاء) و١٨٠° معاكس له (الجهة السوداء). بين «يبدأ الظل» و«يكتمل الظل» يتحول النور لظل بالتدريج؛ كل ما ضاقت المسافة صار الخط بينهم حاد.</p></div>
   </div>`;
-  // the old windows' contents move into the strip, ids and handlers untouched
-  side.querySelector('#spLay').append(pLay, pEdge); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); side.querySelector('#spLay').append(box); }
-  { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); side.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
-  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(pop, p3d, side);
+  // الشريط اليمين: كل ما يخص الحجم والمسافات — التخطيط · الحجم والحواف · الحركة
+  const dim = document.createElement('aside'); dim.id = 'dSide'; dim.className = 'pn';
+  dim.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spLay">التخطيط</button><button class="stab" data-sp="spDim">الحجم والحواف</button><button class="stab" data-sp="spMov">الحركة</button></div>
+  <div class="spane" id="spLay"><div class="tcard" id="tcLama"><h4>مجموعة لما</h4><div class="lamaRow">
+    <button class="lm" id="lmTpl"><b>القالب</b><small>٢٦ سم · ٢٠ + ٤ + ٢٠ + ١٤</small></button>
+    <button class="lm" data-lm="naam"><img src="lama/naam.jpg" alt=""><b>تضاريس النعام</b></button>
+    <button class="lm" data-lm="timsah"><img src="lama/timsah.jpg" alt=""><b>تضاريس التمساح</b></button></div></div></div>
+  <div class="spane" id="spDim" hidden></div>
+  <div class="spane" id="spMov" hidden></div>`;
+  // the old windows' contents move into the strips, ids and handlers untouched
+  { const size = $('#pfields').parentElement; size.id = 'szBox'; size.className = 'pn'; size.prepend($('#pTop1'), $('#pTop2')); size.prepend(size.querySelector('.lhead')); dim.querySelector('#spDim').append(size, pEdge); }
+  dim.querySelector('#spLay').append(pLay); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); dim.querySelector('#spLay').append(box); }
+  { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); dim.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
+  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(pop, dim, p3d, side);
   const st = document.createElement('style'); st.textContent = `
-main.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
+main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
 main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
-#bSide{display:flex;flex-direction:column;min-height:0;padding:5px}
-.stabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
+#bSide,#dSide{display:flex;flex-direction:column;min-height:0;padding:5px}
+.stabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
 .spane[hidden]{display:none!important}
 .spane{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-inline-end:2px}
 .spane>.pn{padding:5px;border-radius:10px}
-#bSide .lgrid{grid-template-columns:minmax(0,1fr)!important}#bSide #pats{grid-template-columns:repeat(3,minmax(0,1fr))}
-#bSide .tpane{display:flex;flex-direction:column;gap:4px}#bSide .cvbox{min-height:200px;flex:none;height:220px}
+#dSide .lgrid{grid-template-columns:minmax(0,1fr)!important}#dSide #pats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bSide .tpane,#dSide .tpane{display:flex;flex-direction:column;gap:4px}#bSide .cvbox,#dSide .cvbox{min-height:200px;flex:none;height:220px}
 .tcard{background:var(--pn2);border-radius:10px;padding:5px 6px;display:flex;flex-direction:column;gap:3px}
 .tcard h4{margin:0;font-size:11.5px;color:#e8d9b4;display:flex;align-items:center;gap:6px}.tcard h4 small{font-weight:400;color:#999;font-size:9.5px}.tcard .ton{margin-inline-start:auto;font-size:10px;font-weight:400;color:#ddd}
 .trow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:10px}.trow label{display:flex;align-items:center;gap:3px}.trow input:not([type]){width:44px;text-align:center;direction:ltr}
@@ -3798,11 +3814,28 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 #advRel summary{cursor:pointer;font-size:11px;color:#e8d9b4;margin:2px 0}
 #lGraph{width:100%;height:120px;background:#202020;border-radius:8px;touch-action:none;cursor:ew-resize}#lBall{width:120px;height:120px;align-self:center}
 .sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
-#reliefCv.zb{cursor:crosshair}`;
+#reliefCv.zb{cursor:crosshair}
+#szBox>.ptop{margin:0}
+.lamaRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.lm{background:#3a3a3a;border:0;border-radius:8px;padding:4px;color:#eee;font:inherit;cursor:pointer;display:grid;gap:2px;justify-items:center;align-content:center;text-align:center}
+.lm img{width:100%;height:34px;object-fit:cover;border-radius:5px}.lm b{font-size:9.5px}.lm small{font-size:8.5px;color:#bbb}
+.lm:hover,.lm.on{background:#46412f}
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);height:auto}main.two #view{min-height:55vh}}`;
   document.head.append(st);
-  $$('#bSide .stab').forEach(b => b.onclick = () => { $$('#bSide .stab').forEach(o => o.classList.toggle('on', o === b)); $$('#bSide .spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
+  for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
 }
+
+// ── «مجموعة لما»: القالب، وتضريسيها (الخريطة صورة للغلاف المفتوح كامل) ──
+async function lamaApply(map) {
+  ST.pat = 'lama'; Object.assign(ST.P, { W: 200, S: 40, H: 260, FL: 140 }); ST.rot = 0; ST.edge.corner = 'round'; ST.edge.r = 12; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true;
+  if (map) { Object.assign(ST.relief, { img: `lama/${map}.jpg`, on: true, fit: 'all', boards: 'both', face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, rot: 0, invert: false, contrast: 0, white: 1, mid: 0, black: -1, curve: 'lin' });
+    for (const l of ST.relief.layers || []) l.on = false; if (ST.emb) ST.emb.on = false; await loadRelief(ST.relief.img); }
+  $$('#tcLama [data-lm]').forEach(b => b.classList.toggle('on', b.dataset.lm === map));
+  save(); renderLayout(); renderRelief(); renderLayers(); texRender(); rebuildSoon();
+}
+$('#lmTpl').onclick = () => lamaApply();
+$$('#tcLama [data-lm]').forEach(b => b.onclick = () => lamaApply(b.dataset.lm));
 
 // ── «الملمس» controls ──
 const layGen = () => (ST.relief.layers || []).find(l => l.role === 'gen') || (ST.relief.layers || []).find(l => l.tile > 0);
@@ -4075,7 +4108,7 @@ function cardUndo(C) { const s = CSTEPS[cId(C)]; if (!s?.length) return; const v
 function cardZero(C) { const before = deep(C.get()), z = C.zero(); if (JSON.stringify(before) === JSON.stringify(z)) return; cardPush(C, before); C.set(z === undefined ? undefined : z); if (z === undefined) { const k = { '#tcEmb': 'emb', '#tcGrid': 'bump', '#tcImg': 'img' }[C.sel] || (C.name === 'الضوء' ? 'light' : null); if (k) delete ST[k]; } C.done(); }
 function cardBtns() { for (const C of CARDS) { const b = cEl(C)?.querySelector(':scope > h4 .cbtn[data-cu], :scope > h2 .cbtn[data-cu], :scope > .cbtns .cbtn[data-cu]'); if (b) b.disabled = !(CSTEPS[cId(C)] || []).length; } }
 function cardMount() {
-  const st = document.createElement('style'); st.textContent = `.cbtns{display:inline-flex;gap:2px;margin-inline-start:auto;flex:none}.tcard>h4,#bSide section.pn>h2{display:flex;align-items:center;gap:6px}
+  const st = document.createElement('style'); st.textContent = `.cbtns{display:inline-flex;gap:2px;margin-inline-start:auto;flex:none}.tcard>h4,#bSide section.pn>h2,#dSide section.pn>h2{display:flex;align-items:center;gap:6px}
 .cbtn{background:none;border:0;color:#bbb;cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;border-radius:6px}.cbtn:hover:not(:disabled){background:#ffffff14;color:#fff}.cbtn:disabled{opacity:.3;cursor:default}
 .tpane>.cbtns{align-self:flex-end;margin-bottom:-4px}`; document.head.appendChild(st);
   for (const C of CARDS) cardAttach(C);
@@ -4350,8 +4383,8 @@ function f2Mode(on) {
   if (on) { for (const s of ['#sBunya', '#sPage', '#sZina', '#sNote']) $(s).hidden = true; $('#s2D').hidden = false; f2Fonts(); f2LayIn(); F2.view = null; f2Draw(); f2Panel(); histBtns(); F2.last = JSON.stringify(FLAT().items); Promise.all(FLAT().items.map(f2Load)).then(() => { f2Draw(); f2Panel(); }); }
   else { f2LayOut(); $('#s2D').hidden = true; showSection('#sBunya'); if (F2.dirty3) { F2.dirty3 = false; rebuild(); } dispatchEvent(new Event('resize')); histBtns(); }
 }
-function f2LayIn() { const p = $('#pLay'); if (!p) return; f2LayHome = [p.parentNode, p.nextSibling]; $('#f2Lay').appendChild(p); }
-function f2LayOut() { const p = $('#pLay'); if (p && f2LayHome) f2LayHome[0].insertBefore(p, f2LayHome[1]); f2LayHome = null; }
+function f2LayIn() { const p = $('#pLay'); if (!p) return; f2LayHome = [p.parentNode, p.nextSibling]; $('#f2Lay').appendChild(p); const z = $('#szBox'); if (z) $('#f2Lay').appendChild(z); }
+function f2LayOut() { const p = $('#pLay'); if (p && f2LayHome) f2LayHome[0].insertBefore(p, f2LayHome[1]); const z = $('#szBox'); if (z && $('#spDim')) $('#spDim').prepend(z); f2LayHome = null; }
 function f2Fonts() { if (F2.fontsIn) return; F2.fontsIn = true;
   for (const [, pkg] of FFONTS) for (const w of [400, 700]) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}/${w}.css`; document.head.appendChild(l); }
   document.fonts?.ready.then(() => setTimeout(() => { if (F2.on) { f2Draw(); } }, 300)); }
