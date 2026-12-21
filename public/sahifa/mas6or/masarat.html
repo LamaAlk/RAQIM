@@ -3754,7 +3754,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
 {
   const main = $('#sBunya'), p3d = $('#p3d'), pLay = $('#pLay'), pEdge = $('#pEdge'), pRel = $('#pRelief');
   const side = document.createElement('aside'); side.id = 'bSide'; side.className = 'pn';
-  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spTex">الملمس</button><button class="stab" data-sp="spCol">اللون</button><button class="stab" data-sp="spLib">مكتبة لمى</button></div>
+  side.innerHTML = `<div class="stabs" role="tablist"><button class="stab on" data-sp="spTex">الملمس</button><button class="stab" data-sp="spCol">اللون</button></div>
   <div class="spane" id="spTex">
     <div class="tcard" id="tcGen"><h4>طبقة الملمس العام <small>تتكرر على كل الأوجه</small></h4><div class="trow"><span class="timg" id="gImg"></span><label class="b">صورة…<input type="file" id="gIn" accept="image/*" hidden></label><label>تكرار <input id="gTile" inputmode="decimal"> سم</label></div><div class="tvals" data-for="gen"></div></div>
     <div class="tcard" id="tcEmb"><h4>طبقة التطريز <small>خيط بارز على إطار الهيكل</small><label class="ton"><input type="checkbox" id="eOn"> تفعيل</label></h4>
@@ -3768,13 +3768,6 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <div class="trow"><label>القوة <input type="range" id="zStr" min="5" max="100" step="5"><output></output></label></div>
       <div class="trow"><label>تضاؤل الحواف <input type="range" id="zFall" min="0" max="100" step="5"><output></output></label><button class="b" id="zClr">امسحي الفرشاة</button></div></div>
     <details id="advRel"><summary>المعاينة وطبقات Alpha المتقدمة</summary></details>
-  </div>
-  <div class="spane" id="spLib" hidden>
-    <div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div>
-    <div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
-    <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
-    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>
-    <p class="hint" id="libMsg"></p>
   </div>
   <div class="spane" id="spCol" hidden>
     <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
@@ -3797,9 +3790,15 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   { const size = $('#pfields').parentElement; size.id = 'szBox'; size.className = 'pn'; size.prepend($('#pTop1'), $('#pTop2')); size.prepend(size.querySelector('.lhead')); dim.querySelector('#spDim').append(size, pEdge); }
   dim.querySelector('#spLay').append(pLay); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); dim.querySelector('#spLay').append(box); }
   { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); dim.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
-  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); main.append(pop, dim, p3d, side);
+  const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); const dock = document.createElement('section'); dock.id = 'libDock'; dock.className = 'pn';
+  dock.innerHTML = `<div class="libHead"><b>مكتبة لمى</b><div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div><p class="hint" id="libMsg"></p></div>
+    <div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
+    <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
+    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>`;
+  main.append(pop, dim, p3d, side, dock);
   const st = document.createElement('style'); st.textContent = `
-main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box}
+main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 150px}
+#libDock{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;min-height:0;padding:5px 7px}
 main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
 #bSide,#dSide{display:flex;flex-direction:column;min-height:0;padding:5px}
 .stabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-bottom:5px}.stab{background:#333;border:1px solid #4a4a4a;border-radius:8px;color:#ccc;font:600 11px inherit;padding:4px 0;cursor:pointer}.stab.on{background:#46412f;border-color:#c9b27a;color:#fff}
@@ -3820,15 +3819,17 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
 #reliefCv.zb{cursor:crosshair}
 #szBox>.ptop{margin:0}
-.libTabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
-.ltab{background:#333;border:0;border-radius:8px;color:#ccc;font:600 10.5px inherit;padding:3px 0;cursor:pointer}.ltab.on{background:#46412f;color:#fff}
-.lpane{display:flex;flex-direction:column;gap:6px}.lpane[hidden]{display:none!important}
-.libGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}#g3d{grid-template-columns:minmax(0,1fr)}
-.lit{background:var(--pn2);border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px}
-.lit .use{background:none;border:0;padding:0;color:#eee;font:inherit;cursor:pointer;display:grid;gap:3px}
-.lit img{width:100%;height:56px;object-fit:cover;border-radius:6px}#g3d .lit img{height:auto;object-fit:contain}
-.lit .sw{width:100%;height:36px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:18px;padding:1px 6px;border:0}
-@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);height:auto}main.two #view{min-height:55vh}}`;
+.libHead{display:flex;align-items:center;gap:10px}.libHead>b{font-size:11.5px;color:#e8d9b4}.libHead .hint{margin:0}
+.libTabs{display:flex;gap:3px}
+.ltab{background:#333;border:0;border-radius:8px;color:#ccc;font:600 10.5px inherit;padding:2px 12px;cursor:pointer}.ltab.on{background:#46412f;color:#fff}
+.lpane{flex:1 1 0;min-height:0;display:flex;align-items:stretch;gap:6px}.lpane[hidden]{display:none!important}
+.lpane>.b{flex:none;align-self:center;display:flex;align-items:center;border:0}
+.libGrid{display:flex;gap:6px;overflow-x:auto;min-width:0;align-items:stretch}.libGrid>.hint{align-self:center;margin:0}
+.lit{flex:0 0 auto;width:170px;background:var(--pn2);border-radius:9px;padding:4px;display:flex;flex-direction:column;justify-content:space-between;gap:2px}
+.lit .use{background:none;border:0;padding:0;color:#eee;font:inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}
+.lit img{width:100%;height:66px;object-fit:contain;border-radius:5px}
+.lit .sw{width:160px;height:56px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:16px;padding:0 6px;border:0}
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
@@ -3872,7 +3873,7 @@ function libRender() {
     ST.col = x.col; ST.milk = x.milk; ST.relief.layers = [...JSON.parse(x.gen), ...(ST.relief.layers || []).filter(l => l.role !== 'gen')]; await libApply(); colRender(); }, () => LIB.m.splice(i, 1)));
   if (!LIB.m.length) $('#gM').innerHTML = '<p class="hint">اختاري اللون والملمس ثم احفظيها هنا.</p>';
 }
-$$('#bSide .ltab').forEach(b => b.onclick = () => { $$('#bSide .ltab').forEach(o => o.classList.toggle('on', o === b)); $$('#bSide .lpane').forEach(p => p.hidden = p.id !== b.dataset.lt); });
+$$('#libDock .ltab').forEach(b => b.onclick = () => { $$('#libDock .ltab').forEach(o => o.classList.toggle('on', o === b)); $$('#libDock .lpane').forEach(p => p.hidden = p.id !== b.dataset.lt); });
 $('#add3d').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = 520; c.height = Math.round(520 * renderer.domElement.height / renderer.domElement.width); c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
   LIB.d3.push({ id: uid(), name: 'تصميم ' + (LIB.d3.length + 3), st: JSON.stringify(ST), thumb: c.toDataURL('image/png') }); libSave(); libRender(); };
 $('#addA').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); const I = await loadGray(url); if (!I) return libFail();
