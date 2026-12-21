@@ -3798,7 +3798,8 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   dock.innerHTML = `<div class="libHead"><b>مكتبة لمى</b><div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div><p class="hint" id="libMsg"></p></div>
     <div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
     <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
-    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>`;
+    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>
+    <div id="libStrips" hidden><div class="lstrip"><b>الألوان</b><div data-ls="lamaCol"></div></div><div class="lstrip"><b>البطانة</b><div data-ls="lamaLin"></div></div></div>`;
   main.append(pop, dim, p3d, side, dock);
   const st = document.createElement('style'); st.textContent = `
 main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 150px}
@@ -3831,9 +3832,15 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .libGrid{display:flex;gap:6px;overflow-x:auto;min-width:0;align-items:stretch}.libGrid>.hint{align-self:center;margin:0}
 .lit{flex:0 0 auto;width:170px;background:var(--pn2);border-radius:9px;padding:4px;display:flex;flex-direction:column;justify-content:space-between;gap:2px}
 .lit .use{background:none;border:0;padding:0;color:#eee;font:inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}
+.lstrip{display:flex;align-items:center;gap:6px;min-width:0}.lstrip>b{flex:0 0 42px;font-size:10px;color:var(--mut)}
+.lstrip>div{display:flex;gap:4px;overflow-x:auto;min-width:0;padding-bottom:2px}
+.lstrip button{flex:0 0 auto;display:flex;align-items:center;gap:5px;background:var(--pn2);border:0;border-radius:8px;padding:2px 8px;color:#ddd;font:600 10px inherit;cursor:pointer}.lstrip button.on{background:#46412f;color:#fff}
+.lstrip img{width:52px;height:24px;object-fit:cover;border-radius:4px}
+main.two.lsOpen{grid-template-rows:minmax(0,1fr) 222px}
+#libStrips{display:grid;gap:3px}#libStrips[hidden]{display:none}
 .lit img{width:100%;height:66px;object-fit:contain;border-radius:5px}
 .lit .sw{width:160px;height:56px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:16px;padding:0 6px;border:0}
-@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two #view{min-height:55vh}}`;
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two.lsOpen #libDock{height:232px}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
@@ -3858,7 +3865,7 @@ async function libApply() {
   if (!RELIEF && ST.relief.img) libFail();
 }
 async function use3d(it) {
-  $('#libMsg').textContent = '';
+  $('#libMsg').textContent = ''; LAMA_OPEN = true;
   if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); lamaAlpha(it.map); }
   await libApply();
 }
@@ -3872,7 +3879,7 @@ function libItem(it, pic, extra, mine, use, del) {
 function libRender() {
   const fill = (box, base, mine, make) => { box.innerHTML = ''; for (const it of base) box.append(make(it, false)); mine.forEach((it, i) => box.append(make(it, true, i))); };
   fill($('#g3d'), LIB_BASE.d3, LIB.d3, (it, mine, i) => libItem(it, it.thumb ? `<img src="${it.thumb}" alt="">` : '', [['تنزيل GLB', async x => { await use3d(x); $('#xCover').click(); }]], mine, use3d, () => LIB.d3.splice(i, 1)));
-  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.img}" alt="">`, [], mine, async x => { lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
+  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.img}" alt="">`, [], mine, async x => { LAMA_OPEN = true; lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
   fill($('#gM'), [], LIB.m, (it, mine, i) => libItem(it, `<span class="sw" style="display:block;background:${/^#[0-9a-f]{6}$/i.test(it.col) ? it.col : '#f2ebdd'}"></span>`, [], mine, async x => {
     ST.col = x.col; ST.milk = x.milk; ST.relief.layers = [...JSON.parse(x.gen), ...(ST.relief.layers || []).filter(l => l.role !== 'gen')]; await libApply(); colRender(); }, () => LIB.m.splice(i, 1)));
   if (!LIB.m.length) $('#gM').innerHTML = '<p class="hint">اختاري اللون والملمس ثم احفظيها هنا.</p>';
@@ -4080,21 +4087,25 @@ function lamaTex(id, set) {
   if (LAMA_TEX[id]) return set(LAMA_TEX[id]);
   new THREE.TextureLoader().load(`lama/${id}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; set(LAMA_TEX[id] = t); });
 }
+let LAMA_OPEN = false;   // the two strips under the library open with a click on a template or an alpha
 function lamaColors() {
-  const on = ST.pat === 'lama', card = $('#tcLama');
+  const on = ST.pat === 'lama', card = $('#tcLama'), naam = ST.relief.img === 'lama/naam.jpg', strips = $('#libStrips');
   if (card) card.hidden = !on;
+  if (strips) { strips.hidden = !(on && LAMA_OPEN); document.querySelector('main').classList.toggle('lsOpen', !strips.hidden); }
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
   for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
     const cur = list.find(c => c[0] === ST[key]);
-    flag.value = on && cur && uni.value !== LAMA_BLANK ? 1 : 0;
-    if (on && cur) lamaTex(cur[0], t => { if (ST[key] !== cur[0]) return; uni.value = t; flag.value = ST.pat === 'lama' ? 1 : 0; });
-    $$(box + ' button').forEach(b => b.classList.toggle('on', b.dataset.c === ST[key]));
+    const fits = () => ST.pat === 'lama' && (key === 'lamaLin' || ST.relief.img === 'lama/naam.jpg');   // the colour pictures carry ostrich dots
+    flag.value = cur && fits() && uni.value !== LAMA_BLANK ? 1 : 0;
+    if (cur && fits()) lamaTex(cur[0], t => { if (ST[key] !== cur[0]) return; uni.value = t; flag.value = fits() ? 1 : 0; });
+    $$(`${box} button, [data-ls="${key}"] button`).forEach(b => b.classList.toggle('on', b.dataset.c === ST[key]));
   }
 }
 for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex] of list) {
   const b = document.createElement('button'); b.dataset.c = id; b.title = name; b.innerHTML = `<img src="lama/${id}-s.jpg" alt=""><span>${name}</span>`;
   b.onclick = () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } } save(); lamaColors(); };
   $(box).append(b);
+  const c = b.cloneNode(true); c.onclick = b.onclick; $(`[data-ls="${key}"]`).append(c);
 }
 { const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}`; document.head.appendChild(st); }
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); lamaColors(); return out; }; }
