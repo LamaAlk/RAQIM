@@ -166,7 +166,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 .tbtns{margin-inline-start:auto;display:flex;gap:4px}.tbtns .ttab:disabled{opacity:.35;cursor:default}#hReset{color:#e8a0a0}
 </style>
 <h2>معاينة سريعة ثري دي</h2>
-<div id="view"><div class="tools"><button class="b" data-oc title="يسكّر الغلاف أو يفتحه">إغلاق</button><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
+<div id="view"><div class="tools"><button class="b" data-oc title="يسكّر الغلاف أو يفتحه">إغلاق</button><button class="b" data-flap="over">الطية فوق الغلاف</button><button class="b" data-flap="under">الطية تحت الغلاف</button><button class="b" data-flap="none">بلا طية</button><button class="b" id="tSmart" title="تظليل ذكي مثل الجلد المضغوط: البارز يفتح والغائر يغمق">تظليل ذكي</button><button class="b" id="tShade" title="ضوء منخفض حاد وظلال قوية تبيّن التضاريس">تظليل قوي</button><button class="b" id="tMilk" title="لون حليبي موحّد يبيّن التضاريس بالظل والنور">حليبي</button><button class="b" id="tFlipV" title="اقلبي الكتاب لتشوفي الوجه الخارجي وتضاريسه">الوجه الخارجي ⇅</button><button class="b" id="tPop" title="نافذة منبثقة كبيرة (Esc للإغلاق)">تكبير ⤢</button><button class="b" id="tWire">شبكة</button><button class="b" id="tClean">مادة بلا شبكة</button><button class="b" id="tFlex">ألوان المرونة</button><button class="b" id="tDiv">التقسيمة</button><button hidden class="b" id="tPaper">الورق</button><button class="b" id="tRot" title="تدوير المخطط ٩٠° بحيث تنفتح الصفحات لفوق">تدوير ↻</button><button class="b" id="tFit">ملاءمة</button></div><div id="busy">جاري البناء…</div></div>
 <div class="poly"><span>عدد البوليقونات</span><input type="range" id="res" min="0.12" max="4" step="0.01" aria-label="دقة المسارات"><b id="tris">—</b>
 <span class="hint" style="margin:0">دقة المسار</span><span id="resV" class="hint" style="margin:0"></span><span class="row"><button class="b" id="reAct">إعادة تنشيط البوليقونات</button><button class="b" id="more">زيادة العدد</button><button class="b" id="reRelief" title="بعد زيادة البوليقونات: يقرأ التضاريس من جديد ويطبّقها على الدقة الحالية">تفعيل التضاريس على الدقة الجديدة</button><button class="b" id="bakeOn" title="المجسم يصير خفيف يحمل الأشكال الكبيرة، والتفاصيل الدقيقة تنخبز في صورة نورمال">اخبز النورمال</button><select id="bakeSize" title="مقاس صورة كل وجه"><option value="2048">2K</option><option value="4096">4K</option><option value="8192">8K</option></select><label class="hint" style="margin:0" title="كم يبعد المجسم الخفيف عن التضاريس الحقيقية قبل ما يقسّم مربعاته">سماحية <input id="bakeTol" inputmode="decimal" style="width:38px"> سم</label><button class="b" id="bakeSave" hidden>صورة النورمال</button></span><span class="row"><button class="b" id="webOn" title="الغلاف كله داخل عدد محدد للمواقع، والتركيز على الواجهة، والتفاصيل في صورة النورمال">للويب</button><label class="hint" style="margin:0">حد <input id="webBudget" inputmode="numeric" style="width:54px"> بوليقون</label><select id="webFocus" title="وين يتركز التفصيل"><option value="front">الواجهة الأمامية</option><option value="outer">الوجه الخارجي كله</option></select><span class="hint" id="webInfo" style="margin:0" hidden></span></span></div>
 <div class="row exp"><button class="b" id="xSvg">المخطط SVG</button><button class="b" id="xFrames">خطوط الإطار SVG</button><button class="b" id="xCover" title="الغلاف بعظام عند الطيّات وحركة إغلاق">مجسم الغلاف GLB</button><button class="b" id="xPaper" title="كل ورقة بسلسلة عظام وحركة قلب صفحة">مجسم الورق GLB</button><button class="b" id="xBook" title="الغلاف والورق والحركتين في ملف واحد">الكتاب كامل GLB</button><button class="b" id="xMotion" title="العظام ومحاورها وزواياها وفيزياء الورق والمرونة ونقاط التثبيت">كود الحركة JSON</button><button class="b" id="xCodes">أكواد المرونة JSON</button></div>
@@ -4283,12 +4283,13 @@ domeMount();
 //  · the closure flap wraps the fore edge on the same rounding, sized to the closing side + the leather, then lies back over the far cover
 //  · inside: a block of sheets on the fixed cover, and a metal ring mechanism riveted to the spine through its four eyelets
 // The cover is built once with the bends' grid; closing only moves its points (q 0 → 1), so it runs as a motion.
-var FPC, contentG, FP_ANIM;   // no initialisers: a build may already have set them before this line runs
+var FPC, contentG, FP_ANIM, FP_SOFT;   // no initialisers: a build may already have set them before this line runs
 function fpOn() { if (!SHAPE) return false; const I = boardsInfo(); return !!(I.sp && (ST.fpath?.on ?? ST.pat === 'lama')); }
 // as by hand: the cover swings over the sheets first, the flap comes round after it (opening runs the same backwards)
 function fpEase(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-function fpQs(q) { return fpEase(q / 0.64); }
-function fpQf(q) { return fpEase((q - 0.56) / 0.44); }
+function fpFlap() { return ST.fpath?.flap || 'over'; }   // the flap: over the back cover · under it, on the pages · none
+function fpQs(q) { const f = fpFlap(); return f === 'under' ? fpEase((q - 0.42) / 0.58) : f === 'none' ? fpEase(q) : fpEase(q / 0.64); }   // under: the flap closes first
+function fpQf(q) { const f = fpFlap(); return f === 'under' ? fpEase(q / 0.5) : f === 'none' ? 0 : fpEase((q - 0.56) / 0.44); }
 function fpQ() { return clamp(ST.fpath?.q ?? 0, 0, 1); }
 function fpK() { return clamp((ST.fpath?.k ?? 20) / 100, 0, 0.5); }
 function fpQuarter(a, b) { if (a < 1e-9 || b < 1e-9) return a + b; return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) / 4; }
@@ -4300,10 +4301,10 @@ function fpGeom() {
   const far = SHAPE.parts.find(p => p !== fx && p.id !== 'spine' && Math.abs((spLow ? hi(p) : lo(p)) - (spLow ? lo(sp) : hi(sp))) < 0.6);
   const Wb = far ? hi(far) - lo(far) : 0, Wf = hi(fx) - lo(fx), FL = spLow ? (vert ? b[3] : b[2]) - eF : eF - (vert ? b[1] : b[0]);
   const k = fpK(), fac = 1 - 2 * k + 2 * fpQuarter(1.8 * k, k), h = S / fac, r = k * h, rh = 1.8 * r, yEnd = h / 1.1;
-  const st = Math.max(1, ST.fpath?.stuff ?? (ST.pat === 'lama' ? 2.7 : 1)), a = Wb > 0 ? Math.asin(clamp((h - yEnd) / Wb, -1, 1)) : 0, Ho = yEnd + (T + puffMM() + 0.8) / st, ro = k * Ho, rho = 1.8 * ro;
+  const st = Math.max(1, ST.fpath?.stuff ?? (ST.pat === 'lama' ? 2.7 : 1)), a = Wb > 0 ? Math.asin(clamp((h - yEnd) / Wb, -1, 1)) : 0, Ho = fpFlap() === 'under' ? h - (T + puffMM() + 0.8) / st : h + (T + puffMM() + 0.8) / st, ro = k * Ho, rho = 1.8 * ro;
   const Hp = vert ? fx.x1 - fx.x0 : fx.y1 - fx.y0, cAcross = vert ? (fx.x0 + fx.x1) / 2 : (fx.y0 + fx.y1) / 2;
   const Tb = Math.max(1, yEnd * st - 8), cal = Math.max(0.05, ST.paper?.cal || 0.1);
-  return { st, vert, dS, eS, eF, S, Wb, Wf, FL, k, h, r, rh, yEnd, a, Ho, ro, rho, T, Hp, cAcross, fx, Tb, N: Math.round(Tb / cal), cal,
+  return { flap: fpFlap(), st, vert, dS, eS, eF, S, Wb, Wf, FL, k, h, r, rh, yEnd, a, Ho, ro, rho, T, Hp, cAcross, fx, Tb, N: Math.round(Tb / cal), cal,
     lw: Math.max(0, Ho * (1 - 2 * k) + 2 * fpQuarter(rho, ro)) };
 }
 function fpChain(pts, ds) {   // the closed path → samples every ds along it, each with its heading from the start
@@ -4322,7 +4323,7 @@ function fpPaths(G) {
   sp.push([-Math.max(1, G.Wb) * Math.cos(G.a), G.h - Math.max(1, G.Wb) * Math.sin(G.a)]);
   // fore side: round the fore edge to the closing side's height + the leather, then back over the far cover
   if (G.ro > 0.05) fpEll(fo, 0, G.ro, G.rho, G.ro, -Math.PI / 2, 0); fo.push([G.rho, G.Ho - G.ro]); if (G.ro > 0.05) fpEll(fo, 0, G.Ho - G.ro, G.rho, G.ro, 0, Math.PI / 2); else fo.push([0, G.Ho]);
-  fo.push([-Math.cos(G.a) * 2, G.Ho + Math.sin(G.a) * 2]);
+  fo.push([-2, G.Ho]);   // the covers close parallel, so it runs back flat
   return { sp: fpChain(sp, 0.5), fo: fpChain(fo, 0.5) };
 }
 function fpAt(C, d, z, q, st = 1, rise = q) {   // a point d along the chain at closing q, z out from its inner face → [u, y, sinψ, cosψ]
@@ -4330,15 +4331,145 @@ function fpAt(C, d, z, q, st = 1, rise = q) {   // a point d along the chain at 
   const i = Math.min(C.n - 1, Math.max(0, Math.floor(d / C.ds))), t = q * C.psi[i], c = Math.cos(t), s = Math.sin(t), l = d - i * C.ds;
   const k = 1 + rise * (st - 1), u = C.q.U[i] + l * c, y = (C.q.Y[i] + l * s) * k, m = Math.hypot(c, k * s) || 1, cn = c / m, sn = k * s / m; return [u + z * sn, y - z * cn, sn, cn];
 }
+/**
+ * حساب نقاط مقطع الغلاف الجلدي اللين (بسُمك 2 ملم) أثناء الفتح والإغلاق
+ * q = 0  -> الكتاب مفتوح ومفرود
+ * q = 1  -> الكتاب مغلق بالكامل بدون تداخل
+ */
+function buildSoftLeatherCoverProfile(q, options = {}) {
+  const {
+    boardWidth = 0.145,      // عرض الغلاف الواحد بالمتر (14.5 سم)
+    spineWidth = 0.024,      // عرض الكعب = سُمك رزمة الورق (2.4 سم)
+    leatherThickness = 0.002,// سُمك الجلد 2 ملم
+    spineSegments = 24,      // عدد شرائح الكعب لانحناء ناعم
+    boardSegments = 16,      // عدد شرائح كل جهة من الغلاف
+    fabricDrape = 0.0035     // ارتخاء بسيط جداً يحاكي القماش السميك أثناء الحركة
+  } = options;
+
+  // حصر q بين 0 و 1 وتنعيم الحركة بثقل الجلد (بدون ارتداد مطاطي)
+  const clamped = Math.min(1, Math.max(0, q));
+  const ease = clamped * clamped * (3 - 2 * clamped);
+
+  // زاوية الطي الكلية للكعب: من 0 (مفرود) إلى PI (مغلق 180 درجة)
+  const totalFoldAngle = ease * Math.PI;
+
+  // نصف القطر الفعلي للكعب يضمن بقاء الغلافين متوازيين بدون أي تقاطع
+  const effectiveSpine = spineWidth + leatherThickness * 2;
+  const spineArcHalf = effectiveSpine * 0.5;
+
+  // نبني المسار من منتصف الكعب (0,0) نحو اليمين واليسار بنفس الطول الثابت
+  const buildHalf = (sideSign) => {
+    const pts = [];
+    let x = 0;
+    let y = 0;
+    let angle = 0; // 0 تعني أفقي تماماً
+
+    // 1) نصف الكعب: ينحني تدريجياً على شكل قوس ثابت الطول
+    const dsSpine = spineArcHalf / spineSegments;
+    const dAngleSpine = (totalFoldAngle * 0.5) / spineSegments;
+
+    for (let i = 1; i <= spineSegments; i++) {
+      angle += dAngleSpine;
+      x += sideSign * Math.cos(angle) * dsSpine;
+      y += Math.sin(angle) * dsSpine;
+      pts.push({ x, y, nx: -sideSign * Math.sin(angle), ny: Math.cos(angle) });
+    }
+
+    // 2) الغلاف نفسه: يواصل من نهاية الكعب بزاوية متوازية عند الإغلاق
+    // مع تقوس قماشي خفيف جداً في المنتصف يختفي عند الفتح التام أو الإغلاق التام
+    const dsBoard = boardWidth / boardSegments;
+    const midBell = Math.sin(ease * Math.PI); // 0 عند q=0 و q=1، وأعلى قيمة عند q=0.5
+
+    for (let i = 1; i <= boardSegments; i++) {
+      const t = i / boardSegments;
+      const drapeSlope = Math.cos(t * Math.PI) * fabricDrape * midBell * 6;
+      const localAngle = angle + drapeSlope;
+
+      x += sideSign * Math.cos(localAngle) * dsBoard;
+      y += Math.sin(localAngle) * dsBoard;
+      pts.push({
+        x,
+        y,
+        nx: -sideSign * Math.sin(localAngle),
+        ny: Math.cos(localAngle)
+      });
+    }
+
+    return pts;
+  };
+
+  const leftHalf = buildHalf(-1).reverse();
+  const center = [{ x: 0, y: 0, nx: 0, ny: 1 }];
+  const rightHalf = buildHalf(1);
+
+  return [...leftHalf, ...center, ...rightHalf];
+}
+
+/**
+ * مشغّل حركة الفتح والإغلاق بحركة ثقيلة وناعمة مناسبة للجلد اللين
+ */
+function createBookFoldAnimator(initialQ = 1) {
+  let currentQ = initialQ;
+  let targetQ = initialQ;
+  let velocity = 0;
+
+  // تخميد عالٍ (Overdamped) يمنع الارتداد المطاطي
+  const stiffness = 18;
+  const damping = 9.5;
+
+  return {
+    open() {
+      targetQ = 0;
+    },
+    close() {
+      targetQ = 1;
+    },
+    setProgress(q) {
+      currentQ = Math.min(1, Math.max(0, q));
+      targetQ = currentQ;
+      velocity = 0;
+    },
+    step(dt) {
+      const safeDt = Math.min(dt, 0.033);
+      const accel = (targetQ - currentQ) * stiffness - velocity * damping;
+      velocity += accel * safeDt;
+      currentQ = Math.min(1, Math.max(0, currentQ + velocity * safeDt));
+      return currentQ;
+    }
+  };
+}
+
+// her soft-leather profile carries the two covers and the spine; the fixed cover is laid back flat on the table, and the flap
+// comes round from its fore edge afterwards. The leather keeps its length: the round spine borrows the same from each cover.
+function fpSoft(G, q) {
+  const key = [q, G.h, G.st, G.S, G.Wf, G.T].join();
+  if (FP_SOFT?.key === key) return FP_SOFT;
+  const eff = G.h * G.st * Math.PI / 2, arc = eff / 2, board = G.S / 2 + G.Wf - arc;   // closed, the covers stand h·st apart
+  const P = buildSoftLeatherCoverProfile(q, { boardWidth: board, spineWidth: eff - 2 * G.T, leatherThickness: G.T, spineSegments: 24, boardSegments: 64, fabricDrape: 0.0035 });
+  const mid = (P.length - 1) / 2, c = clamp(q, 0, 1), phi = c * c * (3 - 2 * c) * Math.PI / 2, co = Math.cos(phi), si = Math.sin(phi), end = P[mid + 24];
+  const turn = (x, y) => [x * co + y * si, -x * si + y * co];
+  const pts = P.map(p => { const [x, y] = turn(p.x - end.x, p.y - end.y), [nx, ny] = turn(p.nx, p.ny); return { x: x + arc, y, nx, ny }; });
+  return FP_SOFT = { key, pts, mid, arc, board, ns: 24, nb: 64 };
+}
+function fpProf(F, X) {   // a point X of flat leather from the spine's middle (+ towards the fixed cover) on the profile
+  const u = Math.abs(X), side = X < 0 ? -1 : 1, i = u < F.arc ? u / F.arc * F.ns : F.ns + Math.min(F.nb, (u - F.arc) / F.board * F.nb);
+  const i0 = Math.min(F.ns + F.nb - 1, Math.floor(i)), t = i - i0, a = F.pts[F.mid + side * i0], b = F.pts[F.mid + side * (i0 + 1)];
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, nx: a.nx + (b.nx - a.nx) * t, ny: a.ny + (b.ny - a.ny) * t };
+}
 function fpPoint(G, a, z, q) {   // the cover's across coordinate a and its z → [a', z', normal across, normal up]
-  const lo = Math.min(G.eS, G.eF), hi = Math.max(G.eS, G.eF);
-  if (a >= lo && a <= hi || q <= 0) return [a, z, 0, 1];
-  const spSide = G.dS < 0 ? a < lo : a > hi, e = spSide ? G.eS : G.eF, dir = spSide ? G.dS : -G.dS, d = Math.abs(a - e);
-  const [u, y, sn, cs] = fpAt(spSide ? FPC.sp : FPC.fo, d, z, spSide ? fpQs(q) : fpQf(q), G.st, spSide ? fpQs(q) : 1); return [e + dir * u, -y, dir * sn, cs];
+  const mid = G.eS + G.dS * G.S / 2, end = G.S / 2 + G.Wf; let X = -G.dS * (a - mid);
+  if (G.flap === 'none' && X > end - 12) { X = X > end + G.FL - 12 ? X - G.FL : end - 12; a = mid - G.dS * X; }   // no flap: its rounded tip becomes the fore edge
+  if (q <= 0) return [a, z, 0, 1];
+  const F = fpSoft(G, fpQs(q));
+  if (X > end) {   // the flap, round the fore edge
+    const e = fpProf(F, end), [u, y, sn, cs] = fpAt(FPC.fo, X - end, z, fpQf(q), G.st, 1);
+    return [mid - G.dS * (e.x + u), -(e.y + y), G.dS * -sn, cs]; }
+  const p = fpProf(F, X), x = p.x - p.nx * z, y = p.y - p.ny * z;
+  return [mid - G.dS * x, -y, G.dS * p.nx, p.ny];
 }
 function fpLines() {   // the bends' grid: every 0.8 mm over the spine and the flap's wrap, and the puffed boards
   const G = fpGeom(), xs = [], ys = [], st = 0.8;
-  for (let d = 0; d <= G.S + 4; d += st) xs.push(G.eS + G.dS * d);
+  for (let d = -G.h * G.st * 0.8; d <= G.h * G.st * 0.8; d += st) xs.push(G.eS + G.dS * (G.S / 2 + d));
   for (let d = 0; d <= Math.min(G.FL, G.lw + 4); d += st) xs.push(G.eF - G.dS * d);
   for (const p of SHAPE.parts) for (let i = 1; i < 24; i++) { const X = p.x0 + (p.x1 - p.x0) * i / 24, Y = p.y0 + (p.y1 - p.y0) * i / 24; if (G.vert) { ys.push(X); xs.push(Y); } else { xs.push(X); ys.push(Y); } }
   const D = domeLines(); if (D) xs.push(...(D.extraX || D.extraY));
@@ -4364,7 +4495,7 @@ function fpTrim(g) {   // the flat mesh closes its straight edges with zero-area
 function fpInfo() { if (!fpOn()) return ''; const G = fpGeom(); return `الكعب مغلق ${fU(G.h * G.st, 2)} · جهة الإغلاق ${fU(G.yEnd, 2)} (÷١.١) · ${G.N} ورقة بسماكة ${fU(G.Tb, 2)} ${UL} · ${G.Hp >= 230 ? 6 : 4} حلقات حديد`; }
 function fpApply(q) {
   if (!fpOn() || !SHAPE) { coverG.position.z = 0; if (contentG) contentG.visible = false; return; }
-  const G = fpGeom(); if (!FPC || FPC.key !== JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a, G.st])) FPC = Object.assign(fpPaths(G), { key: JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a, G.st]) });
+  const G = fpGeom(); if (!FPC || FPC.key !== JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a, G.st, G.flap])) FPC = Object.assign(fpPaths(G), { key: JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a, G.st, G.flap]) });
   const amp = puffMM() * q; let lo = 1e9;
   for (const m of coverG.children) { const g = m.geometry, B = g.userData.fpBase; if (!B) continue;
     const P = g.attributes.position.array, Nn = g.attributes.normal.array; if (!g.userData.fpN) g.userData.fpN = Nn.slice();
@@ -4401,7 +4532,7 @@ function fpContents() {   // the sheets (rigid on the fixed cover) and the ring 
 }
 function fpRings(G, q) {   // the mechanism follows the spine's middle; the rivets sit on their own eyelets
   const mech = contentG?.getObjectByName('rings'); if (!mech || !FPC) return;
-  const pose = d => { const [u, y, sn, cs] = fpAt(FPC.sp, d, 0, fpQs(q), G.st); return { a: G.eS + G.dS * u, z: -y, na: G.dS * sn, nz: cs }; };
+  const pose = d => { const [a, z, na, nz] = fpPoint(G, G.eS + G.dS * d, 0, Math.max(q, 1e-6)); return { a, z, na, nz }; };
   const m = pose(G.S / 2); mech.position.set(m.a - (G.cAcross * 0), 0, m.z); mech.rotation.set(0, Math.atan2(m.na, m.nz), 0);
   const blk = contentG.getObjectByName('sheets'); if (blk) { const f = blk.userData.fore, e = m.a - m.na * (mech.userData.d || 0) + G.dS * 7, w = Math.abs(f - e); blk.scale.x = w / blk.userData.w; blk.position.x = (f + e) / 2; }
   for (const c of contentG.userData.riv || []) { const [y, off] = c.userData.at, p = pose(G.S / 2 + off); c.position.set(p.a - p.na * 0.7, G.cAcross + y, p.z - p.nz * 0.7); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p.na, 0, p.nz)); }
@@ -4409,14 +4540,15 @@ function fpRings(G, q) {   // the mechanism follows the spine's middle; the rive
 function fpAfterBuild() { FPC = null; if (!fpOn()) { coverG.position.z = 0; if (contentG) contentG.visible = false; return; } fpContents(); fpApply(fpQ()); }
 function fpAnimate(to) {   // the motion: the leather rolls round the path; slow out of rest, slow into place
   if (to > 0.5) { ST.flipView = false; $('#tFlipV').classList.remove('on'); }
-  const from = fpQ(), t0 = performance.now(), dur = 2800 * Math.abs(to - from) + 200, id = FP_ANIM = (FP_ANIM || 0) + 1; $$('[data-oc]').forEach(x => x.textContent = '…');
-  const step = () => { if (id !== FP_ANIM) return; const t = clamp((performance.now() - t0) / dur, 0, 1), e = t, q = from + (to - from) * e;
+  const A = createBookFoldAnimator(fpQ()), id = FP_ANIM = (FP_ANIM || 0) + 1; let last = performance.now(); $$('[data-oc]').forEach(x => x.textContent = '…');
+  to > 0.5 ? A.close() : A.open();
+  const step = now => { if (id !== FP_ANIM) return; let q = A.step(Math.max(0, now - last) / 1000); last = now; const done = Math.abs(q - to) < 0.002; if (done) q = to;
     ST.fpath = Object.assign({ k: 20 }, ST.fpath || {}, { q }); fpApply(q); const sl = $('#fpQr'); if (sl) { sl.value = Math.round(q * 100); sl.nextElementSibling.textContent = Math.round(q * 100) + '٪'; }
-    if (t < 1) requestAnimationFrame(step); else { placeLight(); fit(); save(); ocRender(); } };
+    if (!done) requestAnimationFrame(step); else { placeLight(); fit(); save(); ocRender(); } };
   requestAnimationFrame(step);
 }
 function ocClosed() { return fpOn() ? fpQ() > 0.5 : !!foldInfo(); }
-function ocRender() { $$('[data-oc]').forEach(b => { b.textContent = ocClosed() ? 'فتح' : 'إغلاق'; b.classList.toggle('on', ocClosed()); }); }
+function ocRender() { $$('[data-oc]').forEach(b => { b.textContent = ocClosed() ? 'فتح' : 'إغلاق'; b.classList.toggle('on', ocClosed()); }); $$('[data-flap]').forEach(b => { b.hidden = !fpOn(); b.classList.toggle('on', fpFlap() === b.dataset.flap); }); }
 // «إغلاق جلدي»: the cover closes the way her leather does (read from her photo: ~2 mm, smooth, lies flat under its own weight,
 // the offcut straps loop round without a kink at ~30 mm across → it never creases, it rolls round a radius of about 15 mm).
 // The spine edges roll through 90° each on that radius; the book comes out a little thicker than the spine for it;
@@ -4437,6 +4569,7 @@ function closeCover(close) {
   save(); renderFold(); rebuildSoon(); $$('[data-oc]').forEach(x => x.textContent = '…');
 }
 $$('[data-oc]').forEach(b => b.onclick = () => fpOn() ? fpAnimate(ocClosed() ? 0 : 1) : closeCover(!ocClosed()));
+$$('[data-flap]').forEach(b => b.onclick = () => { ST.fpath = Object.assign({ k: 20, q: 0 }, ST.fpath || {}, { flap: b.dataset.flap }); FPC = null; fpContents(); fpApply(fpQ()); placeLight(); fit(); save(); ocRender(); });
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); ocRender(); return out; }; }
 ocRender();
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); domeMount.draw?.(); return out; }; }
