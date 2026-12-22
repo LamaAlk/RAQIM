@@ -1809,7 +1809,8 @@ const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
 function applyFlip() {   // on the closing path the book never turns: it lies on the table inside up, and closes over its own sheets
   if (SHAPE && fpOn()) root.rotation.set(ST.flipView ? -Math.PI / 2 : Math.PI / 2, 0, Math.PI); else root.rotation.set(ST.flipView ? Math.PI / 2 : -Math.PI / 2, 0, 0);
-  root.updateMatrixWorld(true); }   // the book open lies outside-down; turn it over to see the outside
+  root.scale.x = ST.spineL ? -1 : 1; root.updateMatrixWorld(true); }   // «اتجاه الكتاب»: the spine lies on the right; on the left the whole book is mirrored
+                                         // the book open lies outside-down; turn it over to see the outside
 const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(), triG = new THREE.Group(); root.add(coverG, paperG, divG, triG);
 const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '#9c8f5a' };
 const PU = { uSmart: { value: 0 }, uR: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uN: { value: 0 }, uX: { value: new THREE.Color(PART_COL.extra) } };
@@ -1970,7 +1971,7 @@ function rebuild() {
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); setFlexAttr(g); foldGeo(g); g.setAttribute('aFace', new THREE.BufferAttribute(new Float32Array(m.pos.length / 3).fill(m.name === 'front' ? 1 : m.name === 'back' ? -1 : 0), 1)); g.computeVertexNormals(); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
-  foldLift(coverG.children); fpAfterBuild(); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
+  if (fpOn()) fpWall(); foldLift(coverG.children); fpAfterBuild(); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.vec?.on ? ' · مقلّلة بالفيكتور' : ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
@@ -4491,6 +4492,39 @@ function fpTrim(g) {   // the flat mesh closes its straight edges with zero-area
     const zs = [P.getZ(a), P.getZ(b), P.getZ(c)];
     if (!(thin && L > 3 && Math.max(...zs) - Math.min(...zs) < 1) && !(L > 15 && hgt < 2.5)) keep.push(a, b, c); }   // and the long caps along the head and tail
   if (keep.length < n) g.setIndex(keep);
+}
+// the leather's cut edge: a wall from the outside face to the lining, all round, built from their own rim points so it bends with them
+function fpWall() {
+  const F = coverG.children.find(m => m.name === 'cover_front'), Bk = coverG.children.find(m => m.name === 'cover_back'); if (!F || !Bk) return;
+  const rim = g => {   // the open edges of a face, in its own winding
+    const P = g.attributes.position, I = g.index.array, id = new Int32Array(P.count), at = new Map(), E = new Map();
+    for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) * 100) + ',' + Math.round(P.getY(i) * 100); let j = at.get(k); if (j === undefined) at.set(k, j = i); id[i] = j; }
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[I[t + e]], b = id[I[t + (e + 1) % 3]]; if (a === b) continue;
+      const k = a < b ? a * 4194304 + b : b * 4194304 + a; if (E.has(k)) E.delete(k); else E.set(k, [a, b]); }
+    return [...E.values()]; };
+  const ef = rim(F.geometry), eb = rim(Bk.geometry); if (!ef.length || !eb.length) return;
+  const BP = Bk.geometry.attributes.position, grid = new Map(), cell = 4, ids = new Set(eb.flat());
+  for (const i of ids) { const k = Math.floor(BP.getX(i) / cell) + ',' + Math.floor(BP.getY(i) / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); }
+  const near = (x, y) => { const cx = Math.floor(x / cell), cy = Math.floor(y / cell); let best = -1, bd = 1e9;
+    for (let r = 1; r < 12 && best < 0; r++) for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) for (const v of grid.get(i + ',' + j) || []) { const d = (BP.getX(v) - x) ** 2 + (BP.getY(v) - y) ** 2; if (d < bd) { bd = d; best = v; } }
+    return best; };
+  const FP = F.geometry.attributes.position, src = [], nor = [], index = [];
+  for (const [a, b] of ef) {
+    const dx = FP.getX(b) - FP.getX(a), dy = FP.getY(b) - FP.getY(a), l = Math.hypot(dx, dy); if (!l) continue;
+    const c = near(FP.getX(a), FP.getY(a)), d = near(FP.getX(b), FP.getY(b)); if (c < 0 || d < 0) continue;
+    // cut in short steps: a long straight edge still follows the bends
+    const o = src.length; src.push([F, a], [F, b], [Bk, c], [Bk, d]); for (let i = 0; i < 4; i++) nor.push([dy / l, -dx / l]);
+    index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+  const g = new THREE.BufferGeometry(), n = src.length;
+  for (const [name, A] of Object.entries(F.geometry.attributes)) { if (!Bk.geometry.attributes[name]) continue; const out = new A.array.constructor(n * A.itemSize);
+    src.forEach(([m, i], k) => { const S = m.geometry.attributes[name].array; for (let j = 0; j < A.itemSize; j++) out[k * A.itemSize + j] = S[i * A.itemSize + j]; }); g.setAttribute(name, new THREE.BufferAttribute(out, A.itemSize, A.normalized)); }
+  const Nn = g.attributes.normal.array; nor.forEach(([x, y], k) => { Nn[k * 3] = x; Nn[k * 3 + 1] = y; Nn[k * 3 + 2] = 0; });
+  if (g.attributes.aFace) g.attributes.aFace.array.fill(0);
+  g.setIndex(index);
+  for (const key of ['fpBase', 'fpW', 'fpMV']) { const w = key === 'fpBase' ? 3 : 1, out = new Float32Array(n * w); src.forEach(([m, i], k) => { for (let j = 0; j < w; j++) out[k * w + j] = m.geometry.userData[key][i * w + j]; }); g.userData[key] = out; }
+  g.userData.fpN = Nn.slice();
+  const side = coverG.children.find(m => m.name === 'cover_side'); if (side) { side.geometry.dispose(); coverG.remove(side); }
+  const mat = F.material, w = new THREE.Mesh(g, mat); w.name = 'cover_side'; w.castShadow = w.receiveShadow = true; coverG.add(w);
 }
 function fpInfo() { if (!fpOn()) return ''; const G = fpGeom(); return `الكعب مغلق ${fU(G.h * G.st, 2)} · جهة الإغلاق ${fU(G.yEnd, 2)} (÷١.١) · ${G.N} ورقة بسماكة ${fU(G.Tb, 2)} ${UL} · ${G.Hp >= 230 ? 6 : 4} حلقات حديد`; }
 function fpApply(q) {
@@ -8007,13 +8041,14 @@ if (EMBED) {
     const b = bookBox(), G = fpGeom(), M = L(), h = G.Hp / 2 - M.msize / 2 - 14;
     // closed, the book stands towards -z from the table: the medal lies on its top face, turned to look the same way
     const x = G.dS < 0 ? G.eS + G.Wf / 2 : G.eS - G.Wf / 2;
+    medalG.scale.x = ST.spineL ? -1 : 1;   // its picture stays readable in a mirrored book
     medalG.position.set(x, G.cAcross + (M.mpos === 'top' ? h : M.mpos === 'bottom' ? -h : 0), b.min.z - 0.2); medalG.rotation.set(Math.PI, 0, 0);
   }
 
   function liteFit() {
     for (const m of coverG.children) m.geometry?.computeBoundingBox(); root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(coverG); if (contentG?.visible) b.expandByObject(contentG); if (b.isEmpty()) return;
     const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
-    controls.target.copy(c); camera.position.copy(c).addScaledVector(new THREE.Vector3(0.32, 0.8, 0.62).normalize(), r / Math.sin(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect) * 0.95); controls.update();
+    controls.target.copy(c); camera.position.copy(c).addScaledVector(new THREE.Vector3(ST.spineL ? -0.32 : 0.32, 0.8, 0.62).normalize(), r / Math.sin(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect) * 0.95); controls.update();
   }
 
   { const f0 = fit; fit = function () { if (on) liteFit(); else f0(); }; }   // every re-frame on the white screen uses its own framing
@@ -8035,6 +8070,7 @@ if (EMBED) {
   <aside class="lcard" id="lSide">
     <div class="seg3" id="lTabs"><button data-p="lpBooks" class="on">كتب جاهزة</button><button data-p="lpThread">الخيوط</button><button data-p="lpMedal">الميداليات</button></div>
     <div class="lpane" id="lpBooks"><div id="lFlaps"><button data-v="over">${flapIco('over')}فوق الغلاف</button><button data-v="under">${flapIco('under')}تحت الغلاف</button><button data-v="none">${flapIco('none')}بلا طية</button></div>
+      <div class="seg3" id="lDir"><button data-v="0">الكعب يمين</button><button data-v="1">الكعب يسار</button></div>
       <h5>لمى ١</h5><div class="lbooks" data-s="l1"></div><h5>لمى ٢</h5><div class="lbooks" data-s="l2"></div></div>
     <div class="lpane" id="lpThread" hidden><div class="lrow"><span>إظهار الخيط</span><input type="checkbox" class="lsw2" id="lTon"></div><h5>لون الخيط</h5>${dots('lTcol', THREADS)}
       <h5>سماكة الخيط</h5><div class="seg3" id="lTw"><button data-v="2.5">٢٫٥ ملم</button><button data-v="2.8">٢٫٨ ملم</button><button data-v="3">٣ ملم</button></div>
@@ -8052,7 +8088,7 @@ if (EMBED) {
   function sync() {
     if (!on) return; const M = L(), E = ST.emb || {};
     const pick = (sel, v) => qa(sel + ' button').forEach(b => b.classList.toggle('on', String(b.dataset.v).toLowerCase() === String(v).toLowerCase()));
-    pick('#lFlaps', fpFlap()); pick('#lMed', M.medal); pick('#lMpos', M.mpos); pick('#lMetal', METALS[M.metal][1]); pick('#lPaper', ST.paperCol || '#f6f1e6'); pick('#lTcol', ST.thrCol || ''); pick('#lTw', E.width); pick('#lTin', E.inset); pick('#lTper', E.period);
+    pick('#lFlaps', fpFlap()); pick('#lDir', ST.spineL ? 1 : 0); pick('#lMed', M.medal); pick('#lMpos', M.mpos); pick('#lMetal', METALS[M.metal][1]); pick('#lPaper', ST.paperCol || '#f6f1e6'); pick('#lTcol', ST.thrCol || ''); pick('#lTw', E.width); pick('#lTin', E.inset); pick('#lTper', E.period);
     qa('.lbooks button').forEach(b => b.classList.toggle('on', ST.pat === 'lama' && b.dataset.b === ST.lamaCol));
     q('#lStuff').value = ST.fpath?.stuff ?? 2.7; q('#lIn').checked = ST.fpath?.inside !== false; q('#lTon').checked = !!E.on; q('#lPuff').value = puffMM(); q('#lMsize').value = M.msize;
     q('#lOpen').textContent = ocClosed() ? 'فتح' : 'إغلاق'; cordSync();
@@ -8085,6 +8121,7 @@ if (EMBED) {
   const bind = (sel, fn) => qa(sel + ' button').forEach(b => b.onclick = () => fn(b.dataset.v));
   qa('#lTabs button').forEach(b => b.onclick = () => { qa('#lTabs button').forEach(o => o.classList.toggle('on', o === b)); qa('.lpane').forEach(p => p.hidden = p.id !== b.dataset.p); });
   bind('#lFlaps', v => { $(`[data-flap="${v}"]`).click(); liteFit(); sync(); });
+  qa('#lDir button').forEach(b => b.onclick = () => { ST.spineL = b.dataset.v === '1'; applyFlip(); medalPlace(); placeLight(); liteFit(); save(); sync(); });
   q('#lLamp').onclick = () => { L().night = !L().night; nightSet(); save(); };
   q('#lOpen').onclick = () => { if (!fpOn()) { fp({ on: true, q: 0 }); save(); renderFold(); rebuild(); } $('[data-oc]').click(); };
   q('#lStuff').oninput = e => { fp({ stuff: +e.target.value }); redo(); };
