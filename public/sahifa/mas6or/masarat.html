@@ -3790,7 +3790,7 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   </div>
   <div class="spane" id="spCol" hidden>
     <div class="tcard"><h4>اللون</h4><div class="trow"><input type="color" id="cCol"><div class="sw" id="cSw"></div><button class="b" id="cParts" title="يرجع ألوان الأجزاء">ألوان الأجزاء</button></div></div>
-    <div class="tcard" id="tcLama" hidden><h4>ألوان لما · نعام</h4><div class="trow lsw" id="lamaOut"></div><h4>لون البطانة</h4><div class="trow lsw" id="lamaIn"></div></div>
+    <div class="tcard" id="tcLama" hidden><h4>ألوان لما</h4><div class="trow lsw" id="lamaOut"></div><h4>لون البطانة</h4><div class="trow lsw" id="lamaIn"></div></div>
     <div class="tcard"><h4>نموذج توزيع الضوء <label class="ton"><input type="checkbox" id="lOn"> تفعيل</label></h4>
       <canvas id="lGraph" aria-label="الضوء حسب الزاوية"></canvas>
       <div class="trow"><label>يبدأ الظل <input type="range" id="lA1" min="0" max="179" step="1"><output></output></label></div>
@@ -3865,8 +3865,8 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 
 // ── «مكتبة لمى»: مجسمات (قالب لما + ألفا) · ألفا · خامات. المدمج ثابت، وإضافاتها محفوظة في المتصفح ──
 const LIB_BASE = {
-  d3: [{ id: 'm-naam', name: 'قالب لما · نعام', map: 'lama/naam.jpg', thumb: 'lama/model-naam.png' }, { id: 'm-timsah', name: 'قالب لما · تمساح', map: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }],
-  a: [{ id: 'a-naam', name: 'نعام', img: 'lama/naam.jpg' }, { id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg' }] };
+  d3: [{ id: 'm-timsah', name: 'قالب لما · تمساح', map: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }],
+  a: [{ id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg' }] };
 let LIB = { d3: [], a: [], m: [] };
 const libSave = () => idbSet('lama-lib', JSON.stringify(LIB));
 const libFail = () => { $('#libMsg').textContent = 'تعذّر تحميل الصورة'; };
@@ -4089,7 +4089,7 @@ const CI_DEF = () => ({ on: true, src: null, iw: 1, ih: 1, sc: 100, dx: 0, dy: 0
 
 // ── ألوان «لما»: صورها كما هي، ممدودة على الفرخ كامل؛ الخارجي على الوجه الأمامي والبطانة على الداخلي ──
 // the leather colour and the colour of its quill dots, read from her pictures; the dots are drawn from the alpha itself, so they sit exactly on the relief
-const LAMA_COL = [['c-black', 'أسود', '#2f2f30', '#0a0a0a'], ['c-burgundy', 'برغندي', '#411e24', '#180708'], ['c-mahogany', 'ماهوجني', '#56201e', '#1f0705'], ['c-rosewood', 'روزوود', '#8f5851', '#3e1712'], ['c-pink', 'وردي', '#dc93a1', '#74252c'], ['c-pale', 'وردي فاتح', '#f3c3ca', '#8c3632']];
+const LAMA_COL = [];   // the ostrich colours were taken out; her new set comes here
 const LAMA_LIN = [['l-brown', 'بني', '#59412e'], ['l-lilac', 'وردي رمادي', '#b59395'], ['l-rose', 'وردي غامق', '#906366']];
 const LAMA_BLANK = CIU.uImg.value, LAMA_TEX = {};
 const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: { value: 0 }, uLinOn: { value: 0 }, uLamaBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
@@ -4119,7 +4119,7 @@ function lamaTex(id, set) {
 }
 let LAMA_OPEN = false;   // the two strips under the library open with a click on a template or an alpha
 function lamaColors() {
-  const on = ST.pat === 'lama', card = $('#tcLama'), naam = ST.relief.img === 'lama/naam.jpg', strips = $('#libStrips');
+  const on = ST.pat === 'lama', card = $('#tcLama'), strips = $('#libStrips');
   if (card) card.hidden = !on;
   if (strips) { strips.hidden = !(on && LAMA_OPEN); document.querySelector('main').classList.toggle('lsOpen', !strips.hidden); }
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
