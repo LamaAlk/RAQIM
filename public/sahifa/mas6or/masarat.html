@@ -4520,6 +4520,8 @@ function fpWall() {
     src.forEach(([m, i], k) => { const S = m.geometry.attributes[name].array; for (let j = 0; j < A.itemSize; j++) out[k * A.itemSize + j] = S[i * A.itemSize + j]; }); g.setAttribute(name, new THREE.BufferAttribute(out, A.itemSize, A.normalized)); }
   const Nn = g.attributes.normal.array; nor.forEach(([x, y], k) => { Nn[k * 3] = x; Nn[k * 3 + 1] = y; Nn[k * 3 + 2] = 0; });
   if (g.attributes.aFace) g.attributes.aFace.array.fill(1);   // the cut edge takes the outside leather's colour
+  if (g.attributes.aXY) { const xy = g.attributes.aXY.array, T = Math.max(0.3, ST.edge.T);   // the leather's picture wraps over the edge instead of smearing across it
+    for (let k = 0; k < n; k += 4) for (let j = 0; j < 2; j++) { xy[(k + 2 + j) * 2] = xy[(k + j) * 2] - nor[k + j][0] * T; xy[(k + 2 + j) * 2 + 1] = xy[(k + j) * 2 + 1] - nor[k + j][1] * T; } }
   g.setIndex(index);
   for (const key of ['fpBase', 'fpW', 'fpMV']) { const w = key === 'fpBase' ? 3 : 1, out = new Float32Array(n * w); src.forEach(([m, i], k) => { for (let j = 0; j < w; j++) out[k * w + j] = m.geometry.userData[key][i * w + j]; }); g.userData[key] = out; }
   g.userData.fpN = Nn.slice();
