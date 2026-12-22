@@ -4240,7 +4240,7 @@ function ocRender() { $$('[data-oc]').forEach(b => { b.textContent = ocClosed() 
 // the offcut straps loop round without a kink at ~30 mm across → it never creases, it rolls round a radius of about 15 mm).
 // The spine edges roll through 90° each on that radius; the book comes out a little thicker than the spine for it;
 // the closure flap wraps round the fore edge on a half circle just big enough to clear the back cover and lies over it.
-const leatherR = () => ST.leatherR ?? 15;
+function leatherR() { return ST.leatherR ?? 15; }   // a declaration: «زاوية الطيّة» draws before this line runs
 function closeCover(close) {
   ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; const lines = foldLines(), I = boardsInfo(), sp = I.sp, T = Math.max(0.3, ST.edge.T);
   const S = sp ? (I.vert ? sp.y1 - sp.y0 : sp.x1 - sp.x0) : 0, Rs = clamp(leatherR(), 1, S > 0 ? 2 * S / Math.PI : 60), ws = Rs * Math.PI / 2;
