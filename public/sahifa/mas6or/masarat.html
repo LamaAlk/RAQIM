@@ -4350,7 +4350,7 @@ function fpContents() {   // the sheets (rigid on the fixed cover) and the ring 
   const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(18, Math.max(6, G.h - 2 * G.r)), plateL, 1.2), M); plate.position.set(0, G.cAcross, -0.6); mech.add(plate);
   for (const y of ys) { const t = new THREE.TorusGeometry(Rr, wire / 2, 12, 64); t.rotateX(Math.PI / 2); const m = new THREE.Mesh(t, M); m.position.set(0, G.cAcross + y, -(1.2 + Rr - 0.4)); m.castShadow = true; mech.add(m); }
   const riv = []; for (const sy of [-1, 1]) for (const sd of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 24), M); c.userData.at = [sy * (half - 23), sd * Math.min(9.7, G.S / 2 - 3)]; contentG.add(c); riv.push(c); }
-  contentG.userData.riv = riv; fpRings(G, fpQ());
+  contentG.userData.riv = riv; fpRings(G, fpQ()); window.__fp = { contentG, FPC: () => FPC, G };   // for checking the build from the console
 }
 function fpRings(G, q) {   // the mechanism follows the spine's middle; the rivets sit on their own eyelets
   const mech = contentG?.getObjectByName('rings'); if (!mech || !FPC) return;
