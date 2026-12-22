@@ -4515,9 +4515,9 @@ function fpContents() {   // the sheets (rigid on the fixed cover) and the ring 
   if (!fpOn() || ST.fpath?.inside === false) return; const G = fpGeom(); if (G.vert) return;
   // the sheets: as wide as the cover less 6 mm at the fore edge, 3 mm short top and bottom, spine edge at the fold
   const wP = Math.max(10, G.Wf - 6.5), x0 = G.dS < 0 ? G.eS + 0.5 : G.eS - 0.5 - wP, hP = G.Hp - 6;
-  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const cg = cv.getContext('2d'); cg.fillStyle = '#f4efe3'; cg.fillRect(0, 0, 4, 256); cg.fillStyle = 'rgba(105,94,78,.6)'; for (let y = 0; y < 256; y += 4) cg.fillRect(0, y, 4, 1);
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const cg = cv.getContext('2d'); cg.fillStyle = ST.paperCol || '#f4efe3'; cg.fillRect(0, 0, 4, 256); cg.fillStyle = 'rgba(105,94,78,.6)'; for (let y = 0; y < 256; y += 4) cg.fillRect(0, y, 4, 1);
   const tex = new THREE.CanvasTexture(cv); tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, Math.max(1, G.N / 64)); tex.colorSpace = THREE.SRGBColorSpace;
-  const edge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: 0x2a2722 }), face = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.92, emissive: 0x2a2722 });
+  const edge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: 0x2a2722 }), face = new THREE.MeshStandardMaterial({ color: ST.paperCol || 0xf6f1e6, roughness: 0.92, emissive: 0x2a2722 });
   const bx = new THREE.BoxGeometry(wP, hP, G.Tb), uv = bx.attributes.uv;   // side faces: the lines run along the thickness
   for (let f = 0; f < 6; f++) if (f < 4) for (let v = 0; v < 4; v++) { const i = f * 4 + v, u0 = uv.getX(i), v0 = uv.getY(i); if (f < 2) uv.setXY(i, v0, u0); }
   const blk = new THREE.Mesh(bx, [edge, edge, edge, edge, face, face]); blk.position.set(x0 + wP / 2, G.cAcross, -G.Tb / 2); blk.castShadow = true; blk.receiveShadow = false; blk.name = 'sheets'; blk.userData.w = wP; blk.userData.fore = G.dS < 0 ? x0 + wP : x0;   // inside the closed cover the sun never reaches it: lit by the room only
@@ -7909,6 +7909,186 @@ if (EMBED) {
   b.innerHTML = `<button id="embSend" title="يحفظ الكتاب في «مشاريعي» ويضيفه نمطاً في استديو الكتب">إرسال لاستديو الكتب ←</button><label><input type="checkbox" id="embPaper"> مع الورق</label><span id="embMsg"></span>`;
   document.body.appendChild(b); $('#embSend').onclick = embedSend;
   window.parent.postMessage({ type: 'kitab-ready' }, location.origin);
+}
+
+
+// ══ «لايت»: her simple white screen (iOS look) over the same book — ready books, threads, medals on one side, light settings on the other.
+//    «مطورين» is the full tool as it was. Nothing is rebuilt: the one preview moves here and back, and the buttons drive the same controls. ══
+{
+  const LKEY = 'kitab-lite';
+  const L = () => (ST.lite = Object.assign({ medal: 'none', metal: 'gold', msize: 60, mpos: 'mid', mimg: null }, ST.lite || {}));
+  let on = false;
+  const css = document.createElement('style'); css.textContent = `
+.modeSeg{display:inline-flex;background:#e9e9eb;border-radius:9px;padding:2px;gap:2px;align-self:center;flex:none}
+.modeSeg button{border:0;background:none;border-radius:7px;padding:2px 14px;font:600 11px inherit;font-family:inherit;color:#1c1c1e;cursor:pointer}.modeSeg button.on{background:#fff;box-shadow:0 1px 3px #0003}
+#lite{position:fixed;inset:0;z-index:50;background:#f2f2f7;color:#1c1c1e;color-scheme:light;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","IBM Plex Sans Arabic",system-ui,sans-serif}
+#lite[hidden]{display:none}
+#lite *{box-sizing:border-box}
+#lHead{display:flex;justify-content:center}#lHead .modeSeg button{font-size:13px;padding:4px 22px}
+#lMain{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:8px;min-height:0}
+.lcard{background:#fff;border-radius:18px;padding:10px;min-height:0;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px #0000000d}
+#lStage{padding:0;position:relative;overflow:hidden}
+#lStage #view{position:absolute;inset:0;height:auto!important;min-height:0;background:#fff;border-radius:18px}
+#lStage #view .tools{display:none}
+#lOpen{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);border:0;border-radius:99px;background:#007aff;color:#fff;font:700 13px inherit;font-family:inherit;padding:9px 34px;cursor:pointer;z-index:2}
+#lite .seg3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#e9e9eb;border-radius:10px;padding:2px;gap:2px}
+#lite .seg3 button{border:0;background:none;border-radius:8px;padding:5px 2px;font:600 11.5px inherit;font-family:inherit;color:#1c1c1e;cursor:pointer}#lite .seg3 button.on{background:#fff;box-shadow:0 1px 3px #0003}
+#lFlaps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#lFlaps button{border:0;background:#f2f2f7;border-radius:12px;padding:6px 2px;display:grid;justify-items:center;gap:2px;font:600 10px inherit;font-family:inherit;color:#3a3a3c;cursor:pointer}
+#lFlaps button.on{background:#007aff;color:#fff}#lFlaps svg{width:40px;height:26px}
+.lpane{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto}.lpane[hidden]{display:none}
+.lpane h5,.lcard h5{margin:0;font-size:11px;font-weight:600;color:#8e8e93}
+.lbooks{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:6px}
+.lbooks button{border:0;background:#f2f2f7;border-radius:12px;padding:3px;min-height:0;display:flex;flex-direction:column;gap:1px;cursor:pointer;font:600 9.5px inherit;font-family:inherit;color:#1c1c1e;overflow:hidden}
+.lbooks button.on{background:#d6e8ff}.lbooks img{flex:1 1 0;min-height:0;width:100%;object-fit:contain}.lbooks span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.lrow input[type=range]{flex:1;min-width:0;accent-color:#007aff}
+.ldots{display:flex;flex-wrap:wrap;gap:8px}.ldots button{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 1px #0000001f;font-size:9px;color:#3a3a3c;padding:0}.ldots button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #007aff}
+.lgridm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lgridm button{border:0;background:#f2f2f7;border-radius:14px;padding:10px 4px;display:grid;justify-items:center;gap:6px;font:600 11px inherit;font-family:inherit;color:#1c1c1e;cursor:pointer}.lgridm button.on{background:#d6e8ff}.lgridm svg{width:42px;height:42px}
+.lbtn{border:0;border-radius:10px;background:#f2f2f7;color:#007aff;font:600 12px inherit;font-family:inherit;padding:8px;cursor:pointer;text-align:center}
+.lsec{display:flex;flex-direction:column;gap:7px;background:#f2f2f7;border-radius:14px;padding:9px}
+.lsw2{appearance:none;width:40px;height:24px;border-radius:99px;background:#d1d1d6;position:relative;cursor:pointer;margin:0;flex:none}.lsw2::after{content:'';position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:right .2s}.lsw2:checked{background:#34c759}.lsw2:checked::after{right:18px}
+@media(max-width:860px){#lite{overflow:auto;display:block}#lMain{display:flex;flex-direction:column}#lStage{height:52vh;flex:none;order:-1;margin-top:8px}.lpane{flex:none}.lbooks{flex:none;height:190px}}`;
+  document.head.appendChild(css);
+
+  // ── the thread's colour: a mask of the stitching laid over the outer leather ──
+  const THU = { uThr: { value: LAMA_BLANK }, uThrOn: { value: 0 }, uThrCol: { value: new THREE.Color('#e8dcc0') }, uThrBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
+  { const ob = coverMat.onBeforeCompile, ok = coverMat.customProgramCacheKey;
+    coverMat.onBeforeCompile = (sh, r) => { ob(sh, r); Object.assign(sh.uniforms, THU);
+      sh.fragmentShader = 'uniform sampler2D uThr; uniform float uThrOn; uniform vec3 uThrCol; uniform vec4 uThrBB;\n' + sh.fragmentShader.replace('if (uImgOn > 0.5',
+        `if (uThrOn > 0.5 && vFace > 0.5) { vec2 tuv = (vXY - uThrBB.xy) / (uThrBB.zw - uThrBB.xy); diffuseColor.rgb = mix(diffuseColor.rgb, uThrCol, texture2D(uThr, tuv).r); }
+      if (uImgOn > 0.5`); };
+    coverMat.customProgramCacheKey = () => ok() + 'thr'; coverMat.needsUpdate = true; }
+  let thrKey = '';
+  function thrPaint() {
+    const E = ST.emb; if (!on || !ST.thrCol || !E?.on || !SHAPE) { THU.uThrOn.value = 0; return; }
+    const b = SHAPE.bb, key = JSON.stringify([b, E.inset, E.width, E.period, SHAPE.pts.length]);
+    THU.uThrCol.value.set(ST.thrCol); THU.uThrOn.value = 1; if (key === thrKey) return; thrKey = key;
+    const f = embReady(), k = Math.min(3, 2048 / (b[2] - b[0])), W = Math.round((b[2] - b[0]) * k), H = Math.round((b[3] - b[1]) * k), d = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = f(b[0] + (i + 0.5) / k, b[1] + (j + 0.5) / k, true); d[(j * W + i) * 4] = Math.round(clamp(v * 3, 0, 1) * 255); d[(j * W + i) * 4 + 3] = 255; }
+    const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (THU.uThr.value !== LAMA_BLANK) THU.uThr.value.dispose(); THU.uThr.value = t; THU.uThrBB.value.set(b[0], b[1], b[2], b[3]);
+  }
+
+  // ── a medal resting on the closed cover ──
+  const medalG = new THREE.Group(); medalG.name = 'medal'; root.add(medalG);
+  let medalKey = '';
+  function medalShape(kind, R) {
+    const s = new THREE.Shape();
+    if (kind === 'circle') s.absarc(0, 0, R, 0, Math.PI * 2);
+    else if (kind === 'oval') s.absellipse(0, 0, R * 0.75, R, 0, Math.PI * 2);
+    else if (kind === 'heart') { s.moveTo(0, -R); s.bezierCurveTo(-R * 1.5, -R * 0.1, -R, R * 1.2, 0, R * 0.45); s.bezierCurveTo(R, R * 1.2, R * 1.5, -R * 0.1, 0, -R); }
+    else if (kind === 'star') { for (let i = 0; i <= 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? R * 0.74 : R; s[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a)); } }
+    else { const w = R * 0.72, h = R, c = R * 0.22; s.moveTo(-w + c, -h); s.lineTo(w - c, -h); s.quadraticCurveTo(w, -h, w, -h + c); s.lineTo(w, h - c); s.quadraticCurveTo(w, h, w - c, h); s.lineTo(-w + c, h); s.quadraticCurveTo(-w, h, -w, h - c); s.lineTo(-w, -h + c); s.quadraticCurveTo(-w, -h, -w + c, -h); }
+    return s;
+  }
+  function medalBuild() {
+    const M = L(), key = [M.medal, M.metal, M.msize, (M.mimg || '').length].join(); if (key === medalKey) return; medalKey = key;
+    medalG.children.slice().forEach(o => { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); medalG.remove(o); });
+    if (M.medal === 'none') return;
+    const R = M.msize / 2, col = METALS[M.metal][1], mat = new THREE.MeshStandardMaterial({ color: col, metalness: METALS[M.metal][2], roughness: METALS[M.metal][3], envMapIntensity: 1.2, emissive: col, emissiveIntensity: 0.12 });
+    const shp = medalShape(M.medal, R), body = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.9, bevelSegments: 4, curveSegments: 64 }), mat); body.castShadow = true; medalG.add(body);
+    const pts = shp.getSpacedPoints(160).slice(0, -1).map(p => new THREE.Vector3(p.x * 0.86, p.y * 0.86, 3.2));
+    medalG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 240, Math.max(0.5, R * 0.025), 10, true), mat.clone()));
+    if (M.mimg) { const g = new THREE.ShapeGeometry(medalShape(M.medal, R * 0.8), 64), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / (R * 1.6) + 0.5, P.getY(i) / (R * 1.6) + 0.5);
+      const tex = new THREE.TextureLoader().load(M.mimg); tex.colorSpace = THREE.SRGBColorSpace;
+      const pic = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, color: col, metalness: METALS[M.metal][2] * 0.6, roughness: 0.4, transparent: true })); pic.position.z = 3.25; medalG.add(pic); }
+  }
+  const bookBox = () => { const b = new THREE.Box3(), t = new THREE.Box3(); for (const m of coverG.children) { if (!m.geometry) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(t.copy(m.geometry.boundingBox)); } return b; };
+  function medalPlace() {
+    medalBuild(); medalG.visible = on && L().medal !== 'none' && fpOn() && fpQ() > 0.97; if (!medalG.visible || !SHAPE) return;
+    for (const m of coverG.children) m.geometry?.computeBoundingBox();
+    const b = bookBox(), G = fpGeom(), M = L(), h = G.Hp / 2 - M.msize / 2 - 14;
+    // closed, the book stands towards -z from the table: the medal lies on its top face, turned to look the same way
+    const x = G.dS < 0 ? G.eS + G.Wf / 2 : G.eS - G.Wf / 2;
+    medalG.position.set(x, G.cAcross + (M.mpos === 'top' ? h : M.mpos === 'bottom' ? -h : 0), b.min.z - 0.2); medalG.rotation.set(Math.PI, 0, 0);
+  }
+
+  function liteFit() {
+    for (const m of coverG.children) m.geometry?.computeBoundingBox(); root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(coverG); if (contentG?.visible) b.expandByObject(contentG); if (b.isEmpty()) return;
+    const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    controls.target.copy(c); camera.position.copy(c).addScaledVector(new THREE.Vector3(0.32, 0.8, 0.62).normalize(), r / Math.sin(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect) * 0.95); controls.update();
+  }
+
+  { const f0 = fit; fit = function () { if (on) liteFit(); else f0(); }; }   // every re-frame on the white screen uses its own framing
+
+  // ── the screen ──
+  const el = document.createElement('div'); el.id = 'lite'; el.hidden = true;
+  const flapIco = k => `<svg viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="22" height="8" rx="1.5" stroke-width="1.4" opacity=".55"/>${k === 'over' ? '<path d="M8 20H32M8 20C4 20 4 6 8 6H31M31 6c4 0 4 3 4 6"/>' : k === 'under' ? '<path d="M32 21H8M8 21C4 21 4 4 8 4H32M32 21c3 0 3-14 0-14H18"/>' : '<path d="M32 20H8C4 20 4 6 8 6H32"/>'}</svg>`;
+  const medIco = k => `<svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2">${{ none: '<circle cx="21" cy="21" r="15" stroke-dasharray="4 4"/><path d="M11 31 31 11"/>', circle: '<circle cx="21" cy="21" r="16"/><circle cx="21" cy="21" r="12"/>', oval: '<ellipse cx="21" cy="21" rx="12" ry="17"/><ellipse cx="21" cy="21" rx="8" ry="13"/>', rect: '<rect x="9" y="5" width="24" height="32" rx="5"/><rect x="13" y="9" width="16" height="24" rx="3"/>', heart: '<path d="M21 36C6 26 4 18 6 13c3-7 12-7 15 0 3-7 12-7 15 0 2 5 0 13-15 23Z"/>', star: '<path d="m21 4 4 8 9-3-3 9 8 3-8 4 3 9-9-3-4 8-4-8-9 3 3-9-8-4 8-3-3-9 9 3Z"/>' }[k]}</svg>`;
+  const THREADS = [['', 'لون الجلد'], ['#f2ead8', 'كريمي'], ['#ffffff', 'أبيض'], ['#c9a24b', 'ذهبي'], ['#c9ccd1', 'فضي'], ['#d7919e', 'وردي'], ['#5b2927', 'ماهوجني'], ['#161616', 'أسود']];
+  const PAPERS = [['#f6f1e6', 'كريمي'], ['#ffffff', 'أبيض'], ['#ead9b5', 'عتيق'], ['#c9a97a', 'كرافت'], ['#f3dce0', 'وردي']];
+  const dots = (id, list) => `<div class="ldots" id="${id}">${list.map(([v, n]) => `<button data-v="${v}" title="${n}" aria-label="${n}" style="background:${v || 'conic-gradient(#8a5a50,#d7919e,#48272d,#8a5a50)'}"></button>`).join('')}</div>`;
+  el.innerHTML = `<div id="lHead"></div><div id="lMain">
+  <aside class="lcard" id="lSet">
+    <div class="lsec"><h5>الورق</h5><div class="lrow"><span>حجم الورق</span><input type="range" id="lStuff" min="1.6" max="3.2" step="0.1"></div><div class="lrow"><span>ورق وسستة</span><input type="checkbox" class="lsw2" id="lIn"></div>${dots('lPaper', PAPERS)}</div>
+    <div class="lsec"><h5>الميدالية</h5>${dots('lMetal', Object.entries(METALS).map(([k, m]) => [m[1], m[0]]))}<div class="lrow"><span>المقاس</span><input type="range" id="lMsize" min="30" max="110" step="5"></div><div class="seg3" id="lMpos"><button data-v="top">فوق</button><button data-v="mid">وسط</button><button data-v="bottom">تحت</button></div></div>
+    <div class="lsec"><h5>الجلد</h5><div class="lrow"><span>النفخة</span><input type="range" id="lPuff" min="0" max="8" step="0.5"></div></div>
+  </aside>
+  <section class="lcard" id="lStage"><button id="lOpen">فتح</button></section>
+  <aside class="lcard" id="lSide">
+    <div class="seg3" id="lTabs"><button data-p="lpBooks" class="on">كتب جاهزة</button><button data-p="lpThread">الخيوط</button><button data-p="lpMedal">الميداليات</button></div>
+    <div class="lpane" id="lpBooks"><div id="lFlaps"><button data-v="over">${flapIco('over')}فوق الغلاف</button><button data-v="under">${flapIco('under')}تحت الغلاف</button><button data-v="none">${flapIco('none')}بلا طية</button></div>
+      <h5>لمى ١</h5><div class="lbooks" data-s="l1"></div><h5>لمى ٢</h5><div class="lbooks" data-s="l2"></div></div>
+    <div class="lpane" id="lpThread" hidden><div class="lrow"><span>إظهار الخيط</span><input type="checkbox" class="lsw2" id="lTon"></div><h5>لون الخيط</h5>${dots('lTcol', THREADS)}
+      <h5>سماكة الخيط</h5><div class="seg3" id="lTw"><button data-v="2.5">٢٫٥ ملم</button><button data-v="2.8">٢٫٨ ملم</button><button data-v="3">٣ ملم</button></div>
+      <h5>البعد عن الحافة</h5><div class="seg3" id="lTin"><button data-v="4">قريب</button><button data-v="6">وسط</button><button data-v="10">بعيد</button></div>
+      <h5>طول الغرزة</h5><div class="seg3" id="lTper"><button data-v="8">قصيرة</button><button data-v="12">وسط</button><button data-v="18">طويلة</button></div></div>
+    <div class="lpane" id="lpMedal" hidden><div class="lgridm" id="lMed">${[['none', 'بلا'], ['circle', 'دائرية'], ['oval', 'بيضاوية'], ['rect', 'مستطيلة'], ['heart', 'قلب'], ['star', 'نجمة']].map(([k, n]) => `<button data-v="${k}">${medIco(k)}${n}</button>`).join('')}</div>
+      <label class="lbtn">صورة على الميدالية…<input type="file" id="lMimg" accept="image/*" hidden></label><button class="lbtn" id="lMdel">إزالة الصورة</button></div>
+  </aside></div>`;
+  document.body.appendChild(el);
+  const q = s => el.querySelector(s), qa = s => [...el.querySelectorAll(s)];
+  for (const b of $$('#bookDock [data-b]')) { const c = document.createElement('button'); c.innerHTML = b.innerHTML; c.title = b.title; c.dataset.b = b.dataset.b; c.onclick = () => b.click(); q(`.lbooks[data-s="${b.dataset.b.split('-')[0]}"]`).append(c); }
+
+  const view = $('#view'), home = document.createComment('view'); 
+  const seg = document.createElement('span'); seg.className = 'modeSeg'; seg.innerHTML = '<button data-m="lite">لايت</button><button data-m="dev">مطورين</button>';
+  function sync() {
+    if (!on) return; const M = L(), E = ST.emb || {};
+    const pick = (sel, v) => qa(sel + ' button').forEach(b => b.classList.toggle('on', String(b.dataset.v).toLowerCase() === String(v).toLowerCase()));
+    pick('#lFlaps', fpFlap()); pick('#lMed', M.medal); pick('#lMpos', M.mpos); pick('#lMetal', METALS[M.metal][1]); pick('#lPaper', ST.paperCol || '#f6f1e6'); pick('#lTcol', ST.thrCol || ''); pick('#lTw', E.width); pick('#lTin', E.inset); pick('#lTper', E.period);
+    qa('.lbooks button').forEach(b => b.classList.toggle('on', ST.pat === 'lama' && b.dataset.b === ST.lamaCol));
+    q('#lStuff').value = ST.fpath?.stuff ?? 2.7; q('#lIn').checked = ST.fpath?.inside !== false; q('#lTon').checked = !!E.on; q('#lPuff').value = puffMM(); q('#lMsize').value = M.msize;
+    q('#lOpen').textContent = ocClosed() ? 'فتح' : 'إغلاق';
+  }
+  function mode(m, keep = true) {
+    const lite = m === 'lite'; if (keep) localStorage.setItem(LKEY, m);
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    if (lite && !on) { view.before(home); q('#lStage').prepend(view); q('#lHead').append(seg); }
+    if (!lite && on) { home.before(view); home.remove(); $('.topbar').prepend(seg); }
+    on = lite; el.hidden = !lite; divG.visible = !lite; ground.material.visible = !lite;   // on the white screen the long table shadow reads as a grey stain thrKey = ''; thrPaint(); medalPlace(); sync();
+    requestAnimationFrame(() => { dispatchEvent(new Event('resize')); requestAnimationFrame(() => on ? liteFit() : fit()); });
+  }
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => mode(b.dataset.m));
+  $('.topbar').prepend(seg);
+
+  // ── the controls ──
+  const fp = o => { ST.fpath = Object.assign({ k: 20, q: 0, on: true }, ST.fpath || {}, o); };
+  const redo = () => { FPC = null; fpContents(); fpApply(fpQ()); save(); sync(); };
+  const emb = o => { ST.emb = Object.assign({ on: false, inset: 6, width: 2.8, period: 12, white: 0.8, black: 0, curve: 'smooth', faces: 'front', img: null }, ST.emb || {}, o); EMBF = null; thrKey = ''; texChanged(); sync(); };
+  const bind = (sel, fn) => qa(sel + ' button').forEach(b => b.onclick = () => fn(b.dataset.v));
+  qa('#lTabs button').forEach(b => b.onclick = () => { qa('#lTabs button').forEach(o => o.classList.toggle('on', o === b)); qa('.lpane').forEach(p => p.hidden = p.id !== b.dataset.p); });
+  bind('#lFlaps', v => { $(`[data-flap="${v}"]`).click(); liteFit(); sync(); });
+  q('#lOpen').onclick = () => { if (!fpOn()) { fp({ on: true, q: 0 }); save(); renderFold(); rebuild(); } $('[data-oc]').click(); };
+  q('#lStuff').oninput = e => { fp({ stuff: +e.target.value }); redo(); };
+  q('#lIn').onchange = e => { fp({ inside: e.target.checked }); redo(); };
+  bind('#lPaper', v => { ST.paperCol = v; redo(); });
+  bind('#lMetal', v => { L().metal = Object.keys(METALS).find(k => METALS[k][1] === v); medalPlace(); save(); sync(); });
+  q('#lMsize').oninput = e => { L().msize = +e.target.value; medalPlace(); save(); };
+  bind('#lMpos', v => { L().mpos = v; medalPlace(); save(); sync(); });
+  bind('#lMed', v => { L().medal = v; if (v !== 'none' && fpOn() && fpQ() < 0.97) $('[data-oc]').click(); medalPlace(); save(); sync(); });
+  q('#lMimg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const bmp = await createImageBitmap(f), k = Math.min(1, 512 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    L().mimg = c.toDataURL('image/png'); if (L().medal === 'none') L().medal = 'circle'; medalKey = ''; medalPlace(); save(); sync(); };
+  q('#lMdel').onclick = () => { L().mimg = null; medalKey = ''; medalPlace(); save(); };
+  q('#lPuff').oninput = e => { ST.puff = +e.target.value; rebuildSoon(); }; q('#lPuff').onchange = () => save();
+  q('#lTon').onchange = e => emb({ on: e.target.checked });
+  bind('#lTcol', v => { ST.thrCol = v; thrKey = ''; if (v && !ST.emb?.on) emb({ on: true }); else { thrPaint(); save(); sync(); } });
+  bind('#lTw', v => emb({ width: +v })); bind('#lTin', v => emb({ inset: +v })); bind('#lTper', v => emb({ period: +v }));
+
+  // keep the screen in step with whatever changes the book
+  { const f0 = fpApply; fpApply = function (v) { const out = f0.apply(this, arguments); medalPlace(); return out; }; }
+  { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); divG.visible = !on; thrPaint(); medalPlace(); sync(); return out; }; }
+  { const o0 = ocRender; ocRender = function () { o0.apply(this, arguments); sync(); }; }
+  if (ST.pat !== 'lama' && !ST.relief.img && window.parent === window) setTimeout(() => $('#bookDock [data-b="l1-c5"]')?.click(), 600);   // a first visit opens on a ready book, not a bare sheet
+  if (window.parent === window) mode(localStorage.getItem(LKEY) || 'lite', false); else seg.querySelector('[data-m="dev"]').classList.add('on');
 }
 
 </script>
