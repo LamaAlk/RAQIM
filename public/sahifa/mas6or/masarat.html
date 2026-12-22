@@ -1807,9 +1807,8 @@ function placeLight() {   // the sun and its shadow box follow whatever is shown
 const coverMat = partShade(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 }), 1.0, true), flexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const paperMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), paperFlexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
-function applyFlip() {
-  const q = SHAPE && fpOn() ? fpQ() : 0;   // closing turns the book over (left to right) so the flap ends up on its face, spine on the right
-  if (q > 0) root.rotation.set(-Math.PI / 2, Math.PI * (q + (ST.flipView ? 1 : 0)), 0); else root.rotation.set(ST.flipView ? Math.PI / 2 : -Math.PI / 2, 0, 0);
+function applyFlip() {   // on the closing path the book never turns: it lies on the table inside up, and closes over its own sheets
+  if (SHAPE && fpOn()) root.rotation.set(ST.flipView ? -Math.PI / 2 : Math.PI / 2, 0, Math.PI); else root.rotation.set(ST.flipView ? Math.PI / 2 : -Math.PI / 2, 0, 0);
   root.updateMatrixWorld(true); }   // the book open lies outside-down; turn it over to see the outside
 const coverG = new THREE.Group(), paperG = new THREE.Group(), divG = new THREE.Group(), triG = new THREE.Group(); root.add(coverG, paperG, divG, triG);
 const PART_COL = { front: '#b8834f', back: '#8a5a44', spine: '#5b6f86', extra: '#9c8f5a' };
@@ -4286,6 +4285,10 @@ domeMount();
 // The cover is built once with the bends' grid; closing only moves its points (q 0 → 1), so it runs as a motion.
 var FPC, contentG, FP_ANIM;   // no initialisers: a build may already have set them before this line runs
 function fpOn() { if (!SHAPE) return false; const I = boardsInfo(); return !!(I.sp && (ST.fpath?.on ?? ST.pat === 'lama')); }
+// as by hand: the cover swings over the sheets first, the flap comes round after it (opening runs the same backwards)
+function fpEase(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function fpQs(q) { return fpEase(q / 0.64); }
+function fpQf(q) { return fpEase((q - 0.56) / 0.44); }
 function fpQ() { return clamp(ST.fpath?.q ?? 0, 0, 1); }
 function fpK() { return clamp((ST.fpath?.k ?? 20) / 100, 0, 0.5); }
 function fpQuarter(a, b) { if (a < 1e-9 || b < 1e-9) return a + b; return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) / 4; }
@@ -4322,16 +4325,16 @@ function fpPaths(G) {
   fo.push([-Math.cos(G.a) * 2, G.Ho + Math.sin(G.a) * 2]);
   return { sp: fpChain(sp, 0.5), fo: fpChain(fo, 0.5) };
 }
-function fpAt(C, d, z, q, st = 1) {   // a point d along the chain at closing q, z out from its inner face → [u, y, sinψ, cosψ]
+function fpAt(C, d, z, q, st = 1, rise = q) {   // a point d along the chain at closing q, z out from its inner face → [u, y, sinψ, cosψ]
   if (!C.q || C.qv !== q) { const n = C.n, U = new Float32Array(n + 1), Y = new Float32Array(n + 1); for (let i = 0; i < n; i++) { const t = q * C.psi[i]; U[i + 1] = U[i] + C.ds * Math.cos(t); Y[i + 1] = Y[i] + C.ds * Math.sin(t); } C.q = { U, Y }; C.qv = q; }
   const i = Math.min(C.n - 1, Math.max(0, Math.floor(d / C.ds))), t = q * C.psi[i], c = Math.cos(t), s = Math.sin(t), l = d - i * C.ds;
-  const k = 1 + q * (st - 1), u = C.q.U[i] + l * c, y = (C.q.Y[i] + l * s) * k, m = Math.hypot(c, k * s) || 1, cn = c / m, sn = k * s / m; return [u + z * sn, y - z * cn, sn, cn];
+  const k = 1 + rise * (st - 1), u = C.q.U[i] + l * c, y = (C.q.Y[i] + l * s) * k, m = Math.hypot(c, k * s) || 1, cn = c / m, sn = k * s / m; return [u + z * sn, y - z * cn, sn, cn];
 }
 function fpPoint(G, a, z, q) {   // the cover's across coordinate a and its z → [a', z', normal across, normal up]
   const lo = Math.min(G.eS, G.eF), hi = Math.max(G.eS, G.eF);
   if (a >= lo && a <= hi || q <= 0) return [a, z, 0, 1];
   const spSide = G.dS < 0 ? a < lo : a > hi, e = spSide ? G.eS : G.eF, dir = spSide ? G.dS : -G.dS, d = Math.abs(a - e);
-  const [u, y, sn, cs] = fpAt(spSide ? FPC.sp : FPC.fo, d, z, q, G.st); return [e + dir * u, -y, dir * sn, cs];
+  const [u, y, sn, cs] = fpAt(spSide ? FPC.sp : FPC.fo, d, z, spSide ? fpQs(q) : fpQf(q), G.st, spSide ? fpQs(q) : 1); return [e + dir * u, -y, dir * sn, cs];
 }
 function fpLines() {   // the bends' grid: every 0.8 mm over the spine and the flap's wrap, and the puffed boards
   const G = fpGeom(), xs = [], ys = [], st = 0.8;
@@ -4353,9 +4356,9 @@ function fpPrep(g) {   // keep the flat points, how much each one puffs, and the
 function fpTrim(g) {   // the flat mesh closes its straight edges with zero-area slivers; bent, they become fans across the opening
   const P = g.attributes.position, I = g.index?.array, n = I ? I.length : P.count, keep = [];
   for (let t = 0; t < n; t += 3) { const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2, ax = P.getX(a), ay = P.getY(a), bx = P.getX(b) - ax, by = P.getY(b) - ay, cx = P.getX(c) - ax, cy = P.getY(c) - ay;
-    const L = Math.max(Math.hypot(bx, by), Math.hypot(cx, cy), Math.hypot(cx - bx, cy - by)), thin = Math.abs(bx * cy - by * cx) / (L || 1) < 0.2;
+    const L = Math.max(Math.hypot(bx, by), Math.hypot(cx, cy), Math.hypot(cx - bx, cy - by)), hgt = Math.abs(bx * cy - by * cx) / (L || 1), thin = hgt < 0.2;
     const zs = [P.getZ(a), P.getZ(b), P.getZ(c)];
-    if (!(thin && L > 3 && Math.max(...zs) - Math.min(...zs) < 1)) keep.push(a, b, c); }
+    if (!(thin && L > 3 && Math.max(...zs) - Math.min(...zs) < 1) && !(L > 15 && hgt < 2.5)) keep.push(a, b, c); }   // and the long caps along the head and tail
   if (keep.length < n) g.setIndex(keep);
 }
 function fpInfo() { if (!fpOn()) return ''; const G = fpGeom(); return `الكعب مغلق ${fU(G.h * G.st, 2)} · جهة الإغلاق ${fU(G.yEnd, 2)} (÷١.١) · ${G.N} ورقة بسماكة ${fU(G.Tb, 2)} ${UL} · ${G.Hp >= 230 ? 6 : 4} حلقات حديد`; }
@@ -4370,7 +4373,7 @@ function fpApply(q) {
       if (vert) { P[i * 3 + 1] = r[0]; P[i * 3] = x; } else { P[i * 3] = r[0]; P[i * 3 + 1] = y; } P[i * 3 + 2] = r[1]; if (r[1] < lo) lo = r[1];
       const fa = vert ? F[i * 3 + 1] : F[i * 3], fz = F[i * 3 + 2], na = r[3] * fa + r[2] * fz, nz = -r[2] * fa + r[3] * fz; if (vert) Nn[i * 3 + 1] = na; else Nn[i * 3] = na; Nn[i * 3 + 2] = nz; }
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
-  const lift = q > 0 && lo < 0 ? -lo : 0; coverG.position.z = lift;
+  const lift = 0; coverG.position.z = lift;
   if (contentG) { contentG.position.z = lift; fpRings(G, q); contentG.visible = ST.fpath?.inside !== false; }
   applyFlip();
 }
@@ -4398,7 +4401,7 @@ function fpContents() {   // the sheets (rigid on the fixed cover) and the ring 
 }
 function fpRings(G, q) {   // the mechanism follows the spine's middle; the rivets sit on their own eyelets
   const mech = contentG?.getObjectByName('rings'); if (!mech || !FPC) return;
-  const pose = d => { const [u, y, sn, cs] = fpAt(FPC.sp, d, 0, q, G.st); return { a: G.eS + G.dS * u, z: -y, na: G.dS * sn, nz: cs }; };
+  const pose = d => { const [u, y, sn, cs] = fpAt(FPC.sp, d, 0, fpQs(q), G.st); return { a: G.eS + G.dS * u, z: -y, na: G.dS * sn, nz: cs }; };
   const m = pose(G.S / 2); mech.position.set(m.a - (G.cAcross * 0), 0, m.z); mech.rotation.set(0, Math.atan2(m.na, m.nz), 0);
   const blk = contentG.getObjectByName('sheets'); if (blk) { const f = blk.userData.fore, e = m.a - m.na * (mech.userData.d || 0) + G.dS * 7, w = Math.abs(f - e); blk.scale.x = w / blk.userData.w; blk.position.x = (f + e) / 2; }
   for (const c of contentG.userData.riv || []) { const [y, off] = c.userData.at, p = pose(G.S / 2 + off); c.position.set(p.a - p.na * 0.7, G.cAcross + y, p.z - p.nz * 0.7); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p.na, 0, p.nz)); }
@@ -4406,8 +4409,8 @@ function fpRings(G, q) {   // the mechanism follows the spine's middle; the rive
 function fpAfterBuild() { FPC = null; if (!fpOn()) { coverG.position.z = 0; if (contentG) contentG.visible = false; return; } fpContents(); fpApply(fpQ()); }
 function fpAnimate(to) {   // the motion: the leather rolls round the path; slow out of rest, slow into place
   if (to > 0.5) { ST.flipView = false; $('#tFlipV').classList.remove('on'); }
-  const from = fpQ(), t0 = performance.now(), dur = 1400 * Math.abs(to - from) + 200, id = FP_ANIM = (FP_ANIM || 0) + 1; $$('[data-oc]').forEach(x => x.textContent = '…');
-  const step = () => { if (id !== FP_ANIM) return; const t = clamp((performance.now() - t0) / dur, 0, 1), e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, q = from + (to - from) * e;
+  const from = fpQ(), t0 = performance.now(), dur = 2800 * Math.abs(to - from) + 200, id = FP_ANIM = (FP_ANIM || 0) + 1; $$('[data-oc]').forEach(x => x.textContent = '…');
+  const step = () => { if (id !== FP_ANIM) return; const t = clamp((performance.now() - t0) / dur, 0, 1), e = t, q = from + (to - from) * e;
     ST.fpath = Object.assign({ k: 20 }, ST.fpath || {}, { q }); fpApply(q); const sl = $('#fpQr'); if (sl) { sl.value = Math.round(q * 100); sl.nextElementSibling.textContent = Math.round(q * 100) + '٪'; }
     if (t < 1) requestAnimationFrame(step); else { placeLight(); fit(); save(); ocRender(); } };
   requestAnimationFrame(step);
