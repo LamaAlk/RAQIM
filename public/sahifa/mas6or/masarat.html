@@ -7917,7 +7917,7 @@ if (EMBED) {
 {
   const LKEY = 'kitab-lite';
   const fill0 = (o, d) => { for (const k in d) if (!(k in o)) o[k] = d[k]; return o; };   // the same object every time, only its missing keys filled
-  const L = () => fill0(ST.lite ||= {}, { medal: 'none', metal: 'gold', msize: 60, mpos: 'mid', mimg: null });
+  const L = () => fill0(ST.lite ||= {}, { medal: 'none', metal: 'gold', msize: 60, mpos: 'mid', mimg: null, night: true });
   let on = false;
   const css = document.createElement('style'); css.textContent = `
 .modeSeg{display:inline-flex;background:#e9e9eb;border-radius:9px;padding:2px;gap:2px;align-self:center;flex:none}
@@ -7931,6 +7931,10 @@ if (EMBED) {
 #lStage{padding:0;position:relative;overflow:hidden}
 #lStage #view{position:absolute;inset:0;height:auto!important;min-height:0;background:#fff;border-radius:18px}
 #lStage #view .tools{display:none}
+#lLamp{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;border:0;background:none;padding:0;cursor:pointer;line-height:0}#lLamp svg{overflow:visible}#lLamp .bulb{fill:#d1d1d6}
+#lGlow{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse 55% 75% at 50% 8%,#ffcf8a4d,#ffcf8a14 55%,transparent 75%)}
+#lite.night{background:#050506}#lite.night #lStage{background:#0b0b0d}#lite.night #lStage #view{background:transparent;z-index:1}#lite.night #lGlow{opacity:1}
+#lite.night #lLamp .bulb{fill:#ffe3ad;filter:drop-shadow(0 0 7px #ffd58a) drop-shadow(0 0 18px #ffb84d)}
 #lOpen{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);border:0;border-radius:99px;background:#007aff;color:#fff;font:700 13px inherit;font-family:inherit;padding:9px 34px;cursor:pointer;z-index:2}
 #lite .seg3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#e9e9eb;border-radius:10px;padding:2px;gap:2px}
 #lite .seg3 button{border:0;background:none;border-radius:8px;padding:5px 2px;font:600 11.5px inherit;font-family:inherit;color:#1c1c1e;cursor:pointer}#lite .seg3 button.on{background:#fff;box-shadow:0 1px 3px #0003}
@@ -8027,7 +8031,7 @@ if (EMBED) {
     <div class="lsec"><h5>الميدالية</h5>${dots('lMetal', Object.entries(METALS).map(([k, m]) => [m[1], m[0]]))}<div class="lrow"><span>المقاس</span><input type="range" id="lMsize" min="30" max="110" step="5"></div><div class="seg3" id="lMpos"><button data-v="top">فوق</button><button data-v="mid">وسط</button><button data-v="bottom">تحت</button></div></div>
     <div class="lsec"><h5>الجلد</h5><div class="lrow"><span>النفخة</span><input type="range" id="lPuff" min="0" max="8" step="0.5"></div></div>
   </aside>
-  <section class="lcard" id="lStage"><button id="lOpen">فتح</button></section>
+  <section class="lcard" id="lStage"><div id="lGlow"></div><button id="lLamp" title="اللمبة" aria-label="اللمبة"><svg viewBox="0 0 120 100" width="96" height="80"><path d="M60 0V34" stroke="#8e8e93" stroke-width="2"/><rect x="52" y="30" width="16" height="12" rx="3" fill="#8e8e93"/><path d="M22 74C24 52 40 40 60 40s36 12 38 34Z" fill="#3a3a3c"/><ellipse class="bulb" cx="60" cy="76" rx="14" ry="11"/></svg></button><button id="lOpen">فتح</button></section>
   <aside class="lcard" id="lSide">
     <div class="seg3" id="lTabs"><button data-p="lpBooks" class="on">كتب جاهزة</button><button data-p="lpThread">الخيوط</button><button data-p="lpMedal">الميداليات</button></div>
     <div class="lpane" id="lpBooks"><div id="lFlaps"><button data-v="over">${flapIco('over')}فوق الغلاف</button><button data-v="under">${flapIco('under')}تحت الغلاف</button><button data-v="none">${flapIco('none')}بلا طية</button></div>
@@ -8058,9 +8062,19 @@ if (EMBED) {
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     if (lite && !on) { view.before(home); q('#lStage').prepend(view); q('#lHead').append(seg); }
     if (!lite && on) { home.before(view); home.remove(); $('.topbar').prepend(seg); }
-    on = lite; el.hidden = !lite; divG.visible = !lite; ground.material.visible = !lite;   // on the white screen the long table shadow reads as a grey stain thrKey = ''; thrPaint(); medalPlace(); sync();
+    on = lite; el.hidden = !lite; divG.visible = !lite; ground.material.visible = !lite;   // on the white screen the long table shadow reads as a grey stain
+    thrKey = ''; thrPaint(); medalPlace(); nightSet(); sync();
     requestAnimationFrame(() => { dispatchEvent(new Event('resize')); requestAnimationFrame(() => on ? liteFit() : fit()); });
   }
+  // ── the lamp: darkness behind the book, and a warm light falling on it from above ──
+  const lamp = new THREE.SpotLight(0xffd8a0, 2.4, 0, 0.6, 0.85, 0); lamp.visible = false; scene.add(lamp, lamp.target);
+  const dark = () => on && L().night;
+  { const p0 = placeLight; placeLight = function () { p0.apply(this, arguments); lamp.visible = dark(); if (!lamp.visible) return;
+      const b = new THREE.Box3().setFromObject(coverG); if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()).length();
+      lamp.target.position.copy(c); lamp.position.set(c.x, c.y + d * 1.4, c.z - d * 0.2);
+      sun.intensity *= 0.4; fill.intensity *= 0.5; hemi.intensity *= 0.5; }; }   // the room lights step back so the lamp reads
+  function nightSet() { el.classList.toggle('night', !!L().night); placeLight(); }
+
   seg.querySelectorAll('button').forEach(b => b.onclick = () => mode(b.dataset.m));
   $('.topbar').prepend(seg);
 
@@ -8071,6 +8085,7 @@ if (EMBED) {
   const bind = (sel, fn) => qa(sel + ' button').forEach(b => b.onclick = () => fn(b.dataset.v));
   qa('#lTabs button').forEach(b => b.onclick = () => { qa('#lTabs button').forEach(o => o.classList.toggle('on', o === b)); qa('.lpane').forEach(p => p.hidden = p.id !== b.dataset.p); });
   bind('#lFlaps', v => { $(`[data-flap="${v}"]`).click(); liteFit(); sync(); });
+  q('#lLamp').onclick = () => { L().night = !L().night; nightSet(); save(); };
   q('#lOpen').onclick = () => { if (!fpOn()) { fp({ on: true, q: 0 }); save(); renderFold(); rebuild(); } $('[data-oc]').click(); };
   q('#lStuff').oninput = e => { fp({ stuff: +e.target.value }); redo(); };
   q('#lIn').onchange = e => { fp({ inside: e.target.checked }); redo(); };
