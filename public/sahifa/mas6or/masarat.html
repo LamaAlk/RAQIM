@@ -4151,7 +4151,7 @@ const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: 
     sh.fragmentShader = 'uniform sampler2D uOut, uLin; uniform float uOutOn, uLinOn; uniform vec4 uLamaBB;\n' + sh.fragmentShader.replace('if (uImgOn > 0.5',
       `{ vec2 luv = (vXY - uLamaBB.xy) / (uLamaBB.zw - uLamaBB.xy);
         if (uOutOn > 0.5 && vFace > 0.5) diffuseColor.rgb = texture2D(uOut, luv).rgb;
-        if (uLinOn > 0.5 && vFace < -0.5) diffuseColor.rgb = texture2D(uLin, luv).rgb; }
+        if (uLinOn > 0.5 && vFace < -0.5) diffuseColor.rgb = texture2D(uLin, clamp(luv, vec2(0.012, 0.025), vec2(0.988, 0.975))).rgb; }
       if (uImgOn > 0.5`); };
   coverMat.customProgramCacheKey = () => ok() + 'lama'; coverMat.needsUpdate = true; }
 function lamaPaint(base, dot) {   // colour from the alpha: leather tone, darker in the crackle, the dot colour on every raised quill
