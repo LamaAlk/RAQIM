@@ -3688,8 +3688,9 @@ function foldBlocks(x0, x1, y0, y1) { if (domeOn()) return true; const Fi = fold
 // the panel: one row per fold line
 function renderFold() {
   const box = $('#foldList'); if (!box) return; const lines = foldLines();
-  box.innerHTML = `<div class="frow"><span class="fnm">نفخة الجلد</span><input type="range" id="puff" min="0" max="8" step="0.5" value="${puffMM()}"><output>${fU(puffMM(), 2)} ${UL}</output></div>` + (lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
+  box.innerHTML = `<div class="frow" title="كم يلتف الجلد عند الكعب وهو يتسكّر: أصغر = أقسى وأحدّ، أكبر = أطرى وأدور"><span class="fnm">انثناء الجلد</span><input type="range" id="lthR" min="3" max="25" step="0.5" value="${leatherR()}"><output>${fU(leatherR(), 2)} ${UL}</output></div><div class="frow"><span class="fnm">نفخة الجلد</span><input type="range" id="puff" min="0" max="8" step="0.5" value="${puffMM()}"><output>${fU(puffMM(), 2)} ${UL}</output></div>` + (lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
     <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>');
+  $('#lthR').oninput = e => { ST.leatherR = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.leatherR, 2)} ${UL}`; }; $('#lthR').onchange = () => { save(); if (ocClosed()) closeCover(true); };
   $('#puff').oninput = e => { ST.puff = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.puff, 2)} ${UL}`; rebuildSoon(); }; $('#puff').onchange = () => save();
   const set = (k, o) => { ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; ST.fold.lines[k] = Object.assign(foldCfg({ key: k }), o); };
   box.querySelectorAll('[data-fa]').forEach(el => { el.oninput = () => { set(el.dataset.fa, { a: +el.value }); el.nextElementSibling.textContent = el.value + '°'; rebuildSoon(); }; el.onchange = () => save(); });
@@ -4235,9 +4236,26 @@ domeMount();
 // «إغلاق / فتح»: the spine lines turn 90° each (closed) or back to 0 (open) — the same as «مقفل» / «مفتوح» in «زاوية الطيّة»
 function ocClosed() { return !!foldInfo(); }
 function ocRender() { $$('[data-oc]').forEach(b => { b.textContent = ocClosed() ? 'فتح' : 'إغلاق'; b.classList.toggle('on', ocClosed()); }); }
-$$('[data-oc]').forEach(b => b.onclick = () => { const close = !ocClosed(); ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {};
-  for (const L of foldLines()) { const C = foldCfg(L); C.a = close && L.spine ? 90 : 0; ST.fold.lines[L.key] = C; }
-  save(); renderFold(); rebuildSoon(); $$('[data-oc]').forEach(x => x.textContent = '…'); });
+// «إغلاق جلدي»: the cover closes the way her leather does (read from her photo: ~2 mm, smooth, lies flat under its own weight,
+// the offcut straps loop round without a kink at ~30 mm across → it never creases, it rolls round a radius of about 15 mm).
+// The spine edges roll through 90° each on that radius; the book comes out a little thicker than the spine for it;
+// the closure flap wraps round the fore edge on a half circle just big enough to clear the back cover and lies over it.
+const leatherR = () => ST.leatherR ?? 15;
+function closeCover(close) {
+  ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; const lines = foldLines(), I = boardsInfo(), sp = I.sp, T = Math.max(0.3, ST.edge.T);
+  const S = sp ? (I.vert ? sp.y1 - sp.y0 : sp.x1 - sp.x0) : 0, Rs = clamp(leatherR(), 1, S > 0 ? 2 * S / Math.PI : 60), ws = Rs * Math.PI / 2;
+  const H = S > 0 ? S - ws + 2 * Rs : 0, Rf = (H + T + puffMM()) / 2 + 1, fx = SHAPE.parts.find(p => p.id === 'front');
+  const fEnd = fx ? (I.vert ? fx.y1 : fx.x1) : null, bb = SHAPE.bb, far = I.vert ? bb[3] : bb[2];
+  for (const L of lines) { const C = foldCfg(L);
+    if (!close) C.a = 0;
+    else if (L.spine) Object.assign(C, { a: 90, round: true, w: +ws.toFixed(1) });
+    else if (ST.pat === 'lama' && fEnd != null && Math.abs(L.at - fEnd) < 0.6) { const len = far - L.at, w = Math.PI * Rf;   // the closure flap
+      Object.assign(C, { a: len >= w ? 180 : Math.round(180 * len / w), round: true, w: +Math.min(w, len).toFixed(1) }); }
+    else C.a = 0;
+    ST.fold.lines[L.key] = C; }
+  save(); renderFold(); rebuildSoon(); $$('[data-oc]').forEach(x => x.textContent = '…');
+}
+$$('[data-oc]').forEach(b => b.onclick = () => closeCover(!ocClosed()));
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); ocRender(); return out; }; }
 ocRender();
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); domeMount.draw?.(); return out; }; }
