@@ -297,6 +297,7 @@ input[type=text],input:not([type]),select{background:#2a2a2a;border:1px solid va
 <div class="fsoft"><span>نعومة الإشعاع</span><input type="range" id="fSoft" min="0" max="100" step="1"><output></output></div>
 <div class="fvals"><input id="fHi" style="background:var(--hi)" aria-label="الحرّ %"><input id="fMid" style="background:var(--mid)" aria-label="الوسط %"><input id="fLo" style="background:var(--lo)" aria-label="الثابت %"></div>
 <div class="row" style="margin-top:5px"><button class="b" data-addflex="hi:point">+ حرّ نقطي شعاعي</button><button class="b" data-addflex="mid:line">+ وسط نقطي خطي</button><button class="b" data-addflex="lo:line">+ ثابت نقطي خطي</button><button class="b" data-addflex="mid:path">+ خطي مساري</button><button class="b" id="flexMirror" title="ينسخ رسمتك على غلاف واحد معكوسة على الغلاف المقابل، ويحفظها التدرج الأساسي للورق">⇋ اعكسها للغلاف المقابل واحفظها أساسي</button><button class="b" id="flexReset">البداية</button></div>
+<div class="row" style="margin-top:4px"><button class="b" id="fmLama" title="خريطة المرونة الجاهزة لقالب لما، مركّبة على خطوط طيّه">خريطة لما</button><label class="b" title="صورة ألوانها: أخضر حرّ، أحمر وسط، كحلي ثابت">خريطة من صورة…<input type="file" id="fmIn" accept="image/*" hidden></label><button class="b" id="fmOff">بدون خريطة</button><span class="hint" id="fmMsg" style="margin:0"></span></div>
 <div id="flexList"></div>
 </div>
 <div id="tPap" class="tpane" hidden>
@@ -1741,9 +1742,27 @@ function curveAt(c, x) {   // cubic from (0,1) to (1,0) with her two handles; y 
   const bx = t => 3 * (1 - t) ** 2 * t * c[0] + 3 * (1 - t) * t * t * c[2] + t ** 3, by = t => (1 - t) ** 3 + 3 * (1 - t) ** 2 * t * c[1] + 3 * (1 - t) * t * t * c[3];
   let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bx(m) < x) lo = m; else hi = m; } return clamp(by((lo + hi) / 2), 0, 1);
 }
+const FMAP = { url: null, w: 0, h: 0, d: null };
+function fmapLoad(cb) {   // the picture → a grid of 0…1 (her colours read back to fixed · middle · free)
+  const url = ST.flex.map; if (!url) { FMAP.url = null; FMAP.d = null; return cb && cb(); } if (FMAP.url === url && FMAP.d) return cb && cb();
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => {
+    const w = Math.min(600, im.naturalWidth), h = Math.max(2, Math.round(w * im.naturalHeight / im.naturalWidth)), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, d = new Float32Array(w * h), grey = /flex-t\.png$/.test(url) || url.startsWith('data:image/png;fm,');
+    const seg = (p, A, B) => { const D = B.map((v, i) => v - A[i]), dd = D.reduce((a, v) => a + v * v, 0), t = clamp(D.reduce((a, v, i) => a + (p[i] - A[i]) * v, 0) / dd, 0, 1); return [t, Math.hypot(...A.map((v, i) => p[i] - v - D[i] * t))]; };
+    for (let i = 0; i < w * h; i++) { const p = [px[i * 4] / 255, px[i * 4 + 1] / 255, px[i * 4 + 2] / 255];
+      if (grey) { d[i] = p[0]; continue; } const [t1, d1] = seg(p, C_LO, C_MID), [t2, d2] = seg(p, C_MID, C_HI); d[i] = d1 < d2 ? t1 * 0.5 : 0.5 + t2 * 0.5; }
+    Object.assign(FMAP, { url, w, h, d }); cb && cb(); };
+  im.onerror = () => { $('#fmMsg') && ($('#fmMsg').textContent = 'تعذّر تحميل الخريطة'); }; im.src = url;
+}
+function fmapAt(x, y) {   // ST.flex.map spans the whole layout box; the lama map is drawn on her folds 200 | 40 | 200 | 140
+  const b = SHAPE.bb, u = (x - b[0]) / (b[2] - b[0]), v = (b[3] - y) / (b[3] - b[1]); if (!FMAP.d) return null;
+  const X = clamp(u, 0, 1) * (FMAP.w - 1), Y = clamp(v, 0, 1) * (FMAP.h - 1), x0 = Math.floor(X), y0 = Math.floor(Y), x1 = Math.min(FMAP.w - 1, x0 + 1), y1 = Math.min(FMAP.h - 1, y0 + 1), fx = X - x0, fy = Y - y0, D = FMAP.d, W = FMAP.w;
+  const t = (D[y0 * W + x0] * (1 - fx) + D[y0 * W + x1] * fx) * (1 - fy) + (D[y1 * W + x0] * (1 - fx) + D[y1 * W + x1] * fx) * fy, F = ST.flex;
+  return t <= 0.5 ? F.lo + (F.mid - F.lo) * t * 2 : F.mid + (F.hi - F.mid) * (t - 0.5) * 2;
+}
 function flexAt(x, y) {   // % at a sheet point (mm)
   const F = ST.flex, b = SHAPE.bb, W = b[2] - b[0], H = b[3] - b[1];
-  let v = F.base;
+  let v = F.map && FMAP.url === F.map ? (fmapAt(x, y) ?? F.base) : F.base;
   for (const it of F.items || []) {
     const P = itPts(it); if (!P.length) continue; let d = 1e9, tv = F[itV(it, 0)];
     if (P.length === 1 || itKind(it) === 'point') d = Math.hypot(x - (b[0] + P[0][0] * W), y - (b[1] + P[0][1] * H));   // radial: from one point
@@ -1933,7 +1952,7 @@ function setFlexAttr(g) {
 }
 let buildT = 0; function rebuildSoon() { clearTimeout(buildT); $('#busy').hidden = false; buildT = setTimeout(rebuild, 90); }
 function rebuild() {
-  const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
+  const t0 = performance.now(); makeShape(); if (!ST.flex.items) ST.flex.items = ST.flex.map ? [] : defaultFlexItems();
   coverG.children.slice().forEach(m => { m.geometry.dispose(); coverG.remove(m); });
   let B;
   const VA = !ST.web?.on && !ST.bake?.on ? vecAdapt() : null;   /* «تقليل بالفيكتور»: the finest grid allowed, thinned inside the vector shapes */
@@ -2133,6 +2152,14 @@ function renderFlexList() {
   for (const [id, k] of [['#fHi', 'hi'], ['#fMid', 'mid'], ['#fLo', 'lo']]) { const el = $(id); el.value = F[k]; el.onchange = () => { const v = num(el.value); if (isFinite(v)) F[k] = clamp(v, 0, 100); save(); renderFlexList(); drawFlex(); recolor(); }; }
 }
 $$('[data-addflex]').forEach(b => b.onclick = () => { const v = b.dataset.addflex.split(':')[0], kind = b.dataset.addflex.split(':')[1] || (v === 'hi' ? 'point' : 'line'); ST.flex.items.push({ id: uid(), v, kind, pts: kind === 'point' ? [[0.5, 0.5]] : kind === 'path' ? [[0.4, 0.8], [0.5, 0.5], [0.45, 0.2]] : [[0.4, 0.7], [0.6, 0.3]], r: kind === 'point' ? 50 : 30 }); save(); renderFlexList(); drawFlex(); recolor(); });
+const fmDone = () => { save(); renderFlexList(); drawFlex(); recolor(); drawPaperPanels(); rebuildSoon(); $('#fmMsg').textContent = ST.flex.map ? 'الخريطة مركّبة' : ''; };
+$('#fmLama').onclick = () => { ST.flex.map = 'lama/flex-t.png'; ST.flex.items = []; fmapLoad(fmDone); };
+$('#fmOff').onclick = () => { ST.flex.map = null; ST.flex.items = defaultFlexItems(); fmapLoad(fmDone); };
+$('#fmIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+  const im = new Image(); im.onload = () => { const w = Math.min(480, im.naturalWidth), h = Math.round(w * im.naturalHeight / im.naturalWidth), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+    ST.flex.map = c.toDataURL('image/jpeg', 0.92); ST.flex.items = []; fmapLoad(fmDone); }; im.src = url; };
+fmapLoad(() => { if (ST.flex.map && SHAPE) { drawFlex(); recolor(); } });
 $('#flexMirror').onclick = () => { mirrorFlex(); save(); renderFlexList(); drawFlex(); recolor(); buildPaper(); drawPaperPanels(); };
 $('#flexReset').onclick = () => { const S = ST.flex.std; if (S) Object.assign(ST.flex, JSON.parse(JSON.stringify(S))); else { ST.flex.items = defaultFlexItems(); ST.flex.curve = [0.35, 1, 0.65, 0]; } save(); renderFlexList(); drawFlex(); recolor(); };
 
@@ -2404,7 +2431,7 @@ $('#xCodes').onclick = () => {   // the flexibility codes: her lines, the curve,
 (async () => {
   $('#res').value = ST.res; $('#resV').textContent = fU(ST.res) + ' ' + UL;
   for (const [id, on] of [['#tWire', ST.wire], ['#tFlex', ST.showFlex], ['#tPaper', ST.showPaper], ['#tDiv', ST.showDiv], ['#tRot', !!ST.rot], ['#tMilk', ST.milk !== false], ['#tShade', ST.shade !== false], ['#tSmart', !!ST.smart], ['#tFlipV', !!ST.flipView]]) $(id).classList.toggle('on', on);
-  await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = defaultFlexItems();
+  await loadRelief(ST.relief.img); await loadLayers(); renderLayers(); makeShape(); if (!ST.flex.items) ST.flex.items = ST.flex.map ? [] : defaultFlexItems();
   renderLayout(); renderRelief(); renderEdge(); renderPaper(); renderFlexList(); size(); drawEdge(); rebuild();
   { const ro = new ResizeObserver(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawScale(); }); ro.observe($('#rScale')); ro.observe($('#sBunya')); $$('.cvbox').forEach(b => ro.observe(b)); }
 })();
@@ -3867,7 +3894,7 @@ let LIB = { d3: [], a: [], m: [] };
 const libSave = () => idbSet('lama-lib', JSON.stringify(LIB));
 const libFail = () => { $('#libMsg').textContent = 'تعذّر تحميل الصورة'; };
 async function lamaTemplate() {
-  ST.pat = 'lama'; Object.assign(ST.P, { W: 200, S: 40, H: 260, FL: 140 }); ST.rot = 0; ST.edge.corner = 'round'; ST.edge.r = 12; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true;
+  ST.pat = 'lama'; ST.flex.map = 'lama/flex-t.png'; fmapLoad(() => { drawFlex(); recolor(); }); Object.assign(ST.P, { W: 200, S: 40, H: 260, FL: 140 }); ST.rot = 0; ST.edge.corner = 'round'; ST.edge.r = 12; ST.flex.items = null; ST.paper.W = ST.paper.H = 0; firstFit = true;
 }
 function lamaAlpha(img) {   // the alpha over the whole open cover; her other layers are switched off, not removed
   Object.assign(ST.relief, { img, on: true, fit: 'all', boards: 'both', face: 'front', iw: 0, ih: 0, ox: 0, oy: 0, rot: 0, invert: false, contrast: 0, white: 1, mid: 0, black: -1, curve: 'lin' });
