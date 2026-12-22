@@ -7916,7 +7916,8 @@ if (EMBED) {
 //    «مطورين» is the full tool as it was. Nothing is rebuilt: the one preview moves here and back, and the buttons drive the same controls. ══
 {
   const LKEY = 'kitab-lite';
-  const L = () => (ST.lite = Object.assign({ medal: 'none', metal: 'gold', msize: 60, mpos: 'mid', mimg: null }, ST.lite || {}));
+  const fill0 = (o, d) => { for (const k in d) if (!(k in o)) o[k] = d[k]; return o; };   // the same object every time, only its missing keys filled
+  const L = () => fill0(ST.lite ||= {}, { medal: 'none', metal: 'gold', msize: 60, mpos: 'mid', mimg: null });
   let on = false;
   const css = document.createElement('style'); css.textContent = `
 .modeSeg{display:inline-flex;background:#e9e9eb;border-radius:9px;padding:2px;gap:2px;align-self:center;flex:none}
@@ -7947,6 +7948,9 @@ if (EMBED) {
 .lbtn{border:0;border-radius:10px;background:#f2f2f7;color:#007aff;font:600 12px inherit;font-family:inherit;padding:8px;cursor:pointer;text-align:center}
 .lsec{display:flex;flex-direction:column;gap:7px;background:#f2f2f7;border-radius:14px;padding:9px}
 .lsw2{appearance:none;width:40px;height:24px;border-radius:99px;background:#d1d1d6;position:relative;cursor:pointer;margin:0;flex:none}.lsw2::after{content:'';position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:right .2s}.lsw2:checked{background:#34c759}.lsw2:checked::after{right:18px}
+#lSew,#lCord{display:flex;flex-direction:column;gap:8px}#lSew[hidden],#lCord[hidden]{display:none}
+#lCg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}#lCg button{border:0;background:#f2f2f7;border-radius:9px;padding:2px;height:40px;color:#1c1c1e;font:600 10px inherit;font-family:inherit;cursor:pointer;min-width:0;overflow:hidden}#lCg button.on{background:#d6e8ff;box-shadow:inset 0 0 0 2px #007aff}#lCg img{width:100%;height:100%;object-fit:cover;border-radius:7px;display:block}#lCname{margin:-3px 0 0;text-align:center;font-size:11px;color:#8e8e93}
+.lrow>span{min-width:46px}.lrow output{min-width:44px;font-size:11px;color:#8e8e93;text-align:end}.lrow[hidden]{display:none}.lpair{display:grid;grid-template-columns:2fr 1fr;gap:6px}.lsec .lbtn{background:#fff;padding:5px 8px}.lsec .ldots{gap:6px}.lsec .ldots button{width:24px;height:24px}.lmet{justify-content:space-between}
 @media(max-width:860px){#lite{overflow:auto;display:block}#lMain{display:flex;flex-direction:column}#lStage{height:52vh;flex:none;order:-1;margin-top:8px}.lpane{flex:none}.lbooks{flex:none;height:190px}}`;
   document.head.appendChild(css);
 
@@ -7994,7 +7998,7 @@ if (EMBED) {
   }
   const bookBox = () => { const b = new THREE.Box3(), t = new THREE.Box3(); for (const m of coverG.children) { if (!m.geometry) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(t.copy(m.geometry.boundingBox)); } return b; };
   function medalPlace() {
-    medalBuild(); medalG.visible = on && L().medal !== 'none' && fpOn() && fpQ() > 0.97; if (!medalG.visible || !SHAPE) return;
+    cordPlace(); medalBuild(); medalG.visible = on && L().medal !== 'none' && fpOn() && fpQ() > 0.97; if (!medalG.visible || !SHAPE) return;
     for (const m of coverG.children) m.geometry?.computeBoundingBox();
     const b = bookBox(), G = fpGeom(), M = L(), h = G.Hp / 2 - M.msize / 2 - 14;
     // closed, the book stands towards -z from the table: the medal lies on its top face, turned to look the same way
@@ -8047,7 +8051,7 @@ if (EMBED) {
     pick('#lFlaps', fpFlap()); pick('#lMed', M.medal); pick('#lMpos', M.mpos); pick('#lMetal', METALS[M.metal][1]); pick('#lPaper', ST.paperCol || '#f6f1e6'); pick('#lTcol', ST.thrCol || ''); pick('#lTw', E.width); pick('#lTin', E.inset); pick('#lTper', E.period);
     qa('.lbooks button').forEach(b => b.classList.toggle('on', ST.pat === 'lama' && b.dataset.b === ST.lamaCol));
     q('#lStuff').value = ST.fpath?.stuff ?? 2.7; q('#lIn').checked = ST.fpath?.inside !== false; q('#lTon').checked = !!E.on; q('#lPuff').value = puffMM(); q('#lMsize').value = M.msize;
-    q('#lOpen').textContent = ocClosed() ? 'فتح' : 'إغلاق';
+    q('#lOpen').textContent = ocClosed() ? 'فتح' : 'إغلاق'; cordSync();
   }
   function mode(m, keep = true) {
     const lite = m === 'lite'; if (keep) localStorage.setItem(LKEY, m);
@@ -8082,6 +8086,105 @@ if (EMBED) {
   q('#lTon').onchange = e => emb({ on: e.target.checked });
   bind('#lTcol', v => { ST.thrCol = v; thrKey = ''; if (v && !ST.emb?.on) emb({ on: true }); else { thrPaint(); save(); sync(); } });
   bind('#lTw', v => emb({ width: +v })); bind('#lTin', v => emb({ inset: +v })); bind('#lTper', v => emb({ period: +v }));
+
+  // ── her ten cords and straps (2 mm / 1 cm) round the closed book: the leather path hugs the cover, her metal mechanisms sit on it ──
+  const CORDS = [['#8E4E36', 'gold', 0, 'مغناطيس طرفي'], ['#252120', 'gold', 2, 'عقدة سحب'], ['#6E2B2A', 'bronze', 1, 'إبزيم'], ['#B68542', 'gold', 0, 'كبسة زر'], ['#CBB89D', 'rose', 1, 'حلقة انزلاق'],
+    ['#59231E', 'gold', 2, 'خطاف S'], ['#C9959C', 'rose', 1, 'مغناطيس مخفي'], ['#5E4230', 'bronze', 0, 'قفل أسطواني'], ['#184F3F', 'gold', 1, 'كليبس'], ['#4F555E', 'silver', 1, 'قفل دوّار']]   // colour, metal, 0 cord · 1 strap · 2 double cord
+    .map(([color, metal, style, name], i) => ({ id: i + 1, color, metal, style, name }));
+  const CMETAL = { gold: ['ذهب', '#e5bf66'], silver: ['فضة', '#dce1e8'], rose: ['ذهب وردي', '#e3a79a'], bronze: ['برونز', '#ae7e4c'], gun: ['رمادي معدني', '#6b7079'], black: ['أسود', '#2a2a2e'] };
+  const FINISH = { polish: [0.08, 1, 0], satin: [0.3, 0.5, 0], matte: [0.55, 0, 0], hammer: [0.22, 0.6, 1.2] };   // roughness, clearcoat, hammer dents
+  const CDEF = () => ({ id: 0, d: 2, w: 10, pos: 30, color: '#8E4E36', map: null, bump: 'braid', bimg: null, bk: 1, metal: 'gold', finish: 'polish' });
+  const C = () => fill0(L().cord ||= {}, CDEF());
+  const cordG = new THREE.Group(); cordG.name = 'cord'; root.add(cordG);
+  let GLB = null, glbP = null, cordKey = '';
+  const TEXC = {};
+  function loadCords() {
+    return glbP ||= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync('lama/cords/cords.glb')).then(g => {
+      g.scene.updateMatrixWorld(true); let pack = g.scene; while (pack.children.length === 1) pack = pack.children[0];
+      GLB = pack.children.map(it => { const o = it.getWorldPosition(new THREE.Vector3()), parts = []; let braid = null;
+        it.traverse(m => { if (!m.isMesh) return; braid ||= m.material.bumpMap; const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.translate(-o.x, -o.y, -o.z); geo.computeBoundingBox();
+          if (geo.boundingBox.max.x - geo.boundingBox.min.x < 3) parts.push({ geo, metal: m.material.metalness > 0.5, col: '#' + m.material.color.getHexString() }); });
+        return { parts, braid }; });
+      cordKey = ''; medalPlace(); }).catch(e => { glbP = null; console.warn('cords', e); });
+  }
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const leatherTex = () => TEXC.leather ||= canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i++) { const x = rnd() * w, y = rnd() * h, r = 1.5 + rnd() * 4, v = rnd() < 0.5 ? 70 : 190; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},.65)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } });
+  const hammerTex = () => TEXC.hammer ||= canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) { const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 14; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(40,40,40,.8)'); gr.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); } });
+  function imgTex(url, srgb) { const k = url.length + url.slice(-32) + srgb; if (TEXC[k]) return TEXC[k]; const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return TEXC[k] = t; }
+  // a closed band along the path: cross-section of radius d/2 (cord) or w × d (strap); u runs along the length, v round the section
+  function bandGeo(path, sec, off, repeat) {
+    const n = path.length, m = sec.length, P = [], U = [], I = []; let len = 0; const S = [0];
+    for (let i = 1; i <= n; i++) { len += Math.hypot(path[i % n][0] - path[i - 1][0], path[i % n][1] - path[i - 1][1]); S.push(len); }
+    const reps = Math.max(1, Math.round(len / repeat));
+    for (let i = 0; i <= n; i++) { const a = path[(i + n - 1) % n], b = path[(i + 1) % n], p = path[i % n]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const nx = tz, nz = -tx;
+      for (let j = 0; j <= m; j++) { const [u, v] = sec[j % m]; P.push(p[0] + nx * u, off + v, p[1] + nz * u); U.push(S[i] / len * reps, j / m); } }
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }   // outward with a counter-clockwise path
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  }
+  function cordClear() { cordG.children.slice().forEach(o => { o.traverse(c => { if (c.isMesh) { if (c.userData.own) c.geometry.dispose(); c.material.dispose(); } }); cordG.remove(o); }); }
+  function cordPlace() {
+    const c = C(); cordG.visible = on && c.id > 0 && fpOn() && fpQ() > 0.97; if (!cordG.visible || !SHAPE) return;
+    if (!GLB) { loadCords(); return; }
+    for (const m of coverG.children) m.geometry?.computeBoundingBox();
+    const bb = bookBox(), G = fpGeom(), def = CORDS[c.id - 1], strap = def.style === 1;
+    const yc = G.cAcross - G.Hp / 2 + G.Hp * c.pos / 100, half = strap ? c.w / 2 : def.style === 2 ? c.d * 2.2 : c.d / 2;
+    const key = JSON.stringify([c, yc, bb.min.toArray().map(Math.round), bb.max.toArray().map(Math.round), ST.puff, ST.fpath?.flap]); if (key === cordKey) return; cordKey = key;
+    cordClear();
+    // the outline of the closed book at that height, as a taut cord sees it: the furthest point in every direction
+    const N = 240, cs = Array.from({ length: N }, (_, i) => [Math.cos(i / N * 2 * Math.PI), Math.sin(i / N * 2 * Math.PI)]), best = new Float64Array(N).fill(-1e9), pt = Array.from({ length: N }, () => [0, 0]);
+    for (const m of coverG.children) { const P = m.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { if (Math.abs(P[i + 1] - yc) > half + 2) continue; const x = P[i], z = P[i + 2];
+      for (let k = 0; k < N; k += 8) { const v = x * cs[k][0] + z * cs[k][1]; if (v > best[k] - 6) { for (let q = Math.max(0, k - 4); q < Math.min(N, k + 4); q++) { const w = x * cs[q][0] + z * cs[q][1]; if (w > best[q]) { best[q] = w; pt[q][0] = x; pt[q][1] = z; } } } } } }
+    if (best[0] < -1e8) return;
+    const r = c.d / 2, raw = pt.map((p, k) => [p[0] + cs[k][0] * (r - 0.2), p[1] + cs[k][1] * (r - 0.2)]);
+    const path = []; for (let k = 0; k < N; k++) { const a = raw[k], b = raw[(k + 1) % N], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), s = Math.max(1, Math.ceil(L2 / 2)); for (let j = 0; j < s; j++) { const q = [a[0] + (b[0] - a[0]) * j / s, a[1] + (b[1] - a[1]) * j / s], last = path[path.length - 1]; if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) > 0.4) path.push(q); } }
+    const sec = strap ? [[-r, -c.w / 2 + r], [-r * 0.6, -c.w / 2], [r * 0.6, -c.w / 2], [r, -c.w / 2 + r], [r, c.w / 2 - r], [r * 0.6, c.w / 2], [-r * 0.6, c.w / 2], [-r, c.w / 2 - r]]
+      : Array.from({ length: 16 }, (_, i) => [r * Math.cos(i / 16 * 2 * Math.PI), r * Math.sin(i / 16 * 2 * Math.PI)]);
+    const bump = c.bump === 'braid' ? GLB[0].braid : c.bump === 'leather' ? leatherTex() : c.bump === 'img' && c.bimg ? imgTex(c.bimg, false) : null;
+    const leather = new THREE.MeshStandardMaterial({ color: c.map ? '#ffffff' : c.color, map: c.map ? imgTex(c.map, true) : null, roughness: 0.62, bumpMap: bump, bumpScale: c.bk * (c.bump === 'braid' ? 1.6 : 1), envMapIntensity: 0.55 });
+    const rep = strap ? c.w * 1.6 : c.d * 5;
+    for (const off of def.style === 2 ? [-c.d * 1.7, c.d * 1.7] : [0]) { const m = new THREE.Mesh(bandGeo(path, sec, yc + off, rep), leather.clone()); m.userData.own = true; m.castShadow = m.receiveShadow = true; cordG.add(m); }
+    // her mechanism, on the top face (towards −z), or joining the two ends for the magnetic clasp
+    const F = FINISH[c.finish], metal = new THREE.MeshPhysicalMaterial({ color: CMETAL[c.metal][1], metalness: 1, roughness: F[0], clearcoat: F[1], clearcoatRoughness: 0.12, envMapIntensity: 1.5, emissive: CMETAL[c.metal][1], emissiveIntensity: 0.05, bumpMap: F[2] ? hammerTex() : null, bumpScale: F[2] });
+    const xc = (bb.min.x + bb.max.x) / 2, ks = 28.17 * Math.sqrt(c.d / 2), ztop = Math.min(...path.filter(p => Math.abs(p[0] - xc) < 10).map(p => p[1]));
+    const hw = new THREE.Group(), end = c.id === 1;
+    for (const p of GLB[c.id - 1].parts) { const mat = p.metal ? (p.col === '#2a2f38' ? new THREE.MeshPhysicalMaterial({ color: p.col, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.2 }) : metal.clone()) : leather.clone();
+      const m = new THREE.Mesh(p.geo, mat); m.castShadow = true; hw.add(m); }
+    const kw = strap ? c.w / 10 : 1; hw.scale.set(ks * kw, ks * kw, ks);   // a wider strap takes a wider mechanism, same depth
+    if (end) { hw.rotation.y = Math.PI / 2; hw.position.set(xc, yc, ztop + 2.2 * ks); } else { hw.rotation.y = Math.PI; hw.position.set(xc - 0.22 * ks * kw, yc, ztop + 0.52 * ks); }
+    cordG.add(hw);
+  }
+  const small = async f => { const bmp = await createImageBitmap(f), k = Math.min(1, 384 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85); };
+  const cset = o => { Object.assign(C(), o); if (C().id > 0 && fpOn() && fpQ() < 0.97 && ocClosed() === false) $('[data-oc]').click(); medalPlace(); save(); sync(); };
+  function cordPick(id) { if (!id) return cset({ id: 0 }); const d = CORDS[id - 1]; loadCords(); cset({ id, color: d.color, metal: d.metal, bump: d.style === 1 ? 'leather' : 'braid', map: null }); }
+  function cordUI() {
+    const pane = q('#lpThread'), sew = document.createElement('div'); sew.id = 'lSew'; sew.hidden = true; sew.append(...pane.childNodes);
+    const hex = id => ['#161616', '#252120', '#59231E', '#6E2B2A', '#8E4E36', '#5E4230', '#B68542', '#CBB89D', '#C9959C', '#184F3F', '#4F555E', '#ffffff'];
+    const box = document.createElement('div'); box.id = 'lCord'; box.innerHTML = `<div id="lCg"><button data-v="0">بلا</button>${CORDS.map(d => `<button data-v="${d.id}" title="${d.name}"><img src="lama/cords/${d.id}.jpg" alt="${d.name}"></button>`).join('')}</div><p id="lCname"></p>
+      <div class="lsec"><div class="lrow"><span>السمك</span><input type="range" id="lCd" min="1" max="5" step="0.5"><output></output></div><div class="lrow" id="lCwR"><span>العرض</span><input type="range" id="lCw" min="5" max="25" step="1"><output></output></div><div class="lrow"><span>الارتفاع</span><input type="range" id="lCp" min="6" max="94" step="1"><output></output></div></div>
+      <div class="lsec"><h5>طبقة اللون</h5>${dots('lCc', hex().map(v => [v, v]))}<div class="lpair"><label class="lbtn">صورة لون…<input type="file" id="lCmap" accept="image/*" hidden></label><button class="lbtn" id="lCmapX">إزالة</button></div>
+        <h5>طبقة التضاريس</h5><div class="seg3" id="lCb"><button data-v="braid">مجدول</button><button data-v="leather">جلد</button><button data-v="smooth">أملس</button><button data-v="img">صورة</button></div><div class="lrow"><span>القوة</span><input type="range" id="lCbk" min="0" max="3" step="0.1"><label class="lbtn">صورة…<input type="file" id="lCbimg" accept="image/*" hidden></label></div></div>
+      <div class="lsec"><h5>خامة المعدن</h5><div class="ldots lmet" id="lCm">${Object.entries(CMETAL).map(([k, [n, v]]) => `<button data-v="${k}" title="${n}" aria-label="${n}" style="background:linear-gradient(145deg,#fff 0%,${v} 30%,${v} 55%,#0006 100%),${v}"></button>`).join('')}</div><div class="seg3" id="lCf"><button data-v="polish">مصقول</button><button data-v="satin">ساتان</button><button data-v="matte">مطفي</button><button data-v="hammer">مطروق</button></div></div>`;
+    const tabs = document.createElement('div'); tabs.className = 'seg3'; tabs.id = 'lSub'; tabs.innerHTML = '<button data-v="lCord" class="on">الحبال والأحزمة</button><button data-v="lSew">خياطة الغلاف</button>';
+    pane.append(tabs, box, sew);
+    bind('#lSub', v => { qa('#lSub button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); box.hidden = v !== 'lCord'; sew.hidden = v !== 'lSew'; });
+    bind('#lCg', v => cordPick(+v)); bind('#lCc', v => cset({ color: v, map: null })); bind('#lCm', v => cset({ metal: v })); bind('#lCf', v => cset({ finish: v }));
+    bind('#lCb', v => { if (v === 'img' && !C().bimg) q('#lCbimg').click(); else cset({ bump: v }); });
+    for (const [id, k] of [['#lCd', 'd'], ['#lCw', 'w'], ['#lCp', 'pos'], ['#lCbk', 'bk']]) { q(id).oninput = e => { C()[k] = +e.target.value; medalPlace(); cordSync(); }; q(id).onchange = () => save(); }
+    q('#lCmap').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) cset({ map: await small(f) }); };
+    q('#lCbimg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) cset({ bimg: await small(f), bump: 'img' }); };
+    q('#lCmapX').onclick = () => cset({ map: null });
+  }
+  function cordSync() {
+    if (!q('#lCord')) return; const c = C(), strap = CORDS[c.id - 1]?.style === 1;
+    const pick = (sel, v) => qa(sel + ' button').forEach(b => b.classList.toggle('on', String(b.dataset.v).toLowerCase() === String(v).toLowerCase()));
+    pick('#lCg', c.id); pick('#lCc', c.map ? '' : c.color); pick('#lCm', c.metal); pick('#lCf', c.finish); pick('#lCb', c.bump);
+    q('#lCwR').hidden = !strap; q('#lCname').textContent = CORDS[c.id - 1]?.name || 'بلا حبل';
+    for (const [id, v, u] of [['#lCd', c.d, ' ملم'], ['#lCw', c.w, ' ملم'], ['#lCp', c.pos, '٪'], ['#lCbk', c.bk, '']]) { q(id).value = v; const o = q(id).nextElementSibling; if (o?.tagName === 'OUTPUT') o.textContent = v + u; }
+  }
+
+  cordUI();
 
   // keep the screen in step with whatever changes the book
   { const f0 = fpApply; fpApply = function (v) { const out = f0.apply(this, arguments); medalPlace(); return out; }; }
