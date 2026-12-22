@@ -4519,7 +4519,7 @@ function fpWall() {
   for (const [name, A] of Object.entries(F.geometry.attributes)) { if (!Bk.geometry.attributes[name]) continue; const out = new A.array.constructor(n * A.itemSize);
     src.forEach(([m, i], k) => { const S = m.geometry.attributes[name].array; for (let j = 0; j < A.itemSize; j++) out[k * A.itemSize + j] = S[i * A.itemSize + j]; }); g.setAttribute(name, new THREE.BufferAttribute(out, A.itemSize, A.normalized)); }
   const Nn = g.attributes.normal.array; nor.forEach(([x, y], k) => { Nn[k * 3] = x; Nn[k * 3 + 1] = y; Nn[k * 3 + 2] = 0; });
-  if (g.attributes.aFace) g.attributes.aFace.array.fill(0);
+  if (g.attributes.aFace) g.attributes.aFace.array.fill(1);   // the cut edge takes the outside leather's colour
   g.setIndex(index);
   for (const key of ['fpBase', 'fpW', 'fpMV']) { const w = key === 'fpBase' ? 3 : 1, out = new Float32Array(n * w); src.forEach(([m, i], k) => { for (let j = 0; j < w; j++) out[k * w + j] = m.geometry.userData[key][i * w + j]; }); g.userData[key] = out; }
   g.userData.fpN = Nn.slice();
