@@ -3856,9 +3856,12 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
       <div class="lg" data-g="c"><b>الخامات</b><div class="lgi" data-ls="lamaCol"></div></div>
       <div class="lg" data-g="l"><b>البطانة</b><div class="lgi" data-ls="lamaLin"></div></div>
       <div class="lg" data-g="m"><b>محفوظاتي</b><div class="lgi" id="gM"></div></div></div>`;
-  main.append(pop, dim, p3d, side, dock);
+  const books = document.createElement('section'); books.id = 'bookDock'; books.className = 'pn';
+  books.innerHTML = `<div class="libHead"><b>كتب جاهزة</b></div><div class="lgroups"><div class="lg"><b>لمى ١</b><div class="lgi" data-bk="l1"></div></div><div class="lg"><b>لمى ٢</b><div class="lgi" data-bk="l2"></div></div></div>`;
+  main.append(pop, dim, p3d, side, dock, books);
   const st = document.createElement('style'); st.textContent = `
-main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 150px}
+main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 122px 118px}
+#bookDock{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;min-height:0;padding:5px 7px}#bookDock .lgroups{grid-template-columns:repeat(2,minmax(0,1fr))}#bookDock .lgi img{object-fit:contain}
 #libDock{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;min-height:0;padding:5px 7px}
 main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{flex:1 1 auto;height:auto!important;min-height:0}
 #bSide,#dSide{display:flex;flex-direction:column;min-height:0;padding:5px}
@@ -3891,7 +3894,7 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .lgi span,.lgi b{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-weight:600}
 .lit .x{position:absolute;top:4px;inset-inline-end:4px;background:#000a;border:0;border-radius:6px;color:#fff;font-size:9px;padding:0 5px;cursor:pointer}
 .lit .sw{flex:1 1 0;min-height:0;border-radius:5px}
-@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:170px}.lgroups{overflow-x:auto}main.two #view{min-height:55vh}}`;
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock,#bookDock{height:170px}.lgroups{overflow-x:auto}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
@@ -4168,6 +4171,7 @@ function lamaColors() {
   $$('#lamaOut button, [data-ls="lamaCol"] button').forEach(b => b.hidden = b.dataset.c.split('-')[0] !== set);
   if ($('.lg[data-g="c"]')) $('.lg[data-g="c"]').hidden = !set;
   libLayout();
+  $$('#bookDock [data-b]').forEach(b => b.classList.toggle('on', ST.pat === 'lama' && ST.lamaCol === b.dataset.b && lamaSet() === b.dataset.b.split('-')[0] && fpQ() > 0.5));
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
   for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
     const cur = list.find(c => c[0] === ST[key]);
@@ -4184,6 +4188,15 @@ for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', L
     if (ST.pat !== 'lama' || want && lamaSet() !== want) { const set = want || lamaSet() || 'l1'; if (ST.pat !== 'lama') await lamaTemplate(); if (want || !/^lama\//.test(ST.relief.img || '')) lamaAlpha(LAMA_A[set]); await libApply(); } save(); lamaColors(); };
   $(box).append(b);
   const c = b.cloneNode(true); c.onclick = b.onclick; $(`[data-ls="${key}"]`).append(c);
+}
+// ── «كتب جاهزة»: each card is a whole book — her template, that set's alpha and one of its colours, closed ──
+for (const [id, name, hex] of LAMA_COL) {
+  const set = id.split('-')[0], b = document.createElement('button'); b.dataset.b = id; b.title = 'كتاب ' + name; b.innerHTML = `<img src="lama/b-${id}.png" alt=""><span>${name}</span>`;
+  b.onclick = async () => {
+    await lamaTemplate(); lamaAlpha(LAMA_A[set]); ST.lamaCol = id; ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors();
+    ST.fpath = Object.assign({ k: 20 }, ST.fpath || {}, { on: true, q: 1 }); await libApply(); lamaColors(); ocRender();
+  };
+  $(`[data-bk="${set}"]`).append(b);
 }
 { const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}.lsw>[hidden],.lgi>[hidden]{display:none!important}`; document.head.appendChild(st); }
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); lamaColors(); return out; }; }
