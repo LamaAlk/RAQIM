@@ -3898,9 +3898,14 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 }
 
 // ── «مكتبة لمى»: مجسمات (قالب لما + ألفا) · ألفا · خامات. المدمج ثابت، وإضافاتها محفوظة في المتصفح ──
+const LAMA_A = { l1: 'lama/l1-a.png', l2: 'lama/l2-a.png' };   // her two alphas: مجموعة لمى ١ (بارز) و ٢ (ناعم)
+const lamaSet = () => Object.keys(LAMA_A).find(k => LAMA_A[k] === ST.relief.img) || null;
 const LIB_BASE = {
-  d3: [{ id: 'm-lama', name: 'نعام4k', thumb: 'lama/tmpl.png' }],
-  a: [{ id: 'a-naam1', name: 'نعام ناعم', img: 'lama/naam1.jpg', thumb: 'lama/naam1-s.jpg' }, { id: 'a-naam2', name: 'نعام بارز', img: 'lama/naam2.jpg', thumb: 'lama/naam2-s.jpg' }, { id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }] };
+  d3: [{ id: 'm-l1', set: 'l1', name: 'لمى ١', thumb: 'lama/l1-c1-s.jpg' }, { id: 'm-l2', set: 'l2', name: 'لمى ٢', thumb: 'lama/l2-c1-s.jpg' }],
+  a: [{ id: 'a-l1', name: 'لمى ١', img: LAMA_A.l1, thumb: 'lama/l1-a-s.jpg' }, { id: 'a-l2', name: 'لمى ٢', img: LAMA_A.l2, thumb: 'lama/l2-a-s.jpg' }, { id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }] };
+function lamaPick(set) {   // keep the same colour number when moving between the two sets
+  const n = (ST.lamaCol || '').split('-')[1] || 'c1'; ST.lamaCol = set + '-' + n; const c = LAMA_COL.find(x => x[0] === ST.lamaCol); if (c) { ST.col = c[2]; if ($('#cCol')) $('#cCol').value = c[2]; setPartColors(); }
+}
 let LIB = { d3: [], a: [], m: [] };
 const libSave = () => idbSet('lama-lib', JSON.stringify(LIB));
 const libFail = () => { $('#libMsg').textContent = 'تعذّر تحميل الصورة'; };
@@ -3917,7 +3922,7 @@ async function libApply() {
 }
 async function use3d(it) {
   $('#libMsg').textContent = '';
-  if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); if (!/^lama\//.test(ST.relief.img || '')) lamaAlpha('lama/naam1.jpg'); }
+  if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); lamaAlpha(LAMA_A[it.set]); lamaPick(it.set); }
   await libApply();
 }
 function libItem(it, pic, extra, mine, use, del) {
@@ -3928,17 +3933,17 @@ function libItem(it, pic, extra, mine, use, del) {
 function libRender() {
   const fill = (box, base, mine, make) => { box.innerHTML = ''; for (const it of base) box.append(make(it, false)); mine.forEach((it, i) => box.append(make(it, true, i))); };
   fill($('#g3d'), LIB_BASE.d3, LIB.d3, (it, mine, i) => libItem(it, it.thumb ? `<img src="${it.thumb}" alt="">` : '', [], mine, use3d, () => LIB.d3.splice(i, 1)));
-  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.thumb || it.img}" alt="">`, [], mine, async x => { if (ST.pat !== 'lama') await lamaTemplate(); lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
+  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.thumb || it.img}" alt="">`, [], mine, async x => { if (ST.pat !== 'lama') await lamaTemplate(); lamaAlpha(x.img); const set = lamaSet(); if (set) lamaPick(set); else delete ST.lamaCol; await libApply(); }, () => LIB.a.splice(i, 1)));
   fill($('#gM'), [], LIB.m, (it, mine, i) => libItem(it, `<span class="sw" style="display:block;background:${/^#[0-9a-f]{6}$/i.test(it.col) ? it.col : '#f2ebdd'}"></span>`, [], mine, async x => {
     ST.col = x.col; ST.milk = x.milk; ST.relief.layers = [...JSON.parse(x.gen), ...(ST.relief.layers || []).filter(l => l.role !== 'gen')]; await libApply(); colRender(); }, () => LIB.m.splice(i, 1)));
-  $('.lg[data-g="m"]').hidden = !LIB.m.length; libLayout();
+  $('.lg[data-g="m"]').hidden = !LIB.m.length; lamaColors();
 }
 function libLayout() {   // each group gets width for its own items, so every card in the dock is the same width and all fit on one line
-  const gs = $$('#lgroups > .lg').filter(g => !g.hidden); $('#lgroups').style.gridTemplateColumns = gs.map(g => `minmax(0,${Math.max(1, g.querySelector('.lgi').childElementCount)}fr)`).join(' ');
+  const gs = $$('#lgroups > .lg').filter(g => !g.hidden); $('#lgroups').style.gridTemplateColumns = gs.map(g => `minmax(0,${Math.max(1, g.querySelectorAll('.lgi > :not([hidden])').length)}fr)`).join(' ');
   $$('#lgroups > .lg').forEach(g => g.style.order = ''); gs.forEach((g, i) => g.style.order = i);
   const on = id => $$('#g3d .lit, #gA .lit').forEach(d => d.classList.toggle('on', d.dataset.id === id));
   $$('#gA .lit').forEach(d => d.classList.toggle('on', ST.pat === 'lama' && (LIB_BASE.a.concat(LIB.a).find(x => x.id === d.dataset.id) || {}).img === ST.relief.img));
-  $$('#g3d .lit').forEach(d => d.classList.toggle('on', d.dataset.id === 'm-lama' && ST.pat === 'lama'));
+  $$('#g3d .lit').forEach(d => d.classList.toggle('on', ST.pat === 'lama' && d.dataset.id === 'm-' + lamaSet()));
 }
 $('#libGlb').onclick = () => $('#xCover').click();
 $('#add3d').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = 520; c.height = Math.round(520 * renderer.domElement.height / renderer.domElement.width); c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
@@ -4128,7 +4133,7 @@ const CI_DEF = () => ({ on: true, src: null, iw: 1, ih: 1, sc: 100, dx: 0, dy: 0
 
 // ── ألوان «لما»: صورها كما هي، ممدودة على الفرخ كامل؛ الخارجي على الوجه الأمامي والبطانة على الداخلي ──
 // the leather colour and the colour of its quill dots, read from her pictures; the dots are drawn from the alpha itself, so they sit exactly on the relief
-const LAMA_COL = [['c-pale', 'وردي فاتح', '#f3c3ca'], ['c-rosewood', 'روزوود', '#8f5851'], ['c-burgundy', 'برغندي', '#411e24'], ['c-mahogany', 'ماهوجني', '#56201e'], ['c-black', 'أسود', '#2f2f30']];
+const LAMA_COL = [['l1-c1', 'أسود', '#383637'], ['l1-c2', 'ماهوجني', '#5b2927'], ['l1-c3', 'برغندي', '#48272d'], ['l1-c4', 'روزوود', '#905c55'], ['l1-c5', 'وردي ترابي', '#d7919e'], ['l1-c6', 'وردي فاتح', '#f0bfc5'], ['l1-c7', 'بني شوكولاتة', '#553428'], ['l2-c1', 'أسود', '#302f30'], ['l2-c2', 'ماهوجني', '#55211f'], ['l2-c3', 'برغندي', '#411f25'], ['l2-c4', 'روزوود', '#8c564f'], ['l2-c5', 'وردي ترابي', '#d58e9a'], ['l2-c6', 'وردي فاتح', '#efbdc3'], ['l2-c7', 'بني شوكولاتة', '#4e2c20']];
 const LAMA_LIN = [['l-brown', 'بني', '#59412e'], ['l-lilac', 'وردي رمادي', '#b59395'], ['l-rose', 'وردي غامق', '#906366']];
 const LAMA_BLANK = CIU.uImg.value, LAMA_TEX = {};
 const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: { value: 0 }, uLinOn: { value: 0 }, uLamaBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
@@ -4159,6 +4164,9 @@ function lamaTex(id, set) {
 function lamaColors() {
   const on = ST.pat === 'lama', card = $('#tcLama'), strips = $('#libStrips');
   if (card) card.hidden = !on;
+  const set = lamaSet() || (ST.pat === 'lama' ? null : 'l1');   // the dock shows the seven colours of the alpha in use
+  $$('#lamaOut button, [data-ls="lamaCol"] button').forEach(b => b.hidden = b.dataset.c.split('-')[0] !== set);
+  if ($('.lg[data-g="c"]')) $('.lg[data-g="c"]').hidden = !set;
   libLayout();
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
   for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
@@ -4172,12 +4180,16 @@ function lamaColors() {
 for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex, dotHex] of list) {
   const b = document.createElement('button'); b.dataset.c = id; b.title = name; b.innerHTML = `<img src="lama/${id}-s.jpg" alt=""><span>${name}</span>`;
   b.onclick = async () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } }
-    if (ST.pat !== 'lama') { await lamaTemplate(); if (!/^lama\//.test(ST.relief.img || '')) lamaAlpha('lama/naam1.jpg'); await libApply(); } save(); lamaColors(); };
+    const want = key === 'lamaCol' ? id.split('-')[0] : null;
+    if (ST.pat !== 'lama' || want && lamaSet() !== want) { const set = want || lamaSet() || 'l1'; if (ST.pat !== 'lama') await lamaTemplate(); if (want || !/^lama\//.test(ST.relief.img || '')) lamaAlpha(LAMA_A[set]); await libApply(); } save(); lamaColors(); };
   $(box).append(b);
   const c = b.cloneNode(true); c.onclick = b.onclick; $(`[data-ls="${key}"]`).append(c);
 }
-{ const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}`; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = `.lsw{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.lsw button{background:none;border:0;border-radius:7px;padding:2px;color:#ddd;font:600 9px inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}.lsw button.on{background:#46412f;color:#fff}.lsw img{width:100%;border-radius:4px;display:block}.lsw>[hidden],.lgi>[hidden]{display:none!important}`; document.head.appendChild(st); }
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); lamaColors(); return out; }; }
+// a book saved on the earlier ostrich pictures moves to the new two sets
+{ const o = { 'lama/naam1.jpg': 'l2', 'lama/naam2.jpg': 'l1' }[ST.relief.img], n = { 'c-black': 'c1', 'c-mahogany': 'c2', 'c-burgundy': 'c3', 'c-rosewood': 'c4', 'c-pale': 'c6' }[ST.lamaCol];
+  if (o) { ST.relief.img = LAMA_A[o]; if (n) ST.lamaCol = o + '-' + n; setTimeout(async () => { await libApply(); lamaColors(); }, 0); } }
 
 // ══ «قبة الغلاف»: the cover's side profile drawn as a graph across its width.
 //    Blue points: how it bends always, even lying still.  Red points: how it bends only while it moves (grows as it closes).
