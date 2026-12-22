@@ -4340,17 +4340,17 @@ function fpContents() {   // the sheets (rigid on the fixed cover) and the ring 
   const wP = Math.max(10, G.Wf - 6.5), x0 = G.dS < 0 ? G.eS + 0.5 : G.eS - 0.5 - wP, hP = G.Hp - 6;
   const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const cg = cv.getContext('2d'); cg.fillStyle = '#f4efe3'; cg.fillRect(0, 0, 4, 256); cg.fillStyle = 'rgba(120,110,95,.35)'; for (let y = 0; y < 256; y += 4) cg.fillRect(0, y, 4, 1);
   const tex = new THREE.CanvasTexture(cv); tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, Math.max(1, G.N / 64)); tex.colorSpace = THREE.SRGBColorSpace;
-  const edge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), face = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.92 });
+  const edge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: 0x2a2722 }), face = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.92, emissive: 0x2a2722 });
   const bx = new THREE.BoxGeometry(wP, hP, G.Tb), uv = bx.attributes.uv;   // side faces: the lines run along the thickness
   for (let f = 0; f < 6; f++) if (f < 4) for (let v = 0; v < 4; v++) { const i = f * 4 + v, u0 = uv.getX(i), v0 = uv.getY(i); if (f < 2) uv.setXY(i, v0, u0); }
-  const blk = new THREE.Mesh(bx, [edge, edge, edge, edge, face, face]); blk.position.set(x0 + wP / 2, G.cAcross, -G.Tb / 2); blk.castShadow = blk.receiveShadow = true; blk.name = 'sheets'; contentG.add(blk);
+  const blk = new THREE.Mesh(bx, [edge, edge, edge, edge, face, face]); blk.position.set(x0 + wP / 2, G.cAcross, -G.Tb / 2); blk.castShadow = true; blk.receiveShadow = false; blk.name = 'sheets';   // inside the closed cover the sun never reaches it: lit by the room only contentG.add(blk);
   // the mechanism: a plate on the spine, rings (6 on an A5 pitch when the cover is tall enough, else 4), four rivets through the eyelets
   const mech = new THREE.Group(); mech.name = 'rings'; contentG.add(mech); const M = fpMetal(), Rr = Math.max(3, G.h / 2 - 1.6), wire = 2.4;
   const half = G.Hp / 2, plateL = Math.max(20, G.Hp - 30), ys = half >= 115 ? [-98.5, -79.5, -9.5, 9.5, 79.5, 98.5] : [-0.3, -0.1, 0.1, 0.3].map(f => f * plateL * 1.4);
   const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(18, Math.max(6, G.h - 2 * G.r)), plateL, 1.2), M); plate.position.set(0, G.cAcross, -0.6); mech.add(plate);
   for (const y of ys) { const t = new THREE.TorusGeometry(Rr, wire / 2, 12, 64); t.rotateX(Math.PI / 2); const m = new THREE.Mesh(t, M); m.position.set(0, G.cAcross + y, -(1.2 + Rr - 0.4)); m.castShadow = true; mech.add(m); }
   const riv = []; for (const sy of [-1, 1]) for (const sd of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 24), M); c.userData.at = [sy * (half - 23), sd * Math.min(9.7, G.S / 2 - 3)]; contentG.add(c); riv.push(c); }
-  contentG.userData.riv = riv; fpRings(G, fpQ()); window.__fp = { contentG, FPC: () => FPC, G };   // for checking the build from the console
+  contentG.userData.riv = riv; fpRings(G, fpQ());
 }
 function fpRings(G, q) {   // the mechanism follows the spine's middle; the rivets sit on their own eyelets
   const mech = contentG?.getObjectByName('rings'); if (!mech || !FPC) return;
