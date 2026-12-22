@@ -8147,7 +8147,7 @@ if (EMBED) {
     .map(([color, metal, style, name], i) => ({ id: i + 1, color, metal, style, name }));
   const CMETAL = { gold: ['ذهب', '#e5bf66'], silver: ['فضة', '#dce1e8'], rose: ['ذهب وردي', '#e3a79a'], bronze: ['برونز', '#ae7e4c'], gun: ['رمادي معدني', '#6b7079'], black: ['أسود', '#2a2a2e'] };
   const FINISH = { polish: [0.08, 1, 0], satin: [0.3, 0.5, 0], matte: [0.55, 0, 0], hammer: [0.22, 0.6, 1.2] };   // roughness, clearcoat, hammer dents
-  const CDEF = () => ({ id: 0, d: 2, w: 10, pos: 30, color: '#8E4E36', map: null, bump: 'braid', bimg: null, bk: 1, metal: 'gold', finish: 'polish' });
+  const CDEF = () => ({ id: 0, d: 2, w: 10, pos: 30, color: '#8E4E36', map: null, bump: 'braid', bimg: null, bk: 1, metal: 'gold', finish: 'polish', hw: false });
   const C = () => fill0(L().cord ||= {}, CDEF());
   const cordG = new THREE.Group(); cordG.name = 'cord'; root.add(cordG);
   let GLB = null, glbP = null, cordKey = '';
@@ -8204,7 +8204,7 @@ if (EMBED) {
     const xc = (bb.min.x + bb.max.x) / 2, ks = 28.17 * Math.sqrt(c.d / 2), ztop = Math.min(...path.filter(p => Math.abs(p[0] - xc) < 10).map(p => p[1]));
     const hw = new THREE.Group(), end = c.id === 1;
     for (const p of GLB[c.id - 1].parts) { const mat = p.metal ? (p.col === '#2a2f38' ? new THREE.MeshPhysicalMaterial({ color: p.col, metalness: 0.9, roughness: 0.35, envMapIntensity: 1.2 }) : metal.clone()) : leather.clone();
-      const m = new THREE.Mesh(p.geo, mat); m.castShadow = true; hw.add(m); }
+      const m = new THREE.Mesh(p.geo, mat); m.castShadow = true; if (c.hw) hw.add(m); }   // «بلا»: the cord alone, no metal piece
     const kw = strap ? c.w / 10 : 1; hw.scale.set(ks * kw, ks * kw, ks);   // a wider strap takes a wider mechanism, same depth
     if (end) { hw.rotation.y = Math.PI / 2; hw.position.set(xc, yc, ztop + 2.2 * ks); } else { hw.rotation.y = Math.PI; hw.position.set(xc - 0.22 * ks * kw, yc, ztop + 0.52 * ks); }
     cordG.add(hw);
@@ -8219,11 +8219,11 @@ if (EMBED) {
       <div class="lsec"><div class="lrow"><span>السمك</span><input type="range" id="lCd" min="1" max="5" step="0.5"><output></output></div><div class="lrow" id="lCwR"><span>العرض</span><input type="range" id="lCw" min="5" max="25" step="1"><output></output></div><div class="lrow"><span>الارتفاع</span><input type="range" id="lCp" min="6" max="94" step="1"><output></output></div></div>
       <div class="lsec"><h5>طبقة اللون</h5>${dots('lCc', hex().map(v => [v, v]))}<div class="lpair"><label class="lbtn">صورة لون…<input type="file" id="lCmap" accept="image/*" hidden></label><button class="lbtn" id="lCmapX">إزالة</button></div>
         <h5>طبقة التضاريس</h5><div class="seg3" id="lCb"><button data-v="braid">مجدول</button><button data-v="leather">جلد</button><button data-v="smooth">أملس</button><button data-v="img">صورة</button></div><div class="lrow"><span>القوة</span><input type="range" id="lCbk" min="0" max="3" step="0.1"><label class="lbtn">صورة…<input type="file" id="lCbimg" accept="image/*" hidden></label></div></div>
-      <div class="lsec"><h5>خامة المعدن</h5><div class="ldots lmet" id="lCm">${Object.entries(CMETAL).map(([k, [n, v]]) => `<button data-v="${k}" title="${n}" aria-label="${n}" style="background:linear-gradient(145deg,#fff 0%,${v} 30%,${v} 55%,#0006 100%),${v}"></button>`).join('')}</div><div class="seg3" id="lCf"><button data-v="polish">مصقول</button><button data-v="satin">ساتان</button><button data-v="matte">مطفي</button><button data-v="hammer">مطروق</button></div></div>`;
+      <div class="lsec"><h5>خامة المعدن</h5><div class="ldots lmet" id="lCm"><button data-v="" title="بلا قطعة" aria-label="بلا قطعة" style="background:#fff;font:600 10px inherit;padding:0">بلا</button>${Object.entries(CMETAL).map(([k, [n, v]]) => `<button data-v="${k}" title="${n}" aria-label="${n}" style="background:linear-gradient(145deg,#fff 0%,${v} 30%,${v} 55%,#0006 100%),${v}"></button>`).join('')}</div><div class="seg3" id="lCf"><button data-v="polish">مصقول</button><button data-v="satin">ساتان</button><button data-v="matte">مطفي</button><button data-v="hammer">مطروق</button></div></div>`;
     const tabs = document.createElement('div'); tabs.className = 'seg3'; tabs.id = 'lSub'; tabs.innerHTML = '<button data-v="lCord" class="on">الحبال والأحزمة</button><button data-v="lSew">خياطة الغلاف</button>';
     pane.append(tabs, box, sew);
     bind('#lSub', v => { qa('#lSub button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); box.hidden = v !== 'lCord'; sew.hidden = v !== 'lSew'; });
-    bind('#lCg', v => cordPick(+v)); bind('#lCc', v => cset({ color: v, map: null })); bind('#lCm', v => cset({ metal: v })); bind('#lCf', v => cset({ finish: v }));
+    bind('#lCg', v => cordPick(+v)); bind('#lCc', v => cset({ color: v, map: null })); bind('#lCm', v => cset(v ? { metal: v, hw: true } : { hw: false })); bind('#lCf', v => cset({ finish: v }));
     bind('#lCb', v => { if (v === 'img' && !C().bimg) q('#lCbimg').click(); else cset({ bump: v }); });
     for (const [id, k] of [['#lCd', 'd'], ['#lCw', 'w'], ['#lCp', 'pos'], ['#lCbk', 'bk']]) { q(id).oninput = e => { C()[k] = +e.target.value; medalPlace(); cordSync(); }; q(id).onchange = () => save(); }
     q('#lCmap').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) cset({ map: await small(f) }); };
@@ -8233,7 +8233,7 @@ if (EMBED) {
   function cordSync() {
     if (!q('#lCord')) return; const c = C(), strap = CORDS[c.id - 1]?.style === 1;
     const pick = (sel, v) => qa(sel + ' button').forEach(b => b.classList.toggle('on', String(b.dataset.v).toLowerCase() === String(v).toLowerCase()));
-    pick('#lCg', c.id); pick('#lCc', c.map ? '' : c.color); pick('#lCm', c.metal); pick('#lCf', c.finish); pick('#lCb', c.bump);
+    pick('#lCg', c.id); pick('#lCc', c.map ? '' : c.color); pick('#lCm', c.hw ? c.metal : ''); pick('#lCf', c.finish); pick('#lCb', c.bump);
     q('#lCwR').hidden = !strap; q('#lCname').textContent = CORDS[c.id - 1]?.name || 'بلا حبل';
     for (const [id, v, u] of [['#lCd', c.d, ' ملم'], ['#lCw', c.w, ' ملم'], ['#lCp', c.pos, '٪'], ['#lCbk', c.bk, '']]) { q(id).value = v; const o = q(id).nextElementSibling; if (o?.tagName === 'OUTPUT') o.textContent = v + u; }
   }
