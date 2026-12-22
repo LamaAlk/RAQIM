@@ -1968,7 +1968,7 @@ function rebuild() {
   for (const m of B.meshes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1)); setFlexAttr(g); foldGeo(g); g.setAttribute('aFace', new THREE.BufferAttribute(new Float32Array(m.pos.length / 3).fill(m.name === 'front' ? 1 : m.name === 'back' ? -1 : 0), 1)); g.computeVertexNormals(); if (coverMat.normalMap && BAKE) { g.setAttribute('uv', new THREE.BufferAttribute(bakeUV(m), 2)); bakeFlatNormals(g, m); }
     { const n = m.pos.length / 3, a = new Float32Array(n).fill(1); if (SM && m.name !== 'side') { const f = SM[m.name === 'front' ? 0 : 1]; for (let i = 0; i < n; i++) a[i] = f(m.pos[i * 3], m.pos[i * 3 + 1]); } g.setAttribute('aSh', new THREE.BufferAttribute(a, 1)); }
     const ms = new THREE.Mesh(g, ST.showFlex ? flexMat : coverMat); ms.castShadow = ms.receiveShadow = true; ms.name = m.name === 'front' ? 'cover_front' : m.name === 'back' ? 'cover_back' : 'cover_side'; coverG.add(ms); lastTris += m.idx.length / 3; }
-  foldLift(coverG.children); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
+  foldLift(coverG.children); fpAfterBuild(); { const sig = foldLines().map(L => L.key).join(','); if (sig !== renderFold._sig) { renderFold._sig = sig; renderFold(); } }
   setPartColors(); applyFlip(); buildPaper(); buildDiv(); buildTris(); placeLight();
   $('#tris').textContent = Math.round(lastTris + paperTris).toLocaleString('en') + (coverMat.normalMap ? ` · مخبوز ${BAKE.FW}×${BAKE.FH}` : ST.vec?.on ? ' · مقلّلة بالفيكتور' : ST.adapt ? ' · مختصرة بلا فقد' : '');
   $('#stat').textContent = `${fU(SHAPE.bb[2] - SHAPE.bb[0], 2)} × ${fU(SHAPE.bb[3] - SHAPE.bb[1], 2)} ${UL} · سماكة ${fU(ST.edge.T)} ${UL} · دقة ${fU(ST.res)} ${UL} · ${Math.round(performance.now() - t0)} م.ث`;
@@ -3628,7 +3628,7 @@ function foldLines() {   // the layout's fold lines across the chain, in order, 
 }
 function foldCfg(L) { return Object.assign({}, FOLD_DEF, ((ST.fold || {}).lines || {})[L.key] || {}); }
 function foldInfo() {
-  if (!SHAPE) return null; const lines = foldLines().map(L => Object.assign({}, L, foldCfg(L))).filter(L => L.a > 0.5); if (!lines.length) return null;
+  if (!SHAPE || fpOn()) return null; const lines = foldLines().map(L => Object.assign({}, L, foldCfg(L))).filter(L => L.a > 0.5); if (!lines.length) return null;
   const I = boardsInfo(), vert = I.vert, fx = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts.find(p => p.id === 'back') || SHAPE.parts[0];
   const p0 = vert ? fx.y0 : fx.x0, p1 = vert ? fx.y1 : fx.x1;
   return { vert, p0, p1, right: lines.filter(L => L.at >= p1 - 0.5), left: lines.filter(L => L.at <= p0 + 0.5) };
@@ -3664,7 +3664,7 @@ function puffGeo(g, Fi) {
 }
 function foldGeo(g) {   // bends a cover geometry in place; keeps the flat x,y for the part colours and the turned normal for the baked map
   const P = g.attributes.position, n = P.count, xy = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xy[i * 2] = P.getX(i); xy[i * 2 + 1] = P.getY(i); }
-  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); domeGeo(g); const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
+  g.setAttribute('aXY', new THREE.BufferAttribute(xy, 2)); domeGeo(g); g.userData.fpBase = null; if (fpOn()) { fpPrep(g); return; } const Fi = foldInfo(); g.userData.foldN = null; if (!Fi) return;
   puffGeo(g, Fi);
   const N = new Float32Array(n * 2), out = new Float32Array(n * 2); let lo = 1e9;
   for (let i = 0; i < n; i++) { const r = foldPoint(Fi, Fi.vert ? P.getY(i) : P.getX(i), P.getZ(i)); out[i * 2] = r[0]; out[i * 2 + 1] = r[1]; N[i * 2] = r[2]; N[i * 2 + 1] = r[3]; lo = Math.min(lo, r[1]); }
@@ -3678,26 +3678,36 @@ function foldLift(meshes) {   // after all the parts are bent: onto the table
 }
 // the light builds: extra grid lines on every fold, and across every dome; no merging over a bend
 function foldExtra() {
+  if (fpOn()) return fpLines();
   const Fi = foldInfo(), D = domeLines(); if (!Fi) return D; const xs = D ? (D.extraX || D.extraY).slice() : [];
   for (const L of Fi.left.concat(Fi.right)) { xs.push(L.at); if (L.round) { const w = Math.max(0.5, L.w), k = Math.max(4, Math.min(24, Math.ceil(L.a / 12))); for (let i = 0; i <= k; i++) xs.push(L.at - w / 2 + w * i / k); } }
   const ys = [];
   if (puffMM() > 0) for (const p of SHAPE.parts) for (let i = 1; i < 24; i++) { const X = p.x0 + (p.x1 - p.x0) * i / 24, Y = p.y0 + (p.y1 - p.y0) * i / 24; xs.push(Fi.vert ? Y : X); ys.push(Fi.vert ? X : Y); }
   return Fi.vert ? { extraY: xs, extraX: ys } : { extraX: xs, extraY: ys };
 }
-function foldBlocks(x0, x1, y0, y1) { if (domeOn()) return true; const Fi = foldInfo(); if (!Fi) return false; if (puffMM() > 0) return true; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
+function foldBlocks(x0, x1, y0, y1) { if (domeOn() || fpOn()) return true; const Fi = foldInfo(); if (!Fi) return false; if (puffMM() > 0) return true; for (const L of Fi.left.concat(Fi.right)) { const w = (L.round ? Math.max(0.5, L.w) : 0) / 2 + 0.01, a0 = Fi.vert ? y0 : x0, a1 = Fi.vert ? y1 : x1; if (a1 > L.at - w && a0 < L.at + w) return true; } return false; }
 // the panel: one row per fold line
 function renderFold() {
   const box = $('#foldList'); if (!box) return; const lines = foldLines();
-  box.innerHTML = `<div class="frow" title="كم يلتف الجلد عند الكعب وهو يتسكّر: أصغر = أقسى وأحدّ، أكبر = أطرى وأدور"><span class="fnm">انثناء الجلد</span><input type="range" id="lthR" min="3" max="25" step="0.5" value="${leatherR()}"><output>${fU(leatherR(), 2)} ${UL}</output></div><div class="frow"><span class="fnm">نفخة الجلد</span><input type="range" id="puff" min="0" max="8" step="0.5" value="${puffMM()}"><output>${fU(puffMM(), 2)} ${UL}</output></div>` + (lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
+  const FPon = fpOn(), hasSp = !!(SHAPE && boardsInfo().sp);
+  box.innerHTML = (hasSp ? `<div class="frow" title="مسار الإغلاق المتفق عليه في «تصميم الكتب»: زوايا الكعب بيضاوية، والمسار يحافظ على طول الجلد، وجهة الأوراق أعرض من جهة الإغلاق بـ ١٠٪"><span class="fnm">مسار الإغلاق</span><button class="b chip${FPon ? ' on' : ''}" id="fpOnB">${FPon ? 'مفعّل' : 'متوقف'}</button></div>` : '') +
+  (FPon ? `<div class="frow" title="٠٪ زاوية قائمة، ٥٠٪ مدوّرة بالكامل (أعرض من ارتفاعها ١.٨ مرة)"><span class="fnm">مرونة زوايا المسار</span><input type="range" id="fpK" min="0" max="50" step="1" value="${Math.round(fpK() * 100)}"><output>${Math.round(fpK() * 100)}٪</output></div>
+    <div class="frow"><span class="fnm">الإغلاق</span><input type="range" id="fpQr" min="0" max="100" step="1" value="${Math.round(fpQ() * 100)}"><output>${Math.round(fpQ() * 100)}٪</output></div>
+    <div class="frow"><span class="fnm">الأوراق والسستة</span><button class="b chip${ST.fpath?.inside === false ? '' : ' on'}" id="fpIn">${ST.fpath?.inside === false ? 'مخفية' : 'ظاهرة'}</button></div><p class="hint" id="fpInfo" style="margin:2px 0">${fpInfo()}</p>`
+  : `<div class="frow" title="كم يلتف الجلد عند الكعب وهو يتسكّر: أصغر = أقسى وأحدّ، أكبر = أطرى وأدور"><span class="fnm">انثناء الجلد</span><input type="range" id="lthR" min="3" max="25" step="0.5" value="${leatherR()}"><output>${fU(leatherR(), 2)} ${UL}</output></div>`) + `<div class="frow"><span class="fnm">نفخة الجلد</span><input type="range" id="puff" min="0" max="8" step="0.5" value="${puffMM()}"><output>${fU(puffMM(), 2)} ${UL}</output></div>` + (FPon ? '' : lines.length ? lines.map(L => { const C = foldCfg(L); return `<div class="frow"><span class="fnm" title="${L.name}">${L.name}</span><input type="range" min="0" max="180" step="1" value="${C.a}" data-fa="${L.key}"><output>${Math.round(C.a)}°</output>
     <button class="b chip${C.round ? '' : ' on'}" data-fr="${L.key}:0" title="تنطوي بحدّ">حاد</button><button class="b chip${C.round ? ' on' : ''}" data-fr="${L.key}:1" title="تنحني قبة">قبة</button><label${C.round ? '' : ' hidden'}>عرض <input data-fw="${L.key}" value="${fU(C.w, 2)}" inputmode="decimal"></label></div>`; }).join('') : '<p class="hint">ما في المخطط خطوط طي.</p>');
-  $('#lthR').oninput = e => { ST.leatherR = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.leatherR, 2)} ${UL}`; }; $('#lthR').onchange = () => { save(); if (ocClosed()) closeCover(true); };
+  if ($('#lthR')) { $('#lthR').oninput = e => { ST.leatherR = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.leatherR, 2)} ${UL}`; }; $('#lthR').onchange = () => { save(); if (ocClosed()) closeCover(true); }; }
+  if ($('#fpOnB')) $('#fpOnB').onclick = () => { ST.fpath = Object.assign({ k: 20, q: 0 }, ST.fpath || {}, { on: !FPon }); save(); renderFold(); rebuildSoon(); };
+  if ($('#fpK')) { $('#fpK').oninput = e => { ST.fpath = Object.assign({ q: 0 }, ST.fpath || {}, { k: +e.target.value }); e.target.nextElementSibling.textContent = e.target.value + '٪'; FPC = null; fpApply(fpQ()); fpContents(); $('#fpInfo').textContent = fpInfo(); }; $('#fpK').onchange = () => { save(); rebuildSoon(); }; }
+  if ($('#fpQr')) { $('#fpQr').oninput = e => { ST.fpath = Object.assign({ k: 20 }, ST.fpath || {}, { q: +e.target.value / 100 }); e.target.nextElementSibling.textContent = e.target.value + '٪'; fpApply(fpQ()); ocRender(); }; $('#fpQr').onchange = () => save(); }
+  if ($('#fpIn')) $('#fpIn').onclick = () => { ST.fpath = Object.assign({ k: 20, q: 0 }, ST.fpath || {}); ST.fpath.inside = ST.fpath.inside === false; save(); renderFold(); fpContents(); fpApply(fpQ()); };
   $('#puff').oninput = e => { ST.puff = +e.target.value; e.target.nextElementSibling.textContent = `${fU(ST.puff, 2)} ${UL}`; rebuildSoon(); }; $('#puff').onchange = () => save();
   const set = (k, o) => { ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {}; ST.fold.lines[k] = Object.assign(foldCfg({ key: k }), o); };
   box.querySelectorAll('[data-fa]').forEach(el => { el.oninput = () => { set(el.dataset.fa, { a: +el.value }); el.nextElementSibling.textContent = el.value + '°'; rebuildSoon(); }; el.onchange = () => save(); });
   box.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.fr.split(':'); set(k, { round: r === '1' }); save(); renderFold(); rebuildSoon(); });
   box.querySelectorAll('[data-fw]').forEach(el => el.onchange = () => { const v = inU(el.value); if (isFinite(v) && v > 0) set(el.dataset.fw, { w: clamp(v, 0.5, 200) }); save(); renderFold(); rebuildSoon(); });
 }
-$$('[data-fall]').forEach(b => b.onclick = () => { const lines = foldLines(), m = b.dataset.fall; ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {};
+$$('[data-fall]').forEach(b => b.onclick = () => { const lines = foldLines(), m = b.dataset.fall; if (fpOn()) return fpAnimate(m === 'open' ? 0 : m === 'half' ? 0.5 : 1); ST.fold = ST.fold || {}; ST.fold.lines = ST.fold.lines || {};
   for (const L of lines) { const C = foldCfg(L); C.a = m === 'open' ? 0 : m === 'half' ? (L.spine ? 45 : 0) : (L.spine ? 90 : 0); ST.fold.lines[L.key] = C; }   // closed: the two spine lines turn 90° each
   save(); renderFold(); rebuildSoon(); });
 renderFold();
@@ -4183,7 +4193,7 @@ function domeCurve(P) {   // Catmull-Rom through her points (u 0…1 across, v �
     const m1 = (p2[1] - p0[1]) / ((p2[0] - p0[0]) || 1e-6) * (p2[0] - p1[0]), m2 = (p3[1] - p1[1]) / ((p3[0] - p1[0]) || 1e-6) * (p2[0] - p1[0]), t2 = t * t, t3 = t2 * t;
     return (2 * t3 - 3 * t2 + 1) * p1[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[1] + (t3 - t2) * m2; };
 }
-function domeClose() { const Fi = foldInfo(); return Fi ? Math.min(1, Math.max(0, ...Fi.left.concat(Fi.right).map(L => L.a)) / 90) : 0; }
+function domeClose() { if (fpOn()) return 0; const Fi = foldInfo(); return Fi ? Math.min(1, Math.max(0, ...Fi.left.concat(Fi.right).map(L => L.a)) / 90) : 0; }
 function domeGeo(g) {
   if (!domeOn()) return; const D = domeS(), [a0, a1, vert] = domeAxis(), R = domeCurve(D.rest), M = domeCurve(D.move), k = domeClose(), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) { const u = ((vert ? P.getY(i) : P.getX(i)) - a0) / (a1 - a0); P.setZ(i, P.getZ(i) + D.amp * (R(u) + k * M(u))); }
@@ -4234,7 +4244,129 @@ function domeMount() {
 }
 domeMount();
 // «إغلاق / فتح»: the spine lines turn 90° each (closed) or back to 0 (open) — the same as «مقفل» / «مفتوح» in «زاوية الطيّة»
-function ocClosed() { return !!foldInfo(); }
+// ══ «مسار الإغلاق» — the closing path agreed in «تصميم الكتب» (its calc / profile), carried onto this cover:
+//  · the spine closes round two corners that are quarter ellipses 1.8× wider than tall; «مرونة زوايا المسار» k is their share of the height
+//  · the path keeps the leather's length: spine S = h·(1 − 2k + 2·¼ellipse(1.8k, k)) → the closed inner height h = S ÷ that
+//  · the papers' side is 10% wider than the closing side: the closing side's height = h ÷ 1.1, the far cover tilts down to it
+//  · the closure flap wraps the fore edge on the same rounding, sized to the closing side + the leather, then lies back over the far cover
+//  · inside: a block of sheets on the fixed cover, and a metal ring mechanism riveted to the spine through its four eyelets
+// The cover is built once with the bends' grid; closing only moves its points (q 0 → 1), so it runs as a motion.
+var FPC, contentG, FP_ANIM;   // no initialisers: a build may already have set them before this line runs
+function fpOn() { if (!SHAPE) return false; const I = boardsInfo(); return !!(I.sp && (ST.fpath?.on ?? ST.pat === 'lama')); }
+function fpQ() { return clamp(ST.fpath?.q ?? 0, 0, 1); }
+function fpK() { return clamp((ST.fpath?.k ?? 20) / 100, 0, 0.5); }
+function fpQuarter(a, b) { if (a < 1e-9 || b < 1e-9) return a + b; return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) / 4; }
+function fpGeom() {
+  const I = boardsInfo(), vert = I.vert, sp = I.sp, T = Math.max(0.3, ST.edge.T), lo = p => vert ? p.y0 : p.x0, hi = p => vert ? p.y1 : p.x1, b = SHAPE.bb;
+  const fx = SHAPE.parts.find(p => p.id === 'front') || SHAPE.parts.find(p => p.id === 'back') || SHAPE.parts[0];
+  const spLow = (lo(sp) + hi(sp)) / 2 < (lo(fx) + hi(fx)) / 2, dS = spLow ? -1 : 1;   // which way the spine lies from the fixed cover
+  const eS = spLow ? lo(fx) : hi(fx), eF = spLow ? hi(fx) : lo(fx), S = hi(sp) - lo(sp);
+  const far = SHAPE.parts.find(p => p !== fx && p.id !== 'spine' && Math.abs((spLow ? hi(p) : lo(p)) - (spLow ? lo(sp) : hi(sp))) < 0.6);
+  const Wb = far ? hi(far) - lo(far) : 0, Wf = hi(fx) - lo(fx), FL = spLow ? (vert ? b[3] : b[2]) - eF : eF - (vert ? b[1] : b[0]);
+  const k = fpK(), fac = 1 - 2 * k + 2 * fpQuarter(1.8 * k, k), h = S / fac, r = k * h, rh = 1.8 * r, yEnd = h / 1.1;
+  const a = Wb > 0 ? Math.asin(clamp((h - yEnd) / Wb, -1, 1)) : 0, Ho = yEnd + T + puffMM() + 0.8, ro = k * Ho, rho = 1.8 * ro;
+  const Hp = vert ? fx.x1 - fx.x0 : fx.y1 - fx.y0, cAcross = vert ? (fx.x0 + fx.x1) / 2 : (fx.y0 + fx.y1) / 2;
+  const Tb = Math.max(1, yEnd - 1), cal = Math.max(0.05, ST.paper?.cal || 0.1);
+  return { vert, dS, eS, eF, S, Wb, Wf, FL, k, h, r, rh, yEnd, a, Ho, ro, rho, T, Hp, cAcross, fx, Tb, N: Math.round(Tb / cal), cal,
+    lw: Math.max(0, Ho * (1 - 2 * k) + 2 * fpQuarter(rho, ro)) };
+}
+function fpChain(pts, ds) {   // the closed path → samples every ds along it, each with its heading from the start
+  const P = [pts[0]], H = []; let L = [0];
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - P[P.length - 1][0], pts[i][1] - P[P.length - 1][1]); if (d < 1e-6) continue; L.push(L[L.length - 1] + d); P.push(pts[i]); }
+  let prev = 0; for (let i = 0; i + 1 < P.length; i++) { let t = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]); while (t - prev > Math.PI) t -= 2 * Math.PI; while (t - prev < -Math.PI) t += 2 * Math.PI; H.push(t); prev = t; }
+  const len = L[L.length - 1], n = Math.max(1, Math.ceil(len / ds)), psi = new Float32Array(n); let j = 0;
+  for (let i = 0; i < n; i++) { const s = (i + 0.5) * len / n; while (j + 1 < H.length && L[j + 1] < s) j++; psi[i] = H[j] ?? 0; }
+  return { len, n, ds: len / n, psi };
+}
+function fpEll(out, cx, cy, rx, ry, a0, a1) { for (let i = 1; i <= 24; i++) { const t = a0 + (a1 - a0) * i / 24; out.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } }
+function fpPaths(G) {
+  const sp = [[0, 0]], fo = [[0, 0]];
+  // spine side: up the spine round its two corners, then the far cover tilting down to the closing side
+  if (G.r > 0.05) fpEll(sp, 0, G.r, G.rh, G.r, -Math.PI / 2, 0); sp.push([G.rh, G.h - G.r]); if (G.r > 0.05) fpEll(sp, 0, G.h - G.r, G.rh, G.r, 0, Math.PI / 2); else sp.push([0, G.h]);
+  sp.push([-Math.max(1, G.Wb) * Math.cos(G.a), G.h - Math.max(1, G.Wb) * Math.sin(G.a)]);
+  // fore side: round the fore edge to the closing side's height + the leather, then back over the far cover
+  if (G.ro > 0.05) fpEll(fo, 0, G.ro, G.rho, G.ro, -Math.PI / 2, 0); fo.push([G.rho, G.Ho - G.ro]); if (G.ro > 0.05) fpEll(fo, 0, G.Ho - G.ro, G.rho, G.ro, 0, Math.PI / 2); else fo.push([0, G.Ho]);
+  fo.push([-Math.cos(G.a) * 2, G.Ho + Math.sin(G.a) * 2]);
+  return { sp: fpChain(sp, 0.5), fo: fpChain(fo, 0.5) };
+}
+function fpAt(C, d, z, q) {   // a point d along the chain at closing q, z out from its inner face → [u, y, sinψ, cosψ]
+  if (!C.q || C.qv !== q) { const n = C.n, U = new Float32Array(n + 1), Y = new Float32Array(n + 1); for (let i = 0; i < n; i++) { const t = q * C.psi[i]; U[i + 1] = U[i] + C.ds * Math.cos(t); Y[i + 1] = Y[i] + C.ds * Math.sin(t); } C.q = { U, Y }; C.qv = q; }
+  const i = Math.min(C.n - 1, Math.max(0, Math.floor(d / C.ds))), t = q * C.psi[i], c = Math.cos(t), s = Math.sin(t), l = d - i * C.ds;
+  const u = C.q.U[i] + l * c, y = C.q.Y[i] + l * s; return [u + z * s, y - z * c, s, c];
+}
+function fpPoint(G, a, z, q) {   // the cover's across coordinate a and its z → [a', z', normal across, normal up]
+  const lo = Math.min(G.eS, G.eF), hi = Math.max(G.eS, G.eF);
+  if (a >= lo && a <= hi || q <= 0) return [a, z, 0, 1];
+  const spSide = G.dS < 0 ? a < lo : a > hi, e = spSide ? G.eS : G.eF, dir = spSide ? G.dS : -G.dS, d = Math.abs(a - e);
+  const [u, y, sn, cs] = fpAt(spSide ? FPC.sp : FPC.fo, d, z, q); return [e + dir * u, -y, dir * sn, cs];
+}
+function fpLines() {   // the bends' grid: every 0.8 mm over the spine and the flap's wrap, and the puffed boards
+  const G = fpGeom(), xs = [], ys = [], st = 0.8;
+  for (let d = 0; d <= G.S + 4; d += st) xs.push(G.eS + G.dS * d);
+  for (let d = 0; d <= Math.min(G.FL, G.lw + 4); d += st) xs.push(G.eF - G.dS * d);
+  for (const p of SHAPE.parts) for (let i = 1; i < 24; i++) { const X = p.x0 + (p.x1 - p.x0) * i / 24, Y = p.y0 + (p.y1 - p.y0) * i / 24; if (G.vert) { ys.push(X); xs.push(Y); } else { xs.push(X); ys.push(Y); } }
+  const D = domeLines(); if (D) xs.push(...(D.extraX || D.extraY));
+  return G.vert ? { extraY: xs, extraX: ys } : { extraX: xs, extraY: ys };
+}
+function fpPrep(g) {   // keep the flat points, how much each one puffs, and the red dome's share, to bend it again at any q
+  const P = g.attributes.position, n = P.count, T = Math.max(0.3, ST.edge.T), W = new Float32Array(n), MV = new Float32Array(n);
+  const D = domeOn() ? domeS() : null, dm = D ? domeCurve(D.move) : null, [a0, a1, vert] = D ? domeAxis() : [0, 1, false];
+  for (let i = 0; i < n; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), p = SHAPE.parts.find(p => x >= p.x0 - 0.01 && x <= p.x1 + 0.01 && y >= p.y0 - 0.01 && y <= p.y1 + 0.01);
+    if (p) { const u = clamp((x - p.x0) / (p.x1 - p.x0), 0, 1) * 2 - 1, v = clamp((y - p.y0) / (p.y1 - p.y0), 0, 1) * 2 - 1; W[i] = (1 - u ** 4) * (1 - v ** 6) * (0.35 + 0.65 * clamp(z / T, 0, 1)); }
+    if (dm) MV[i] = D.amp * dm(((vert ? y : x) - a0) / (a1 - a0)); }
+  g.userData.fpBase = P.array.slice(); g.userData.fpW = W; g.userData.fpMV = MV; g.userData.fpN = null;
+}
+function fpInfo() { if (!fpOn()) return ''; const G = fpGeom(); return `الكعب مغلق ${fU(G.h, 2)} · جهة الإغلاق ${fU(G.yEnd, 2)} (÷١.١) · ${G.N} ورقة بسماكة ${fU(G.Tb, 2)} ${UL} · ${G.Hp >= 230 ? 6 : 4} حلقات حديد`; }
+function fpApply(q) {
+  if (!fpOn() || !SHAPE) { coverG.position.z = 0; if (contentG) contentG.visible = false; return; }
+  const G = fpGeom(); if (!FPC || FPC.key !== JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a])) FPC = Object.assign(fpPaths(G), { key: JSON.stringify([G.h, G.k, G.Ho, G.Wb, G.S, G.a]) });
+  const amp = puffMM() * q; let lo = 1e9;
+  for (const m of coverG.children) { const g = m.geometry, B = g.userData.fpBase; if (!B) continue;
+    const P = g.attributes.position.array, Nn = g.attributes.normal.array; if (!g.userData.fpN) g.userData.fpN = Nn.slice();
+    const F = g.userData.fpN, W = g.userData.fpW, MV = g.userData.fpMV, vert = G.vert, n = B.length / 3;
+    for (let i = 0; i < n; i++) { const x = B[i * 3], y = B[i * 3 + 1], z = B[i * 3 + 2] + amp * W[i] + q * MV[i], r = fpPoint(G, vert ? y : x, z, q);
+      if (vert) { P[i * 3 + 1] = r[0]; P[i * 3] = x; } else { P[i * 3] = r[0]; P[i * 3 + 1] = y; } P[i * 3 + 2] = r[1]; if (r[1] < lo) lo = r[1];
+      const fa = vert ? F[i * 3 + 1] : F[i * 3], fz = F[i * 3 + 2], na = r[3] * fa + r[2] * fz, nz = -r[2] * fa + r[3] * fz; if (vert) Nn[i * 3 + 1] = na; else Nn[i * 3] = na; Nn[i * 3 + 2] = nz; }
+    g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
+  const lift = q > 0 && lo < 0 ? -lo : 0; coverG.position.z = lift;
+  if (contentG) { contentG.position.z = lift; fpRings(G, q); contentG.visible = q > 0.01 && ST.fpath?.inside !== false; }
+}
+function fpMetal() { return fpMetal.m || (fpMetal.m = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: 0.22, envMapIntensity: 1.2 })); }
+function fpContents() {   // the sheets (rigid on the fixed cover) and the ring mechanism (rides on the spine)
+  if (!contentG) { contentG = new THREE.Group(); contentG.name = 'contents'; root.add(contentG); }
+  contentG.children.slice().forEach(o => { o.traverse(c => c.geometry?.dispose()); contentG.remove(o); }); contentG.visible = false;
+  if (!fpOn() || ST.fpath?.inside === false) return; const G = fpGeom(); if (G.vert) return;
+  // the sheets: as wide as the cover less 6 mm at the fore edge, 3 mm short top and bottom, spine edge at the fold
+  const wP = Math.max(10, G.Wf - 6.5), x0 = G.dS < 0 ? G.eS + 0.5 : G.eS - 0.5 - wP, hP = G.Hp - 6;
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const cg = cv.getContext('2d'); cg.fillStyle = '#f4efe3'; cg.fillRect(0, 0, 4, 256); cg.fillStyle = 'rgba(120,110,95,.35)'; for (let y = 0; y < 256; y += 4) cg.fillRect(0, y, 4, 1);
+  const tex = new THREE.CanvasTexture(cv); tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, Math.max(1, G.N / 64)); tex.colorSpace = THREE.SRGBColorSpace;
+  const edge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }), face = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.92 });
+  const bx = new THREE.BoxGeometry(wP, hP, G.Tb), uv = bx.attributes.uv;   // side faces: the lines run along the thickness
+  for (let f = 0; f < 6; f++) if (f < 4) for (let v = 0; v < 4; v++) { const i = f * 4 + v, u0 = uv.getX(i), v0 = uv.getY(i); if (f < 2) uv.setXY(i, v0, u0); }
+  const blk = new THREE.Mesh(bx, [edge, edge, edge, edge, face, face]); blk.position.set(x0 + wP / 2, G.cAcross, -G.Tb / 2); blk.castShadow = blk.receiveShadow = true; blk.name = 'sheets'; contentG.add(blk);
+  // the mechanism: a plate on the spine, rings (6 on an A5 pitch when the cover is tall enough, else 4), four rivets through the eyelets
+  const mech = new THREE.Group(); mech.name = 'rings'; contentG.add(mech); const M = fpMetal(), Rr = Math.max(3, G.h / 2 - 1.6), wire = 2.4;
+  const half = G.Hp / 2, plateL = Math.max(20, G.Hp - 30), ys = half >= 115 ? [-98.5, -79.5, -9.5, 9.5, 79.5, 98.5] : [-0.3, -0.1, 0.1, 0.3].map(f => f * plateL * 1.4);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(18, Math.max(6, G.h - 2 * G.r)), plateL, 1.2), M); plate.position.set(0, G.cAcross, -0.6); mech.add(plate);
+  for (const y of ys) { const t = new THREE.TorusGeometry(Rr, wire / 2, 12, 64); t.rotateX(Math.PI / 2); const m = new THREE.Mesh(t, M); m.position.set(0, G.cAcross + y, -(1.2 + Rr - 0.4)); m.castShadow = true; mech.add(m); }
+  const riv = []; for (const sy of [-1, 1]) for (const sd of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 24), M); c.userData.at = [sy * (half - 23), sd * Math.min(9.7, G.S / 2 - 3)]; contentG.add(c); riv.push(c); }
+  contentG.userData.riv = riv; fpRings(G, fpQ());
+}
+function fpRings(G, q) {   // the mechanism follows the spine's middle; the rivets sit on their own eyelets
+  const mech = contentG?.getObjectByName('rings'); if (!mech || !FPC) return;
+  const pose = d => { const [u, y, sn, cs] = fpAt(FPC.sp, d, 0, q); return { a: G.eS + G.dS * u, z: -y, na: G.dS * sn, nz: cs }; };
+  const m = pose(G.S / 2); mech.position.set(m.a - (G.cAcross * 0), 0, m.z); mech.rotation.set(0, Math.atan2(m.na, m.nz), 0);
+  for (const c of contentG.userData.riv || []) { const [y, off] = c.userData.at, p = pose(G.S / 2 + off); c.position.set(p.a - p.na * 0.7, G.cAcross + y, p.z - p.nz * 0.7); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p.na, 0, p.nz)); }
+}
+function fpAfterBuild() { FPC = null; if (!fpOn()) { coverG.position.z = 0; if (contentG) contentG.visible = false; return; } fpContents(); fpApply(fpQ()); }
+function fpAnimate(to) {   // the motion: the leather rolls round the path; slow out of rest, slow into place
+  const from = fpQ(), t0 = performance.now(), dur = 1400 * Math.abs(to - from) + 200, id = FP_ANIM = (FP_ANIM || 0) + 1; $$('[data-oc]').forEach(x => x.textContent = '…');
+  const step = () => { if (id !== FP_ANIM) return; const t = clamp((performance.now() - t0) / dur, 0, 1), e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, q = from + (to - from) * e;
+    ST.fpath = Object.assign({ k: 20 }, ST.fpath || {}, { q }); fpApply(q); const sl = $('#fpQr'); if (sl) { sl.value = Math.round(q * 100); sl.nextElementSibling.textContent = Math.round(q * 100) + '٪'; }
+    if (t < 1) requestAnimationFrame(step); else { save(); ocRender(); } };
+  requestAnimationFrame(step);
+}
+function ocClosed() { return fpOn() ? fpQ() > 0.5 : !!foldInfo(); }
 function ocRender() { $$('[data-oc]').forEach(b => { b.textContent = ocClosed() ? 'فتح' : 'إغلاق'; b.classList.toggle('on', ocClosed()); }); }
 // «إغلاق جلدي»: the cover closes the way her leather does (read from her photo: ~2 mm, smooth, lies flat under its own weight,
 // the offcut straps loop round without a kink at ~30 mm across → it never creases, it rolls round a radius of about 15 mm).
@@ -4255,7 +4387,7 @@ function closeCover(close) {
     ST.fold.lines[L.key] = C; }
   save(); renderFold(); rebuildSoon(); $$('[data-oc]').forEach(x => x.textContent = '…');
 }
-$$('[data-oc]').forEach(b => b.onclick = () => closeCover(!ocClosed()));
+$$('[data-oc]').forEach(b => b.onclick = () => fpOn() ? fpAnimate(ocClosed() ? 0 : 1) : closeCover(!ocClosed()));
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); ocRender(); return out; }; }
 ocRender();
 { const r0 = rebuild; rebuild = function () { const out = r0.apply(this, arguments); domeMount.draw?.(); return out; }; }
