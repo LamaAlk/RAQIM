@@ -3811,11 +3811,13 @@ function lightApply() { const Lm = Object.assign({ on: false, a1: 15, a2: 105, l
   dim.querySelector('#spLay').append(pLay); { const d = $('#tDie'); d.hidden = false; const box = document.createElement('section'); box.className = 'pn'; box.innerHTML = '<h2>تيمبلت</h2>'; box.append(d); dim.querySelector('#spLay').append(box); }
   { const tRel = $('#tRel'), tFlx = $('#tFlx'), tPap = $('#tPap'); side.querySelector('#advRel').append(tRel); dim.querySelector('#spMov').append(tFlx, tPap); tRel.hidden = tFlx.hidden = tPap.hidden = false; }
   const pop = $('#popBack'); pRel.remove(); main.innerHTML = ''; main.classList.remove('cols'); main.classList.add('two'); const dock = document.createElement('section'); dock.id = 'libDock'; dock.className = 'pn';
-  dock.innerHTML = `<div class="libHead"><b>مكتبة لمى</b><div class="libTabs" role="tablist"><button class="ltab on" data-lt="lib3d">ثلاثية الأبعاد</button><button class="ltab" data-lt="libA">ألفا</button><button class="ltab" data-lt="libM">خامات</button></div><p class="hint" id="libMsg"></p></div>
-    <div class="libBody"><div class="lpane" id="lib3d"><div class="libGrid" id="g3d"></div><button class="b" id="add3d">احفظي التصميم الحالي هنا</button></div>
-    <div class="lpane" id="libA" hidden><div class="libGrid" id="gA"></div><label class="b">أضيفي ألفا…<input type="file" id="addA" accept="image/*" hidden></label></div>
-    <div class="lpane" id="libM" hidden><div class="libGrid" id="gM"></div><button class="b" id="addM">احفظي الخامة الحالية</button></div>
-    <div id="libStrips" hidden><div class="lstrip"><b>الألوان</b><div data-ls="lamaCol"></div></div><div class="lstrip"><b>البطانة</b><div data-ls="lamaLin"></div></div></div></div>`;
+  dock.innerHTML = `<div class="libHead"><b>مكتبة لمى</b><p class="hint" id="libMsg"></p><span class="acts"><button class="b" id="add3d" title="يحفظ التصميم الحالي في «القالب»">+ تصميم</button><label class="b" title="يضيف صورة ارتفاع رقمي">+ ارتفاع<input type="file" id="addA" accept="image/*" hidden></label><button class="b" id="addM" title="يحفظ اللون والملمس الحاليين">+ خامة</button><button class="b" id="libGlb" title="ينزّل التصميم الحالي GLB">تنزيل GLB</button></span></div>
+    <div class="lgroups" id="lgroups">
+      <div class="lg" data-g="t"><b>القالب</b><div class="lgi" id="g3d"></div></div>
+      <div class="lg" data-g="a"><b>الارتفاع الرقمي</b><div class="lgi" id="gA"></div></div>
+      <div class="lg" data-g="c"><b>الخامات</b><div class="lgi" data-ls="lamaCol"></div></div>
+      <div class="lg" data-g="l"><b>البطانة</b><div class="lgi" data-ls="lamaLin"></div></div>
+      <div class="lg" data-g="m"><b>محفوظاتي</b><div class="lgi" id="gM"></div></div></div>`;
   main.append(pop, dim, p3d, side, dock);
   const st = document.createElement('style'); st.textContent = `
 main.two{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:8px;padding:8px;height:calc(100vh - 30px);box-sizing:border-box;grid-template-rows:minmax(0,1fr) 150px}
@@ -3840,24 +3842,18 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 .sw{width:26px;height:22px;border-radius:5px;border:1px solid #555}
 #reliefCv.zb{cursor:crosshair}
 #szBox>.ptop{margin:0}
-.libHead{display:flex;align-items:center;gap:10px}.libHead>b{font-size:11.5px;color:#e8d9b4}.libHead .hint{margin:0}
-.libTabs{display:flex;gap:3px}
-.ltab{background:#333;border:0;border-radius:8px;color:#ccc;font:600 10.5px inherit;padding:2px 12px;cursor:pointer}.ltab.on{background:#46412f;color:#fff}
-.lpane{flex:1 1 0;min-height:0;display:flex;align-items:stretch;gap:6px}.lpane[hidden]{display:none!important}
-.lpane>.b{flex:none;align-self:center;display:flex;align-items:center;border:0}
-.libGrid{display:flex;gap:6px;overflow-x:auto;min-width:0;align-items:stretch}.libGrid>.hint{align-self:center;margin:0}
-.lit{flex:0 0 auto;width:170px;background:var(--pn2);border-radius:9px;padding:4px;display:flex;flex-direction:column;justify-content:space-between;gap:2px}
-.lit .use{background:none;border:0;padding:0;color:#eee;font:inherit;cursor:pointer;display:grid;gap:1px;justify-items:center}
-.lstrip{display:flex;align-items:center;gap:6px;min-width:0}.lstrip>b{flex:0 0 42px;font-size:10px;color:var(--mut)}
-.lstrip>div{display:flex;gap:4px;overflow-x:auto;min-width:0;padding-bottom:2px}
-.lstrip button{flex:0 0 auto;display:flex;align-items:center;gap:5px;background:var(--pn2);border:0;border-radius:8px;padding:2px 8px;color:#ddd;font:600 10px inherit;cursor:pointer}.lstrip button.on{background:#46412f;color:#fff}
-.lstrip img{width:52px;height:24px;object-fit:cover;border-radius:4px}
-.libBody{flex:1 1 0;min-height:0;display:flex;gap:12px}.libBody>.lpane{flex:0 1 auto;min-width:0}
-#libStrips{flex:1 1 0;min-width:0;align-self:center;align-content:center}
-#libStrips{display:grid;gap:3px}#libStrips[hidden]{display:none}
-.lit img{width:100%;height:66px;object-fit:contain;border-radius:5px}
-.lit .sw{width:160px;height:56px;border:0}.lit b{font-size:10px}.lit .row{justify-content:center}.lit .row .b{font-size:9px;min-height:16px;padding:0 6px;border:0}
-@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:160px}main.two #view{min-height:55vh}}`;
+.libHead{display:flex;align-items:center;gap:8px}.libHead>b{font-size:11.5px;color:#e8d9b4}.libHead .hint{margin:0}
+.libHead .acts{margin-inline-start:auto;display:flex;gap:4px}.libHead .acts .b{border:0;font-size:9.5px;min-height:18px;padding:0 8px;display:flex;align-items:center}
+.lgroups{flex:1 1 0;min-height:0;display:grid;gap:12px}
+.lg{min-width:0;min-height:0;display:flex;flex-direction:column;gap:3px}.lg[hidden]{display:none}.lg>b{font-size:10px;color:var(--mut);font-weight:600}
+.lgi{flex:1 1 0;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.lgi>.lit,.lgi>button{min-width:0;min-height:0;background:var(--pn2);border:0;border-radius:8px;padding:3px;display:flex;flex-direction:column;align-items:stretch;gap:2px;color:#ddd;font:600 9.5px inherit;cursor:pointer;position:relative;overflow:hidden}
+.lgi>.lit.on,.lgi>button.on{background:#46412f;color:#fff}
+.lgi img{flex:1 1 0;min-height:0;width:100%;object-fit:cover;border-radius:5px;display:block}
+.lgi span,.lgi b{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-weight:600}
+.lit .x{position:absolute;top:4px;inset-inline-end:4px;background:#000a;border:0;border-radius:6px;color:#fff;font-size:9px;padding:0 5px;cursor:pointer}
+.lit .sw{flex:1 1 0;min-height:0;border-radius:5px}
+@media(max-width:1000px){main.two{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto}#libDock{height:170px}.lgroups{overflow-x:auto}main.two #view{min-height:55vh}}`;
   document.head.append(st);
   for (const bar of [side, dim]) bar.querySelectorAll('.stab').forEach(b => b.onclick = () => { bar.querySelectorAll('.stab').forEach(o => o.classList.toggle('on', o === b)); bar.querySelectorAll('.spane').forEach(p => p.hidden = p.id !== b.dataset.sp);
     requestAnimationFrame(() => { drawFlex(); drawRelief(); drawEdge(); drawPaperPanels(); drawDie(); drawScale(); texRender(); colRender(); dispatchEvent(new Event('resize')); }); });
@@ -3865,8 +3861,8 @@ main.two>#p3d{display:flex;flex-direction:column;min-height:0}main.two #view{fle
 
 // ── «مكتبة لمى»: مجسمات (قالب لما + ألفا) · ألفا · خامات. المدمج ثابت، وإضافاتها محفوظة في المتصفح ──
 const LIB_BASE = {
-  d3: [{ id: 'm-timsah', name: 'قالب لما · تمساح', map: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }],
-  a: [{ id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg' }] };
+  d3: [{ id: 'm-lama', name: 'قالب لما', thumb: 'lama/tmpl.png' }],
+  a: [{ id: 'a-naam1', name: 'نعام ناعم', img: 'lama/naam1.jpg', thumb: 'lama/naam1-s.jpg' }, { id: 'a-naam2', name: 'نعام بارز', img: 'lama/naam2.jpg', thumb: 'lama/naam2-s.jpg' }, { id: 'a-timsah', name: 'تمساح', img: 'lama/timsah.jpg', thumb: 'lama/model-timsah.png' }] };
 let LIB = { d3: [], a: [], m: [] };
 const libSave = () => idbSet('lama-lib', JSON.stringify(LIB));
 const libFail = () => { $('#libMsg').textContent = 'تعذّر تحميل الصورة'; };
@@ -3882,26 +3878,31 @@ async function libApply() {
   if (!RELIEF && ST.relief.img) libFail();
 }
 async function use3d(it) {
-  $('#libMsg').textContent = ''; LAMA_OPEN = true;
-  if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); lamaAlpha(it.map); }
+  $('#libMsg').textContent = '';
+  if (it.st) { Object.assign(ST, JSON.parse(it.st)); firstFit = true; } else { await lamaTemplate(); if (!/^lama\//.test(ST.relief.img || '')) lamaAlpha('lama/naam1.jpg'); }
   await libApply();
 }
 function libItem(it, pic, extra, mine, use, del) {
-  const d = document.createElement('div'); d.className = 'lit';
-  const u = document.createElement('button'); u.className = 'use'; u.innerHTML = pic; const n = document.createElement('b'); n.textContent = it.name; u.append(n); u.onclick = () => use(it);
-  const row = document.createElement('div'); row.className = 'row'; for (const [t, f] of extra) { const x = document.createElement('button'); x.className = 'b'; x.textContent = t; x.onclick = () => f(it); row.append(x); }
-  if (mine) { const x = document.createElement('button'); x.className = 'b'; x.textContent = 'حذف'; x.onclick = () => { if (x.textContent === 'حذف') { x.textContent = 'متأكدة؟'; return; } del(); libSave(); libRender(); }; row.append(x); }
-  d.append(u); if (row.childElementCount) d.append(row); return d;
+  const d = document.createElement('div'); d.className = 'lit'; d.title = it.name; d.dataset.id = it.id; d.innerHTML = pic; const n = document.createElement('b'); n.textContent = it.name; d.append(n); d.onclick = () => use(it);
+  if (mine) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'حذف'; x.onclick = e => { e.stopPropagation(); if (x.textContent === '✕') { x.textContent = 'متأكدة؟'; return; } del(); libSave(); libRender(); }; d.append(x); }
+  return d;
 }
 function libRender() {
   const fill = (box, base, mine, make) => { box.innerHTML = ''; for (const it of base) box.append(make(it, false)); mine.forEach((it, i) => box.append(make(it, true, i))); };
-  fill($('#g3d'), LIB_BASE.d3, LIB.d3, (it, mine, i) => libItem(it, it.thumb ? `<img src="${it.thumb}" alt="">` : '', [['تنزيل GLB', async x => { await use3d(x); $('#xCover').click(); }]], mine, use3d, () => LIB.d3.splice(i, 1)));
-  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.img}" alt="">`, [], mine, async x => { LAMA_OPEN = true; lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
+  fill($('#g3d'), LIB_BASE.d3, LIB.d3, (it, mine, i) => libItem(it, it.thumb ? `<img src="${it.thumb}" alt="">` : '', [], mine, use3d, () => LIB.d3.splice(i, 1)));
+  fill($('#gA'), LIB_BASE.a, LIB.a, (it, mine, i) => libItem(it, `<img src="${it.thumb || it.img}" alt="">`, [], mine, async x => { if (ST.pat !== 'lama') await lamaTemplate(); lamaAlpha(x.img); await libApply(); }, () => LIB.a.splice(i, 1)));
   fill($('#gM'), [], LIB.m, (it, mine, i) => libItem(it, `<span class="sw" style="display:block;background:${/^#[0-9a-f]{6}$/i.test(it.col) ? it.col : '#f2ebdd'}"></span>`, [], mine, async x => {
     ST.col = x.col; ST.milk = x.milk; ST.relief.layers = [...JSON.parse(x.gen), ...(ST.relief.layers || []).filter(l => l.role !== 'gen')]; await libApply(); colRender(); }, () => LIB.m.splice(i, 1)));
-  if (!LIB.m.length) $('#gM').innerHTML = '<p class="hint">اختاري اللون والملمس ثم احفظيها هنا.</p>';
+  $('.lg[data-g="m"]').hidden = !LIB.m.length; libLayout();
 }
-$$('#libDock .ltab').forEach(b => b.onclick = () => { $$('#libDock .ltab').forEach(o => o.classList.toggle('on', o === b)); $$('#libDock .lpane').forEach(p => p.hidden = p.id !== b.dataset.lt); });
+function libLayout() {   // each group gets width for its own items, so every card in the dock is the same width and all fit on one line
+  const gs = $$('#lgroups > .lg').filter(g => !g.hidden); $('#lgroups').style.gridTemplateColumns = gs.map(g => `minmax(0,${Math.max(1, g.querySelector('.lgi').childElementCount)}fr)`).join(' ');
+  $$('#lgroups > .lg').forEach(g => g.style.order = ''); gs.forEach((g, i) => g.style.order = i);
+  const on = id => $$('#g3d .lit, #gA .lit').forEach(d => d.classList.toggle('on', d.dataset.id === id));
+  $$('#gA .lit').forEach(d => d.classList.toggle('on', ST.pat === 'lama' && (LIB_BASE.a.concat(LIB.a).find(x => x.id === d.dataset.id) || {}).img === ST.relief.img));
+  $$('#g3d .lit').forEach(d => d.classList.toggle('on', d.dataset.id === 'm-lama' && ST.pat === 'lama'));
+}
+$('#libGlb').onclick = () => $('#xCover').click();
 $('#add3d').onclick = () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = 520; c.height = Math.round(520 * renderer.domElement.height / renderer.domElement.width); c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
   LIB.d3.push({ id: uid(), name: 'تصميم ' + (LIB.d3.length + 3), st: JSON.stringify(ST), thumb: c.toDataURL('image/png') }); libSave(); libRender(); };
 $('#addA').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); const I = await loadGray(url); if (!I) return libFail();
@@ -4089,7 +4090,7 @@ const CI_DEF = () => ({ on: true, src: null, iw: 1, ih: 1, sc: 100, dx: 0, dy: 0
 
 // ── ألوان «لما»: صورها كما هي، ممدودة على الفرخ كامل؛ الخارجي على الوجه الأمامي والبطانة على الداخلي ──
 // the leather colour and the colour of its quill dots, read from her pictures; the dots are drawn from the alpha itself, so they sit exactly on the relief
-const LAMA_COL = [];   // the ostrich colours were taken out; her new set comes here
+const LAMA_COL = [['c-pale', 'وردي فاتح', '#f3c3ca'], ['c-rosewood', 'روزوود', '#8f5851'], ['c-burgundy', 'برغندي', '#411e24'], ['c-mahogany', 'ماهوجني', '#56201e'], ['c-black', 'أسود', '#2f2f30']];
 const LAMA_LIN = [['l-brown', 'بني', '#59412e'], ['l-lilac', 'وردي رمادي', '#b59395'], ['l-rose', 'وردي غامق', '#906366']];
 const LAMA_BLANK = CIU.uImg.value, LAMA_TEX = {};
 const LMU = { uOut: { value: LAMA_BLANK }, uLin: { value: LAMA_BLANK }, uOutOn: { value: 0 }, uLinOn: { value: 0 }, uLamaBB: { value: new THREE.Vector4(0, 0, 1, 1) } };
@@ -4113,19 +4114,18 @@ function lamaPaint(base, dot) {   // colour from the alpha: leather tone, darker
 }
 function lamaTex(id, set) {
   const col = LAMA_COL.find(c => c[0] === id);
-  if (col) { const key = id + '|' + ST.relief.img + '|' + (RELIEF && RELIEF.w) + '|' + !!ST.relief.invert; if (LAMA_TEX[id]?.key !== key) { LAMA_TEX[id]?.tex?.dispose(); const tex = lamaPaint(col[2], col[3]); if (!tex) return; LAMA_TEX[id] = { key, tex }; } return set(LAMA_TEX[id].tex); }
+  if (col && col[3]) { const key = id + '|' + ST.relief.img + '|' + (RELIEF && RELIEF.w) + '|' + !!ST.relief.invert; if (LAMA_TEX[id]?.key !== key) { LAMA_TEX[id]?.tex?.dispose(); const tex = lamaPaint(col[2], col[3]); if (!tex) return; LAMA_TEX[id] = { key, tex }; } return set(LAMA_TEX[id].tex); }
   if (LAMA_TEX[id]) return set(LAMA_TEX[id]);
   new THREE.TextureLoader().load(`lama/${id}.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; set(LAMA_TEX[id] = t); });
 }
-let LAMA_OPEN = false;   // the two strips under the library open with a click on a template or an alpha
 function lamaColors() {
   const on = ST.pat === 'lama', card = $('#tcLama'), strips = $('#libStrips');
   if (card) card.hidden = !on;
-  if (strips) { strips.hidden = !(on && LAMA_OPEN); document.querySelector('main').classList.toggle('lsOpen', !strips.hidden); }
+  libLayout();
   if (SHAPE) LMU.uLamaBB.value.set(SHAPE.bb[0], SHAPE.bb[1], SHAPE.bb[2], SHAPE.bb[3]);
   for (const [key, list, uni, flag, box] of [['lamaCol', LAMA_COL, LMU.uOut, LMU.uOutOn, '#lamaOut'], ['lamaLin', LAMA_LIN, LMU.uLin, LMU.uLinOn, '#lamaIn']]) {
     const cur = list.find(c => c[0] === ST[key]);
-    const fits = () => ST.pat === 'lama' && (key === 'lamaLin' || !!RELIEF);
+    const fits = () => ST.pat === 'lama';
     flag.value = 0;
     if (cur && fits()) lamaTex(cur[0], t => { if (ST[key] !== cur[0]) return; uni.value = t; flag.value = fits() ? 1 : 0; });
     $$(`${box} button, [data-ls="${key}"] button`).forEach(b => b.classList.toggle('on', b.dataset.c === ST[key]));
@@ -4133,7 +4133,8 @@ function lamaColors() {
 }
 for (const [key, list, box] of [['lamaCol', LAMA_COL, '#lamaOut'], ['lamaLin', LAMA_LIN, '#lamaIn']]) for (const [id, name, hex, dotHex] of list) {
   const b = document.createElement('button'); b.dataset.c = id; b.title = name; b.innerHTML = `<img src="lama/${id}-s.jpg" alt=""><span>${name}</span>`;
-  b.onclick = () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } } save(); lamaColors(); };
+  b.onclick = async () => { if (ST[key] === id) delete ST[key]; else { ST[key] = id; if (key === 'lamaCol') { ST.col = hex; if ($('#cCol')) $('#cCol').value = hex; setPartColors(); } }
+    if (ST.pat !== 'lama') { await lamaTemplate(); if (!/^lama\//.test(ST.relief.img || '')) lamaAlpha('lama/naam1.jpg'); await libApply(); } save(); lamaColors(); };
   $(box).append(b);
   const c = b.cloneNode(true); c.onclick = b.onclick; $(`[data-ls="${key}"]`).append(c);
 }
